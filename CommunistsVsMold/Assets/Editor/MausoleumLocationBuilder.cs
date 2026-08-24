@@ -17,7 +17,7 @@ namespace Kommunisty.EditorTools
         const string ScenePath = "Assets/Scenes/Sandbox.unity";
         const string ArtFolder = "Assets/Art/Locations/Mausoleum/";
         const string LocationRootName = "MausoleumLocationRoot";
-        const string BuildMarkerName = "ColorLinocutBuild_v1";
+        const string BuildMarkerName = "FlatGalleryBuild_v2";
 
         [InitializeOnLoadMethod]
         static void QueueFirstBuild()
@@ -52,7 +52,7 @@ namespace Kommunisty.EditorTools
 
             ConfigureSprite("mausoleum-background-color-linocut.png", 100f, false);
             ConfigureSprite("mausoleum-catafalque-color-linocut.png", 256f, true);
-            ConfigureSprite("mausoleum-gallery-platform-color-linocut.png", 256f, true);
+            ConfigureSprite("mausoleum-gallery-flat-color-linocut.png", 256f, true);
             ConfigureSprite("delorean-obrez-color-linocut.png", 256f, true);
 
             Transform stage = FindInScene(scene, "MausoleumIntroStage");
@@ -90,9 +90,11 @@ namespace Kommunisty.EditorTools
                 sleepingLenin.localScale = new Vector3(0.88f, 0.88f, 1f);
             }
 
+            ConfigureActorStaging(stage);
+
             SpriteRenderer architecture = GetOrCreateRenderer(locationRoot, "ArchitecturalGallery");
-            architecture.sprite = LoadSprite("mausoleum-gallery-platform-color-linocut.png");
-            architecture.transform.localPosition = new Vector3(6.05f, -0.35f, 1f);
+            architecture.sprite = LoadSprite("mausoleum-gallery-flat-color-linocut.png");
+            architecture.transform.localPosition = new Vector3(5.75f, 0.48f, 1f);
             architecture.transform.localRotation = Quaternion.identity;
             architecture.transform.localScale = new Vector3(0.92f, 0.92f, 1f);
             architecture.sortingOrder = 55;
@@ -159,9 +161,8 @@ namespace Kommunisty.EditorTools
             SpriteRenderer delorean = RequireRenderer(locationRoot, "DeloreanWithObrez");
             if (backdrop.sprite == null || coffin.sprite == null || architecture.sprite == null || delorean.sprite == null)
                 throw new InvalidOperationException("One or more Mausoleum production sprites are missing.");
-            if (architecture.GetComponentInChildren<BoxCollider2D>(true) == null
-                || architecture.GetComponentInChildren<EdgeCollider2D>(true) == null)
-                throw new InvalidOperationException("Architectural platform colliders are missing.");
+            if (architecture.GetComponentInChildren<BoxCollider2D>(true) == null)
+                throw new InvalidOperationException("Architectural platform collider is missing.");
 
             IntroCutscene intro = FindInSceneComponent<IntroCutscene>(scene);
             SerializedObject serializedIntro = intro != null ? new SerializedObject(intro) : null;
@@ -280,28 +281,34 @@ namespace Kommunisty.EditorTools
         static void ConfigureArchitectureColliders(Transform architecture)
         {
             Transform top = GetOrCreateChild(architecture, "WalkableGalleryTop");
-            top.localPosition = new Vector3(0.55f, 0.61f, 0f);
+            top.localPosition = new Vector3(0f, 0.48f, 0f);
             BoxCollider2D topCollider = top.GetComponent<BoxCollider2D>();
             if (topCollider == null) topCollider = top.gameObject.AddComponent<BoxCollider2D>();
-            topCollider.size = new Vector2(6.55f, 0.16f);
+            topCollider.size = new Vector2(7.85f, 0.18f);
             topCollider.offset = Vector2.zero;
 
-            Transform stairs = GetOrCreateChild(architecture, "WalkableStairs");
-            stairs.localPosition = Vector3.zero;
-            EdgeCollider2D stairCollider = stairs.GetComponent<EdgeCollider2D>();
-            if (stairCollider == null) stairCollider = stairs.gameObject.AddComponent<EdgeCollider2D>();
-            stairCollider.points = new[]
-            {
-                new Vector2(-4.05f, -0.96f),
-                new Vector2(-3.72f, -0.77f),
-                new Vector2(-3.38f, -0.58f),
-                new Vector2(-3.04f, -0.39f),
-                new Vector2(-2.70f, -0.20f),
-                new Vector2(-2.36f, -0.01f),
-                new Vector2(-2.02f, 0.18f),
-                new Vector2(-1.68f, 0.38f),
-                new Vector2(-1.34f, 0.61f)
-            };
+            Transform stairs = architecture.Find("WalkableStairs");
+            if (stairs != null) UnityEngine.Object.DestroyImmediate(stairs.gameObject);
+        }
+
+        static void ConfigureActorStaging(Transform stage)
+        {
+            SetLocalPosition(stage, "OfficerStart", new Vector3(0.35f, 1.93f, 0f));
+            SetLocalPosition(stage, "OfficerWakePoint", new Vector3(2.95f, 1.93f, 0f));
+            SetLocalPosition(stage, "OfficerExitPoint", new Vector3(5.65f, 1.93f, 0f));
+            SetLocalPosition(stage, "PlayerRiseStart", new Vector3(1.8f, 0.86f, 0f));
+            SetLocalPosition(stage, "PlayerStandPoint", new Vector3(2.45f, 1f, 0f));
+            SetLocalPosition(stage, "PlayerFollowPoint", new Vector3(5.15f, 1f, 0f));
+            SetLocalPosition(stage, "ObrezPickup", new Vector3(4.85f, 1.15f, 0f));
+            SetLocalPosition(stage, "Corpse", new Vector3(5.65f, 1.18f, 0f));
+        }
+
+        static void SetLocalPosition(Transform root, string name, Vector3 position)
+        {
+            Transform target = FindRecursive(root, name);
+            if (target == null)
+                throw new InvalidOperationException(name + " was not found in MausoleumIntroStage.");
+            target.localPosition = position;
         }
 
         static void SetReference(SerializedObject target, string propertyName, UnityEngine.Object value)

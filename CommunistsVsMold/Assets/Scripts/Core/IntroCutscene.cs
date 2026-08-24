@@ -47,6 +47,7 @@ namespace Kommunisty
         [SerializeField, Min(0.1f)] float transformationDuration = 0.75f;
         [SerializeField, Min(0.1f)] float deloreanMoveSpeed = 5.5f;
         [SerializeField, Min(0.1f)] float obrezDropDuration = 0.65f;
+        [SerializeField, Min(0f)] float beatPause = 0.55f;
         [SerializeField] Vector3 moldFloorFullScale = new Vector3(3f, 1.2f, 1f);
 
         bool played;
@@ -105,6 +106,7 @@ namespace Kommunisty
             Transform playerTransform = player.transform;
             SpriteRenderer playerRenderer = player.GetComponent<SpriteRenderer>();
             var playerAnimator = player.GetComponent<PlayerSpriteAnimator>();
+            Rigidbody2D playerBody = player.GetComponent<Rigidbody2D>();
             Transform weaponVisual = playerTransform.Find("WeaponVisual");
 
             Vector3 savedPosition = playerTransform.position;
@@ -115,6 +117,8 @@ namespace Kommunisty
             int savedSortingOrder = playerRenderer != null ? playerRenderer.sortingOrder : 0;
             bool savedAnimatorEnabled = playerAnimator != null && playerAnimator.enabled;
             bool savedWeaponActive = weaponVisual != null && weaponVisual.gameObject.activeSelf;
+            bool savedBodySimulated = playerBody != null && playerBody.simulated;
+            Vector2 savedBodyVelocity = playerBody != null ? playerBody.linearVelocity : Vector2.zero;
             List<Behaviour> suspendedAI = SuspendAI();
             List<GameObject> hiddenGameplay = HideGameplayPresentation();
             Camera previewCamera = Camera.main;
@@ -123,18 +127,22 @@ namespace Kommunisty
             float savedCameraSize = previewCamera != null ? previewCamera.orthographicSize : 0f;
             List<Behaviour> suspendedCameraBehaviours = SuspendCameraBehaviours(previewCamera);
 
-            SetupPreview(playerTransform, playerRenderer, playerAnimator, weaponVisual);
+            SetupPreview(playerTransform, playerRenderer, playerAnimator, playerBody, weaponVisual);
             FrameMausoleum(previewCamera);
 
             try
             {
                 Transform officer = officerRenderer.transform;
-                officerRenderer.flipX = true;
+                officerRenderer.flipX = false;
 
                 yield return cm.ShowTitle("Москва. Мавзолей Ленина. 1928 год от Рождества Христова.", 2.8f);
-                yield return MoveActor(officer, officerWakePoint.position.x, officerMoveSpeed);
+                yield return cm.Wait(beatPause);
+                yield return MoveActor(officer, officerRenderer, officerWakePoint.position.x, officerMoveSpeed);
+                yield return cm.Wait(beatPause);
                 yield return cm.Say(officer, "Офицер", "Вставай!");
+                yield return cm.Wait(beatPause);
                 yield return cm.Say(sleepingLeninRenderer.transform, "Ленин", "Поднимите мне веки.");
+                yield return cm.Wait(beatPause);
 
                 yield return cm.Choose(
                     "Проснувшийся кусок колбасы спрашивает у вас: проснуться или остаться спать?",
@@ -151,36 +159,48 @@ namespace Kommunisty
                 }
 
                 yield return RiseLenin(playerTransform, playerRenderer);
+                yield return cm.Wait(beatPause);
                 yield return cm.Say(playerTransform, "Ленин", "Нахрен меня разбудили, я же норм спал.");
+                yield return cm.Wait(beatPause);
                 yield return cm.Say(officer, "Офицер", "Лучше один раз увидеть, чем сто раз, сука, услышать. Идём.");
+                yield return cm.Wait(beatPause + 0.2f);
 
                 officerRenderer.flipX = false;
-                yield return MoveActor(officer, officerExitPoint.position.x, officerMoveSpeed);
+                yield return MoveActor(officer, officerRenderer, officerExitPoint.position.x, officerMoveSpeed);
+                yield return cm.Wait(beatPause * 0.7f);
 
                 if (playerFollowPoint != null)
                 {
                     float interruptionX = Mathf.Lerp(
                         playerTransform.position.x, playerFollowPoint.position.x, 0.55f);
                     yield return MoveLenin(playerTransform, playerRenderer, interruptionX, playerMoveSpeed);
+                    yield return cm.Wait(beatPause * 0.7f);
                 }
 
                 if (deloreanRenderer != null)
                     yield return PlayDeloreanAttack();
+                yield return cm.Wait(beatPause);
 
                 if (playerFollowPoint != null)
                     yield return MoveLenin(playerTransform, playerRenderer, playerFollowPoint.position.x, playerMoveSpeed);
 
                 if (obrezPickupRenderer != null) obrezPickupRenderer.gameObject.SetActive(false);
                 if (weaponVisual != null) weaponVisual.gameObject.SetActive(true);
-                yield return cm.Wait(0.2f);
+                yield return cm.Wait(beatPause);
                 yield return cm.Say(playerTransform, "Ленин", "Что за мазафака тут происходит? Что ты хотел показать?");
+                yield return cm.Wait(beatPause);
 
                 if (moldOfficerRenderer != null)
                 {
                     yield return TransformOfficer(officerRenderer, moldOfficerRenderer, moldFloorRenderer);
+                    yield return cm.Wait(beatPause);
                     yield return cm.Say(moldOfficerRenderer.transform, "Офицер", "Я хотел показать, как ты сдохнешь!");
+                    yield return cm.Wait(beatPause);
                     yield return cm.Say(playerTransform, "Ленин", "Сильное заявление. Проверять я его, конечно, не буду.");
+                    yield return cm.Wait(beatPause);
                     ShootMoldOfficer(playerTransform, moldOfficerRenderer);
+                    corpseRenderer.transform.position = new Vector3(
+                        moldOfficerRenderer.transform.position.x, 1.18f, corpseRenderer.transform.position.z);
                     corpseRenderer.gameObject.SetActive(true);
                 }
 
@@ -192,7 +212,8 @@ namespace Kommunisty
             {
                 RestorePlayer(playerTransform, playerRenderer, playerAnimator, weaponVisual,
                     savedPosition, savedRotation, savedSprite, savedColor,
-                    savedRendererEnabled, savedSortingOrder, savedAnimatorEnabled, savedWeaponActive);
+                    savedRendererEnabled, savedSortingOrder, savedAnimatorEnabled, savedWeaponActive,
+                    playerBody, savedBodySimulated, savedBodyVelocity);
                 RestoreAI(suspendedAI);
                 RestoreCamera(previewCamera, savedCameraPosition, savedCameraRotation, savedCameraSize,
                     suspendedCameraBehaviours);
@@ -297,7 +318,7 @@ namespace Kommunisty
         }
 
         void SetupPreview(Transform playerTransform, SpriteRenderer playerRenderer,
-            PlayerSpriteAnimator playerAnimator, Transform weaponVisual)
+            PlayerSpriteAnimator playerAnimator, Rigidbody2D playerBody, Transform weaponVisual)
         {
             stageRoot.SetActive(true);
             coffinRenderer.gameObject.SetActive(true);
@@ -313,6 +334,11 @@ namespace Kommunisty
                 obrezPickupRenderer.gameObject.SetActive(deloreanRenderer == null);
             corpseRenderer.gameObject.SetActive(false);
 
+            if (playerBody != null)
+            {
+                playerBody.linearVelocity = Vector2.zero;
+                playerBody.simulated = false;
+            }
             if (playerAnimator != null) playerAnimator.enabled = false;
             if (weaponVisual != null) weaponVisual.gameObject.SetActive(false);
             playerTransform.position = playerRiseStart.position;
@@ -350,11 +376,12 @@ namespace Kommunisty
             playerRenderer.color = Color.white;
         }
 
-        IEnumerator MoveActor(Transform actor, float targetX, float speed)
+        IEnumerator MoveActor(Transform actor, SpriteRenderer renderer, float targetX, float speed)
         {
             if (actor == null) yield break;
             float baseY = actor.position.y;
             float phase = 0f;
+            if (renderer != null) renderer.flipX = targetX < actor.position.x;
             while (actor != null && Mathf.Abs(actor.position.x - targetX) > 0.03f)
             {
                 phase += Time.deltaTime * 10f;
@@ -471,14 +498,18 @@ namespace Kommunisty
 
         IEnumerator TransformOfficer(SpriteRenderer human, SpriteRenderer infected, SpriteRenderer floor)
         {
+            float groundY = human.bounds.min.y;
             infected.transform.position = human.transform.position;
             infected.flipX = human.flipX;
             infected.color = new Color(1f, 1f, 1f, 0f);
             infected.gameObject.SetActive(true);
+            Vector3 infectedPosition = infected.transform.position;
+            infectedPosition.y += groundY - infected.bounds.min.y;
+            infected.transform.position = infectedPosition;
 
             if (floor != null)
             {
-                floor.transform.position = new Vector3(human.transform.position.x, 0.18f, 0f);
+                floor.transform.position = new Vector3(human.transform.position.x, groundY - 0.02f, 0f);
                 floor.transform.localScale = new Vector3(moldFloorFullScale.x * 0.08f, moldFloorFullScale.y * 0.3f, 1f);
                 floor.color = new Color(1f, 1f, 1f, 0f);
                 floor.gameObject.SetActive(true);
@@ -528,7 +559,8 @@ namespace Kommunisty
         static void RestorePlayer(Transform playerTransform, SpriteRenderer playerRenderer,
             PlayerSpriteAnimator playerAnimator, Transform weaponVisual,
             Vector3 position, Quaternion rotation, Sprite sprite, Color color,
-            bool rendererEnabled, int sortingOrder, bool animatorEnabled, bool weaponActive)
+            bool rendererEnabled, int sortingOrder, bool animatorEnabled, bool weaponActive,
+            Rigidbody2D playerBody, bool bodySimulated, Vector2 bodyVelocity)
         {
             playerTransform.position = position;
             playerTransform.rotation = rotation;
@@ -542,6 +574,11 @@ namespace Kommunisty
             }
             if (playerAnimator != null) playerAnimator.enabled = animatorEnabled;
             if (weaponVisual != null) weaponVisual.gameObject.SetActive(weaponActive);
+            if (playerBody != null)
+            {
+                playerBody.linearVelocity = bodyVelocity;
+                playerBody.simulated = bodySimulated;
+            }
         }
 
         static List<Behaviour> SuspendAI()
