@@ -13,18 +13,19 @@ MonoBehaviour:
   m_Name: Gasomet
   m_EditorClassIdentifier: Assembly-CSharp::Kommunisty.WeaponSO
   displayName: "\u0413\u0430\u0437\u043E\u043C\u0451\u0442"
-  desc: "\u043E\u0431\u043B\u0430\u043A\u043E \u0433\u0430\u0437\u0430, \u0434\u0430\u0432\u0438\u0442
-    \u0437\u043E\u043D\u043E\u0439"
-  kind: 3
+  desc: "\u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439 \u0432\u0435\u0435\u0440 \u0435\u0434\u043A\u043E\u0433\u043E \u0433\u0430\u0437\u0430; \u0441\u0438\u043B\u044C\u043D\u043E\u0435
+    \u043E\u0442\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u043D\u0438\u0435 \u0441\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442 \u0442\u043E\u043B\u043F\u0443"
+  kind: 1
   ammo: 5
-  damage: 6
-  fireDelay: 0.12
-  projectileSpeed: 10
+  damage: 5.5
+  fireDelay: 0.7
+  projectileSpeed: 11
   range: 5
-  knockback: 1
-  pellets: 1
-  spread: 0.08
-  ammoPerShot: 1
+  knockback: 4
+  pellets: 5
+  spread: 0.14
+  ammoPerShot: 2
   meleeRange: 1.2
   meleeArc: 1.4
   overlaySprite: {fileID: -1465802203658288078, guid: ea542ab418e56924a8a70f01a08fedd0, type: 3}
+  headshotLethal: 0

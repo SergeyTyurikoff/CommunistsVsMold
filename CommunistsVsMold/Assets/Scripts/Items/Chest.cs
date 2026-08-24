@@ -85,10 +85,12 @@ namespace Kommunisty
                     Pickup.Spawn(PickupKind.Health, 40, dropPos, null);
                     break;
                 case "money":
-                    Pickup.Spawn(PickupKind.Money, 15, dropPos, null);
+                    // 24 raw -> 12 in the default Wallet economy: enough for an
+                    // early pistol-ammo purchase, without bypassing moneyMult.
+                    Pickup.Spawn(PickupKind.Money, 24, dropPos, null);
                     break;
                 case "ammo":
-                    Pickup.Spawn(PickupKind.AmmoPistol, 24, dropPos, null);
+                    Pickup.Spawn(PickupKind.AmmoPistol, 30, dropPos, null);
                     break;
                 case "gasMask":
                     // Отдельного пикапа противогаза нет — выдаём аптечку как фолбэк.

@@ -12,19 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6937d3d255083d54a97256d6a703c737, type: 3}
   m_Name: Pistol
   m_EditorClassIdentifier: Assembly-CSharp::Kommunisty.WeaponSO
-  displayName: "\u041F\u0438\u0441\u0442\u043E\u043B\u0435\u0442"
-  desc: "\u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F \u0434\u0438\u0441\u0442\u0430\u043D\u0446\u0438\u044F,
-    \u0431\u044B\u0441\u0442\u0440\u044B\u0439 \u0442\u0435\u043C\u043F"
+  displayName: "\u041D\u0430\u0433\u0430\u043D \u043E\u0431\u0440. 1895"
+  desc: "\u0442\u043E\u0447\u043D\u044B\u0439 \u0440\u0435\u0432\u043E\u043B\u044C\u0432\u0435\u0440, \u0441\u0435\u043C\u044C \u0432\u044B\u0441\u0442\u0440\u0435\u043B\u043E\u0432"
   kind: 0
   ammo: 1
-  damage: 18
-  fireDelay: 0.27
-  projectileSpeed: 18
-  range: 9
-  knockback: 3
+  damage: 22
+  fireDelay: 0.38
+  projectileSpeed: 20
+  range: 11
+  knockback: 3.5
   pellets: 1
-  spread: 0.08
+  spread: 0.025
   ammoPerShot: 1
   meleeRange: 1.2
   meleeArc: 1.4
-  overlaySprite: {fileID: -1010646200393562224, guid: 92e44bb375e4a964dbb027fb3780db3a, type: 3}
+  overlaySprite: {fileID: 21300000, guid: bc809eb7515ca334b9b281232b761f57, type: 3}
+  headshotLethal: 0

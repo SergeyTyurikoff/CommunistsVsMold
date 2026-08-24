@@ -40,20 +40,32 @@ namespace Kommunisty
         [SerializeField] float healReward = 60f;     // награда-лечение
         [SerializeField] float doneShow = 1.5f;      // сколько показывать «волна отбита»
 
+        [Header("Forest rush")]
+        [SerializeField, Min(2)] int forestWaveSize = 4;
+        [SerializeField, Min(0.5f)] float forestCountdown = 4f;
+        [SerializeField, Min(0)] int forestMoneyReward = 20;
+        [SerializeField, Min(0f)] float forestHealReward = 35f;
+
         public RushPhase Phase { get; private set; } = RushPhase.Idle;
         public RushGoal Goal { get; private set; }
         public float Timer { get; private set; }     // отсчёт часов / таймер «продержаться»
-        public float WarnDuration => countdown;       // полная длительность предупреждения (для кругового таймера)
+        public float WarnDuration => biome == 1 ? forestCountdown : countdown;
         public int Killed { get; private set; }
         public int WaveSize { get; private set; }
+        public int RewardMoney => biome == 1 ? forestMoneyReward : 0;
+        public float RewardHeal => biome == 1 ? forestHealReward : healReward;
 
         /// <summary>Уведомление для HUD при смене состояния/таймера.</summary>
         public event System.Action OnRushChanged;
+
+        /// <summary>Волна успешно завершена и награда уже выдана.</summary>
+        public event System.Action OnCompleted;
 
         readonly List<Health> alive = new List<Health>();
         readonly Queue<float> triggers = new Queue<float>();
         int rushIndex;   // глобальный счётчик рашей — для чередования цели
         int biome = 1;
+        bool completionRewardGranted;
 
         void Awake() => Instance = this;
 
@@ -80,12 +92,15 @@ namespace Kommunisty
         void ArmBiome(int b)
         {
             biome = b;
-            WaveSize = Mathf.Max(1, baseWave + (b - 1) * perBiome);
+            WaveSize = b == 1
+                ? Mathf.Max(2, forestWaveSize)
+                : Mathf.Max(1, baseWave + (b - 1) * perBiome);
             triggers.Clear();
             triggers.Enqueue(triggerX);
             if (b >= 6) triggers.Enqueue(secondTriggerX);
             alive.Clear();
             Killed = 0;
+            completionRewardGranted = false;
             SetPhase(RushPhase.Idle);
         }
 
@@ -136,8 +151,10 @@ namespace Kommunisty
 
         void StartWarning()
         {
-            Goal = (rushIndex % 2 == 0) ? RushGoal.KillWave : RushGoal.Survive;
-            Timer = countdown;
+            // Forest is deliberately a single, readable kill objective. Later biomes
+            // retain the original alternating kill/survive behaviour.
+            Goal = biome == 1 || rushIndex % 2 == 0 ? RushGoal.KillWave : RushGoal.Survive;
+            Timer = WarnDuration;
             if (warningClock != null) warningClock.SetActive(true);
             SetPhase(RushPhase.Warning);
             OnRushChanged?.Invoke();
@@ -153,14 +170,30 @@ namespace Kommunisty
                 ? waveSpawn.position
                 : (player != null ? player.transform.position + new Vector3(7f, 0f, 0f) : transform.position);
 
-            if (zombiePrefab != null)
-                for (int i = 0; i < WaveSize; i++)
-                {
-                    Vector3 p = basePos + new Vector3(i * spawnSpread, 0f, 0f);
-                    var go = Instantiate(zombiePrefab, p, Quaternion.identity);
-                    var h = go.GetComponent<Health>();
-                    if (h != null) alive.Add(h);
-                }
+            int requestedWaveSize = WaveSize;
+            for (int i = 0; i < requestedWaveSize; i++)
+            {
+                GameObject prefab = RushPrefab(i);
+                if (prefab == null) continue;
+
+                Vector3 p = basePos + new Vector3(i * spawnSpread, 0f, 0f);
+                var go = Instantiate(prefab, p, Quaternion.identity);
+                var h = go.GetComponent<Health>();
+                if (h != null) alive.Add(h);
+                else Destroy(go);
+            }
+
+            // Count actual valid combatants. Missing prefabs must not turn into a
+            // free completion reward.
+            WaveSize = alive.Count;
+            if (WaveSize == 0)
+            {
+                Debug.LogError("Rush wave could not spawn: no valid enemy prefab with Health.", this);
+                Timer = doneShow;
+                SetPhase(RushPhase.Done);
+                OnRushChanged?.Invoke();
+                return;
+            }
 
             if (Goal == RushGoal.Survive) Timer = surviveSeconds;
             SetPhase(RushPhase.Active);
@@ -169,7 +202,18 @@ namespace Kommunisty
 
         void Complete()
         {
-            if (player != null) player.Heal(healReward);   // TODO: + деньги (Раунд 11 — экономика)
+            if (Phase != RushPhase.Active) return;
+
+            if (!completionRewardGranted)
+            {
+                completionRewardGranted = true;
+                if (player != null)
+                {
+                    player.Heal(RewardHeal);
+                    if (RewardMoney > 0)
+                        player.GetComponent<Wallet>()?.AddMoneyExact(RewardMoney);
+                }
+            }
 
             // «Продержаться» — оставшиеся зомби рассеиваются.
             if (Goal == RushGoal.Survive)
@@ -179,9 +223,27 @@ namespace Kommunisty
 
             Timer = doneShow;
             SetPhase(RushPhase.Done);
+            OnCompleted?.Invoke();
             OnRushChanged?.Invoke();
         }
 
         void SetPhase(RushPhase p) => Phase = p;
+
+        GameObject RushPrefab(int index)
+        {
+            if (biome != 1) return zombiePrefab;
+
+            // Forest uses only its established melee archetypes. Alternating them
+            // produces 2 zombies + 2 runners with the default wave size.
+            if ((index & 1) == 1)
+            {
+                GameObject runner = EnemyCatalog.Instance != null
+                    ? EnemyCatalog.Instance.Get("runner")
+                    : null;
+                if (runner != null) return runner;
+            }
+
+            return zombiePrefab;
+        }
     }
 }

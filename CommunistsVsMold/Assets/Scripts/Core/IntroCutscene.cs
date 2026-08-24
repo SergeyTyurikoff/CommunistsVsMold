@@ -1,24 +1,56 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Kommunisty
 {
     /// <summary>
-    /// Интро-катсцена в Мавзолее (на ЗАГЛУШКАХ — цветные боксы вместо арта).
-    /// Сценарий: офицер будит Ленина → диалог → офицер уходит → Ленин идёт следом,
-    /// подбирает обрез → офицер превращается в плесень → Ленин расстреливает его
-    /// (разлёт на части + кровь на экран) → «Досвидос». Мавзолей — чисто сюжетная
-    /// локация (врагов на время сцены убираем). Запускается на Start.
+    /// Ручной preview вступления в Мавзолее. Объект и сценический stage намеренно
+    /// выключены в Sandbox по умолчанию: основной Play Mode остаётся Forest-стендом.
+    /// Для просмотра нужно временно включить IntroCutscene и вызвать Begin().
     /// </summary>
     public class IntroCutscene : MonoBehaviour
     {
+        [Header("Безопасный ручной preview")]
         [SerializeField] bool playOnStart = true;
+        [SerializeField] GameObject stageRoot;
+
+        [Header("Stage actors")]
+        [SerializeField] SpriteRenderer coffinRenderer;
+        [SerializeField] SpriteRenderer sleepingLeninRenderer;
+        [SerializeField] SpriteRenderer officerRenderer;
+        [SerializeField] SpriteRenderer moldOfficerRenderer;
+        [SerializeField] SpriteRenderer moldFloorRenderer;
+        [SerializeField] SpriteRenderer obrezPickupRenderer;
+        [SerializeField] SpriteRenderer corpseRenderer;
+
+        [Header("Actor marks")]
+        [SerializeField] Transform officerStart;
+        [SerializeField] Transform officerWakePoint;
+        [SerializeField] Transform officerExitPoint;
+        [SerializeField] Transform playerRiseStart;
+        [SerializeField] Transform playerStandPoint;
+        [SerializeField] Transform playerFollowPoint;
+
+        [Header("Lenin animation sprites")]
+        [SerializeField] Sprite standingLeninSprite;
+        [SerializeField] Sprite walkingLeninSpriteA;
+        [SerializeField] Sprite walkingLeninSpriteB;
+
+        [Header("Timing")]
+        [SerializeField, Min(0.1f)] float officerMoveSpeed = 2.2f;
+        [SerializeField, Min(0.1f)] float playerMoveSpeed = 2.6f;
+        [SerializeField, Min(0.1f)] float riseDuration = 0.9f;
+        [SerializeField, Min(0.1f)] float transformationDuration = 0.75f;
+        [SerializeField] Vector3 moldFloorFullScale = new Vector3(3f, 1.2f, 1f);
+
         bool played;
-        static Sprite box;
 
-        void Start() { if (playOnStart) StartCoroutine(WaitThenBegin()); }
+        void Start()
+        {
+            if (playOnStart) StartCoroutine(WaitThenBegin());
+        }
 
-        // Ждём старта игры (меню снято, timeScale>0), потом играем интро.
         IEnumerator WaitThenBegin()
         {
             while (Time.timeScale <= 0f) yield return null;
@@ -29,151 +61,297 @@ namespace Kommunisty
         public void Begin()
         {
             if (played) return;
+            if (CutsceneManager.Instance == null || !HasRequiredStage())
+            {
+                Debug.LogError("Intro preview is not configured: CutsceneManager or required stage references are missing.", this);
+                return;
+            }
+
             played = true;
-            if (CutsceneManager.Instance != null) CutsceneManager.Instance.Play(Routine());
+            CutsceneManager.Instance.Play(Routine());
+        }
+
+        bool HasRequiredStage()
+        {
+            return stageRoot != null
+                && coffinRenderer != null
+                && sleepingLeninRenderer != null
+                && officerRenderer != null
+                && moldOfficerRenderer != null
+                && moldFloorRenderer != null
+                && corpseRenderer != null
+                && officerStart != null
+                && officerWakePoint != null
+                && officerExitPoint != null
+                && playerRiseStart != null
+                && playerStandPoint != null;
         }
 
         IEnumerator Routine()
         {
             var cm = CutsceneManager.Instance;
             var player = GameObject.FindWithTag("Player");
-            var ptf = player != null ? player.transform : null;
-
-            // Локация начинается с ЛЕВОГО края — ставим Ленина слева, дальше всё разворачивается вправо.
-            float py = ptf != null ? ptf.position.y : 0f;
-            float px = 1.5f;
-            if (ptf != null) ptf.position = new Vector3(px, py, 0f);
-
-            // Мавзолей — без боя: убираем врагов на время сюжета.
-            foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
-                if (mb != null && mb.GetType().Name.EndsWith("AI")) Destroy(mb.gameObject);
-
-            // Заглушки. Ленин ЛЕЖИТ В ГРОБУ слева — его будят ото сна.
-            MakeBox("Coffin", new Vector3(px, py + 0.18f, 0f), new Vector2(2.0f, 0.55f), new Color(0.22f, 0.16f, 0.12f));
-            if (ptf != null) { ptf.position = new Vector3(px, py + 0.55f, 0f); ptf.rotation = Quaternion.Euler(0f, 0f, 90f); }  // лежит
-            var officer = MakeBox("Officer", new Vector3(px + 4.5f, py + 0.9f, 0f), new Vector2(0.9f, 1.8f), new Color(0.72f, 0.12f, 0.1f));
-            var sawn = MakeBox("ObrezPickup", new Vector3(px + 5.2f, py + 0.3f, 0f), new Vector2(0.6f, 0.22f), new Color(0.55f, 0.38f, 0.16f));
-            MakeBox("Corpse", new Vector3(px + 5.2f, py + 0.15f, 0f), new Vector2(1.5f, 0.4f), new Color(0.4f, 0.4f, 0.42f));
-
-            Transform off = officer != null ? officer.transform : null;
-
-            // Офицер подходит к гробу будить Ленина.
-            yield return cm.MoveActor(off, px + 1.5f, 3f);
-            yield return cm.Say(ptf, "Ленин", "Поднимите мне веки.");
-            // Ленин встаёт из гроба: разворот вертикально + подъём.
-            yield return Rise(ptf, py);
-            yield return cm.Say(off, "Человек", "Наконец-то!");
-            yield return cm.Say(ptf, "Ленин", "Который сейчас час??");
-            yield return cm.Say(off, "Человек", "Нас охватила страшная болезнь, только вы нам поможете.");
-            yield return cm.Say(ptf, "Ленин", "Ты не ответил на вопрос.");
-
-            // Человек уходит вправо.
-            yield return cm.MoveActor(off, px + 6.8f, 3f);
-            yield return cm.Say(ptf, "Ленин", "Куда ты уходишь?");
-
-            // Ленин идёт следом, проходит мимо трупа, берёт обрез.
-            yield return cm.MoveActor(ptf, px + 5.0f, 3.2f);
-            if (sawn != null) Destroy(sawn);
-            yield return cm.Wait(0.2f);
-
-            yield return cm.Say(ptf, "Ленин", "Так всё-таки который сейчас час?");
-
-            // Превращение: офицер зеленеет, по полу расходится плесень.
-            if (officer != null)
+            if (cm == null || player == null)
             {
-                var sr = officer.GetComponent<SpriteRenderer>();
-                if (sr != null) sr.color = new Color(0.4f, 0.75f, 0.25f);
+                Debug.LogError("Intro preview requires CutsceneManager and Player.", this);
+                yield break;
             }
-            var mold = MakeBox("Mold", new Vector3(px + 6.8f, py + 0.05f, 0f), new Vector2(0.5f, 0.2f), new Color(0.35f, 0.7f, 0.2f, 0.7f));
-            StartCoroutine(GrowMold(mold != null ? mold.transform : null));
-            yield return cm.Say(off, "Плесень", "Твоё время умирать, ахах!");
 
-            // Ленин не раздумывая стреляет — разлёт на части + кровь на экран.
-            Vector3 opos = officer != null ? officer.transform.position : new Vector3(px + 6.8f, py + 0.9f, 0f);
-            if (ptf != null) GameFX.Instance?.MuzzleFlash((Vector2)ptf.position + new Vector2(1f, 0.9f), 1);
-            GameFX.Instance?.SpawnGibs(opos, new Color(0.4f, 0.75f, 0.25f), 18);   // куски плесени
-            GameFX.Instance?.SpawnGibs(opos, new Color(0.55f, 0.05f, 0.05f), 16);  // кровь
-            SpawnLimbs(opos);                                                       // руки/ноги
-            GameFX.Instance?.BloodSplat(9);
-            GameFX.Instance?.Shake(0.45f, 0.55f);
-            GameFX.Instance?.HitStop(0.12f);
-            if (officer != null) Destroy(officer);
-            AudioManager.Instance?.PlayEnemyDeath();
+            Transform playerTransform = player.transform;
+            SpriteRenderer playerRenderer = player.GetComponent<SpriteRenderer>();
+            var playerAnimator = player.GetComponent<PlayerSpriteAnimator>();
+            Transform weaponVisual = playerTransform.Find("WeaponVisual");
 
-            yield return cm.Wait(0.6f);
-            yield return cm.Say(ptf, "Ленин", "Досвидос.");
-            // Конец. Управление вернётся; дальше Ленин выходит вправо (переход по краю — S2).
+            Vector3 savedPosition = playerTransform.position;
+            Quaternion savedRotation = playerTransform.rotation;
+            Sprite savedSprite = playerRenderer != null ? playerRenderer.sprite : null;
+            Color savedColor = playerRenderer != null ? playerRenderer.color : Color.white;
+            bool savedRendererEnabled = playerRenderer != null && playerRenderer.enabled;
+            int savedSortingOrder = playerRenderer != null ? playerRenderer.sortingOrder : 0;
+            bool savedAnimatorEnabled = playerAnimator != null && playerAnimator.enabled;
+            bool savedWeaponActive = weaponVisual != null && weaponVisual.gameObject.activeSelf;
+            List<Behaviour> suspendedAI = SuspendAI();
+
+            SetupPreview(playerTransform, playerRenderer, playerAnimator, weaponVisual);
+
+            try
+            {
+                Transform officer = officerRenderer.transform;
+                officerRenderer.flipX = true;
+
+                yield return MoveActor(officer, officerWakePoint.position.x, officerMoveSpeed);
+                yield return cm.Say(sleepingLeninRenderer.transform, "Ленин", "Поднимите мне веки.");
+
+                yield return RiseLenin(playerTransform, playerRenderer);
+                yield return cm.Say(officer, "Офицер", "Наконец-то!");
+                yield return cm.Say(playerTransform, "Ленин", "Который сейчас час?");
+                yield return cm.Say(officer, "Офицер", "Нас охватила страшная болезнь. Только вы нам поможете.");
+                yield return cm.Say(playerTransform, "Ленин", "Ты не ответил на вопрос.");
+
+                officerRenderer.flipX = false;
+                yield return MoveActor(officer, officerExitPoint.position.x, officerMoveSpeed);
+                yield return cm.Say(playerTransform, "Ленин", "Куда ты уходишь?");
+
+                corpseRenderer.gameObject.SetActive(true);
+                if (playerFollowPoint != null)
+                    yield return MoveLenin(playerTransform, playerRenderer, playerFollowPoint.position.x, playerMoveSpeed);
+
+                if (obrezPickupRenderer != null) obrezPickupRenderer.gameObject.SetActive(false);
+                yield return cm.Wait(0.2f);
+                yield return cm.Say(playerTransform, "Ленин", "Так всё-таки который сейчас час?");
+
+                if (moldOfficerRenderer != null)
+                {
+                    yield return TransformOfficer(officerRenderer, moldOfficerRenderer, moldFloorRenderer);
+                    yield return cm.Say(moldOfficerRenderer.transform, "Плесень", "Твоё время умирать, ахах!");
+                    ShootMoldOfficer(playerTransform, moldOfficerRenderer);
+                }
+
+                yield return cm.Wait(0.6f);
+                yield return cm.Say(playerTransform, "Ленин", "Досвидос.");
+                yield return cm.Wait(0.8f);
+            }
+            finally
+            {
+                RestorePlayer(playerTransform, playerRenderer, playerAnimator, weaponVisual,
+                    savedPosition, savedRotation, savedSprite, savedColor,
+                    savedRendererEnabled, savedSortingOrder, savedAnimatorEnabled, savedWeaponActive);
+                RestoreAI(suspendedAI);
+                stageRoot.SetActive(false);
+                gameObject.SetActive(false);
+            }
         }
 
-        // Ленин встаёт из гроба: поворот из горизонтали в вертикаль + подъём на пол.
-        IEnumerator Rise(Transform tr, float standY)
+        void SetupPreview(Transform playerTransform, SpriteRenderer playerRenderer,
+            PlayerSpriteAnimator playerAnimator, Transform weaponVisual)
         {
-            if (tr == null) yield break;
-            float t = 0f, dur = 0.55f;
-            float startZ = tr.eulerAngles.z;
-            float startY = tr.position.y;
-            while (tr != null && t < dur)
+            stageRoot.SetActive(true);
+            coffinRenderer.gameObject.SetActive(true);
+            sleepingLeninRenderer.gameObject.SetActive(true);
+            sleepingLeninRenderer.color = Color.white;
+            officerRenderer.gameObject.SetActive(true);
+            officerRenderer.color = Color.white;
+            officerRenderer.transform.position = officerStart.position;
+            if (moldOfficerRenderer != null) moldOfficerRenderer.gameObject.SetActive(false);
+            if (moldFloorRenderer != null) moldFloorRenderer.gameObject.SetActive(false);
+            if (obrezPickupRenderer != null) obrezPickupRenderer.gameObject.SetActive(true);
+            corpseRenderer.gameObject.SetActive(false);
+
+            if (playerAnimator != null) playerAnimator.enabled = false;
+            if (weaponVisual != null) weaponVisual.gameObject.SetActive(false);
+            playerTransform.position = playerRiseStart.position;
+            playerTransform.rotation = Quaternion.identity;
+            if (playerRenderer != null)
+            {
+                playerRenderer.sprite = standingLeninSprite != null ? standingLeninSprite : playerRenderer.sprite;
+                playerRenderer.color = new Color(1f, 1f, 1f, 0f);
+                playerRenderer.sortingOrder = 105;
+                playerRenderer.enabled = false;
+            }
+        }
+
+        IEnumerator RiseLenin(Transform playerTransform, SpriteRenderer playerRenderer)
+        {
+            if (playerRenderer == null) yield break;
+
+            playerRenderer.enabled = true;
+            playerRenderer.sprite = standingLeninSprite != null ? standingLeninSprite : playerRenderer.sprite;
+            float t = 0f;
+            Vector3 from = playerRiseStart.position;
+            Vector3 to = playerStandPoint.position;
+            while (t < riseDuration)
             {
                 t += Time.deltaTime;
-                float k = Mathf.SmoothStep(0f, 1f, t / dur);
-                tr.rotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(startZ, 0f, k));
-                var p = tr.position; p.y = Mathf.Lerp(startY, standY, k); tr.position = p;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / riseDuration));
+                sleepingLeninRenderer.color = new Color(1f, 1f, 1f, 1f - k);
+                playerRenderer.color = new Color(1f, 1f, 1f, k);
+                playerTransform.position = Vector3.Lerp(from, to, k);
                 yield return null;
             }
-            if (tr != null) { tr.rotation = Quaternion.identity; var p = tr.position; p.y = standY; tr.position = p; }
+
+            sleepingLeninRenderer.gameObject.SetActive(false);
+            playerTransform.position = to;
+            playerRenderer.color = Color.white;
         }
 
-        // Плесень растёт вширь.
-        IEnumerator GrowMold(Transform mold)
+        IEnumerator MoveActor(Transform actor, float targetX, float speed)
         {
-            if (mold == null) yield break;
-            float w = 0.5f;
-            while (mold != null && w < 6f)
+            if (actor == null) yield break;
+            float baseY = actor.position.y;
+            float phase = 0f;
+            while (actor != null && Mathf.Abs(actor.position.x - targetX) > 0.03f)
             {
-                w += Time.deltaTime * 4f;
-                mold.localScale = new Vector3(w, 0.25f, 1f);
+                phase += Time.deltaTime * 10f;
+                Vector3 p = actor.position;
+                p.x = Mathf.MoveTowards(p.x, targetX, speed * Time.deltaTime);
+                p.y = baseY + Mathf.Sin(phase) * 0.025f;
+                actor.position = p;
                 yield return null;
             }
+            if (actor != null) actor.position = new Vector3(targetX, baseY, actor.position.z);
         }
 
-        // Руки/ноги — несколько вытянутых кусков с физикой, разлетаются.
-        void SpawnLimbs(Vector3 pos)
+        IEnumerator MoveLenin(Transform actor, SpriteRenderer renderer, float targetX, float speed)
         {
-            EnsureBox();
-            var cols = new[] { new Color(0.45f, 0.7f, 0.25f), new Color(0.5f, 0.08f, 0.08f) };
-            for (int i = 0; i < 4; i++)
+            if (actor == null) yield break;
+            float frameTimer = 0f;
+            bool secondFrame = false;
+            while (Mathf.Abs(actor.position.x - targetX) > 0.03f)
             {
-                var go = new GameObject("Limb");
-                go.transform.position = pos + new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0f, 0.6f), 0f);
-                go.transform.localScale = new Vector3(0.5f, 0.16f, 1f);
-                go.transform.rotation = Quaternion.Euler(0, 0, Random.Range(0f, 360f));
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = box; sr.color = cols[i % 2]; sr.sortingOrder = 1000;
-                var rb = go.AddComponent<Rigidbody2D>();
-                rb.gravityScale = 2.5f;
-                rb.linearVelocity = new Vector2(Random.Range(3f, 8f), Random.Range(4f, 9f));
-                rb.angularVelocity = Random.Range(-720f, 720f);
-                Destroy(go, 1.2f);
+                Vector3 p = actor.position;
+                float direction = Mathf.Sign(targetX - p.x);
+                p.x = Mathf.MoveTowards(p.x, targetX, speed * Time.deltaTime);
+                actor.position = p;
+                if (renderer != null)
+                {
+                    renderer.flipX = direction < 0f;
+                    frameTimer += Time.deltaTime;
+                    if (frameTimer >= 0.16f)
+                    {
+                        frameTimer = 0f;
+                        secondFrame = !secondFrame;
+                    }
+                    Sprite frame = secondFrame ? walkingLeninSpriteB : walkingLeninSpriteA;
+                    if (frame != null) renderer.sprite = frame;
+                }
+                yield return null;
+            }
+            if (renderer != null && standingLeninSprite != null) renderer.sprite = standingLeninSprite;
+        }
+
+        IEnumerator TransformOfficer(SpriteRenderer human, SpriteRenderer infected, SpriteRenderer floor)
+        {
+            infected.transform.position = human.transform.position;
+            infected.flipX = human.flipX;
+            infected.color = new Color(1f, 1f, 1f, 0f);
+            infected.gameObject.SetActive(true);
+
+            if (floor != null)
+            {
+                floor.transform.position = new Vector3(human.transform.position.x, 0.18f, 0f);
+                floor.transform.localScale = new Vector3(moldFloorFullScale.x * 0.08f, moldFloorFullScale.y * 0.3f, 1f);
+                floor.color = new Color(1f, 1f, 1f, 0f);
+                floor.gameObject.SetActive(true);
+            }
+
+            float t = 0f;
+            while (t < transformationDuration)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / transformationDuration));
+                human.color = new Color(1f, 1f, 1f, 1f - k);
+                infected.color = new Color(1f, 1f, 1f, k);
+                if (floor != null)
+                {
+                    floor.color = new Color(1f, 1f, 1f, k * 0.9f);
+                    floor.transform.localScale = Vector3.Lerp(
+                        new Vector3(moldFloorFullScale.x * 0.08f, moldFloorFullScale.y * 0.3f, 1f),
+                        moldFloorFullScale, k);
+                }
+                yield return null;
+            }
+
+            human.color = Color.white;
+            human.gameObject.SetActive(false);
+            infected.color = Color.white;
+            if (floor != null)
+            {
+                floor.color = new Color(1f, 1f, 1f, 0.9f);
+                floor.transform.localScale = moldFloorFullScale;
             }
         }
 
-        GameObject MakeBox(string name, Vector3 pos, Vector2 size, Color color)
+        void ShootMoldOfficer(Transform playerTransform, SpriteRenderer moldRenderer)
         {
-            EnsureBox();
-            var go = new GameObject(name);
-            go.transform.position = pos;
-            go.transform.localScale = new Vector3(size.x, size.y, 1f);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = box; sr.color = color; sr.sortingOrder = 3;
-            return go;
+            Vector3 position = moldRenderer.transform.position;
+            GameFX.Instance?.MuzzleFlash((Vector2)playerTransform.position + new Vector2(1f, 0.9f), 1);
+            GameFX.Instance?.SpawnGibs(position, new Color(0.4f, 0.75f, 0.25f), 18);
+            GameFX.Instance?.SpawnGibs(position, new Color(0.55f, 0.05f, 0.05f), 12);
+            GameFX.Instance?.BloodSplat(7);
+            GameFX.Instance?.Shake(0.35f, 0.45f);
+            GameFX.Instance?.HitStop(0.1f);
+            moldRenderer.gameObject.SetActive(false);
+            AudioManager.Instance?.PlayEnemyDeath();
         }
 
-        static void EnsureBox()
+        static void RestorePlayer(Transform playerTransform, SpriteRenderer playerRenderer,
+            PlayerSpriteAnimator playerAnimator, Transform weaponVisual,
+            Vector3 position, Quaternion rotation, Sprite sprite, Color color,
+            bool rendererEnabled, int sortingOrder, bool animatorEnabled, bool weaponActive)
         {
-            if (box != null) return;
-            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            tex.SetPixel(0, 0, Color.white); tex.Apply();
-            box = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
+            playerTransform.position = position;
+            playerTransform.rotation = rotation;
+            if (playerRenderer != null)
+            {
+                playerRenderer.sprite = sprite;
+                playerRenderer.color = color;
+                playerRenderer.flipX = false;
+                playerRenderer.sortingOrder = sortingOrder;
+                playerRenderer.enabled = rendererEnabled;
+            }
+            if (playerAnimator != null) playerAnimator.enabled = animatorEnabled;
+            if (weaponVisual != null) weaponVisual.gameObject.SetActive(weaponActive);
+        }
+
+        static List<Behaviour> SuspendAI()
+        {
+            var suspended = new List<Behaviour>();
+            foreach (var behaviour in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (behaviour != null && behaviour.enabled && behaviour.GetType().Name.EndsWith("AI"))
+                {
+                    suspended.Add(behaviour);
+                    behaviour.enabled = false;
+                }
+            }
+            return suspended;
+        }
+
+        static void RestoreAI(List<Behaviour> suspended)
+        {
+            if (suspended == null) return;
+            foreach (var behaviour in suspended)
+                if (behaviour != null) behaviour.enabled = true;
         }
     }
 }

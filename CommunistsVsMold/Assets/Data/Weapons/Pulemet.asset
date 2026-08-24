@@ -12,19 +12,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6937d3d255083d54a97256d6a703c737, type: 3}
   m_Name: Pulemet
   m_EditorClassIdentifier: Assembly-CSharp::Kommunisty.WeaponSO
-  displayName: "\u041F\u0443\u043B\u0435\u043C\u0451\u0442"
-  desc: "\u0431\u044B\u0441\u0442\u0440\u043E \u0436\u0440\u0451\u0442 \u043F\u0443\u043B\u0435\u043C\u0451\u0442\u043D\u044B\u0435
-    \u043F\u0430\u0442\u0440\u043E\u043D\u044B"
+  displayName: "\u041F\u0443\u043B\u0435\u043C\u0451\u0442 \u0414\u041F-27"
+  desc: "\u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u0433\u043E\u043D\u044C; \u0434\u0435\u0440\u0436\u0438 \u041B\u041A\u041C/J,
+    \u0447\u0442\u043E\u0431\u044B \u0441\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0442\u044C \u0442\u043E\u043B\u043F\u0443"
   kind: 0
   ammo: 3
-  damage: 10
-  fireDelay: 0.08
-  projectileSpeed: 22
-  range: 12
-  knockback: 1.2
+  damage: 9
+  fireDelay: 0.09
+  projectileSpeed: 23
+  range: 11
+  knockback: 1.5
   pellets: 1
-  spread: 0.035
+  spread: 0
   ammoPerShot: 1
   meleeRange: 1.2
   meleeArc: 1.4
-  overlaySprite: {fileID: 7591463974754732465, guid: d53f10a697c542748854df5b2c4aa8be, type: 3}
+  overlaySprite: {fileID: 4471373440639314564, guid: d53f10a697c542748854df5b2c4aa8be, type: 3}
+  headshotLethal: 0

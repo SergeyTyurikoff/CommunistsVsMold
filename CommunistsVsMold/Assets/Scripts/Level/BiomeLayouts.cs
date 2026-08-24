@@ -16,8 +16,17 @@ namespace Kommunisty
     /// </summary>
     public static class BiomeLayouts
     {
-        public static LevelLayout Build(int biome)
+        public static LevelLayout Build(int biome) => Build(biome, false);
+
+        /// <summary>
+        /// Построить макет биома. <paramref name="sandboxVerticalSlice"/> — компактный
+        /// технический маршрут Sandbox, не являющийся сюжетной локацией.
+        /// </summary>
+        public static LevelLayout Build(int biome, bool sandboxVerticalSlice)
         {
+            if (sandboxVerticalSlice && biome == 1)
+                return BuildSandboxVerticalSlice();
+
             var layout = new LevelLayout();
 
             // tutorial-флаг и индекс уровня для не-tutorial логики
@@ -128,6 +137,27 @@ namespace Kommunisty
             return layout;
         }
 
+        // Временный вертикальный срез: вход → стартовая комната → раш → босс → край.
+        // Враги стартовой комнаты создаются SandboxVerticalSliceDirector, поэтому список
+        // layout.spawns намеренно пуст: он не смешивает обязательную тройку с легаси-ростером.
+        static LevelLayout BuildSandboxVerticalSlice()
+        {
+            var layout = new LevelLayout { worldWpx = 1600f };
+
+            var ground = new PlatformDef(0f, 485f, layout.worldWpx, 80f, false);
+            layout.platforms.Add(ground);
+
+            // Небольшие ориентиры и высоты, не навязывающие будущий арт/сюжет.
+            layout.platforms.Add(new PlatformDef(300f, 390f, 180f, 18f, true));
+            layout.platforms.Add(new PlatformDef(610f, 340f, 200f, 18f, true));
+            layout.platforms.Add(new PlatformDef(1040f, 388f, 180f, 18f, true));
+            layout.platforms.Add(new PlatformDef(1270f, 320f, 180f, 18f, true));
+
+            layout.portalX = 1500f;
+            layout.portalY = 395f;
+            return layout;
+        }
+
         /// <summary>
         /// Порт buildEnemySpawns(). Боссы (bossKind) НЕ добавляются — их спавнит
         /// отдельный режиссёр.
@@ -158,11 +188,23 @@ namespace Kommunisty
             string[] kinds = normalByLevel[li];
 
             // наземные спавны: фиксированные иксы
-            float[] xs = { 720f, 1020f, 1320f, 1620f, 1940f, 2260f, 2520f };
-            for (int idx = 0; idx < xs.Length; idx++)
+            if (li == 0)
             {
-                string kind = kinds[idx % kinds.Length];
-                layout.spawns.Add(new SpawnDef(xs[idx], ground.y, kind));
+                // Лес открывается одним читаемым зомби, затем с достаточным интервалом
+                // знакомит с двумя другими типами врагов. Дальний спавн остаётся на месте.
+                layout.spawns.Add(new SpawnDef(720f, ground.y, "zombie"));
+                layout.spawns.Add(new SpawnDef(1320f, ground.y, "runner"));
+                layout.spawns.Add(new SpawnDef(1940f, ground.y, "pistol"));
+                layout.spawns.Add(new SpawnDef(2520f, ground.y, "zombie"));
+            }
+            else
+            {
+                float[] xs = { 720f, 1020f, 1320f, 1620f, 1940f, 2260f, 2520f };
+                for (int idx = 0; idx < xs.Length; idx++)
+                {
+                    string kind = kinds[idx % kinds.Length];
+                    layout.spawns.Add(new SpawnDef(xs[idx], ground.y, kind));
+                }
             }
 
             // спавны на sky-платформах: каждая чётная (idx%2===0) подходящая
@@ -177,6 +219,10 @@ namespace Kommunisty
                     float x = p.x + p.w * 0.5f;
                     if (x >= 620f && x <= 2580f)
                     {
+                        // Начало Леса оставляем наземным: так верхний враг на границе секции
+                        // не накладывается на последнюю вводную схватку.
+                        if (li == 0 && x <= 2400f) continue;
+
                         string kind = kinds[(idx + 1) % kinds.Length];
                         layout.spawns.Add(new SpawnDef(x, p.y, kind));
                     }

@@ -46,3 +46,16 @@ Thumbs.db
 
 # Отладочные/QA-скриншоты Unity — не нужны в репозитории
 CommunistsVsMold/Assets/Screenshots/
+
+# Локальные QA-захваты и временные результаты арт-конвейера
+CommunistsVsMold/Captures/
+_ImportArt/Rejected/
+_tmp_sprite_prep/
+
+# Посторонний локальный проект настольной игры
+Zaebisa/
+
+# Одноразовый установщик фона: результат уже сохранён в Sandbox.unity
+CommunistsVsMold/Assets/Editor.meta
+CommunistsVsMold/Assets/Editor/InstallMoscowParallaxTemp.cs
+CommunistsVsMold/Assets/Editor/InstallMoscowParallaxTemp.cs.meta

@@ -16,6 +16,8 @@ namespace Kommunisty
         [SerializeField] float detectRange = 14f;
         [SerializeField] float fireRange = 12f;
         [SerializeField] float tooClose = 4f;     // ближе — отходит (держит дистанцию)
+        [SerializeField] float preferredRange = 8f; // мобильный gunner стремится к этой дистанции
+        [SerializeField] float rangeDeadzone = 1.2f;
 
         [Header("Огонь")]
         [SerializeField] float fireCooldown = 1.2f;
@@ -26,14 +28,23 @@ namespace Kommunisty
         [SerializeField] float shotRange = 16f;
         [SerializeField] Color shotColor = new Color(1f, 0.85f, 0.3f);
 
+        [Header("Телеграф выстрела")]
+        [SerializeField] float shotWindup = 0.24f;         // одиночный стрелок
+        [SerializeField] float multiShotWindup = 0.45f;    // gunner/maxim: веер опаснее и читается дольше
+        [SerializeField] Color windupTint = new Color(1f, 0.65f, 0.2f, 1f);
+
         Rigidbody2D rb; Health health; Transform playerTf; PlayerController pc; SpriteRenderer sprite;
-        float startX; int facing = -1; float fireCd;
+        float startX; int facing = -1; float fireCd, windupTimer;
+        bool windingUp;
+        Vector2 queuedShotDirection;
+        Color baseSpriteColor = Color.white;
 
         void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
             sprite = GetComponentInChildren<SpriteRenderer>();
+            if (sprite != null) baseSpriteColor = sprite.color;
             startX = transform.position.x;
             var g = GameObject.FindWithTag("Player");
             if (g != null) { playerTf = g.transform; pc = g.GetComponent<PlayerController>(); }
@@ -60,27 +71,60 @@ namespace Kommunisty
 
             if (dist <= detectRange || GunfireAlarm.Hears(transform.position))
             {
-                facing = dx >= 0f ? 1 : -1;
-                if (turret) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
-                else if (dist < tooClose) rb.linearVelocity = new Vector2(-facing * moveSpeed, rb.linearVelocity.y);
-                else if (dist > fireRange) rb.linearVelocity = new Vector2(facing * moveSpeed, rb.linearVelocity.y);
-                else rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                // Во время подготовки направление уже зафиксировано: игрок может перебежать линию огня.
+                if (!windingUp) facing = dx >= 0f ? 1 : -1;
+                bool mobileGunner = !turret && pellets > 1;
 
-                if (dist <= fireRange && fireCd <= 0f) { Fire(); fireCd = fireCooldown; }
+                if (windingUp)
+                {
+                    rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                    windupTimer -= dt;
+                    if (dist > fireRange * 1.1f)
+                        CancelShot();
+                    else if (windupTimer <= 0f)
+                    {
+                        Fire(queuedShotDirection);
+                        fireCd = fireCooldown;
+                        CancelShot();
+                    }
+                }
+                else
+                {
+                    if (turret) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                    else if (mobileGunner && dist < preferredRange - rangeDeadzone)
+                        rb.linearVelocity = new Vector2(-facing * moveSpeed, rb.linearVelocity.y);
+                    else if (mobileGunner && dist > preferredRange + rangeDeadzone)
+                        rb.linearVelocity = new Vector2(facing * moveSpeed, rb.linearVelocity.y);
+                    else if (dist < tooClose) rb.linearVelocity = new Vector2(-facing * moveSpeed, rb.linearVelocity.y);
+                    else if (dist > fireRange) rb.linearVelocity = new Vector2(facing * moveSpeed, rb.linearVelocity.y);
+                    else rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+
+                    if (dist <= fireRange && fireCd <= 0f) BeginShot();
+                }
             }
             else
             {
+                CancelShot();
                 if (turret) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
                 else Patrol();
             }
             Face();
         }
 
-        void Fire()
+        void BeginShot()
         {
             if (playerTf == null) return;
             Vector2 origin = (Vector2)transform.position + new Vector2(facing * 0.6f, 0.4f);
-            Vector2 baseDir = ((Vector2)playerTf.position - origin).normalized;
+            queuedShotDirection = ((Vector2)playerTf.position - origin).normalized;
+            windingUp = true;
+            windupTimer = pellets > 1 ? multiShotWindup : shotWindup;
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            if (sprite != null) sprite.color = windupTint;
+        }
+
+        void Fire(Vector2 baseDir)
+        {
+            Vector2 origin = (Vector2)transform.position + new Vector2(facing * 0.6f, 0.4f);
             int n = Mathf.Max(1, pellets);
             for (int i = 0; i < n; i++)
             {
@@ -88,6 +132,13 @@ namespace Kommunisty
                 Vector2 dir = Rotate(baseDir, ang);
                 EnemyProjectile.Spawn(origin, dir, shotSpeed, shotDamage, shotRange, shotColor);
             }
+        }
+
+        void CancelShot()
+        {
+            windingUp = false;
+            windupTimer = 0f;
+            if (sprite != null) sprite.color = baseSpriteColor;
         }
 
         static Vector2 Rotate(Vector2 v, float r)

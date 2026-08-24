@@ -8,11 +8,12 @@
 ## Краткое описание игры
 
 **«Коммунисты против… Плесени!»** — 2D сайд-скроллер-шутер с тёмным гротескным
-юмором в советской индустриальной эстетике. Игрок — революционер **Феликс**
-(красноармеец в длинной шинели и фуражке с красной звездой) пробивается через
-**6 биомов** (Лес → Зима → Пустыня → Болото → Город → Мавзолей), отстреливая орды
-живой **Плесени** и заражённых ею солдат. В каждом биоме свой босс, финал —
-ожившая гротескная фигура **Ленина**. Игра быстрая, аркадная, кровавая и абсурдная.
+юмором в советской индустриальной эстетике. После пролога в Мавзолее игрок —
+живой **Ленин** в тёмном костюме и длинном пальто; он пробивается через
+игровые биомы (Лес → Зима → Пустыня → Болото → Город), отстреливая орды
+живой **Плесени** и заражённых ею солдат. Мавзолей не является финальной боевой
+локацией, а живой Ленин не является боссом. Игра быстрая, аркадная, кровавая и
+абсурдная.
 
 ---
 
@@ -40,7 +41,7 @@ downscaling.
 
 | ID | Имя | Размер (px) | Промт |
 |---|---|---|---|
-| hero | Феликс | 36×52 | `Soviet Red Army revolutionary soldier, long grey greatcoat, peaked cap with a red star, determined stubbled face, holding a rifle, mid-stride; gritty hero of the people` |
+| hero | Ленин (игрок; технический ID временно прежний) | 36×52 | `living Vladimir Lenin, recognizable bald head and short goatee, sharp stern human face, dark Soviet suit, worn deep-red tie, long black overcoat, weaponless or holding the current weapon; determined side-scroller protagonist` |
 
 Доп. позы (если делать анимацию): `idle stance`, `running`, `jumping up`,
 `falling`, `shooting recoil`. Та же фигура, разные позы, единый стиль.
@@ -76,7 +77,39 @@ downscaling.
 | sandBoss | Пустыня | 110×92 | `huge desert sandworm boss erupting from sand, fungal maw with rings of teeth, dusty spores` |
 | swampBoss | Болото | 110×92 | `bloated swamp horror boss, dripping mold and slime, bog tentacles, toxic green glow` |
 | factoryBoss | Город | 110×92 | `massive rust-covered Soviet mech-tank boss, riveted armor, smokestacks, red star, mold leaking from seams; (will be scaled bigger later)` |
-| lenin | Мавзолей (финал) | 88×92 | `grotesque reanimated Lenin boss, pale, black suit with red tie, goatee, glowing eyes, arm outstretched in a charging ram pose, undead aura` |
+| lenin | Устаревший босс-прототип — не генерировать | 88×92 | `legacy technical asset; living Lenin is the player, not a boss` |
+
+### Ленин — мрачная пиксельная версия (v2, живой)
+
+Этот набор заменяет прежний живописный рендер. Он рассчитан на босса-тарана из
+`LeninBoss.cs`: крупный силуэт, читаемый при быстром движении, и направление
+вправо. Сначала используй **общий блок**, затем одну конкретную позу.
+
+**Общий блок:**
+
+```
+Production sprite for a 2D side-scroller Unity game. Strict handcrafted
+16-bit pixel art: hard deliberate pixel clusters, crisp stepped outlines,
+limited palette, no painterly rendering, no airbrush, no photorealism, no 3D.
+Dark Soviet mausoleum thriller with grotesque humour. Side view, facing RIGHT,
+full body, one single subject, strong compact readable silhouette, feet near
+the bottom edge, soft cold light from upper-left. Palette only: charcoal black,
+soot gray, faded khaki, dried rust and deep crimson. Generate large for
+nearest-neighbour downscaling. Place the subject
+on a perfectly flat #ff00ff chroma-key background: no shadows, floor, gradient,
+texture, reflection, text, watermark, frame, or magenta on the character.
+```
+
+| Файл / поза | Промт после общего блока |
+|---|---|
+| `lenin-dark-idle` — готовность | `Living Vladimir Lenin, final boss. Bald head, short distinctive goatee, sharp stern human face, black Soviet suit, worn deep-red tie, long dark overcoat. He stands low and heavy, slightly leaning forward, left fist clenched, right arm lowered; intimidating calm before the charge. Weaponless.` |
+| `lenin-dark-windup` — замах | `The same living Lenin, identical outfit, palette and silhouette. He crouches deeply and coils for a forward ram, shoulders hunched, fist pulled back, coat compressed behind him, eyes narrowed with cold determination. Keep the whole figure in frame and make the direction of the imminent charge unmistakably RIGHT. Weaponless.` |
+| `lenin-dark-ram` — таран | `The same living Lenin, identical outfit, palette and silhouette. One knee raised in a brutal forward charge, long dark overcoat trailing backward, right arm thrust forward in a threatening revolutionary pointing gesture, left fist behind. The pose must clearly read as a heavy ram moving RIGHT. Weaponless.` |
+| `lenin-dark-recover` — откат | `The same living Lenin, identical outfit, palette and silhouette. He has just missed a charge: boots braced wide, torso twisted slightly back, head lowered, one arm hanging heavy, coat still settling. Exhausted but threatening. Weaponless.` |
+
+Не добавлять флагов, лозунгов или мелких узнаваемых символов: в целевом размере
+они превращаются в визуальный шум. Ленин полностью живой человек: без плесени,
+грибов, гнили, зомби-черты, зелёного свечения или любых телесных мутаций.
 
 ---
 

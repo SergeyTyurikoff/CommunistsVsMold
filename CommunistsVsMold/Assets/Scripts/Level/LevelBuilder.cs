@@ -16,6 +16,10 @@ namespace Kommunisty
         [SerializeField] PlayerController player;
         [SerializeField] ExitPortal portal;
 
+        [Header("Sandbox")]
+        [Tooltip("Компактный технический маршрут вход → бой → раш → босс → выход. Не является сюжетным биомом.")]
+        [SerializeField] bool useSandboxVerticalSlice;
+
         [Header("Слои платформ")]
         [SerializeField] int groundLayer = 8;
         [SerializeField] int oneWayLayer = 9;
@@ -86,7 +90,7 @@ namespace Kommunisty
 
         public void Build(int biome)
         {
-            var L = BiomeLayouts.Build(biome);
+            var L = BiomeLayouts.Build(biome, useSandboxVerticalSlice);
             builtBiome = biome;
             EnsureUnitSprite();
 
@@ -236,7 +240,7 @@ namespace Kommunisty
                     tex.SetPixel(x, y, new Color(v, v, v, 1f));
                 }
             tex.Apply();
-            stoneTile = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 32f);
+            stoneTile = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 32f, 0, SpriteMeshType.FullRect);
         }
 
         // Ставит объект так, чтобы НИЗ его коллайдера лёг ровно на пол floorY

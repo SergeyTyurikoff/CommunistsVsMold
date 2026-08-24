@@ -27,11 +27,31 @@ namespace Kommunisty
 
         [Header("Визуал оружия")]
         [SerializeField] SpriteRenderer weaponVisual;   // дочерний "WeaponVisual" на Player, назначается в сцене
-        [SerializeField] float handForwardX = 0.28f;    // вынос оружия вперёд «в руку» по направлению взгляда
+        [SerializeField] Vector2 rightFacingWeaponAnchor = new Vector2(0.92f, 1.51f);
+        [SerializeField, Min(0.01f)] float modularWeaponScale = 0.15f;
+        [SerializeField] List<WeaponVisualAlignment> weaponVisualAlignments = new List<WeaponVisualAlignment>();
+
+        [Tooltip("Optional modular body/arms/weapon presentation. When absent, the legacy overlay below stays active.")]
+        [SerializeField] PlayerWeaponVisualRig playerVisualRig;
+
+        [Header("Тест составного Ленина")]
+        [SerializeField] Sprite aimingArmSprite;
+        [SerializeField] Vector2 rightFacingShoulderAnchor = new Vector2(0.11f, 1.49f);
+        [SerializeField, Range(0f, 89f)] float maxVisualAimAngle = 62f;
+
+        [System.Serializable]
+        struct WeaponVisualAlignment
+        {
+            public WeaponSO weapon;
+            public Vector2 offset;
+            public Sprite armsSprite;
+        }
 
         PlayerController pc;
         AmmoInventory ammo;
         ComboTracker combo;
+        Transform aimingRig;
+        SpriteRenderer aimingArmVisual;
         float cooldown;
 
         // Переиспользуемый буфер под результаты OverlapBox для мили (без аллокаций каждый удар).
@@ -77,6 +97,39 @@ namespace Kommunisty
             pc = GetComponent<PlayerController>();
             ammo = GetComponent<AmmoInventory>();
             combo = GetComponent<ComboTracker>();
+            if (playerVisualRig == null) playerVisualRig = GetComponent<PlayerWeaponVisualRig>();
+            if (playerVisualRig == null) BuildModularVisualRig();
+        }
+
+        // Для теста не меняем сценовую иерархию вручную: существующий WeaponVisual
+        // становится плечевым узлом, а настоящий спрайт оружия и рука создаются детьми.
+        // Поэтому катсцена по-прежнему скрывает весь узел через Find("WeaponVisual").
+        void BuildModularVisualRig()
+        {
+            if (weaponVisual == null || aimingArmSprite == null) return;
+
+            SpriteRenderer placeholder = weaponVisual;
+            aimingRig = placeholder.transform;
+            aimingRig.localScale = Vector3.one;
+
+            var weaponObject = new GameObject("WeaponSprite");
+            weaponObject.transform.SetParent(aimingRig, false);
+            weaponObject.transform.localScale = new Vector3(modularWeaponScale, modularWeaponScale, 1f);
+            weaponVisual = weaponObject.AddComponent<SpriteRenderer>();
+            weaponVisual.sharedMaterial = placeholder.sharedMaterial;
+            weaponVisual.color = placeholder.color;
+            weaponVisual.sortingLayerID = placeholder.sortingLayerID;
+            weaponVisual.sortingOrder = placeholder.sortingOrder;
+
+            var armObject = new GameObject("AimingArmVisual");
+            armObject.transform.SetParent(aimingRig, false);
+            aimingArmVisual = armObject.AddComponent<SpriteRenderer>();
+            aimingArmVisual.sprite = aimingArmSprite;
+            aimingArmVisual.sharedMaterial = placeholder.sharedMaterial;
+            aimingArmVisual.sortingLayerID = placeholder.sortingLayerID;
+            aimingArmVisual.sortingOrder = placeholder.sortingOrder - 2;
+
+            placeholder.enabled = false;
         }
 
         void Update()
@@ -86,6 +139,11 @@ namespace Kommunisty
 
             // Во время катсцены стрельба/смена оружия от игрока отключены.
             if (CutsceneManager.IsPlaying) { UpdateWeaponVisual(); return; }
+
+            // Меню, пауза и hit-stop останавливают scaled time. Не создаём в этот
+            // момент снаряды/FX: физика не двигает их, и выстрел выглядит как
+            // зависание игры (а кулдаун не может уменьшиться при deltaTime == 0).
+            if (Time.timeScale <= 0f) { UpdateWeaponVisual(); return; }
 
             if (weapons == null || weapons.Count == 0)
                 return;
@@ -114,23 +172,91 @@ namespace Kommunisty
         // видимость и отзеркаливание по направлению взгляда героя. Полностью null-safe.
         void UpdateWeaponVisual()
         {
+            var w = CurrentWeapon;
+            int facing = pc != null ? pc.Facing : 1;
+            if (playerVisualRig != null && playerVisualRig.TryPresent(w, AimDir(facing), facing))
+                return;
+
             if (weaponVisual == null) return;
 
-            var w = CurrentWeapon;
             weaponVisual.enabled = (w != null && w.overlaySprite != null);
-            if (!weaponVisual.enabled) return;
+            if (!weaponVisual.enabled)
+            {
+                if (aimingArmVisual != null) aimingArmVisual.enabled = false;
+                return;
+            }
 
             weaponVisual.sprite = w.overlaySprite;
 
+            if (aimingRig != null && aimingArmVisual != null)
+            {
+                UpdateModularVisual(w);
+                return;
+            }
+
             // Поворот по взгляду: отзеркаливаем через flipX, не трогая localScale дочернего объекта.
-            int facing = pc != null ? pc.Facing : 1;
             weaponVisual.flipX = facing < 0;
 
-            // Выносим оружие вперёд по направлению взгляда (в руку), а не по центру тела.
-            // Высоту (localPosition.y) оставляем как выставлено в сцене.
+            // Anchor задаёт положение центра overlay для взгляда вправо. Индивидуальная
+            // поправка позволяет совместить рукоять конкретного спрайта с передней кистью.
+            Vector2 offset = Vector2.zero;
+            for (int i = 0; weaponVisualAlignments != null && i < weaponVisualAlignments.Count; i++)
+            {
+                if (weaponVisualAlignments[i].weapon == w)
+                {
+                    offset = weaponVisualAlignments[i].offset;
+                    break;
+                }
+            }
+
             var lp = weaponVisual.transform.localPosition;
-            lp.x = facing * handForwardX;
+            lp.x = facing * (rightFacingWeaponAnchor.x + offset.x);
+            lp.y = rightFacingWeaponAnchor.y + offset.y;
             weaponVisual.transform.localPosition = lp;
+        }
+
+        void UpdateModularVisual(WeaponSO weapon)
+        {
+            int facing = pc != null ? pc.Facing : 1;
+            Vector2 aim = AimDir(facing);
+            Vector2 forward = new Vector2(facing, 0f);
+            float relativeAngle = Mathf.Clamp(Vector2.SignedAngle(forward, aim),
+                                              -maxVisualAimAngle, maxVisualAimAngle);
+            float worldAngle = (facing < 0 ? 180f : 0f) + relativeAngle;
+
+            aimingRig.localPosition = new Vector3(facing * rightFacingShoulderAnchor.x,
+                                                  rightFacingShoulderAnchor.y, 0f);
+            aimingRig.localRotation = Quaternion.Euler(0f, 0f, worldAngle);
+
+            // При повороте влево весь узел разворачивается на 180 градусов. flipY
+            // возвращает руке и оружию правильную ориентацию относительно горизонта.
+            bool left = facing < 0;
+            aimingArmVisual.enabled = true;
+            aimingArmVisual.flipX = false;
+            aimingArmVisual.flipY = left;
+            weaponVisual.flipX = false;
+            weaponVisual.flipY = left;
+
+            Vector2 offset = Vector2.zero;
+            Sprite arms = aimingArmSprite;
+            for (int i = 0; weaponVisualAlignments != null && i < weaponVisualAlignments.Count; i++)
+            {
+                if (weaponVisualAlignments[i].weapon == weapon)
+                {
+                    offset = weaponVisualAlignments[i].offset;
+                    if (weaponVisualAlignments[i].armsSprite != null)
+                        arms = weaponVisualAlignments[i].armsSprite;
+                    break;
+                }
+            }
+
+            aimingArmVisual.sprite = arms;
+
+            weaponVisual.transform.localPosition = new Vector3(
+                Mathf.Abs(rightFacingWeaponAnchor.x - rightFacingShoulderAnchor.x) + offset.x,
+                rightFacingWeaponAnchor.y - rightFacingShoulderAnchor.y + offset.y,
+                0f);
+            weaponVisual.transform.localRotation = Quaternion.identity;
         }
 
         // Выстрел текущим оружием: проверка кулдауна, наличия данных и патронов, затем стрельба по виду.

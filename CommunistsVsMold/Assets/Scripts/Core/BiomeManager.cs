@@ -73,6 +73,13 @@ namespace Kommunisty
         /// <summary>Перейти в предыдущий биом (не ниже 0) — dev-навигация.</summary>
         public void PrevBiome() { CurrentBiome = Mathf.Max(0, CurrentBiome - 1); GoToCurrentBiome(); }
 
+        /// <summary>Jump to an exact biome (0 = tutorial). Intended for explicit dev navigation.</summary>
+        public void GoToBiome(int biome)
+        {
+            CurrentBiome = Mathf.Max(0, biome);
+            GoToCurrentBiome();
+        }
+
         /// <summary>Перезапустить текущий биом (игрок на старт, лечение) — рестарт/dev.</summary>
         public void RestartBiome() { GoToCurrentBiome(); }
 

@@ -26,7 +26,9 @@ namespace Kommunisty
 
         void OnDeath(Health h)
         {
-            if (h == null) return;
+            // Health is also used by the player. Economy drops are only for actual
+            // combat targets, all of which live on the Enemy layer (10).
+            if (h == null || h.gameObject.layer != 10) return;
             Vector3 pos = h.transform.position;
 
             int money = Random.Range(moneyMin, moneyMax + 1);

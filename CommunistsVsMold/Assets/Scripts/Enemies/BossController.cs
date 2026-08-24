@@ -161,6 +161,12 @@ namespace Kommunisty
         /// <summary>Направление взгляда босса (-1 / +1) — для подклассов.</summary>
         protected int Facing => facing;
 
+        /// <summary>Истина во время подготовки и выполнения атаки; нужна подклассам для честных окон движения.</summary>
+        protected bool IsAttacking => isAttacking;
+
+        /// <summary>Подкласс может временно отключить контактный урон во время своей подготовки/паузы.</summary>
+        protected virtual bool CanDealContactDamage => true;
+
         // ───────────────────────── Жизненный цикл ─────────────────────────
 
         // Awake базы виртуальный, чтобы подкласс мог расширить (LeninBoss: размер/скорость).
@@ -283,6 +289,7 @@ namespace Kommunisty
         {
             if (contactTimer > 0f) contactTimer -= dt;
             if (contactTimer > 0f) return;
+            if (!CanDealContactDamage) return;
 
             Vector2 d = playerTf.position - transform.position;
             if (d.sqrMagnitude > contactRange * contactRange) return;
@@ -327,6 +334,7 @@ namespace Kommunisty
         IEnumerator AttackRoutine()
         {
             isAttacking = true;
+            OnAttackStarted();
 
             // Телеграф: временное кольцо у босса (null-safe, без префабов) + лёгкая подсветка спрайта.
             GameObject ring = SpawnTelegraphRing();
@@ -350,7 +358,14 @@ namespace Kommunisty
                 DoAttack();
 
             isAttacking = false;
+            OnAttackFinished();
         }
+
+        /// <summary>Хук подкласса в начале телеграфа, не меняющий публичный API босса.</summary>
+        protected virtual void OnAttackStarted() { }
+
+        /// <summary>Хук подкласса после атаки для собственного окна восстановления.</summary>
+        protected virtual void OnAttackFinished() { }
 
         // Создаёт временное кольцо-телеграф из дочернего LineRenderer (окружность). Без префабов.
         GameObject SpawnTelegraphRing()

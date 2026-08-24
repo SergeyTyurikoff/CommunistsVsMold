@@ -14,13 +14,13 @@ namespace Kommunisty
 
         [Header("Лут")]
         [Tooltip("Минимум денег при разрушении (включительно).")]
-        [SerializeField] private int moneyMin = 2;
+        [SerializeField] private int moneyMin = 6;
         [Tooltip("Максимум денег при разрушении (исключительно для Random.Range(int)).")]
-        [SerializeField] private int moneyMax = 6;
+        [SerializeField] private int moneyMax = 12;
         [Tooltip("Шанс выпадения дополнительного патрона к пистолету (0..1).")]
-        [SerializeField] private float ammoChance = 0.4f;
+        [SerializeField] private float ammoChance = 0.6f;
         [Tooltip("Количество патронов к пистолету при выпадении.")]
-        [SerializeField] private int ammoAmount = 10;
+        [SerializeField] private int ammoAmount = 12;
 
         // Коричневый цвет ящика по умолчанию (фолбэк-спрайт и гибы).
         private static readonly Color CrateColor = new Color(0.55f, 0.35f, 0.15f);
@@ -104,7 +104,9 @@ namespace Kommunisty
             Vector3 lootPos = transform.position + Vector3.up * 0.3f;
 
             // Гарантированные деньги.
-            Pickup.Spawn(PickupKind.Money, Random.Range(moneyMin, moneyMax), lootPos, null);
+            int lo = Mathf.Max(1, moneyMin);
+            int hi = Mathf.Max(lo, moneyMax);
+            Pickup.Spawn(PickupKind.Money, Random.Range(lo, hi), lootPos, null);
 
             // С шансом — патроны к пистолету (чуть в сторону, чтобы не слипались).
             if (Random.value < ammoChance)

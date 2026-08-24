@@ -21,7 +21,7 @@ namespace Kommunisty
         AmmoInventory ammoInv;
         GameObject panel;
         Text moneyText, footerText;
-        Text[] rows = new Text[9];
+        Text[] rows = new Text[10];
         bool built;
 
         void Awake() { Build(); }
@@ -54,6 +54,7 @@ namespace Kommunisty
                 else if (kb.digit7Key.wasPressedThisFrame) shop.Buy(6);
                 else if (kb.digit8Key.wasPressedThisFrame) shop.Buy(7);
                 else if (kb.digit9Key.wasPressedThisFrame) shop.Buy(8);
+                else if (kb.digit0Key.wasPressedThisFrame) shop.Buy(9);
             }
             Refresh();
         }
@@ -72,7 +73,7 @@ namespace Kommunisty
             int n = o != null ? o.Length : 0;
             for (int i = 0; i < rows.Length; i++)
             {
-                bool has = i < n && i < 9;
+                bool has = i < n && i < 10;
                 rows[i].gameObject.SetActive(has);
                 if (!has) continue;
                 bool owned = shop.IsOwned(o[i]);
@@ -83,7 +84,8 @@ namespace Kommunisty
                     var ak = Pickup.AmmoOf(o[i].kind);
                     if (ak != AmmoKind.None) have = "  [" + ammoInv.Get(ak) + "/" + ammoInv.Max(ak) + "]";
                 }
-                rows[i].text = "[" + (i + 1) + "]   " + o[i].label + have + (owned ? "   — куплено" : "   —   " + o[i].price + " мон.");
+                string key = i == 9 ? "0" : (i + 1).ToString();
+                rows[i].text = "[" + key + "]   " + o[i].label + have + (owned ? "   — куплено" : "   —   " + o[i].price + " мон.");
                 rows[i].color = owned ? new Color(0.5f, 0.5f, 0.5f, 1f) : new Color(0.94f, 0.94f, 0.94f, 1f);
             }
         }
@@ -133,7 +135,7 @@ namespace Kommunisty
                 rows[i] = MakeText(font, 15, new Color(0.94f, 0.94f, 0.94f), TextAnchor.UpperLeft, -100f - i * 34f, 30f);
 
             footerText = MakeText(font, 14, new Color(0.6f, 0.78f, 1f), TextAnchor.LowerLeft, -466f, 28f);
-            footerText.text = "1 – 9 — купить        E / Esc — закрыть";
+            footerText.text = "1 – 9, 0 — купить        E / Esc — закрыть";
 
             panel.SetActive(false);
         }
