@@ -82,6 +82,16 @@ namespace Kommunisty
             if (hintText != null) hintText.gameObject.SetActive(false);
         }
 
+        public void ReturnToMenu()
+        {
+            EnterMenu();
+        }
+
+        public void StartCinematicPreview()
+        {
+            StartGame();
+        }
+
         void StartGame()
         {
             state = UIState.Playing;

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -12,6 +14,14 @@ namespace Kommunisty
         bool forestPlaytestPrepared;
         bool introPreviewPrepared;
         bool gameplayHasStarted;
+
+        void Start()
+        {
+#if UNITY_EDITOR
+            string marker = PreviewRequestPath();
+            if (File.Exists(marker)) StartCoroutine(AutoLaunchIntroPreview(marker));
+#endif
+        }
 
         void Update()
         {
@@ -73,8 +83,36 @@ namespace Kommunisty
             }
 
             intro.gameObject.SetActive(true);
+            intro.enabled = true;
             introPreviewPrepared = true;
-            Debug.Log("Mausoleum preview prepared. Press Enter to play it, then continue in Forest.");
+            FindAnyObjectByType<GameUI>(FindObjectsInactive.Include)?.StartCinematicPreview();
+            intro.Begin();
+            Debug.Log("Mausoleum preview started.");
+        }
+
+        IEnumerator AutoLaunchIntroPreview(string marker)
+        {
+            yield return null;
+            yield return null;
+            var intro = FindAnyObjectByType<IntroCutscene>(FindObjectsInactive.Include);
+            if (intro == null)
+            {
+                Debug.LogError("Mausoleum preview auto-launch failed: IntroCutscene was not found.");
+                yield break;
+            }
+            gameplayHasStarted = false;
+            intro.gameObject.SetActive(true);
+            intro.enabled = true;
+            introPreviewPrepared = true;
+            FindAnyObjectByType<GameUI>(FindObjectsInactive.Include)?.StartCinematicPreview();
+            intro.Begin();
+            if (File.Exists(marker)) File.Delete(marker);
+            Debug.Log("Mausoleum preview launched automatically from the editor command.");
+        }
+
+        static string PreviewRequestPath()
+        {
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "MausoleumPreview.request"));
         }
 #endif
     }

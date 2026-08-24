@@ -23,6 +23,7 @@ namespace Kommunisty
         [SerializeField] SpriteRenderer moldFloorRenderer;
         [SerializeField] SpriteRenderer obrezPickupRenderer;
         [SerializeField] SpriteRenderer corpseRenderer;
+        [SerializeField] SpriteRenderer deloreanRenderer;
 
         [Header("Actor marks")]
         [SerializeField] Transform officerStart;
@@ -31,6 +32,8 @@ namespace Kommunisty
         [SerializeField] Transform playerRiseStart;
         [SerializeField] Transform playerStandPoint;
         [SerializeField] Transform playerFollowPoint;
+        [SerializeField] Transform deloreanHiddenPoint;
+        [SerializeField] Transform deloreanAimPoint;
 
         [Header("Lenin animation sprites")]
         [SerializeField] Sprite standingLeninSprite;
@@ -42,6 +45,8 @@ namespace Kommunisty
         [SerializeField, Min(0.1f)] float playerMoveSpeed = 2.6f;
         [SerializeField, Min(0.1f)] float riseDuration = 0.9f;
         [SerializeField, Min(0.1f)] float transformationDuration = 0.75f;
+        [SerializeField, Min(0.1f)] float deloreanMoveSpeed = 5.5f;
+        [SerializeField, Min(0.1f)] float obrezDropDuration = 0.65f;
         [SerializeField] Vector3 moldFloorFullScale = new Vector3(3f, 1.2f, 1f);
 
         bool played;
@@ -111,45 +116,77 @@ namespace Kommunisty
             bool savedAnimatorEnabled = playerAnimator != null && playerAnimator.enabled;
             bool savedWeaponActive = weaponVisual != null && weaponVisual.gameObject.activeSelf;
             List<Behaviour> suspendedAI = SuspendAI();
+            List<GameObject> hiddenGameplay = HideGameplayPresentation();
+            Camera previewCamera = Camera.main;
+            Vector3 savedCameraPosition = previewCamera != null ? previewCamera.transform.position : Vector3.zero;
+            Quaternion savedCameraRotation = previewCamera != null ? previewCamera.transform.rotation : Quaternion.identity;
+            float savedCameraSize = previewCamera != null ? previewCamera.orthographicSize : 0f;
+            List<Behaviour> suspendedCameraBehaviours = SuspendCameraBehaviours(previewCamera);
 
             SetupPreview(playerTransform, playerRenderer, playerAnimator, weaponVisual);
+            FrameMausoleum(previewCamera);
 
             try
             {
                 Transform officer = officerRenderer.transform;
                 officerRenderer.flipX = true;
 
+                yield return cm.ShowTitle("Москва. Мавзолей Ленина. 1928 год от Рождества Христова.", 2.8f);
                 yield return MoveActor(officer, officerWakePoint.position.x, officerMoveSpeed);
+                yield return cm.Say(officer, "Офицер", "Вставай!");
                 yield return cm.Say(sleepingLeninRenderer.transform, "Ленин", "Поднимите мне веки.");
 
+                yield return cm.Choose(
+                    "Проснувшийся кусок колбасы спрашивает у вас: проснуться или остаться спать?",
+                    "Проснуться",
+                    "Остаться спать");
+                if (cm.LastChoice == 1)
+                {
+                    yield return cm.Choose(
+                        "Вы выиграли. Можете скачать другую игру.",
+                        "Выйти в меню",
+                        string.Empty);
+                    FindAnyObjectByType<GameUI>(FindObjectsInactive.Include)?.ReturnToMenu();
+                    yield break;
+                }
+
                 yield return RiseLenin(playerTransform, playerRenderer);
-                yield return cm.Say(officer, "Офицер", "Наконец-то!");
-                yield return cm.Say(playerTransform, "Ленин", "Который сейчас час?");
-                yield return cm.Say(officer, "Офицер", "Нас охватила страшная болезнь. Только вы нам поможете.");
-                yield return cm.Say(playerTransform, "Ленин", "Ты не ответил на вопрос.");
+                yield return cm.Say(playerTransform, "Ленин", "Нахрен меня разбудили, я же норм спал.");
+                yield return cm.Say(officer, "Офицер", "Лучше один раз увидеть, чем сто раз, сука, услышать. Идём.");
 
                 officerRenderer.flipX = false;
                 yield return MoveActor(officer, officerExitPoint.position.x, officerMoveSpeed);
-                yield return cm.Say(playerTransform, "Ленин", "Куда ты уходишь?");
 
-                corpseRenderer.gameObject.SetActive(true);
+                if (playerFollowPoint != null)
+                {
+                    float interruptionX = Mathf.Lerp(
+                        playerTransform.position.x, playerFollowPoint.position.x, 0.55f);
+                    yield return MoveLenin(playerTransform, playerRenderer, interruptionX, playerMoveSpeed);
+                }
+
+                if (deloreanRenderer != null)
+                    yield return PlayDeloreanAttack();
+
                 if (playerFollowPoint != null)
                     yield return MoveLenin(playerTransform, playerRenderer, playerFollowPoint.position.x, playerMoveSpeed);
 
                 if (obrezPickupRenderer != null) obrezPickupRenderer.gameObject.SetActive(false);
+                if (weaponVisual != null) weaponVisual.gameObject.SetActive(true);
                 yield return cm.Wait(0.2f);
-                yield return cm.Say(playerTransform, "Ленин", "Так всё-таки который сейчас час?");
+                yield return cm.Say(playerTransform, "Ленин", "Что за мазафака тут происходит? Что ты хотел показать?");
 
                 if (moldOfficerRenderer != null)
                 {
                     yield return TransformOfficer(officerRenderer, moldOfficerRenderer, moldFloorRenderer);
-                    yield return cm.Say(moldOfficerRenderer.transform, "Плесень", "Твоё время умирать, ахах!");
+                    yield return cm.Say(moldOfficerRenderer.transform, "Офицер", "Я хотел показать, как ты сдохнешь!");
+                    yield return cm.Say(playerTransform, "Ленин", "Сильное заявление. Проверять я его, конечно, не буду.");
                     ShootMoldOfficer(playerTransform, moldOfficerRenderer);
+                    corpseRenderer.gameObject.SetActive(true);
                 }
 
-                yield return cm.Wait(0.6f);
-                yield return cm.Say(playerTransform, "Ленин", "Досвидос.");
-                yield return cm.Wait(0.8f);
+                yield return cm.Wait(0.45f);
+                yield return cm.ShowTitle("КОММУНИСТЫ ПРОТИВ... ПЛЕСЕНИ", 2.8f);
+                yield return cm.Wait(0.35f);
             }
             finally
             {
@@ -157,9 +194,106 @@ namespace Kommunisty
                     savedPosition, savedRotation, savedSprite, savedColor,
                     savedRendererEnabled, savedSortingOrder, savedAnimatorEnabled, savedWeaponActive);
                 RestoreAI(suspendedAI);
+                RestoreCamera(previewCamera, savedCameraPosition, savedCameraRotation, savedCameraSize,
+                    suspendedCameraBehaviours);
+                RestoreGameplayPresentation(hiddenGameplay);
                 stageRoot.SetActive(false);
                 gameObject.SetActive(false);
             }
+        }
+
+        List<GameObject> HideGameplayPresentation()
+        {
+            var hidden = new List<GameObject>();
+            string[] rootNames =
+            {
+                "Moscow Parallax", "LevelGeometry", "Checkpoint", "Shop", "ExitPortal",
+                "Chest", "Crate", "OverheadBar", "RushClock"
+            };
+
+            foreach (GameObject root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                bool shouldHide = root.name.EndsWith("(Clone)");
+                for (int i = 0; !shouldHide && i < rootNames.Length; i++)
+                    shouldHide = root.name == rootNames[i];
+
+                if (shouldHide && root.activeSelf)
+                {
+                    hidden.Add(root);
+                    root.SetActive(false);
+                }
+            }
+
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+            {
+                if (canvas.name == "DialogueCanvas" || !canvas.gameObject.activeSelf)
+                    continue;
+                hidden.Add(canvas.gameObject);
+                canvas.gameObject.SetActive(false);
+            }
+
+            return hidden;
+        }
+
+        static void RestoreGameplayPresentation(List<GameObject> hidden)
+        {
+            foreach (GameObject item in hidden)
+                if (item != null) item.SetActive(true);
+        }
+
+        static List<Behaviour> SuspendCameraBehaviours(Camera camera)
+        {
+            var suspended = new List<Behaviour>();
+            if (camera == null) return suspended;
+
+            foreach (Behaviour behaviour in camera.GetComponents<Behaviour>())
+            {
+                string typeName = behaviour.GetType().Name;
+                if (!behaviour.enabled || (typeName != "CameraFollow" && typeName != "SelectiveMonochromeCameraAdapter"))
+                    continue;
+                behaviour.enabled = false;
+                suspended.Add(behaviour);
+            }
+            return suspended;
+        }
+
+        void FrameMausoleum(Camera camera)
+        {
+            if (camera == null) return;
+
+            SpriteRenderer backdrop = null;
+            foreach (SpriteRenderer renderer in stageRoot.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (renderer.name != "MausoleumBackdrop") continue;
+                backdrop = renderer;
+                break;
+            }
+            if (backdrop == null) return;
+
+            Bounds bounds = backdrop.bounds;
+            Vector3 cameraPosition = camera.transform.position;
+            cameraPosition.x = bounds.center.x;
+            cameraPosition.y = bounds.center.y;
+            camera.transform.position = cameraPosition;
+            camera.transform.rotation = Quaternion.identity;
+            if (camera.orthographic)
+            {
+                float aspect = Mathf.Max(0.1f, camera.aspect);
+                camera.orthographicSize = Mathf.Min(bounds.extents.y, bounds.extents.x / aspect) * 0.97f;
+            }
+        }
+
+        static void RestoreCamera(Camera camera, Vector3 position, Quaternion rotation, float size,
+            List<Behaviour> suspendedBehaviours)
+        {
+            if (camera != null)
+            {
+                camera.transform.position = position;
+                camera.transform.rotation = rotation;
+                if (camera.orthographic) camera.orthographicSize = size;
+            }
+            foreach (Behaviour behaviour in suspendedBehaviours)
+                if (behaviour != null) behaviour.enabled = true;
         }
 
         void SetupPreview(Transform playerTransform, SpriteRenderer playerRenderer,
@@ -174,7 +308,9 @@ namespace Kommunisty
             officerRenderer.transform.position = officerStart.position;
             if (moldOfficerRenderer != null) moldOfficerRenderer.gameObject.SetActive(false);
             if (moldFloorRenderer != null) moldFloorRenderer.gameObject.SetActive(false);
-            if (obrezPickupRenderer != null) obrezPickupRenderer.gameObject.SetActive(true);
+            if (deloreanRenderer != null) deloreanRenderer.gameObject.SetActive(false);
+            if (obrezPickupRenderer != null)
+                obrezPickupRenderer.gameObject.SetActive(deloreanRenderer == null);
             corpseRenderer.gameObject.SetActive(false);
 
             if (playerAnimator != null) playerAnimator.enabled = false;
@@ -259,6 +395,80 @@ namespace Kommunisty
             if (renderer != null && standingLeninSprite != null) renderer.sprite = standingLeninSprite;
         }
 
+        IEnumerator PlayDeloreanAttack()
+        {
+            if (deloreanRenderer == null || deloreanHiddenPoint == null || deloreanAimPoint == null)
+                yield break;
+
+            Transform car = deloreanRenderer.transform;
+            Vector3 savedScale = car.localScale;
+            car.position = deloreanHiddenPoint.position;
+            car.localScale = savedScale;
+            deloreanRenderer.color = Color.white;
+            deloreanRenderer.gameObject.SetActive(true);
+
+            yield return MoveTransform(car, deloreanAimPoint.position, deloreanMoveSpeed);
+            yield return CutsceneManager.Instance.Wait(0.25f);
+
+            Vector3 muzzlePosition = car.position + new Vector3(1.25f, -0.65f, 0f);
+            GameFX.Instance?.MuzzleFlash(muzzlePosition, 1);
+            AudioManager.Instance?.PlayShot(WeaponKind.Shotgun, AmmoKind.Shells);
+            GameFX.Instance?.Shake(0.18f, 0.22f);
+            yield return CutsceneManager.Instance.Wait(0.12f);
+
+            GameFX.Instance?.SpawnGibs(car.position, new Color(0.68f, 0.18f, 0.08f), 10);
+            GameFX.Instance?.SpawnGibs(car.position, new Color(0.32f, 0.35f, 0.34f), 14);
+            GameFX.Instance?.Shake(0.5f, 0.55f);
+            GameFX.Instance?.HitStop(0.08f);
+
+            float flashTime = 0f;
+            const float flashDuration = 0.24f;
+            while (flashTime < flashDuration)
+            {
+                flashTime += Time.deltaTime;
+                float k = Mathf.Clamp01(flashTime / flashDuration);
+                deloreanRenderer.color = Color.Lerp(new Color(1f, 0.3f, 0.12f, 1f),
+                    new Color(0.16f, 0.08f, 0.06f, 0f), k);
+                car.localScale = savedScale * Mathf.Lerp(1f, 1.14f, k);
+                yield return null;
+            }
+
+            deloreanRenderer.gameObject.SetActive(false);
+            car.localScale = savedScale;
+            deloreanRenderer.color = Color.white;
+
+            if (obrezPickupRenderer == null) yield break;
+
+            Transform obrez = obrezPickupRenderer.transform;
+            Vector3 landingPosition = obrez.position;
+            Vector3 dropStart = deloreanAimPoint.position + new Vector3(0.85f, -0.75f, 0f);
+            obrez.position = dropStart;
+            obrez.gameObject.SetActive(true);
+
+            float dropTime = 0f;
+            while (dropTime < obrezDropDuration)
+            {
+                dropTime += Time.deltaTime;
+                float k = Mathf.Clamp01(dropTime / obrezDropDuration);
+                Vector3 position = Vector3.Lerp(dropStart, landingPosition, k);
+                position.y += Mathf.Sin(k * Mathf.PI) * 0.75f;
+                obrez.position = position;
+                yield return null;
+            }
+            obrez.position = landingPosition;
+        }
+
+        static IEnumerator MoveTransform(Transform actor, Vector3 target, float speed)
+        {
+            if (actor == null) yield break;
+            while (Vector3.Distance(actor.position, target) > 0.03f)
+            {
+                actor.position = Vector3.MoveTowards(actor.position, target, speed * Time.deltaTime);
+                yield return null;
+            }
+            actor.position = target;
+        }
+
         IEnumerator TransformOfficer(SpriteRenderer human, SpriteRenderer infected, SpriteRenderer floor)
         {
             infected.transform.position = human.transform.position;
@@ -311,6 +521,7 @@ namespace Kommunisty
             GameFX.Instance?.Shake(0.35f, 0.45f);
             GameFX.Instance?.HitStop(0.1f);
             moldRenderer.gameObject.SetActive(false);
+            AudioManager.Instance?.PlayShot(WeaponKind.Shotgun, AmmoKind.Shells);
             AudioManager.Instance?.PlayEnemyDeath();
         }
 

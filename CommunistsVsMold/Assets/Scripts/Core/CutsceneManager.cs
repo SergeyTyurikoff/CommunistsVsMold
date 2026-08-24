@@ -20,10 +20,12 @@ namespace Kommunisty
         [SerializeField] float headOffset = 2.6f;   // высота окошка над персонажем
 
         // Облачко-реплика (мировое).
-        Transform bubble, box, border;
+        Transform bubble, box, border, tailBox, tailBorder;
         TextMesh speakerTM, bodyTM;
         Transform target;
         static Sprite white;
+
+        public int LastChoice { get; private set; }
 
         void Awake()
         {
@@ -37,7 +39,26 @@ namespace Kommunisty
         {
             if (bubble != null && bubble.gameObject.activeSelf && target != null)
             {
-                bubble.position = target.position + Vector3.up * headOffset;
+                Vector3 desired = target.position + Vector3.up * headOffset;
+                Camera camera = Camera.main;
+                if (camera != null)
+                {
+                    if (camera.orthographic)
+                    {
+                        float cameraHalfHeight = camera.orthographicSize;
+                        float cameraHalfWidth = cameraHalfHeight * camera.aspect;
+                        float bubbleHalfWidth = box != null ? box.localScale.x * 0.5f + 0.18f : 2.2f;
+                        float bubbleHalfHeight = box != null ? box.localScale.y * 0.5f + 0.35f : 1.2f;
+                        Vector3 cameraPosition = camera.transform.position;
+                        desired.x = Mathf.Clamp(desired.x,
+                            cameraPosition.x - cameraHalfWidth + bubbleHalfWidth,
+                            cameraPosition.x + cameraHalfWidth - bubbleHalfWidth);
+                        desired.y = Mathf.Clamp(desired.y,
+                            cameraPosition.y - cameraHalfHeight + bubbleHalfHeight,
+                            cameraPosition.y + cameraHalfHeight - bubbleHalfHeight);
+                    }
+                }
+                bubble.position = desired;
                 bubble.rotation = Quaternion.identity;
             }
         }
@@ -73,6 +94,71 @@ namespace Kommunisty
             while (t < seconds) { t += Time.unscaledDeltaTime; yield return null; }
         }
 
+        public IEnumerator ShowTitle(string text, float seconds = 2.2f)
+        {
+            HideBubble();
+            DialogueUI ui = DialogueUI.Instance != null
+                ? DialogueUI.Instance
+                : FindAnyObjectByType<DialogueUI>(FindObjectsInactive.Include);
+            if (ui == null)
+            {
+                yield return Wait(seconds);
+                yield break;
+            }
+
+            ui.ShowTitle(text);
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                if (elapsed > 0.35f && Clicked()) break;
+                yield return null;
+            }
+            ui.HideChoice();
+        }
+
+        public IEnumerator Choose(string prompt, string primary, string secondary)
+        {
+            HideBubble();
+            DialogueUI ui = DialogueUI.Instance != null
+                ? DialogueUI.Instance
+                : FindAnyObjectByType<DialogueUI>(FindObjectsInactive.Include);
+            LastChoice = 0;
+            if (ui == null) yield break;
+
+            ui.ShowChoice(prompt, primary, secondary);
+            int selection = 0;
+            bool hasSecondary = !string.IsNullOrWhiteSpace(secondary);
+            ui.SetChoiceSelection(selection);
+
+            // Не переносим Enter/Space, которым игрок закрыл предыдущую реплику.
+            yield return null;
+            while (ui.ChoiceResult < 0)
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (hasSecondary && keyboard != null)
+                {
+                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame)
+                        selection = 0;
+                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame)
+                        selection = 1;
+                    ui.SetChoiceSelection(selection);
+                }
+
+                if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame
+                    || keyboard.numpadEnterKey.wasPressedThisFrame
+                    || keyboard.spaceKey.wasPressedThisFrame))
+                {
+                    ui.ConfirmChoice(selection);
+                }
+                yield return null;
+            }
+
+            LastChoice = ui.ChoiceResult;
+            ui.HideChoice();
+            yield return null;
+        }
+
         /// <summary>Переместить персонажа к мировому X со скоростью speed (через transform).</summary>
         public IEnumerator MoveActor(Transform tr, float targetX, float speed)
         {
@@ -105,6 +191,8 @@ namespace Kommunisty
             float h = 0.42f + lines * 0.34f;          // место под имя + строки
             box.localScale = new Vector3(w, h, 1f);
             border.localScale = new Vector3(w + 0.14f, h + 0.14f, 1f);
+            tailBorder.localPosition = new Vector3(0f, -h * 0.5f - 0.08f, 0f);
+            tailBox.localPosition = new Vector3(0f, -h * 0.5f - 0.055f, 0f);
             speakerTM.transform.localPosition = new Vector3(0f, h * 0.5f - 0.18f, 0f);
             bodyTM.transform.localPosition = new Vector3(0f, h * 0.5f - 0.5f, 0f);
 
@@ -125,6 +213,12 @@ namespace Kommunisty
 
             border = MakeQuad("Border", new Color(0.78f, 0.12f, 0.1f, 0.95f), 1298).transform; // красная рамка
             box = MakeQuad("Box", new Color(0.05f, 0.04f, 0.03f, 0.92f), 1300).transform;       // тёмная подложка
+            tailBorder = MakeQuad("TailBorder", new Color(0.78f, 0.12f, 0.1f, 0.95f), 1299).transform;
+            tailBorder.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tailBorder.localScale = new Vector3(0.34f, 0.34f, 1f);
+            tailBox = MakeQuad("Tail", new Color(0.05f, 0.04f, 0.03f, 0.98f), 1301).transform;
+            tailBox.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tailBox.localScale = new Vector3(0.27f, 0.27f, 1f);
 
             speakerTM = MakeText(font, 44, new Color(1f, 0.82f, 0.11f), FontStyle.Bold, 1302);
             bodyTM = MakeText(font, 40, Color.white, FontStyle.Normal, 1302);
