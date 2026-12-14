@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Kommunisty.Games1
+{
+    // Two quads share the same texture. Only the leading edge of the second
+    // panorama fades in, leaving the rest of the tile fully opaque.
+    internal sealed class StageImage : RawImage
+    {
+        float blend;
+        public float BlendLeft {
+            set { if(blend!=value){blend=value;SetVerticesDirty();} }
+        }
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            base.OnPopulateMesh(mesh);
+            if(blend<=0 || mesh.currentVertCount!=4)return;
+            UIVertex bl=default,tl=default,tr=default,br=default;
+            mesh.PopulateUIVertex(ref bl,0);
+            mesh.PopulateUIVertex(ref tl,1);
+            mesh.PopulateUIVertex(ref tr,2);
+            mesh.PopulateUIVertex(ref br,3);
+            float fraction=Mathf.Clamp01(blend/rectTransform.rect.width);
+            UIVertex lo=bl,hi=tl;
+            lo.position=Vector3.Lerp(bl.position,br.position,fraction);
+            hi.position=Vector3.Lerp(tl.position,tr.position,fraction);
+            lo.uv0=Vector4.Lerp(bl.uv0,br.uv0,fraction);
+            hi.uv0=Vector4.Lerp(tl.uv0,tr.uv0,fraction);
+            bl.color.a=tl.color.a=0;
+            mesh.Clear();
+            mesh.AddVert(bl);mesh.AddVert(tl);mesh.AddVert(hi);mesh.AddVert(lo);
+            mesh.AddVert(tr);mesh.AddVert(br);
+            mesh.AddTriangle(0,1,2);mesh.AddTriangle(2,3,0);
+            mesh.AddTriangle(3,2,4);mesh.AddTriangle(4,5,3);
+        }
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class SlicePlayer : MonoBehaviour
+    {
+        SliceGame game;
+        Camera sceneCamera;
+        RectTransform stage;
+        Font font;
+        readonly List<StageImage> images = new List<StageImage>();
+        readonly List<Text> labels = new List<Text>();
+        int usedImages, usedLabels;
+        float scale;
+        readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
+        readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
+        void Awake(){
+            var file=Resources.Load<TextAsset>("Games1Campaign");
+            if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
+            game=new SliceGame(JsonUtility.FromJson<CampaignData>(file.text));
+            sceneCamera = FindAnyObjectByType<Camera>();
+            if (!sceneCamera) throw new InvalidOperationException("Не найдена камера Games1");
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvas = new GameObject("Games1 Canvas", typeof(Canvas)).GetComponent<Canvas>();
+            canvas.transform.SetParent(transform, false);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = sceneCamera;
+            canvas.planeDistance = 1;
+            stage = new GameObject("Stage", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            stage.SetParent(canvas.transform, false);
+            stage.sizeDelta = new Vector2(1280,720);
+            Resize();
+        }
+        void Update(){
+            if(game==null)return;
+            int axis=0;string key=null;
+#if ENABLE_INPUT_SYSTEM
+            var k=Keyboard.current;
+            if(k!=null){
+                axis=(k.dKey.isPressed||k.rightArrowKey.isPressed?1:0)-(k.aKey.isPressed||k.leftArrowKey.isPressed?1:0);
+                if(k.digit1Key.wasPressedThisFrame)key=game.Id=="03.05"?"drink":"wake";
+                else if(k.digit2Key.wasPressedThisFrame)key=game.Id=="03.05"?"medkit":"sleep";
+                else if(k.digit3Key.wasPressedThisFrame)key=game.AtIntro?"chapter3":"ammo";
+                else if(k.digit4Key.wasPressedThisFrame)key="chapter4";
+                else if(k.tKey.wasPressedThisFrame)key="turbo";
+                else if(k.enterKey.wasPressedThisFrame)key=game.Flow.Done?"restart":"next";
+                else if(k.rKey.wasPressedThisFrame)key="retry";
+                else if(k.spaceKey.wasPressedThisFrame)key="jump";
+                else if(k.leftShiftKey.wasPressedThisFrame||k.rightShiftKey.wasPressedThisFrame)key="dash";
+                else if(k.sKey.wasPressedThisFrame)key="slide";
+                else if(k.fKey.wasPressedThisFrame)key="fire";
+                else if(k.eKey.wasPressedThisFrame)key="secret";
+                else if(k.qKey.wasPressedThisFrame)key="switch";
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            axis=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
+            if(Input.GetKeyDown(KeyCode.Alpha1))key=game.Id=="03.05"?"drink":"wake";
+            else if(Input.GetKeyDown(KeyCode.Alpha2))key=game.Id=="03.05"?"medkit":"sleep";
+            else if(Input.GetKeyDown(KeyCode.Alpha3))key=game.AtIntro?"chapter3":"ammo";
+            else if(Input.GetKeyDown(KeyCode.Alpha4))key="chapter4";
+            else if(Input.GetKeyDown(KeyCode.T))key="turbo";
+            else if(Input.GetKeyDown(KeyCode.Return))key=game.Flow.Done?"restart":"next";
+            else if(Input.GetKeyDown(KeyCode.R))key="retry";
+            else if(Input.GetKeyDown(KeyCode.Space))key="jump";
+            else if(Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))key="dash";
+            else if(Input.GetKeyDown(KeyCode.S))key="slide";
+            else if(Input.GetKeyDown(KeyCode.F))key="fire";
+            else if(Input.GetKeyDown(KeyCode.E))key="secret";
+            else if(Input.GetKeyDown(KeyCode.Q))key="switch";
+#endif
+            Resize();
+#if ENABLE_INPUT_SYSTEM
+            var mouse = Mouse.current;
+            if (key == null && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                key = Hit(mouse.position.ReadValue());
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            if (key == null && Input.GetMouseButtonDown(0)) key = Hit(Input.mousePosition);
+#endif
+            if(key!=null)game.Input(key);
+            game.Tick(Time.deltaTime,axis);
+        }
+        void Resize()
+        {
+            scale = Mathf.Min(sceneCamera.pixelWidth/1280f, sceneCamera.pixelHeight/720f);
+            stage.localScale = Vector3.one * scale;
+        }
+
+        string Hit(Vector2 point)
+        {
+            if (scale <= 0) return null;
+            var center = sceneCamera.targetTexture
+                ? new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
+                : sceneCamera.pixelRect.center;
+            var local = new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
+            foreach (var m in SliceStage.Compose(game))
+                if (m.action != null && new Rect(m.x,m.y,m.w,m.h).Contains(local)) return m.action;
+            return null;
+        }
+
+        // Reuse graphics in draw order. Only the stage is scaled, so text and hit areas stay aligned.
+        T Layer<T>(List<T> pool, ref int used, StageMark mark) where T : Graphic
+        {
+            if (used == pool.Count)
+            {
+                var layer = new GameObject(typeof(T).Name, typeof(RectTransform)).AddComponent<T>();
+                layer.raycastTarget = false;
+                layer.rectTransform.SetParent(stage,false);
+                layer.rectTransform.anchorMin = layer.rectTransform.anchorMax = layer.rectTransform.pivot = Vector2.up;
+                pool.Add(layer);
+            }
+            var graphic = pool[used++];
+            graphic.enabled = true;
+            var rect = graphic.rectTransform;
+            int order = usedLabels + usedImages - 1;
+            if (rect.GetSiblingIndex() != order) rect.SetSiblingIndex(order);
+            rect.anchoredPosition = new Vector2(mark.x,-mark.y);
+            rect.sizeDelta = new Vector2(mark.w,mark.h);
+            rect.localRotation = mark.angle==0 ? Quaternion.identity : Quaternion.Euler(0,0,-mark.angle);
+            return graphic;
+        }
+
+        void LateUpdate()
+        {
+            if (game == null) return;
+            usedImages = usedLabels = 0;
+            foreach (var m in SliceStage.Compose(game)) Draw(m);
+            for (int i=usedImages;i<images.Count;i++) images[i].enabled=false;
+            for (int i=usedLabels;i<labels.Count;i++) labels[i].enabled=false;
+        }
+
+        Color Tint(string value){
+            if(!colors.TryGetValue(value,out var c)){
+                ColorUtility.TryParseHtmlString("#"+value,out c); colors[value]=c;
+            }
+            return c;
+        }
+        void Draw(StageMark m){
+            if(m.art!=null){
+                if(!art.TryGetValue(m.art,out var texture)){
+                    texture=Resources.Load<Texture2D>("Games1Art/"+m.art);
+                    art[m.art]=texture;
+                    if(!texture)Debug.LogError("Нет Games1Art/"+m.art);
+                }
+                if(!texture)return;
+                // UVs refer to the unscaled sheet, even when Unity imports at 2048.
+                float w=m.art switch{"officer"=>2172,"carry"=>1261,"landmarks"=>1536,"run"=>1536,"poses"=>1536,"sleep"=>1536,_=>1254};
+                float h=m.art switch{"officer"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>1254};
+                var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
+                    new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
+                var picture = Layer(images,ref usedImages,m);
+                picture.BlendLeft = m.blendLeft;
+                picture.texture = texture;
+                picture.uvRect = uv;
+                picture.color = Color.white;
+                return;
+            }
+            if(m.paper!=null){
+                var paper = Layer(images,ref usedImages,m);
+                paper.BlendLeft = 0;
+                paper.color = Tint(m.paper);
+                paper.texture = Texture2D.whiteTexture;
+                paper.uvRect = new Rect(0,0,1,1);
+            }
+            if (!string.IsNullOrEmpty(m.text))
+            {
+                var label = Layer(labels,ref usedLabels,m);
+                label.font = font;
+                label.fontStyle = FontStyle.Bold;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.color = Tint(m.ink);
+                label.fontSize = m.size;
+                label.supportRichText = false;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                label.text = m.text;
+            }
+        }
+    }
+}

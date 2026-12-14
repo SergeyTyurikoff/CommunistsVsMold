@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using Kommunisty.Games1;
+using Debug=UnityEngine.Debug;
+
+[InitializeOnLoad]
+public static class GamesBatch
+{
+    const string Flag="G1.Batch";
+    static string Dir => SessionState.GetString("G1.CaptureDir","Captures/Games1/");
+    static Keyboard keyboard;
+    static SliceGame g;
+    static int last=-1, seq, ticks;
+    static double deadline;
+    static IEnumerator<Key[]> route;
+    static InputSettings original;
+    static Camera cam;
+    static Mouse pointer;
+    static RenderTexture rt;
+    static Texture2D buffer;
+    static string snap;
+    static bool record, attached;
+    static int originalRate;
+    static InputSettings overrides;
+    static void UseVirtualInput(){
+        if(keyboard!=null && keyboard.added)keyboard.MakeCurrent();
+        if(pointer!=null && pointer.added)pointer.MakeCurrent();
+    }
+    static int height=720;
+    static readonly HashSet<string> visited=new HashSet<string>();
+    static GamesBatch(){
+        if (Application.isBatchMode && Environment.GetCommandLineArgs().Contains("GamesBatch.Run"))
+        // An old, local one-time installer rewrites Sandbox on Editor load.
+        // Skip it only for the isolated chapter run.
+            SessionState.SetBool("CommunistsVsMold.InstallMoscowParallaxTemp.Done.v1",true);
+        EditorApplication.playModeStateChanged+=Changed;
+        if(SessionState.GetBool(Flag,false)) Watch();
+    }
+    public static void Run(){
+        if (EditorApplication.isPlayingOrWillChangePlaymode || (!Application.isBatchMode &&
+            (SceneManager.sceneCount!=1 || SceneManager.GetActiveScene().path!=SliceSceneMenu.ScenePath || SceneManager.GetActiveScene().isDirty)))
+            throw new InvalidOperationException("Open a saved Games1 scene outside Play Mode.");
+        SessionState.SetInt("G1.Exit",7);
+        last=-1; seq=ticks=0; height=720; visited.Clear(); g=null; route=null; record=false; snap=null;
+        SessionState.SetString("G1.CaptureDir", "Captures/Games1/" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "/");
+        Directory.CreateDirectory(Dir+"frames");
+        Debug.Log("G1 OUTPUT "+Dir);
+        SliceSceneMenu.Open();
+        SliceSceneMenu.Open(); // reopening must not create another scene
+        Require(SceneManager.GetActiveScene().path==SliceSceneMenu.ScenePath,"scene path");
+        Require(SceneManager.sceneCount==1&&SceneManager.GetActiveScene().rootCount==2,"isolation");
+        var art=Resources.LoadAll<Texture2D>("Games1Art");
+        Require(art.Length>=28&&art.Single(t=>t.name=="officer").width==2172,"art");
+        Require(JsonUtility.FromJson<CampaignData>(Resources.Load<TextAsset>("Games1Campaign").text).scenes.Length==103,"campaign");
+        SessionState.SetBool(Flag,true);
+        Watch();
+        EditorApplication.EnterPlaymode();
+    }
+    static void Watch(){
+        deadline=EditorApplication.timeSinceStartup+360;
+        EditorApplication.update-=Step;
+        EditorApplication.update+=Step;
+    }
+    static void Changed(PlayModeStateChange change){
+        if(!SessionState.GetBool(Flag,false))return;
+        Debug.Log("G1 MODE "+change);
+        if(change==PlayModeStateChange.EnteredPlayMode){
+            originalRate=Time.captureFramerate;
+            attached=true;
+            Time.captureFramerate=30;
+            original=InputSystem.settings;
+            var settings=overrides=UnityEngine.Object.Instantiate(original);
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings=settings;
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            keyboard.MakeCurrent();
+            pointer=InputSystem.AddDevice<Mouse>();
+            InputSystem.onAfterUpdate+=UseVirtualInput;
+            route=Play().GetEnumerator();
+            Watch();
+        }
+        if(change==PlayModeStateChange.ExitingPlayMode)Cleanup();
+        if(change==PlayModeStateChange.EnteredEditMode){
+            SessionState.SetBool(Flag,false);
+            EditorApplication.update-=Step;
+            if(Application.isBatchMode)EditorApplication.Exit(SessionState.GetInt("G1.Exit",7));
+        }
+    }
+    static void Require(bool ok,string label){
+        if(!ok)throw new Exception("G1 FAIL "+label+" id="+g?.Id+" beat="+g?.Beat+" time="+g?.Time+" X="+g?.X+" pending="+g?.Flow.Pending+" count="+g?.Defeated);
+        Debug.Log("G1 PASS "+label);
+    }
+    static void Cleanup(){
+        if(!attached)return;
+        attached=false;
+        // An update may already have been scheduled for this editor tick.
+        route=null;
+        InputSystem.onAfterUpdate-=UseVirtualInput;
+        EditorApplication.update-=Step;
+        if(keyboard!=null&&keyboard.added)InputSystem.RemoveDevice(keyboard);
+        if(pointer!=null&&pointer.added)InputSystem.RemoveDevice(pointer);
+        if(original)InputSystem.settings=original;
+        if(cam)cam.targetTexture=null;
+        if(rt){rt.Release();UnityEngine.Object.DestroyImmediate(rt);}
+        if(buffer)UnityEngine.Object.DestroyImmediate(buffer);
+        if(overrides)UnityEngine.Object.DestroyImmediate(overrides);
+        Time.captureFramerate=originalRate;
+        Debug.Log("G1 PASS cleanup "+(InputSystem.settings==original && Time.captureFramerate==originalRate && (keyboard==null||!keyboard.added) && (pointer==null||!pointer.added)));
+    }
+    static void Stop(int code){
+        SessionState.SetInt("G1.Exit",code);
+        Cleanup();
+        if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();
+        else if(Application.isBatchMode) EditorApplication.Exit(code);
+    }
+    static void Step(){
+        try{
+            if(EditorApplication.timeSinceStartup>deadline)throw new Exception("G1 timed out");
+            if(!attached||route==null||!EditorApplication.isPlaying||last==Time.frameCount)return;
+            last=Time.frameCount;
+            if(++ticks>14000)throw new Exception("frame limit");
+            if(!route.MoveNext()){Debug.Log("G1 DONE frames="+seq+" visited="+visited.Count);Stop(0);return;}
+            var keys=route.Current??Array.Empty<Key>();
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
+            if(g==null)return;
+            if(visited.Add(g.Id)) Debug.Log("G1 SCENE "+g.Id+" frame "+ticks+" world "+g.WorldX);
+            if(ticks%120==0)Debug.Log("G1 TRACE "+g.Id+" frame "+ticks+" world "+g.WorldX+" camera "+g.CameraX);
+            if(record)File.AppendAllText(Dir+"frames.csv", $"{seq};{last};{g.Id};{g.WorldX};{g.CameraX};{g.Height};{g.Beat};{g.ShotLeft};{g.Boss};{g.OilFlight}\n");
+            if(snap!=null||record||ticks<12||rt==null||rt.height!=height){
+                Draw();
+                if(snap!=null){Write(Dir+snap+".png",true);snap=null;}
+                if(record)Write(Dir+"frames/"+(seq++).ToString("D5")+".jpg",false);
+            }
+        }catch(Exception e){Debug.LogException(e);Stop(5);}
+    }
+    static void Draw(){
+        if(!rt||rt.height!=height){
+            if(rt){cam.targetTexture=null;rt.Release();UnityEngine.Object.DestroyImmediate(rt);}
+            if(buffer)UnityEngine.Object.DestroyImmediate(buffer);
+            rt=new RenderTexture(1280,height,24,RenderTextureFormat.ARGB32);
+            rt.Create();
+            buffer=new Texture2D(1280,height,TextureFormat.RGB24,false);
+            cam=UnityEngine.Object.FindAnyObjectByType<Camera>();
+            cam.targetTexture=rt;
+        }
+        var active=RenderTexture.active;
+        try{
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            RenderTexture.active=rt;
+            buffer.ReadPixels(new Rect(0,0,1280,height),0,0,false);
+            buffer.Apply(false);
+        }finally{RenderTexture.active=active;}
+    }
+    static void Write(string file,bool png){
+        if(png)Debug.Log("G1 SNAP "+file+" "+cam.pixelWidth+"x"+cam.pixelHeight+" "+buffer.GetPixel(64,buffer.height-42));
+        File.WriteAllBytes(file,png?buffer.EncodeToPNG():buffer.EncodeToJPG(90));
+    }
+    static IEnumerable<Key[]> Click(int x,int y){
+        var state=new MouseState{position=new Vector2(x,height-y)};
+        InputSystem.QueueStateEvent(pointer,state.WithButton(MouseButton.Left));
+        yield return null;
+        yield return null;
+        InputSystem.QueueStateEvent(pointer,state.WithButton(MouseButton.Left,false));
+        yield return null;
+        yield return null;
+    }
+    static Key[] K(params Key[] keys)=>keys;
+    static IEnumerable<Key[]> Pulse(Key k,int n=3){
+        yield return K(k);
+        for(int i=1;i<n;i++)yield return null;
+    }
+    static IEnumerable<Key[]> Until(string id,int pace=3){
+        for(int i=0;g.Id!=id&&i<50;i++){
+            int delay=g.Id=="01.11"&&g.Beat==1?27:pace;
+            for(int j=0;j<delay;j++)yield return null;
+            yield return K(Key.Enter);yield return null;
+        }
+        Require(g.Id==id,"reached "+id);
+    }
+    static IEnumerable<Key[]> Auto(string id,bool road=false)
+    {
+        for(int i=0;i<850&&(g.Id!=id||g.OnRoad!=road);i++){
+            if(g.Id=="04.01"&&g.Beat==0&&g.Time>3&&g.Time<3.034f)snap="timetable";
+            if(g.Id=="04.03"&&g.Time>1&&g.Time<1.035f)snap="poster";
+            if(g.Id=="04.04"&&g.Beat==1&&g.Time>.7f&&g.Time<.735f)snap="boss-intro";
+            if(g.Id=="04.05"&&g.Beat==0&&g.Time>2&&g.Time<2.035f)snap="dinner";
+            if(g.Id=="04.07"&&g.Beat==0&&g.Time>1.6f&&g.Time<1.635f)snap="tablet";
+            yield return null;
+        }
+        Require(g.Id==id&&g.OnRoad==road,"auto "+id);
+    }
+
+    static IEnumerable<Key[]> Travel(bool film=false)
+    {
+        string id=g.Id;
+        float start=g.WorldX;
+        float target=g.Goal;
+        Require(g.OnRoad,"start route "+id);
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.OnRoad&&g.Id==id,"Enter blocked "+id);
+        if(g.Training){
+            for(int i=0;i<13;i++)yield return K(Key.D);
+            Require(g.Flow.Pending=="jump","walk");
+            yield return K(Key.Space);
+            for(int i=0;i<28;i++)yield return K(Key.D);
+            Require(g.Flow.Pending=="dash"&&g.Height==0,"jump and land");
+            foreach(var k in Pulse(Key.LeftShift,9))yield return k;
+            foreach(var k in Pulse(Key.S,13))yield return k;
+            Require(g.Flow.Pending=="water","dash and slide");
+        }
+        bool snapped=false,gate=false;
+        if(film)record=true;
+        for(int i=0;i<1250&&g.Id==id&&!g.Lost;i++){
+            if(!snapped && (g.WorldX-start>1160 || (id=="03.12"&&g.Height>135))){
+                snap="route-"+id;snapped=true;
+            }
+            if(g.AtGate){
+                if(!gate){
+                    for(int j=0;j<8;j++)yield return K(Key.D);
+                    Require(g.AtGate,"locked gate "+id);
+                    snap="gate-"+id;yield return null;
+                    gate=true;
+                }
+                yield return K(Key.E);yield return null;continue;
+            }
+            if(g.CanHit&&!g.Flash){
+                if(g.Defeated==2&&g.Facing>0){
+                    foreach(var k in Pulse(Key.F,9))yield return k;
+                    Require(g.Defeated==2,"turn required");
+                    yield return K(Key.A);yield return null;
+                }
+                if(g.Defeated==0)snap="battle";
+                yield return K(Key.F);yield return K(Key.S);yield return null;
+                Require(!g.Sliding,"input lock");
+                continue;
+            }
+            bool jump=g.Height==0&&!g.Flash&&g.Obstacles.Any(x=>x>g.WorldX&&x-g.WorldX<(g.Mushroom?290:150));
+            yield return jump?K(Key.D,Key.Space):K(Key.D);
+        }
+        Require(!g.Lost&&g.Id!=id&&Math.Abs(g.WorldX-target)<1,"arrived "+id+" at "+g.WorldX);
+        if(!g.OnRoad){
+            float camera=g.CameraX;
+            for(int i=0;i<(film?22:4);i++)yield return K(Key.D);
+            Require(camera==g.CameraX,"fixed camera "+id);
+        }
+        record=false;
+    }
+
+    static IEnumerable<Key[]> Play(){
+        for(int i=0;i<5;i++)yield return null;
+        var p=UnityEngine.Object.FindAnyObjectByType<SlicePlayer>();
+        g=(SliceGame)typeof(SlicePlayer).GetField("game",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
+        Require(g.Id=="01.01"&&SceneManager.GetActiveScene().path==SliceSceneMenu.ScenePath,"Play Mode start");
+        for(int i=0;i<7;i++)yield return null;
+        snap="hall";yield return null;
+        Time.captureFramerate=10;
+        foreach(var k in Auto("01.03"))yield return k;
+        for(int i=0;i<55;i++)yield return null;
+        Time.captureFramerate=30;
+        Require(g.Id=="01.03","choice holds");
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="01.03","Enter blocked at choice");
+        snap="choice";yield return null;
+        foreach(var k in Pulse(Key.Digit2))yield return k;
+        Require(g.Id=="01.04"&&g.Flow.Done,"sleep");snap="sleep";yield return null;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="01.01","restart after sleep");
+        foreach(var k in Until("01.03"))yield return k;
+        foreach(var k in Click(440,672))yield return k;
+        Require(g.Id=="01.05","wake");
+        Time.captureFramerate=10;
+        foreach(var k in Auto("01.05",true))yield return k;
+        Time.captureFramerate=30;
+        foreach(var k in Travel())yield return k;
+        foreach(var k in Auto("01.06",true))yield return k;
+        foreach(var k in Travel())yield return k;
+        foreach(var k in Auto("01.08",true))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(g.WorldX-220==6*1280,"shortened Mausoleum");
+        snap="colonnade";yield return null;
+        foreach(var k in Auto("01.11"))yield return k;
+        Require(g.ShotLeft>0,"cinematic shot");
+        yield return null;yield return null;snap="intro-shot";yield return null;
+        foreach(var k in Until("02.02"))yield return k;
+        Time.captureFramerate=5;
+        for(int i=0;i<540&&!g.Lost;i++)yield return null;
+        Time.captureFramerate=30;
+        Require(g.Lost&&!g.ContactLoss,"thirst");snap="thirst";yield return null;
+        foreach(var k in Pulse(Key.R))yield return k;
+        Require(g.Training&&g.Life>83,"retry after thirst");
+        foreach(var k in Travel())yield return k;
+        Time.captureFramerate=5;
+        for(int i=0;i<155&&!g.Lost;i++)yield return null;
+        Time.captureFramerate=30;
+        Require(g.Lost&&g.ContactLoss,"contact");snap="contact";yield return null;
+        foreach(var k in Pulse(Key.R))yield return k;
+        Require(g.Id=="02.03"&&g.WorldX==SliceGame.Kettle&&g.Defeated==0,"local checkpoint");
+        foreach(var k in Travel())yield return k;
+        snap="kiosk";yield return null;
+        foreach(var k in Until("02.08"))yield return k;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(g.Id=="02.09"&&g.WorldX>=13400,"long square");
+        foreach(var k in Pulse(Key.E))yield return k;
+        Require(g.Flow.FoundSecret,"Ibrahim");
+        yield return K(Key.F);yield return null;snap="pistol-shot";yield return null;
+        for(int i=0;i<8;i++)yield return null;
+        foreach(var k in Pulse(Key.Q,8))yield return k;
+        Require(g.Flow.Selected=="obrez","switch back");
+        foreach(var k in Pulse(Key.Q,8))yield return k;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="03.01"&&g.Flow.FoundSecret&&g.Flow.Selected=="pistol","continuation");
+        snap="future";yield return null;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        foreach(var k in Travel())yield return k;
+        foreach(var k in Until("03.03"))yield return k;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(g.Flow.Selected=="mosin","equipment");
+        foreach(var k in Pulse(Key.Q,8))yield return k;
+        foreach(var k in Pulse(Key.F,12))yield return k;
+        Require(!g.OnRoad,"equipment gate");
+        foreach(var k in Pulse(Key.Q,8))yield return k;
+        foreach(var k in Pulse(Key.Q,8))yield return k;
+        yield return K(Key.F);yield return null;
+        Require(g.HitTarget&&g.ShotLeft>0,"shot at exhibition");snap="trial-shot";yield return null;
+        for(int i=0;i<12;i++)yield return null;
+        foreach(var k in Travel())yield return k;
+        snap="shop";yield return null;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="03.05","shop choice");
+        foreach(var k in Click(618,672))yield return k;
+        Require(g.Supply=="medkit"&&g.Id=="03.06","medkit click");
+        snap="bottle";yield return null;
+        foreach(var k in Until("03.07"))yield return k;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(!g.Flow.Campaign.ThirstActive,"thirst cured");
+        foreach(var k in Until("03.10"))yield return k;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="03.10","manual turbo");
+        for(int i=0;i<25;i++)yield return null;
+        foreach(var k in Pulse(Key.T,31))yield return k;
+        Require(g.Mushroom,"turbo form");snap="mushroom";yield return null;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        float life=g.Life;
+        foreach(var k in Travel())yield return k;
+        Require(g.Scattered==3&&g.Life<life&&!g.Mushroom&&g.Height==0,"landing");
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(g.Id=="03.14"&&g.WorldX>=14200,"long exhibition");
+        foreach(var k in Auto("04.01"))yield return k;
+        Require(g.Supply=="medkit"&&g.Flow.FoundSecret&&!g.Flow.Campaign.ThirstActive,"station continuation");
+        record=true;
+        foreach(var k in Auto("04.01",true))yield return k;
+        for(int i=0;i<77;i++)yield return K(Key.D);
+        record=false;
+        foreach(var k in Travel())yield return k;
+        foreach(var k in Auto("04.02",true))yield return k;
+        foreach(var k in Travel())yield return k;
+        foreach(var k in Auto("04.03",true))yield return k;
+        foreach(var k in Travel())yield return k;
+        Require(g.WorldX==SliceGame.StationEnd,"station route");
+        record=true;
+        foreach(var k in Auto("04.06"))yield return k;
+        record=false;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Arena&&g.Boss==12&&!g.Flow.Campaign.Items.Contains("tablet"),"boss gate");
+        Time.captureFramerate=5;
+        for(int i=0;i<95&&!g.Lost;i++)yield return null;
+        Time.captureFramerate=30;
+        Require(g.Lost,"oil loss");
+        snap="oil-loss";yield return null;
+        foreach(var k in Pulse(Key.R))yield return k;
+        Require(!g.Lost&&g.Boss==12&&g.SlickTime.All(t=>t==0),"arena retry");
+        record=true;
+        for(int i=0;i<16;i++)yield return null;
+        for(int i=0;i<8;i++){
+            yield return K(Key.F);yield return null;
+            Require(g.HitTarget&&g.ShotLeft>0&&g.Boss==11-i,"boss hit "+i);
+            if(i==1)snap="boss-shot";
+            for(int j=0;j<17;j++)yield return j>=12&&i<5?K(Key.D):null;
+            if(i==2){
+                yield return K(Key.Space);
+                for(int j=0;j<26;j++){
+                    if(j==9)snap="dodge";
+                    yield return null;
+                }
+            }
+        }
+        Require(g.Shield&&!g.Lost,"last phase");
+        for(int i=0;i<26;i++)yield return null;
+        foreach(var k in Pulse(Key.T,9))yield return k;
+        Require(g.Mushroom&&g.Arena,"battle turbo");snap="rush";yield return null;
+        for(int i=0;i<70&&g.Arena;i++)yield return K(Key.D);
+        Require(g.Id=="04.07"&&g.Flow.Campaign.Items.Count(x=>x=="tablet")==1,"one reward");
+        for(int i=0;i<285&&!g.Flow.Done;i++){
+            if(i==48)snap="tablet";
+            if(i==211)snap="ladder";
+            yield return null;
+        }
+        record=false;
+        Require(g.Flow.Done&&visited.Count==41,"41 scenes, chapter V boundary");
+        snap="end";yield return null;
+        foreach(var k in Pulse(Key.Enter))yield return k;
+        Require(g.Id=="01.01"&&g.Supply==""&&!g.Flow.FoundSecret,"clean restart");
+        foreach(int h in new[]{720,800}){
+            height=h;
+            foreach(var k in Until("01.03"))yield return k;
+            snap="layout"+h;yield return null;
+            foreach(var k in Click(870,h-6))yield return k;
+            Require(g.Id=="01.03","outside "+h);
+            foreach(var k in Click(870,672+(h-720)/2))yield return k;
+            Require(g.Id=="01.04","mouse sleep "+h);
+            foreach(var k in Pulse(Key.Enter))yield return k;
+        }
+        if(height!=720){height=720;yield return null;}
+        foreach(var k in Pulse(Key.Digit4))yield return k;
+        Require(g.Id=="04.01"&&g.Charge==1&&!g.Flow.Campaign.ThirstActive,"chapter IV select");
+
+    }
+}

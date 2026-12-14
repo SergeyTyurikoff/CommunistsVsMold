@@ -9,6 +9,10 @@ public static class SliceGameChecks
 {
     static void Check(bool ok,string why){if(!ok)throw new Exception(why);}
     public static void Run(CampaignData data,string[] args){
+#if LONG_LEVELS
+        RouteChecks.Run(data);
+        if(args.Length>0)throw new ArgumentException("Для старой HTML-записи укажите -p:GameRoot=../Unity/Assets/Games1");
+#else
         var g=new SliceGame(data);
         var frames=new List<object>();
         var scenes=new HashSet<string>();
@@ -82,5 +86,6 @@ public static class SliceGameChecks
         frames.Add(frames[0]);frames.RemoveAt(0);
         if(args.Length==1)File.WriteAllText(args[0],"const frames="+JsonSerializer.Serialize(frames,new JsonSerializerOptions{IncludeFields=true,DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault})+";");
         Console.WriteLine($"Slice passed: {scenes.Count} scenes, {frames.Count} review frames, {sheets.Count} sheets. Input, gates, retries, hit direction, two switches and finale.");
+#endif
     }
 }

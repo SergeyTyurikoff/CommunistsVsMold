@@ -1,12 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <GameRoot Condition="Exists('../../CommunistsVsMold/Assets/Games1/SlicePlayer.cs')">../../CommunistsVsMold/Assets/Games1</GameRoot>
+    <GameRoot Condition="'$(GameRoot)' == ''">../Unity/Assets/Games1</GameRoot>
+    <DefineConstants Condition="Exists('$(GameRoot)/RouteStage.cs')">$(DefineConstants);LONG_LEVELS</DefineConstants>
     <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '10.0.100'))">net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <StartupObject>RealCampaign</StartupObject>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Unity/Assets/Games1/CampaignFlow.cs;../Unity/Assets/Games1/SliceGame.cs;../Unity/Assets/Games1/SliceStage.cs;../Unity/Assets/Games1/SliceFlow.cs" />
-    <None Include="../Unity/Assets/Games1/Resources/Games1Campaign.json" CopyToOutputDirectory="Always" Link="campaign.json"/>
+    <Compile Include="$(GameRoot)/CampaignFlow.cs;$(GameRoot)/SliceGame.cs;$(GameRoot)/SliceStage.cs;$(GameRoot)/SliceFlow.cs" />
+    <Compile Include="$(GameRoot)/RouteStage.cs" Condition="Exists('$(GameRoot)/RouteStage.cs')" />
+    <Compile Include="$(GameRoot)/StationBattle.cs;$(GameRoot)/StationStage.cs" Condition="Exists('$(GameRoot)/StationBattle.cs')" />
+    <None Include="$(GameRoot)/Resources/Games1Campaign.json" CopyToOutputDirectory="Always" Link="campaign.json"/>
   </ItemGroup>
 </Project>

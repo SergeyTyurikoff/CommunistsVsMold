@@ -1,0 +1,160 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceStage
+    {
+        const string Ink="12141B", Sun="FFE484";
+        static float Unit(float x)=>Math.Max(0,Math.Min(1,x));
+
+        void Stroke(float x,float y,float endX,float endY,float width,string ink)
+        {
+            float dx=endX-x,dy=endY-y;
+            Box(x,y,(float)Math.Sqrt(dx*dx+dy*dy),width,ink);
+            marks[marks.Count-1].angle=(float)(Math.Atan2(dy,dx)*180/Math.PI);
+        }
+        void Burst(float x,float y,float radius,bool flip)
+        {
+            Art("stationfx",x,y+radius,2*radius,6,6,590,588,flip);
+        }
+        void Shot(SliceGame g)
+        {
+            float p=1-g.ShotLeft/SliceGame.ShotDuration;
+            float x=g.ShotX,y=g.ShotY;
+            float end=x+(g.ImpactX-x)*Unit(.37f+p*3.2f);
+            float start=x+(end-x)*Unit(p*1.35f-.35f);
+            Stroke(start,y-3,end,y-3,8,"DF5717");
+            Stroke(start,y-1,end,y-1,4,"FFFAC6");
+            if(p<.74f)Burst(x,y,58*(1-.72f*p),g.ShotDir<0);
+            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,y,26+43*p,g.ShotDir>0);
+            for(int j=0;j<5;j++){
+                float sx=x+g.ShotDir*(14+110*p+j*8);
+                float sy=y+(j-2)*28*p;
+                Stroke(sx,sy,sx+g.ShotDir*14,sy+(j-2)*2,3,Sun);
+            }
+        }
+
+        void Guard(float x)=>Art("stationcast",x,608,231,15,632,490,1250);
+        void Carriage(float x)=>Art("stationcast",x,615,490,658,627,1215,1250);
+        void Tycoon(float x,bool angry,float size=321,float floor=610)
+        {
+            if(angry)Art("stationcast",x-size*.17f,floor,size,520,0,1254,625);
+            else Art("stationcast",x,floor,size,74,0,493,626);
+        }
+        void Station(SliceGame g)
+        {
+            Box(105,20,317,44,Black,"IV   /   МОСКОВСКИЙ ВОКЗАЛ",17);
+            if(g.Arena){Battle(g);return;}
+            if(g.Flow.Done){
+                Carriage(925);
+                Art("poses",1060,472,211,1050,525,1490,1017);
+                Talk("ДАЛЬШЕ    /    ГЛАВА V","На крыше поезда");
+                Button(434,412,"Enter    /    Вернуться в Мавзолей","restart");return;
+            }
+            int n=g.Beat;
+            float p=Unit(g.Time/g.BeatDuration);
+            switch(g.Id){
+                case "04.01":
+                    Player(g);
+                    Box(636,107,542,233,Black);
+                    Box(648,119,518,45,Red,"МОСКВА     →     ПЕТЕРБУРГ",22);
+                    for(int i=0;i<3;i++){
+                        Box(655,169+i*52,260,48,null,new[]{"08:15    СКОРЫЙ","09:40    ПОЧТОВЫЙ","10:30    ЭКСПРЕСС"}[i],18);
+                        if(n>0||p>.13f+i*.29f)Box(942,175+i*52,206,35,Red,"ОТМЕНЁН",18);
+                    }
+                    if(n>0){
+                        Box(304,452,259,92,Cream);
+                        Box(310,456,244,36,null,"ВЫРЕЗКА ИЗ ГАЗЕТЫ",15,Black);
+                        Box(309,489,248,44,null,"ПЕТЕРБУРГ   →",20,Red);
+                        Box(835,388,342,58,"174848","ПУТЬ  4    /    ТОВАРНЫЙ",20);
+                    }break;
+                case "04.02":
+                    Player(g);Guard(971);
+                    Art("landmarks",768,607,161,590,147,945,477);
+                    for(int i=0;i<3;i++)Art("fungus",726+42*i,458,58,145,648,483,1242);
+                    if(n==0){
+                        for(int i=0;i<14*p;i++)Box(759+8*(float)Math.Sin(i*.55f),407-i*5,7,9,Lime);
+                        Talk("ПУТЬ 4","На цистернах и ящиках одна и та же чёрная капля.");
+                    }else{
+                        Box(749,390,58,28,Red,"ПЛОМБА",11);
+                        Talk("КАРАУЛ","Груз принят. Претензий нет.");
+                    }break;
+                case "04.03":
+                    Box(531,238,358,213,Cream);
+                    Box(542,249,336,191,Red);
+                    Box(548,257,324,170,null,"ЛЕНИН ПРОДАЛ НАС\nАМЕРИКАНЦАМ",26);
+                    Guard(962);Pose(395+54*p,0);
+                    Talk("ЛЕНИН","Заграница нам поможет!");break;
+                case "04.04":
+                    Carriage(1070);
+                    Tycoon(852,false,343+55*Unit(n-1+p));
+                    Pose(350,n==1?3:0);
+                    if(n==1)Box(423,395,208,69,Cream,"ВЧЕРАШНЯЯ ГАЗЕТА",16,Black);
+                    Talk(n==1?"ЛЕНИН":"РОТШИЛЬД",n==0?"Нефть наша. Плесень ваша.":n==1?"А газета?":"А это наш тираж.");break;
+                case "04.05":
+                    Tycoon(936,false,362);Pose(362,n==0?0:3);
+                    float plate=n==0?1490-807*Unit(p*1.75f):683-970*Unit(p*1.75f);
+                    if(n==0){
+                        Art("stationfx",plate+145,533,121,631,786,1254,1146);
+                    }else if(plate>220)Art("stationfx",plate-116,515,95,631,786,1254,1146,true);
+                    Art("plate",plate,490,126,width:252);
+                    Stroke(830,412,743,375,6,Cream);
+                    for(int i=0;i<3;i++)Stroke(747,370+i*5,716,359+i*5,3,Cream);
+                    if(n==1)Talk("ЛЕНИН","Кто не работает, тот не ест.");
+                    else Talk("ОБЕД","К столу РОТшильда подают горячее.");break;
+                case "04.07":
+                    Carriage(906);
+                    if(n==0){
+                        float t=Unit(p*1.7f);
+                        Box(876,255+270*t*t,44,20,"226ED1");
+                        Box(883,260+270*t*t,25,4,Cream);
+                        Pose(598+88*p,0);
+                        Talk("НАХОДКА","На ступеньку что-то упало.");
+                    }else if(n==1){
+                        Pose(689,3);Box(751,436,37,17,"226ED1");
+                        Talk("ЛЕНИН","Виагра?.. В карман.");
+                    }else{
+                        Art("poses",766+285*Unit(2*p),604-146*Unit(p*2-1),211,1050,525,1490,1017);
+                        Talk("МОСКВА    →    ПЕТЕРБУРГ","Дверь захлопнулась. Поезд тронулся!");
+                    }break;
+            }
+            Box(28,647,557,48,null,"ПУТЬ  4      /      МОСКВА  —  ПЕТЕРБУРГ",18,Gold);
+            Button(956,285,"Авто    /    Enter — дальше","next");
+        }
+
+        void Battle(SliceGame g)
+        {
+            Carriage(1065);
+            for(int i=0;i<g.SlickTime.Length;i++){
+                if(g.SlickTime[i]<=0)continue;
+                float x=g.SlickX[i],r=Unit(g.SlickTime[i]*2);
+                Art("stationfx",x,620,64*r,4,858,603,1093,(i&1)!=0);
+            }
+            Tycoon(SliceGame.BossX+(g.HitTarget?g.ShotLeft*62:0),g.OilFlight>0,342);
+            if(g.OilFlight>0){
+                float p=Unit(1-g.OilFlight/.95f);
+                float x=g.WarningX;
+                Box(x-92,613,184,8,Red);
+                for(int i=0;i<6;i++)Stroke(x-83+30*i,609,x-73+30*i,596,5,Gold);
+                for(int i=0;i<5;i++){
+                    float t=Unit(p-.046f*i);
+                    float a=841+(x-841)*t,b=368+233*t-540*t*(1-t);
+                    Art("stationfx",a,b+15,61-i*9,786,6,1100,588);
+                }
+            }
+            if(g.Hurt>0)Box(0,0,1280,622,"CB25102B");
+            if(g.Mushroom)Fungus(g);else Player(g);
+            Health(g);
+            Box(422,20,498,44,Ink,"РОТШИЛЬД     "+g.Boss+" / "+SliceGame.MaxBoss,20,Sun);
+            Box(423,64,496,9,Black);
+            Box(423,64,496f*g.Boss/SliceGame.MaxBoss,9,Red);
+            if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
+            else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
+                g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте лужи, пока восстанавливается турбо.");
+            Box(20,647,680,48,null,"A / D    Движение      Пробел    Прыжок      F    Выстрел",19);
+            Box(709,649,337,44,Ink,g.Mushroom?"ТУРБО    "+g.TurboTime.ToString("0.0")+" с":
+                g.Shield?"ТУРБО    "+(int)(100*g.Charge)+" %":g.Ammo>0?"УСИЛЕНИЕ    × "+g.Ammo:"НЕФТЬ    /    УКЛОНЯЙТЕСЬ",17,Gold);
+            Button(1075,175,"R   /   Снова","retry","483D34");
+        }
+    }
+}

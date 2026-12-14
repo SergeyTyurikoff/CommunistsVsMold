@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Kommunisty.Games1
 {
@@ -88,9 +89,33 @@ namespace Kommunisty.Games1
 
         private static void FinishSlice(SliceFlow flow)
         {
+#if LONG_LEVELS
+            Step(flow, "03.01");
+            Step(flow, "03.02");
+            Step(flow, "03.03");
+            Step(flow, "03.04");
+            Check(!flow.Next() && flow.Selected == "mosin" && flow.Cycle() && flow.Cycle() &&
+                  flow.Cycle() && flow.Selected == "mosin" && flow.Signal("target"), "third slot");
+            Check(!flow.Next() && flow.Signal("supply"), "shop");
+            Step(flow, "03.07");
+            Step(flow, "03.08");
+            Check(!flow.Campaign.ThirstActive && flow.Campaign.Skills.Contains("turbo"), "cure and turbo");
+            Step(flow, "03.09");
+            Step(flow, "03.10");
+            Check(!flow.Next() && flow.Signal("turbo"), "activation");
+            Step(flow, "03.12");
+            Check(!flow.Next() && flow.Signal("cross"), "cross");
+            Step(flow, "03.14");
+            foreach(string id in new[]{"04.01","04.02","04.03","04.04","04.05","04.06"})
+                Step(flow,id);
+            Check(!flow.Next() && flow.Signal("battle") && !flow.Signal("battle"),"single victory");
+            At(flow,"04.07");
+            Check(flow.Next() && flow.Done && !flow.Next() && !flow.Signal("secret") && !flow.Cycle(), "station");
+#else
             Check(flow.Next() && flow.Done && !flow.Next() && !flow.Signal("secret") &&
                   !flow.Cycle() && !flow.RetryTraining(), "slice ending");
             At(flow, "02.09");
+#endif
         }
 
         private static void Step(SliceFlow flow, string scene)

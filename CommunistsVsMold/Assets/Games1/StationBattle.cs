@@ -1,0 +1,136 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        public const int StationEnd=11580, MaxBoss=12;
+        public const float ShotDuration=.23f, BossX=1030;
+        public bool Arena => Id=="04.06";
+        public int Boss { get; private set; }
+        public bool Shield => Arena&&Boss==4;
+        public float WarningX { get; private set; }
+        public float OilFlight { get; private set; }
+        public float Hurt => Math.Max(0,hitDelay-.63f);
+        public float TrainOffset { get; private set; }
+        public readonly float[] SlickX=new float[3], SlickTime=new float[3];
+        public float ShotLeft { get; private set; }
+        public float ShotX { get; private set; }
+        public float ShotY { get; private set; }
+        public float ImpactX { get; private set; }
+        public int ShotDir { get; private set; }
+        public bool HitTarget { get; private set; }
+        float attackWait, nextOil;
+        int spill, startAmmo;
+        string startItem;
+
+        void Emit(float x,float target,bool hit)
+        {
+            ShotLeft=ShotDuration;
+            ShotDir=Facing;
+            ShotX=x+Facing*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
+            ShotY=Flow.Selected=="pistol"?414:Flow.Selected=="mosin"?450:455;
+            ImpactX=target;
+            HitTarget=hit;
+            flash=ShotDuration;
+        }
+
+        void ResetArena()
+        {
+            Boss=MaxBoss;
+            WarningX=OilFlight=attackWait=TrainOffset=0;
+            spill=0;
+            nextOil=.65f;
+            Array.Clear(SlickTime,0,SlickTime.Length);
+        }
+
+        void BeginBattle(bool retry)
+        {
+            if(!retry){
+                checkpointLife=Life;
+                startAmmo=Ammo;
+                startItem=Flow.Selected;
+            }else{
+                Life=Math.Max(48,checkpointLife);
+                Ammo=startAmmo;
+                Flow.RestoreSelection(startItem);
+            }
+            Settle();
+            ResetArena();
+            WorldX=StationEnd;
+            Charge=1;
+            TurboTime=0;
+        }
+
+        bool BattleShot()
+        {
+            if(attackWait>0)return false;
+            bool hit=Facing>0&&!Shield;
+            Emit(X,Facing>0?BossX:X-1200,hit);
+            if(hit){
+                Boss=Math.Max(4,Boss-(Ammo>0?2:1));
+                if(Ammo>0)Ammo--;
+            }
+            attackWait=.55f;
+            return true;
+        }
+
+        bool Transform()
+        {
+            if(!Shield||Charge<1||Flash||Switching||Sliding)return false;
+            Charge=0;
+            TurboTime=3;
+            return true;
+        }
+
+        void BattleStep(float dt,int axis)
+        {
+            attackWait-=dt;
+            if(TurboTime>0){
+                Life=Math.Max(0,Life-4*Math.Min(TurboTime,dt));
+                if(Lost){Running=false;return;}
+            }
+            TurboTime=Math.Max(0,TurboTime-dt);
+            if(TurboTime<=0)Charge=Math.Min(1,Charge+dt/4);
+            TrainOffset+=dt*(Shield?176:54);
+            if(Flash)axis=0;
+            if(axis!=0&&!Sliding)Facing=axis;
+            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?660:370);
+            float old=X;
+            float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
+            WorldX=StationEnd+pos-360;
+            Running=Math.Abs(old-pos)>.01f;
+            Height=Math.Max(0,Height+velocity*dt-900*dt*dt);
+            velocity=Height<=0?0:velocity-1800*dt;
+            if(Mushroom&&old<875&&pos>=875){
+                Boss=0;OilFlight=0;
+                TurboTime=0;
+                Flow.Signal("battle");
+                Settle();
+                return;
+            }
+            nextOil-=dt;
+            if(nextOil<=0){
+                WarningX=pos;
+                OilFlight=.95f;
+                nextOil=Shield?1.45f:1.9f;
+            }
+            if(OilFlight>0){
+                OilFlight=Math.Max(0,OilFlight-dt);
+                if(OilFlight==0){
+                    SlickX[spill]=WarningX;
+                    SlickTime[spill]=4.6f;
+                    spill=(spill+1)%SlickTime.Length;
+                }
+            }
+            for(int i=0;i<SlickTime.Length;i++){
+                SlickTime[i]=Math.Max(0,SlickTime[i]-dt);
+                if(SlickTime[i]>0&&!Mushroom&&Height<32&&Math.Abs(pos-SlickX[i])<91&&hitDelay<=0){
+                    Life=Math.Max(0,Life-12);
+                    hitDelay=1;
+                    if(Lost)Running=false;
+                }
+            }
+        }
+    }
+}
