@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <StartupObject>RealCampaign</StartupObject>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Unity/Assets/Games1/CampaignFlow.cs;../Unity/Assets/Games1/SliceGame.cs;../Unity/Assets/Games1/SliceStage.cs;../Unity/Assets/Games1/SliceFlow.cs" />
+    <None Include="../Unity/Assets/Games1/Resources/Games1Campaign.json" CopyToOutputDirectory="Always" Link="campaign.json"/>
+  </ItemGroup>
+</Project>

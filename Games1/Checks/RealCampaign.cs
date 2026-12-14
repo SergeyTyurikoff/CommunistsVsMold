@@ -1,0 +1,37 @@
+using Kommunisty.Games1;
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Linq;
+class RealCampaign {
+    static void Check(bool ok,string msg){if(!ok)throw new Exception(msg);}
+    static string State(CampaignFlow f) => string.Join("/", f.CurrentScene.id,f.Form,f.Blackout,f.InChariot,f.ThirstActive,f.ItemsConfiscated,f.TabletInHand,string.Join(",",f.Items),string.Join(",",f.Skills));
+    static int Main(string[] args) {
+        if(CampaignFlowChecks.Main()!=0) return 1;
+        var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
+        SliceFlowChecks.Run(data);
+        SliceGameChecks.Run(data,args);
+        var f=new CampaignFlow(data);
+        Check(data.scenes.Length==103,"count");
+        Check(f.JumpToScene("01.03") && f.ChooseIntro(false) && f.IsFinished && !f.Advance(),"sleep");
+        f.Restart();
+        var copy=new CampaignFlow(data);
+        int n=0;
+        do {
+            ++n;
+            var s=f.CurrentScene;
+            Check(!string.IsNullOrWhiteSpace(s.text) && !s.text.Contains("(заполнить)") && s.assets.Length>0,s.id);
+            Check(copy.JumpToScene(s.id) && State(f)==State(copy),"replay "+s.id);
+            if(s.id=="06.01")Check(f.Items.Contains("maxim"),"Maxim");
+            if(s.id=="06.06" || s.id=="07.01" || s.id=="07.02")Check(f.TabletInHand,"tablet retained");
+            if(s.id=="07.03")Check(!f.TabletInHand,"tablet consumed");
+            if(s.id=="07.08")Check(f.Items.Contains("maxim")&&f.Items.Contains("conductor")&&!f.Items.Contains("tablet"),"return");
+            if(s.id=="10.12")Check(f.Form==CampaignForm.Normal,"face");
+            if(f.IsFinished)break;
+            Check(f.NeedsIntroChoice?f.ChooseIntro(true):f.Advance(),"advance");
+        }while(n<110);
+        Check(n==102 && f.Blackout && !f.Advance() && !f.JumpToScene("12.09"),"end");
+        Console.WriteLine("Real JSON passed. 103 entries, 102 wake checkpoints, sleep ending, reset, Maxim, companion, face return, blackout.");
+        return 0;
+    }
+}

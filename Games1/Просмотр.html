@@ -1,0 +1,64 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игры1 · Проба линогравюры</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2ecdc;color:#21272a;font:16px/1.35 "Segoe UI",sans-serif}main{max-width:1180px;margin:auto;padding:20px 26px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b{font-weight:850}header{border-top:5px solid;padding:12px 0 16px}header b{font-size:13px;letter-spacing:2px;color:#a52c1a}h1{font:900 clamp(22px,3vw,39px)/1 Cambria,serif;margin:3px 0}button,select{font:600 15px "Segoe UI";color:inherit;background:#f9f6ec;border:1px solid #948f81;padding:7px 12px;border-radius:4px;cursor:pointer}button:hover,select:hover{border-color:#b82e18}button.on{color:white;background:#af321d;border-color:#af321d}nav{display:flex;gap:6px;flex-wrap:wrap}canvas{width:100%;display:block;background:#d3c7ac}#screen{position:relative;border:2px solid #1b2429}#mode{position:absolute;top:15px;left:15px;padding:5px 12px;background:#1a2226eb;color:#fff4db;font:bold 14px/1.5 "Segoe UI";letter-spacing:.5px}
+#tools{margin:14px 0 10px}.note{border-top:1px solid #a9a290;padding-top:10px;font-size:15px;color:#403f38}#caption{font-weight:700;color:#9e2a14}button:disabled{opacity:.5}footer{margin-top:14px;font-size:14px}
+@media(max-width:700px){main{padding:10px}button,select{padding:6px;font-size:14px}#mode{font-size:11px;top:4px;left:4px}}
+</style>
+<main><header><div><b>ИГРЫ1 &nbsp; / &nbsp; ПРОБА ЛИНОГРАВЮРЫ</b><h1>Коммунисты против… Плесени</h1></div>
+<nav id="bg"><button>Мавзолей</button><button>Площадь</button><button >Крыша поезда</button><button class="on">Дворцовая</button></nav></header>
+<div id="screen"><canvas width="1124" height="476"></canvas><div id="mode">Загрузка листов…</div></div>
+<div class="row" id="tools"><nav id="view"><button>Бег</button><button>Смена поз</button><button>Сравнение</button><button >Максим</button><button>Ибрагим</button><button class="on">Искрия</button></nav>
+<nav><select id="px" aria-label="Рост"><option>96 px</option><option>128 px</option><option selected>256 px</option></select><select id="fps" aria-label="Частота"><option>8 FPS</option><option selected>12 FPS</option><option>16 FPS</option></select><button id="flip">Отразить</button><button id="play">Пауза</button><button id="step">Кадр →</button></nav></div>
+<div class="note"><span id="caption"></span> <span id="comment"></span></div>
+<footer>Проба графики для Unity · Пробел — пауза · Стрелки — по кадрам · В режиме сравнения слева цельная поза, справа составная.</footer></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),imgs={},W=c.width,H=c.height;
+let backdrop=3,view=5,idx=0,mirror=false,play=true,acc=0,last=0,elapsed=0,ready=false;
+const txt=['Бег · 6 кадров','Смена поз','Цельная поза / гибрид','Ленин и «Максим»','Ибрагим','09.04   /   Большая шаурма'],about=['Обе половины шага похожи. На паузе проверьте, какая нога и какая рука выходят вперёд.','Проверьте переход от обреза к парабеллуму. Стопы и линия глаз должны оставаться на месте.','В обоих вариантах один верх. Справа к нему подставляется общий низ от первой позы. Проверьте стык по бедру и полы пальто.','Проверка силуэта. Колёса висят в воздухе. Жёлтый ореол и пропорции требуют доработки.','Проверка персонажа по фотографии игрушки. Сравните размер головы, лап и комбинезона с силуэтом героя.','В конце главы после ящера, кордона и арки. Герой с обложки релиза «Искрии». Слева оригинальная обложка, справа игровой образ.'];
+function menu(sel,fn){const buttons=[...document.querySelectorAll(sel+' button')];buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(x=>x.classList.toggle('on',x===b));fn(i);idx=0;acc=0;});}
+function bgSel(i){backdrop=i;document.querySelectorAll('#bg button').forEach((b,j)=>b.classList.toggle('on',i===j))}
+function heroSel(i){view=i;document.querySelectorAll('#view button').forEach((b,j)=>b.classList.toggle('on',i===j))}
+menu('#bg',i=>{bgSel(i);if(view===5&&i!==3)heroSel(0)});
+menu('#view',i=>{heroSel(i);if(i===5)bgSel(3);if(i===3)bgSel(2);if(i===4)bgSel(1)});
+function toggle(on){play=on;$('#play').textContent=on?'Пауза':'Пуск'}
+function step(d){toggle(false);idx=(idx+d+6)%6}
+$('#play').onclick=()=>toggle(!play);$('#flip').onclick=()=>{mirror=!mirror;$('#flip').classList.toggle('on',mirror)};
+$('#step').onclick=()=>step(1);
+document.onkeydown=e=>{if(view===5||e.target.tagName==='SELECT')return;if(e.key==' '){e.preventDefault();toggle(!play)}if(e.key=='ArrowRight')step(1);if(e.key=='ArrowLeft')step(-1)};
+function figure(name,i,x,y,h,mix=false){
+ const sheet=name=='run'||name=='poses',im=imgs[name],w=sheet?h:h*im.width/im.height;
+ g.save();g.translate(x,y);if(mirror)g.scale(-1,1);
+ function draw(n,top=0,bottom=1){if(sheet)g.drawImage(im,n%3*512,Math.floor(n/3)*512+top*512,512,(bottom-top)*512,-w/2,-h+top*h,w,(bottom-top)*h);else g.drawImage(im,-w/2,-h,w,h)}
+ if(mix){draw(0,.569);draw(i,0,.569)}else draw(i);g.restore()
+}
+function draw(t){
+ let dt=Math.min(.09,(t-last)/1000);last=t;
+ if(play){elapsed+=dt;acc+=dt*(view===0?parseInt($('#fps').value):1.55);if(acc>=1){idx=(idx+Math.floor(acc))%6;acc%=1}}
+ let bg=imgs[['hall','square','rail','arch'][backdrop]],h=parseInt($('#px').value),y=backdrop===0?405:398;
+ if(backdrop===2){
+ let width=1.35*W;g.drawImage(bg,-(width-W)*(.5-.5*Math.cos(elapsed*.29)),-H*.27,width,H*1.52);
+ g.fillStyle='#192832';g.fillRect(0,y,W,H-y);g.fillStyle='#59666b';g.fillRect(0,y+3,W,12);
+ g.fillStyle='#9f3a24';g.fillRect(0,y+21,W,6);
+ for(let x=0;x<W;x+=94){g.fillStyle='#10171c';g.fillRect(x,y+30,4,50);g.fillStyle='#78766a';g.fillRect(x+11,y+40,5,5);g.fillRect(x+11,y+66,5,5)}
+ }else{let bh=W*bg.height/bg.width;g.drawImage(bg,0,backdrop===0?405-bh*.85:backdrop===3?-95:-105,W,bh)}
+ let frame=[2,4,1,1,4,2][idx];
+ if(view===5){
+ g.save();g.fillStyle='#212226';g.fillRect(22,165,144,177);g.drawImage(imgs.cover,27,170,134,134);g.fillStyle='#ffeecc';g.textAlign='center';g.font='900 19px Georgia';g.fillText('И С К Р И Я',94,329,128);
+ let old=mirror;mirror=false;
+ figure('poses',0,355,414,Math.min(218,h));figure('shawarma',0,865,400,361);
+ g.fillStyle='#4b2d1f';g.fillRect(645,395,450,86);g.fillStyle='#efdaae';g.fillRect(642,396,455,16);g.fillStyle='#ad3826';g.fillRect(645,415,450,11);
+ figure('plate',0,831,426,110);
+ g.fillStyle='#1b1f26';g.fillRect(364,438,394,22);g.fillStyle='#bb3321';g.fillRect(368,442,386,14);
+ g.fillStyle='#fff0ce';g.strokeStyle='#1b1f26';g.lineWidth=3;g.beginPath();g.roundRect(383,105,282,60,24);g.fill();g.stroke();
+ g.beginPath();g.moveTo(612,161);g.lineTo(673,192);g.lineTo(646,155);g.fill();g.stroke();g.fillStyle='#1b1f26';g.font='bold 26px Georgia';g.fillText('О, красный соус!',524,143);
+ mirror=old;g.restore()
+ }else if(view===2){figure('poses',frame,310,y,h);figure('poses',frame,814,y,h,true);g.fillStyle='#fff9';g.fillRect(561,60,2,330)}
+ else if(view===4){figure('poses',0,440,y,h);figure('ibrahim',0,697,y+h*.03,h*.72)}
+ else figure(['run','poses','','maxim'][view],view===1?frame:idx,562,y,h);
+ for(let name of ['#step','#fps','#play','#flip'])$(name).disabled=view===5||((name==='#fps'||name==='#step')&&view>2);$('#mode').textContent=txt[view]+(view<=2?'    ·    0'+(idx+1)+' / 06':'');
+ $('#caption').textContent=txt[view]+'.';$('#comment').textContent=about[view];requestAnimationFrame(draw)
+}
+Promise.all(['run','poses','rail','hall','square','ibrahim','maxim','arch','shawarma','plate','cover'].map(k=>new Promise((resolve,reject)=>{let im=imgs[k]=new Image();im.onload=resolve;im.onerror=()=>reject(k);im.src=k==='cover'?'Art/Искрия-обложка.jpg':'Unity/Assets/Games1/Resources/Games1Art/'+k+'.png'}))).then(()=>{ready=true;requestAnimationFrame(draw)}).catch(k=>$('#mode').textContent='Не загружен '+k+'. Распакуйте всю папку Игры1.')
+</script></html>

@@ -1,0 +1,674 @@
+{
+  "01.01": [
+    "mausoleum",
+    "title_card",
+    "lenin"
+  ],
+  "01.02": [
+    "mausoleum",
+    "lenin",
+    "officer"
+  ],
+  "01.03": [
+    "red_blue_choice",
+    "ui",
+    "mausoleum",
+    "lenin"
+  ],
+  "01.04": [
+    "ui",
+    "mausoleum",
+    "lenin"
+  ],
+  "01.05": [
+    "lenin",
+    "officer",
+    "speech_bubble",
+    "mausoleum"
+  ],
+  "01.06": [
+    "officer",
+    "lenin",
+    "delorean",
+    "air_burst",
+    "obrez",
+    "mausoleum"
+  ],
+  "01.07": [
+    "officer",
+    "lenin",
+    "obrez",
+    "speech_bubble",
+    "mausoleum"
+  ],
+  "01.08": [
+    "officer",
+    "lenin",
+    "speech_bubble",
+    "mausoleum"
+  ],
+  "01.09": [
+    "officer",
+    "plague_officer",
+    "plague_mold",
+    "mausoleum",
+    "lenin"
+  ],
+  "01.10": [
+    "plague_officer",
+    "lenin",
+    "obrez",
+    "speech_bubble",
+    "mausoleum"
+  ],
+  "01.11": [
+    "lenin",
+    "plague_officer",
+    "obrez",
+    "gore_fx",
+    "title_card",
+    "intro_music",
+    "mausoleum"
+  ],
+  "01.12": [],
+  "02.01": [
+    "lenin",
+    "mausoleum",
+    "red_square",
+    "obrez",
+    "goals_ui",
+    "dehydration"
+  ],
+  "02.02": [
+    "lenin",
+    "zombie",
+    "obrez",
+    "boiling_water",
+    "red_square",
+    "dehydration"
+  ],
+  "02.03": [
+    "zombie",
+    "gore_fx",
+    "speech_bubble",
+    "red_square",
+    "lenin"
+  ],
+  "02.04": [
+    "lenin",
+    "ostap_bender",
+    "red_square",
+    "press_kiosk"
+  ],
+  "02.05": [
+    "ostap_bender",
+    "speech_bubble",
+    "red_square",
+    "lenin",
+    "press_kiosk"
+  ],
+  "02.06": [
+    "lenin",
+    "parabellum",
+    "newspaper_map",
+    "speech_bubble",
+    "red_square",
+    "press_kiosk"
+  ],
+  "02.07": [
+    "lenin",
+    "newspaper_map",
+    "red_square",
+    "press_kiosk"
+  ],
+  "02.08": [
+    "lenin",
+    "newspaper_map",
+    "speech_bubble",
+    "red_square",
+    "press_kiosk"
+  ],
+  "02.09": [
+    "red_square",
+    "ibrahim_gorilla",
+    "speech_bubble",
+    "lenin"
+  ],
+  "03.01": [
+    "future_moscow",
+    "construction"
+  ],
+  "03.02": [
+    "future_moscow",
+    "construction"
+  ],
+  "03.03": [
+    "lenin",
+    "future_moscow",
+    "speech_bubble"
+  ],
+  "03.04": [
+    "lenin",
+    "mosin",
+    "zombie",
+    "boiling_water",
+    "future_moscow",
+    "dehydration"
+  ],
+  "03.05": [
+    "future_moscow",
+    "supply_shop"
+  ],
+  "03.06": [
+    "lenin",
+    "viagra",
+    "pharma_logo"
+  ],
+  "03.07": [
+    "lenin",
+    "viagra",
+    "speech_bubble"
+  ],
+  "03.08": [
+    "lenin",
+    "viagra",
+    "ability_hud",
+    "dehydration"
+  ],
+  "03.09": [
+    "lenin",
+    "ability_hud",
+    "speech_bubble"
+  ],
+  "03.10": [
+    "lenin",
+    "mold_turbo",
+    "ability_hud"
+  ],
+  "03.11": [
+    "lenin",
+    "mold_turbo",
+    "speech_bubble"
+  ],
+  "03.12": [
+    "lenin",
+    "zombie",
+    "mold_hop",
+    "ability_hud"
+  ],
+  "03.13": [
+    "lenin",
+    "mold_turbo",
+    "speech_bubble"
+  ],
+  "03.14": [
+    "lenin",
+    "mosin",
+    "future_moscow",
+    "moscow_station"
+  ],
+  "04.01": [
+    "lenin",
+    "moscow_station",
+    "newspaper_map"
+  ],
+  "04.02": [
+    "american_soldier",
+    "american_rifleman",
+    "oil_tanker",
+    "armored_train",
+    "pharma_logo",
+    "propaganda_poster",
+    "moscow_station"
+  ],
+  "04.03": [
+    "american_soldier",
+    "oil_tanker",
+    "pharma_logo",
+    "speech_bubble"
+  ],
+  "04.04": [
+    "lenin",
+    "american_rifleman",
+    "rothschild",
+    "moscow_station"
+  ],
+  "04.05": [
+    "lenin",
+    "rothschild",
+    "speech_bubble",
+    "plate"
+  ],
+  "04.06": [
+    "lenin",
+    "rothschild",
+    "oil_slick",
+    "mold_turbo",
+    "boss_hud"
+  ],
+  "04.07": [
+    "lenin",
+    "rothschild",
+    "viagra",
+    "pharma_logo",
+    "armored_train"
+  ],
+  "05.01": [
+    "lenin",
+    "armored_train_roof",
+    "sunny_ochre_countryside",
+    "propaganda_poster"
+  ],
+  "05.02": [
+    "lenin",
+    "zombie",
+    "armored_train_roof",
+    "mold_hop"
+  ],
+  "05.03": [
+    "lenin",
+    "american_soldier",
+    "armored_train_roof",
+    "mini_train_boss",
+    "human_projectile",
+    "collision_fx"
+  ],
+  "05.04": [
+    "lenin",
+    "mini_train_boss",
+    "armored_train_roof",
+    "armored_train_interior",
+    "collision_fx"
+  ],
+  "05.05": [
+    "human_projectile",
+    "armored_train_roof"
+  ],
+  "06.01": [
+    "lenin",
+    "zombie",
+    "armored_train_interior",
+    "armored_train",
+    "maxim_gun"
+  ],
+  "06.02": [
+    "armored_train_interior",
+    "armored_train_graffiti",
+    "propaganda_poster"
+  ],
+  "06.03": [
+    "lenin",
+    "armored_train_graffiti",
+    "propaganda_poster",
+    "speech_bubble",
+    "simulacrum_portrait"
+  ],
+  "06.04": [
+    "lenin",
+    "conductor_controller",
+    "armored_train_interior",
+    "maxim_gun"
+  ],
+  "06.05": [
+    "conductor_controller",
+    "lenin",
+    "speech_bubble"
+  ],
+  "06.06": [
+    "conductor_controller",
+    "lenin",
+    "air_burst",
+    "pixel_censor",
+    "clothing_confiscation",
+    "viagra"
+  ],
+  "06.07": [
+    "conductor_controller",
+    "lenin",
+    "blackout_fx",
+    "speech_bubble"
+  ],
+  "06.08": [
+    "conductor_controller",
+    "clothing_confiscation",
+    "speech_bubble"
+  ],
+  "06.09": [
+    "armored_train_interior",
+    "cart",
+    "maxim_gun"
+  ],
+  "07.01": [
+    "lenin_nude",
+    "vosstaniya_square",
+    "pixel_censor",
+    "viagra",
+    "clothing_confiscation"
+  ],
+  "07.02": [
+    "lenin_nude",
+    "viagra",
+    "pixel_censor",
+    "speech_bubble"
+  ],
+  "07.03": [
+    "lenin_nude",
+    "viagra",
+    "penis_weapon",
+    "pixel_censor",
+    "mold_turbo",
+    "mold_crocodile"
+  ],
+  "07.04": [
+    "lenin_nude",
+    "pixel_censor",
+    "terminator_music"
+  ],
+  "07.05": [
+    "lenin_nude",
+    "vosstaniya_square",
+    "speech_bubble",
+    "pixel_censor"
+  ],
+  "07.06": [
+    "lenin_nude",
+    "conductor_controller",
+    "air_burst",
+    "pixel_censor",
+    "boss_hud",
+    "cart"
+  ],
+  "07.07": [
+    "lenin_nude",
+    "conductor_controller",
+    "pixel_censor",
+    "speech_bubble"
+  ],
+  "07.08": [
+    "lenin",
+    "restored_arsenal",
+    "clothing_confiscation",
+    "terminator_music",
+    "conductor_weapon",
+    "conductor_controller",
+    "cart",
+    "maxim_gun"
+  ],
+  "08.01": [
+    "lenin",
+    "vosstaniya_square",
+    "new_holland",
+    "restored_arsenal",
+    "conductor_weapon",
+    "air_burst",
+    "zombie"
+  ],
+  "08.02": [
+    "lenin",
+    "gas_launcher",
+    "gas_cloud",
+    "white_walker",
+    "attack_of_the_dead",
+    "new_holland",
+    "conductor_weapon"
+  ],
+  "08.03": [
+    "lenin",
+    "gas_launcher",
+    "obrez",
+    "parabellum",
+    "white_walker",
+    "gas_cloud",
+    "wave_ui",
+    "palace_square"
+  ],
+  "08.04": [
+    "new_holland",
+    "white_walker",
+    "lenin"
+  ],
+  "09.01": [
+    "palace_square",
+    "lenin",
+    "lizard_soldier",
+    "jumping_dumpling"
+  ],
+  "09.02": [
+    "lizard_king",
+    "lenin",
+    "jumping_dumpling",
+    "boss_hud",
+    "speech_bubble"
+  ],
+  "09.03": [
+    "lenin",
+    "palace_square",
+    "zombie",
+    "jumping_dumpling",
+    "arch",
+    "shawarma_boss",
+    "boss_music",
+    "shawarma_song",
+    "plate_band",
+    "boss_hud",
+    "iskria_cover"
+  ],
+  "09.04": [
+    "shawarma_boss",
+    "speech_bubble",
+    "arch",
+    "plate_band",
+    "shawarma_song",
+    "boss_hud"
+  ],
+  "09.05": [
+    "lenin",
+    "shawarma_boss",
+    "shawarma_song",
+    "palace_square",
+    "housing",
+    "arch",
+    "plate_band",
+    "boss_hud"
+  ],
+  "10.01": [
+    "lenin",
+    "gopnik",
+    "sunflower_seed",
+    "road_background",
+    "housing",
+    "murino"
+  ],
+  "10.02": [
+    "gopnik",
+    "speech_bubble",
+    "murino"
+  ],
+  "10.03": [
+    "gopnik",
+    "lenin",
+    "speech_bubble",
+    "murino"
+  ],
+  "10.04": [
+    "gopnik",
+    "speech_bubble",
+    "murino"
+  ],
+  "10.05": [
+    "mine_background",
+    "mine_sign",
+    "miners",
+    "pharma_logo",
+    "pixel_censor",
+    "percent"
+  ],
+  "10.06": [
+    "miners",
+    "mine_background",
+    "mine_sign",
+    "speech_bubble",
+    "percent"
+  ],
+  "10.07": [
+    "medusa",
+    "miners",
+    "mine_background",
+    "key"
+  ],
+  "10.08": [
+    "lenin",
+    "gopnik_boss",
+    "sunflower_seed",
+    "boss_hud",
+    "mine_background",
+    "key"
+  ],
+  "10.09": [
+    "lenin",
+    "miners",
+    "speech_bubble",
+    "key"
+  ],
+  "10.10": [
+    "lenin",
+    "miners",
+    "lenin_mold_shift",
+    "plague_mold",
+    "key"
+  ],
+  "10.11": [
+    "lenin",
+    "lenin_mold_shift",
+    "speech_bubble"
+  ],
+  "10.12": [
+    "lenin",
+    "medusa",
+    "miners",
+    "labor_names_ui",
+    "speech_bubble",
+    "key"
+  ],
+  "10.13": [
+    "lenin",
+    "medusa",
+    "speech_bubble"
+  ],
+  "10.14": [
+    "lenin",
+    "miners",
+    "whip",
+    "mine_background"
+  ],
+  "10.15": [
+    "lenin",
+    "miners",
+    "whip",
+    "labor_names_ui",
+    "speech_bubble"
+  ],
+  "10.16": [
+    "permanent_mold_lenin",
+    "former_miners",
+    "chariot",
+    "mold_turbo",
+    "mine_background"
+  ],
+  "11.01": [
+    "permanent_mold_lenin",
+    "former_miners",
+    "chariot",
+    "whip",
+    "gopnik",
+    "road_background"
+  ],
+  "11.02": [
+    "permanent_mold_lenin",
+    "former_miners",
+    "chariot",
+    "speech_bubble"
+  ],
+  "11.03": [
+    "permanent_mold_lenin",
+    "former_miners",
+    "whip",
+    "chariot"
+  ],
+  "11.04": [
+    "former_miners",
+    "speech_bubble"
+  ],
+  "11.05": [
+    "medusa",
+    "penis_snake",
+    "dildo_projectile",
+    "chariot",
+    "road_background",
+    "key"
+  ],
+  "11.06": [
+    "medusa",
+    "permanent_mold_lenin",
+    "speech_bubble"
+  ],
+  "11.07": [
+    "permanent_mold_lenin",
+    "medusa",
+    "chariot",
+    "medusa_chariot",
+    "former_miners",
+    "quarry_entrance",
+    "road_background",
+    "dildo_projectile",
+    "penis_snake"
+  ],
+  "12.01": [
+    "permanent_mold_lenin",
+    "quarry_entrance",
+    "nosce_te_ipsum"
+  ],
+  "12.02": [
+    "permanent_mold_lenin",
+    "nosce_te_ipsum",
+    "speech_bubble"
+  ],
+  "12.03": [
+    "quarry_brain",
+    "quarry_motifs",
+    "permanent_mold_lenin"
+  ],
+  "12.04": [
+    "ordinary_lenin_double",
+    "permanent_mold_lenin",
+    "mirror_arena",
+    "mirror_boss_ui"
+  ],
+  "12.05": [
+    "ordinary_lenin_double",
+    "permanent_mold_lenin",
+    "mirror_arena",
+    "speech_bubble"
+  ],
+  "12.06": [
+    "ordinary_lenin_double",
+    "permanent_mold_lenin",
+    "mirror_arena",
+    "obrez",
+    "parabellum",
+    "mosin",
+    "boss_music"
+  ],
+  "12.07": [
+    "ordinary_lenin_double",
+    "permanent_mold_lenin",
+    "speech_bubble"
+  ],
+  "12.08": [
+    "ordinary_lenin_double",
+    "permanent_mold_lenin",
+    "blackout_fx",
+    "title_card"
+  ],
+  "12.09": []
+}
