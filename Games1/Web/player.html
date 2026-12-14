@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#181411">
+<title>Коммунисты против Плесени · Главы I–IV</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23c13924' d='M32 1 40 22 63 23 45 38 51 61 32 48 13 61 19 38 1 23 24 22Z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#171411;color:#f5e6c6;font:16px/1.35 Arial,sans-serif;display:grid;place-items:center}
+main{width:min(100%,1600px,calc((100dvh - 116px)*16/9));min-width:min(100%,550px)}
+header,footer{display:flex;align-items:center;gap:14px;min-height:58px;padding:8px 14px}
+header{border-bottom:1px solid #554531}
+h1{font-size:clamp(16px,1.58vw,24px);text-transform:uppercase;letter-spacing:.045em;font-weight:900;margin:0}
+.star{color:#dd492c;font-size:30px;line-height:1}
+small{font-size:14px;color:#edb559;letter-spacing:.09em}
+button{color:#f5e6c6;border:1px solid #785836;background:#28211c;padding:8px 14px;font:bold 14px Arial;cursor:pointer}
+button:hover,button:focus-visible{background:#a42d20;border-color:#e9a845}
+#expand{margin-left:auto;display:flex;align-items:center;gap:9px;white-space:nowrap}
+#screen{position:relative;background:#070605;aspect-ratio:16/9;overflow:hidden}
+canvas{display:block;width:100%;height:100%;outline:none;object-fit:contain}
+#screen:fullscreen{display:grid;place-items:center;background:#000;width:100%;height:100%}
+#screen:fullscreen canvas{width:min(100vw,177.7778vh);height:min(100vh,56.25vw)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 140%,#ae3823 0%,#642118 50%,#331510 100%)}
+#loading[hidden],button[hidden]{display:none}
+#info{width:min(84%,570px);text-align:center}
+.emblem{display:flex;align-items:center;gap:16px;color:#f4bd63;font-size:clamp(36px,6vw,78px)}
+.emblem:before,.emblem:after{content:"";flex:1;height:5px;border-block:1px solid #e8ad53}
+#loading h2{margin:0 0 5%;font:bold clamp(18px,4vw,48px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.025em}
+#bar{height:6px;background:#30140c}
+#bar span{display:block;width:0;height:100%;background:#ffcb6e;transition:width .2s}
+#status{font-size:15px;margin-top:12px}
+footer{justify-content:center;flex-wrap:wrap;font-size:14px;color:#cdbd9f;gap:7px 23px}
+footer span{white-space:nowrap}
+b{color:#f4b655;margin-right:5px}
+@media(max-height:540px){main{width:min(100%,177.7778dvh);min-width:0}header,footer{display:none}}
+@media(max-width:720px){small,#expand span{display:none}header{gap:7px;padding:8px}footer{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="star" aria-hidden="true">★</span><h1>Коммунисты против Плесени</h1><small>ГЛАВЫ I–IV</small>
+<button id="expand" aria-label="На весь экран"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6V1H6 M10 1H15V6 M15 10V15H10 M6 15H1V10"/></svg><span>На весь экран</span></button></header>
+<section id="screen">
+<canvas id="game" tabindex="0" width="1280" height="720" aria-label="Игра. Клавиша 4 во вступлении открывает вокзал."></canvas>
+<div id="loading"><div id="info"><div class="emblem">★</div><h2>Коммунисты<br>против Плесени</h2><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
+</section>
+<footer><span><b>A / D</b> Движение</span><span><b>Пробел</b> Прыжок</span><span><b>F</b> Выстрел</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span><span><b>4</b> Вокзал во вступлении</span></footer>
+</main>
+<script src="./__LOADER__"></script>
+<script>
+const files=__FILES__;
+const canvas=document.querySelector('#game'),area=document.querySelector('#screen');
+const loading=document.querySelector('#loading'),statusLine=document.querySelector('#status');
+const expand=document.querySelector('#expand'),retry=document.querySelector('#retry');
+const types={data:'application/octet-stream',framework:'text/javascript',code:'application/wasm'};
+const blobs=[];
+function progress(value,label){
+ const percent=Math.round(value*100);
+ document.querySelector('#bar span').style.width=percent+'%';
+ statusLine.textContent=label+' · '+percent+'%';
+}
+function fail(msg){
+ loading.hidden=false;
+ statusLine.textContent=msg;
+ retry.hidden=false;
+}
+retry.onclick=()=>location.reload();
+expand.hidden=!document.fullscreenEnabled;
+expand.onclick=async()=>{await area.requestFullscreen();canvas.focus()};
+document.addEventListener('fullscreenchange',()=>canvas.focus());
+canvas.addEventListener('pointerdown',()=>canvas.focus());
+async function start(){
+ if(location.protocol==='file:')return fail('Откройте игру по ссылке или через локальный HTTP-сервер.');
+ if(!window.DecompressionStream||!window.WebGL2RenderingContext)return fail('Нужен современный браузер с поддержкой WebGL 2.');
+ const total=Object.keys(types).reduce((sum,key)=>sum+files[key].bytes,0);
+ let count=0;
+ async function unpack(key){
+  const parts=[];
+  for(const name of files[key].files){
+   const response=await fetch('./'+name);
+   if(!response.ok)throw Error(name+' HTTP '+response.status);
+   const part=await response.blob();
+   parts.push(part);count+=part.size;
+   progress(.65*count/total,'Загрузка игры');
+  }
+  const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+  const blob=await new Response(stream,{headers:{'Content-Type':types[key]}}).blob();
+  const url=URL.createObjectURL(blob);blobs.push(url);return url;
+ }
+ const [dataUrl,frameworkUrl,codeUrl]=await Promise.all(Object.keys(types).map(unpack));
+ const config={dataUrl,frameworkUrl,codeUrl,streamingAssetsUrl:'StreamingAssets',companyName:'Games1',
+   productName:'Коммунисты против Плесени',productVersion:'1.0',devicePixelRatio:1,
+   showBanner:(message,type)=>{if(type==='error'){console.error(message);fail('Ошибка запуска Unity. Проверьте поддержку WebGL 2.')}else console.warn(message)}};
+ await createUnityInstance(canvas,config,p=>progress(.65+.35*p,'Запуск Unity'));
+ loading.hidden=true;
+ canvas.focus({preventScroll:true});
+ blobs.forEach(url=>URL.revokeObjectURL(url));
+}
+start().catch(e=>{console.error(e);fail('Не удалось загрузить игру. Проверьте соединение и поддержку WebGL 2.')});
+</script>
+</body></html>

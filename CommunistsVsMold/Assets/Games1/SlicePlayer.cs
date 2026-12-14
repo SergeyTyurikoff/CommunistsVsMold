@@ -59,7 +59,12 @@ namespace Kommunisty.Games1
             game=new SliceGame(JsonUtility.FromJson<CampaignData>(file.text));
             sceneCamera = FindAnyObjectByType<Camera>();
             if (!sceneCamera) throw new InvalidOperationException("Не найдена камера Games1");
+#if UNITY_WEBGL && !UNITY_EDITOR
+            font = Resources.Load<Font>("PT_Sans-Web-Bold");
+            if (!font) throw new InvalidOperationException("Missing Games1 Web font");
+#else
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#endif
             var canvas = new GameObject("Games1 Canvas", typeof(Canvas)).GetComponent<Canvas>();
             canvas.transform.SetParent(transform, false);
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -204,7 +209,11 @@ namespace Kommunisty.Games1
             {
                 var label = Layer(labels,ref usedLabels,m);
                 label.font = font;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                label.fontStyle = FontStyle.Normal; // The embedded face is already bold.
+#else
                 label.fontStyle = FontStyle.Bold;
+#endif
                 label.alignment = TextAnchor.MiddleCenter;
                 label.color = Tint(m.ink);
                 label.fontSize = m.size;
