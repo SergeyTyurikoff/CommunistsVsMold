@@ -13,11 +13,22 @@ namespace Kommunisty.Games1
     internal sealed class StageImage : RawImage
     {
         float blend;
+        float[] polygon;
+        public float[] Polygon {
+            set { if(polygon!=value){polygon=value;SetVerticesDirty();} }
+        }
         public float BlendLeft {
             set { if(blend!=value){blend=value;SetVerticesDirty();} }
         }
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
+            if(polygon!=null){
+                mesh.Clear();
+                for(int i=0;i<polygon.Length;i+=2)
+                    mesh.AddVert(new Vector3(polygon[i],-polygon[i+1],0),color,Vector2.zero);
+                for(int i=2;i<polygon.Length/2;i++)mesh.AddTriangle(0,i-1,i);
+                return;
+            }
             base.OnPopulateMesh(mesh);
             if(blend<=0 || mesh.currentVertCount!=4)return;
             UIVertex bl=default,tl=default,tr=default,br=default;
@@ -44,6 +55,12 @@ namespace Kommunisty.Games1
     public sealed class SlicePlayer : MonoBehaviour
     {
         SliceGame game;
+        GameSession session;
+        const string SaveKey="games1.story.v1";
+        Vector2 cursor;
+        bool tracking;
+        readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
+        void OnApplicationFocus(bool focus){if(!focus)session?.Pause();}
         Camera sceneCamera;
         RectTransform stage;
         Font font;
@@ -51,12 +68,17 @@ namespace Kommunisty.Games1
         readonly List<Text> labels = new List<Text>();
         int usedImages, usedLabels;
         float scale;
+        AudioSource effects;
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         void Awake(){
             var file=Resources.Load<TextAsset>("Games1Campaign");
             if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
-            game=new SliceGame(JsonUtility.FromJson<CampaignData>(file.text));
+            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),PlayerPrefs.GetString(SaveKey));
+            game=session.Game;
+            effects=gameObject.AddComponent<AudioSource>();
+            effects.playOnAwake=false;
+            effects.volume=.43f;
             sceneCamera = FindAnyObjectByType<Camera>();
             if (!sceneCamera) throw new InvalidOperationException("Не найдена камера Games1");
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -119,15 +141,32 @@ namespace Kommunisty.Games1
             else if(Input.GetKeyDown(KeyCode.Q))key="switch";
 #endif
             Resize();
+            Vector2 point=cursor;
+            bool click=false,fire=false;
 #if ENABLE_INPUT_SYSTEM
-            var mouse = Mouse.current;
-            if (key == null && mouse != null && mouse.leftButton.wasPressedThisFrame)
-                key = Hit(mouse.position.ReadValue());
+            var mouse=Mouse.current;
+            if(mouse!=null){point=mouse.position.ReadValue();click=mouse.leftButton.wasPressedThisFrame;}
+            fire=k!=null&&k.fKey.wasPressedThisFrame;
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            if (key == null && Input.GetMouseButtonDown(0)) key = Hit(Input.mousePosition);
+            point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=Input.GetKeyDown(KeyCode.F);
 #endif
-            if(key!=null)game.Input(key);
-            game.Tick(Time.deltaTime,axis);
+            if(point!=cursor||click)tracking=session.CanAim;
+            if(fire)tracking=false;
+            cursor=point;
+            var local=Local(point);
+            string action=click?Hit(local):fire&&key!="fire"?"fire":null;
+            session.Advance(Time.deltaTime,axis,key,action,local.x,local.y,tracking);
+            game=session.Game;
+            var save=session.TakeSave();
+#if UNITY_EDITOR
+            if(UnityEditor.SessionState.GetBool("G1.Batch",false))save=null;
+#endif
+            if(save!=null){PlayerPrefs.SetString(SaveKey,save);PlayerPrefs.Save();}
+            effects.volume=session.Volume*.01f;
+            if(session.Audio!=null&&session.Volume>0)foreach(string cue in session.Audio.Split(',')){
+                if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
+                if(clip)effects.PlayOneShot(clip);
+            }
         }
         void Resize()
         {
@@ -135,20 +174,22 @@ namespace Kommunisty.Games1
             stage.localScale = Vector3.one * scale;
         }
 
-        string Hit(Vector2 point)
+        Vector2 Local(Vector2 point)
         {
-            if (scale <= 0) return null;
+            if(scale<=0)return new Vector2(-1,-1);
             var center = sceneCamera.targetTexture
                 ? new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
                 : sceneCamera.pixelRect.center;
-            var local = new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
-            var marks=SliceStage.Compose(game);
+            return new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
+        }
+        string Hit(Vector2 local)
+        {
+            var marks=session.Draw();
             for(int i=marks.Count-1;i>=0;i--){
                 var m=marks[i];
                 if(m.action!=null&&new Rect(m.x,m.y,m.w,m.h).Contains(local))return m.action;
             }
-            game.AimFire(local.x,local.y);
-            return null;
+            return session.CanAim?"aim":null;
         }
 
         // Reuse graphics in draw order. Only the stage is scaled, so text and hit areas stay aligned.
@@ -177,7 +218,7 @@ namespace Kommunisty.Games1
         {
             if (game == null) return;
             usedImages = usedLabels = 0;
-            foreach (var m in SliceStage.Compose(game)) Draw(m);
+            foreach (var m in session.Draw()) Draw(m);
             for (int i=usedImages;i<images.Count;i++) images[i].enabled=false;
             for (int i=usedLabels;i<labels.Count;i++) labels[i].enabled=false;
         }
@@ -202,6 +243,7 @@ namespace Kommunisty.Games1
                 var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
                     new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
                 var picture = Layer(images,ref usedImages,m);
+                picture.Polygon = null;
                 picture.BlendLeft = m.blendLeft;
                 picture.texture = texture;
                 picture.uvRect = uv;
@@ -210,6 +252,7 @@ namespace Kommunisty.Games1
             }
             if(m.paper!=null){
                 var paper = Layer(images,ref usedImages,m);
+                paper.Polygon = m.polygon;
                 paper.BlendLeft = 0;
                 paper.color = Tint(m.paper);
                 paper.texture = Texture2D.whiteTexture;

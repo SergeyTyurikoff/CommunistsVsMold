@@ -10,10 +10,15 @@ namespace Kommunisty.Games1
             public const float Radius=211;
             public float World;
             public float Windup, Cooldown, Sprint, Slam, Travel;
-            public float OrbTime, OrbX, OrbSpeed;
+            public float OrbTime, OrbX, OrbY, OrbSpeed, OrbVertical;
+            public float MarkX, MarkY, ReturnFlash;
+            public bool Returning;
+            public float Rise, Hop, HopFromX, HopFromY, HopToX, HopToY, HopWait;
+            public int Knock;
+            public float Foot=>612-Rise;
             public int Direction=-1;
             public float Width=>Style==Brute?96:58;
-            public float Top=>Style==Brute?351:Style==Courier?422:391;
+            public float Top=>Foot-(Style==Brute?261:Style==Courier?190:221);
             public readonly int Style, MaxHealth;
             public int Health;
             public float Stagger, Fall;
@@ -38,16 +43,16 @@ namespace Kommunisty.Games1
             Defeated=0; Splatter=WaterFlash=0;
             int[] positions=Id switch {
                 "02.02"=>new[]{1420},
-                "02.03"=>new[]{4350,5100,5540,6430,7140,7700,8610,9320},
-                "02.08"=>new[]{10750,11500,11900,13100},
-                "03.01"=>new[]{1150,1540,2230},
-                "03.03"=>new[]{4040,5070,5490},
-                "03.04"=>new[]{6790,7570},
-                "03.07"=>new[]{9100},
-                "03.13"=>new[]{13440,13950},
-                "04.01"=>new[]{1200,1700,2100,2830},
-                "04.02"=>new[]{4130,5100,5500,6950},
-                "04.03"=>new[]{8200,8650,9820,10600},
+                "02.03"=>new[]{4350,4890,5100,5540,6090,6430,7140,7700,8170,8610,9320},
+                "02.08"=>new[]{10410,11070,11500,11900,12450,13100},
+                "03.01"=>new[]{1150,1690,2230,2710},
+                "03.03"=>new[]{4040,4430,4910,5490},
+                "03.04"=>new[]{6480,6790,7570},
+                "03.07"=>new[]{8870,9130},
+                "03.13"=>new[]{13090,13370,13950},
+                "04.01"=>new[]{1530,1820,2100,2470,2830},
+                "04.02"=>new[]{4130,4590,5100,5500,6670,6950},
+                "04.03"=>new[]{8200,8710,9100,9820,10600,11060},
                 _=>Array.Empty<int>()
             };
             Enemies=new Foe[positions.Length];
@@ -56,19 +61,23 @@ namespace Kommunisty.Games1
                 int style=(Id,x) switch{
                     ("02.02",_)=>Foe.Courier,
                     ("02.03",5100 or 7700)=>Foe.Spitter,
-                    ("02.03",5540 or 7140 or 9320)=>Foe.Courier,
+                    ("02.03",5540 or 6090 or 7140 or 8170 or 9320)=>Foe.Courier,
                     ("02.03",6430)=>Foe.Brute,
-                    ("02.08",10750 or 11900) or ("03.01",1540) or ("03.03",5070)=>Foe.Spitter,
-                    ("02.08",11500) or ("03.01",1150) or ("03.03",5490)=>Foe.Courier,
+                    ("02.08",10410 or 11900) or ("03.01",1690) or ("03.03",4910)=>Foe.Spitter,
+                    ("02.08",11500 or 12450) or ("03.01",1150) or ("03.03",5490)=>Foe.Courier,
                     ("02.08",13100) or ("03.01",2230) or ("03.03",4040)=>Foe.Brute,
                     ("03.04",6790) or ("03.13",13950)=>Foe.Brute,
-                    ("03.04",7570) or ("03.07",_) or ("03.13",13440)=>Foe.Spitter,
-                    ("04.01",1200) or ("04.02",5100) or ("04.03",8650)=>Foe.Spitter,
-                    ("04.01",1700) or ("04.02",5500) or ("04.03",9820)=>Foe.Courier,
+                    ("03.04",7570) or ("03.07",9130) or ("03.13",13370)=>Foe.Spitter,
+                    ("04.01",1530) or ("04.02",5100) or ("04.03",9100)=>Foe.Spitter,
+                    ("04.01",1820) or ("04.02",5500 or 6670) or ("04.03",8710 or 9820)=>Foe.Courier,
                     ("04.01",2100) or ("04.02",6950) or ("04.03",10600)=>Foe.Brute,
+                    ("03.03",4430) or ("03.04",6480) or ("03.07",8870) or ("03.13",13090)=>Foe.Courier,
                     _=>Chapter==4?2:i%2
                 };
-                Enemies[i]=new Foe(x,style);
+                var enemy=Enemies[i]=new Foe(x,style);
+                if(style==Foe.Spitter)
+                    foreach(var roof in ActiveCanopies)
+                        if(roof.Center==x)enemy.Rise=roof.Height;
             }
             Water=Id switch{
                 "02.02"=>new[]{780,1660,3120},
@@ -108,32 +117,98 @@ namespace Kommunisty.Games1
             if(Life<=35||amount>=12)Splatter=.44f;
         }
 
+        const float HopDuration=.66f;
+        bool TryHop(Foe e,float player)
+        {
+            // Couriers use the same ledges as the player. Commit to one landing per leap.
+            if(e.HopWait>0 || e.Cooldown>0)return false;
+            float dx=player-e.World;
+            Canopy landing=null;
+            foreach(var roof in ActiveCanopies){
+                float ahead=(roof.Center-e.World)*e.Direction;
+                if(ahead< -30 || ahead>410 || ahead>Math.Abs(dx)+55 ||
+                   roof.Height>e.Rise+155 || (roof.Height==e.Rise&&roof.Contains(e.World)))continue;
+                if(Height==0 && Math.Abs(dx)<355)continue;
+                bool occupied=false;
+                foreach(var other in Enemies){
+                    if(other==e||other.Health<=0)continue;
+                    if((other.Rise==roof.Height&&roof.Contains(other.World)) ||
+                       (other.Hop>0&&other.HopToX==roof.Center)){occupied=true;break;}
+                }
+                if(occupied)continue;
+                if(landing==null || Math.Abs(roof.Center-player)<Math.Abs(landing.Center-player))landing=roof;
+            }
+            if(landing==null && (e.Rise==0 || (Math.Abs(dx)<80 && Math.Abs(e.Rise-Height)<55)))return false;
+            e.Hop=HopDuration;
+            e.HopFromX=e.World; e.HopFromY=e.Rise;
+            e.HopToX=landing?.Center??(e.World+Math.Sign(dx)*Math.Min(Math.Abs(dx),262));
+            e.HopToY=landing?.Height??0;
+            return true;
+        }
+
+        void StepSpore(Foe e,float player,float dt)
+        {
+            e.ReturnFlash=Math.Max(0,e.ReturnFlash-dt);
+            if(e.OrbTime<=0)return;
+            e.OrbTime=Math.Max(0,e.OrbTime-dt);
+            e.OrbX+=dt*e.OrbSpeed;
+            e.OrbY+=dt*e.OrbVertical;
+            if(e.Returning){
+                if(Math.Abs(e.World-e.OrbX)<24 && Math.Abs(e.Foot-102-e.OrbY)<30){
+                    e.OrbTime=0;
+                    if(e.Health>0)Damage(e,2);
+                }
+                return;
+            }
+            if(Math.Abs(player-e.OrbX)>=42 || Math.Abs(510-Height-e.OrbY)>=94 || Sliding)return;
+            if(Dashing && e.Health>0){
+                e.Returning=true;
+                e.ReturnFlash=.54f;
+                LaunchSpore(e,e.World,e.Foot-102,780);
+            }else{
+                e.OrbTime=0;
+                HurtPlayer(8,true);
+            }
+        }
+
+        static void LaunchSpore(Foe e,float x,float y,float speed)
+        {
+            float dx=x-e.OrbX,dy=y-e.OrbY;
+            float d=Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
+            e.OrbSpeed=dx/d*speed;
+            e.OrbVertical=dy/d*speed;
+            e.OrbTime=2.2f;
+        }
+
         void EnemyStep(Foe e,float player,float dt)
         {
             e.Fall=Math.Max(0,e.Fall-dt);
-            if(e.OrbTime>0){
-                e.OrbTime=Math.Max(0,e.OrbTime-dt);
-                e.OrbX+=dt*e.OrbSpeed;
-                if(Math.Abs(player-e.OrbX)<42 && Height<102 && !Sliding){
-                    e.OrbTime=0;
-                    HurtPlayer(8,true);
-                }
-            }
+            StepSpore(e,player,dt);
             if(e.Health==0)return;
             float d=player-e.World, distance=Math.Abs(d);
             e.Active |= distance<825;
             if(!e.Active)return;
             e.Stagger=Math.Max(0,e.Stagger-dt);
             e.Cooldown=Math.Max(0,e.Cooldown-dt);
+            e.HopWait=Math.Max(0,e.HopWait-dt);
+            if(e.Hop>0){
+                e.Hop=Math.Max(0,e.Hop-dt);
+                float t=1-e.Hop/HopDuration;
+                e.World=e.HopFromX+(e.HopToX-e.HopFromX)*t;
+                e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+372*t*(1-t);
+                if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;}
+                return;
+            }
             if(e.Stagger>0)return;
 
             if(e.Windup>0){
                 e.Windup=Math.Max(0,e.Windup-dt);
                 if(e.Windup>0)return;
                 if(e.Style==Foe.Spitter){
-                    e.OrbTime=2.2f;
-                    e.OrbX=e.World+e.Direction*71;
-                    e.OrbSpeed=e.Direction*435;
+                    e.OrbX=e.World+e.Direction*Math.Min(71,Math.Abs(e.MarkX-e.World)*.55f);
+                    e.OrbY=e.Foot-102;
+                    e.Returning=false;
+                    LaunchSpore(e,e.MarkX,e.MarkY,435);
                     e.Cooldown=2.25f;
                 }else if(e.Style==Foe.Brute){
                     e.Slam=.29f;
@@ -150,18 +225,27 @@ namespace Kommunisty.Games1
                 e.Sprint=Math.Max(0,e.Sprint-dt);
                 e.World=Math.Max(origin,Math.Min(goal,e.World+e.Direction*610*dt));
                 e.Travel+=610*dt;
-                if(Math.Abs(player-e.World)<63&&Height<67)HurtPlayer(12,true);
+                if(Math.Abs(player-e.World)<63&&Math.Abs(Height-e.Rise)<67)HurtPlayer(12,true);
                 return;
             }
             e.Direction=d>0?1:-1;
             bool shooter=e.Style==Foe.Spitter, heavy=e.Style==Foe.Brute, fast=e.Style==Foe.Courier;
             // Keep ranged enemies on screen when passed, including on the mandatory clear route.
-            float range=d>0?240:655;
-            if(e.Cooldown<=0 && ((shooter&&distance<=range)||(heavy&&distance<177)||(fast&&distance<355))){
+            if(fast && TryHop(e,player))return;
+            float range=d>0?240:e.Rise>0?800:655;
+            if(e.Cooldown<=0 && ((shooter&&distance<=range)||(heavy&&distance<177)||(fast&&e.Rise==0&&distance<355))){
+                if(shooter){
+                    e.MarkX=player;
+                    e.MarkY=510-Height;
+                }
                 e.Windup=shooter?.64f:heavy?.73f:.33f;
                 return;
             }
             float stop=shooter?range-50:heavy?93:53;
+            if(e.Rise>0){
+                if(fast&&distance<68&&Math.Abs(Height-e.Rise)<62)HurtPlayer(8,true);
+                return;
+            }
             if(distance>stop){
                 float speed=fast?276:distance>640||d>357?242:heavy?82:shooter?137:85+e.Style*12;
                 e.World+=e.Direction*speed*dt;
@@ -178,19 +262,19 @@ namespace Kommunisty.Games1
             finally{aimed=false;}
         }
 
-        float LaunchY => (Flow.Selected=="pistol"?414:Flow.Selected=="mosin"?450:455)-Height;
+        float LaunchY => Tracking?446-Height:(Flow.Selected=="pistol"?414:Flow.Selected=="mosin"?450:455)-Height;
         // Intersect the cursor ray with a character's on-screen silhouette.
-        bool InLine(float center,float halfWidth,float top,float slope=0)
+        bool InLine(float center,float halfWidth,float top,float slope=0,float bottom=612)
         {
             if(!aimed&&slope==0)return (center-X)*Facing>=-18;
             float dx=aimed?aimX-X:Facing,dy=aimed?aimY-LaunchY:0;
             if(slope!=0)(dx,dy)=(dx-dy*slope,dy+dx*slope);
-            if(Math.Abs(dx)<.1f)return Math.Abs(center-X)<=halfWidth && (dy>=0||LaunchY>=top);
+            if(Math.Abs(dx)<.1f)return Math.Abs(center-X)<=halfWidth && (dy>=0?LaunchY<=bottom:LaunchY>=top);
             float a=(center-halfWidth-X)/dx,b=(center+halfWidth-X)/dx;
             float near=Math.Max(0,Math.Min(a,b)),far=Math.Max(a,b);
             if(far<near)return false;
             float y1=LaunchY+dy*near,y2=LaunchY+dy*far;
-            return Math.Max(y1,y2)>=top&&Math.Min(y1,y2)<=612;
+            return Math.Max(y1,y2)>=top&&Math.Min(y1,y2)<=bottom;
         }
         public bool Visible(Foe e)=>e.World-CameraX>=-70 && e.World-CameraX<=1350;
         public Foe Nearest {
@@ -214,21 +298,27 @@ namespace Kommunisty.Games1
             foreach(var e in Enemies){
                 if(e.Health<=0||!Visible(e))continue;
                 float center=e.World-CameraX;
-                if(!InLine(center,e.Width,e.Top) && !(fan&&(InLine(center,e.Width,e.Top,Spread)||InLine(center,e.Width,e.Top,-Spread))))continue;
+                if(!InLine(center,e.Width,e.Top,0,e.Foot) && !(fan&&(InLine(center,e.Width,e.Top,Spread,e.Foot)||
+                    InLine(center,e.Width,e.Top,-Spread,e.Foot))))continue;
                 if(primary==null||Math.Abs(e.World-WorldX)<Math.Abs(primary.World-WorldX))primary=e;
                 if(fan||pierce)Damage(e);
             }
             if(primary!=null&&!fan&&!pierce)Damage(primary);
             Emit(X,primary==null?X+Facing*1300:primary.World-CameraX,primary!=null);
+            if(primary!=null){
+                // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
+                ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102;
+            }
             flash=ShotHold;
         }
 
-        void Damage(Foe e)
+        void Damage(Foe e,int power=0)
         {
             e.Stagger=e.Style==Foe.Brute?.04f:.15f;
-            e.Health=Math.Max(0,e.Health-RoadPower);
+            e.Health=Math.Max(0,e.Health-(power==0?RoadPower:power));
             if(e.Health>0)return;
-            e.Fall=.58f;
+            e.Fall=.82f;
+            e.Knock=e.World>=WorldX?1:-1;
             e.Sprint=e.Windup=0;
             Defeated++; Reward(2);
             if((Defeated+Chapter)%3==0)Splatter=.38f;

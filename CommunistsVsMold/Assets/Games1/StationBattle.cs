@@ -10,10 +10,12 @@ namespace Kommunisty.Games1
         public int Boss { get; private set; }
         public bool Shield => Arena&&Boss==4;
         public float WarningX { get; private set; }
+        public float WarningHeight { get; private set; }
         public float OilFlight { get; private set; }
         public float Hurt => Math.Max(0,hitDelay-.63f);
         public float TrainOffset { get; private set; }
         public readonly float[] SlickX=new float[3], SlickTime=new float[3];
+        public readonly float[] SlickHeight = new float[3];
         public float ShotLeft { get; private set; }
         public float ShotX { get; private set; }
         public float ShotY { get; private set; }
@@ -24,6 +26,7 @@ namespace Kommunisty.Games1
         float attackWait, nextOil;
         int spill, startAmmo;
         string startItem;
+        private Canopy[] arenaCanopies = Array.Empty<Canopy>();
 
         void Emit(float x,float target,bool hit)
         {
@@ -42,9 +45,11 @@ namespace Kommunisty.Games1
                     ((dy>0?614:80)-ShotY)/dy);
                 if(hit){
                     if(Math.Abs(dx)>.01f)reach=Math.Min(reach,Math.Max(0,(target-X)/dx));
-                    ImpactY=Math.Max(Arena?285:400,Math.Min(604,ShotY+dy*reach));
+                    ImpactY=Math.Max(Arena?285:80,Math.Min(604,ShotY+dy*reach));
                 }else{ ImpactX=X+dx*reach; ImpactY=ShotY+dy*reach; }
-                float start=Math.Min(.45f,Math.Abs(ShotX-X)/Math.Max(1,Math.Abs(ImpactX-X)));
+                float distance=(float)Math.Sqrt((ImpactX-X)*(ImpactX-X)+(ImpactY-ShotY)*(ImpactY-ShotY));
+                float start=Tracking?Math.Min(.91f,Reach/Math.Max(1,distance)):
+                    Math.Min(.45f,Math.Abs(ShotX-X)/Math.Max(1,Math.Abs(ImpactX-X)));
                 ShotX=X+(ImpactX-X)*start;
                 ShotY+=(ImpactY-ShotY)*start;
             }
@@ -55,10 +60,16 @@ namespace Kommunisty.Games1
         void ResetArena()
         {
             Boss=MaxBoss;
-            WarningX=OilFlight=attackWait=TrainOffset=0;
+            WarningX=WarningHeight=OilFlight=attackWait=TrainOffset=0;
             spill=0;
             nextOil=.65f;
+            Array.Clear(SlickX,0,SlickX.Length);
             Array.Clear(SlickTime,0,SlickTime.Length);
+            Array.Clear(SlickHeight,0,SlickHeight.Length);
+            arenaCanopies = Arena ? new[] {
+                new Canopy(StationEnd - 360 + 215, 190, 96),
+                new Canopy(StationEnd - 360 + 615, 220, 126)
+            } : Array.Empty<Canopy>();
         }
 
         void BeginBattle(bool retry)
@@ -113,14 +124,16 @@ namespace Kommunisty.Games1
             TurboTime=Math.Max(0,TurboTime-dt);
             if(TurboTime<=0)Charge=Math.Min(1,Charge+dt/4);
             TrainOffset+=dt*(Shield?176:54);
-            if(Flash)axis=0;
-            if(axis!=0&&!Sliding)Facing=axis;
+            if(!Sliding&&!Flash){
+                if(Tracking)Facing=CursorX<X?-1:1;
+                else if(axis!=0)Facing=axis;
+            }
             float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?660:370);
             float old=X;
             float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
-            WorldX=StationEnd+pos-360;
-            Height=Math.Max(0,Height+velocity*dt-900*dt*dt);
-            velocity=Height<=0?0:velocity-1800*dt;
+            float next=CameraX+pos;
+            PlatformStep(next,dt);
+            WorldX=next;
             if(Mushroom&&old<875&&pos>=875){
                 Boss=0;OilFlight=0;
                 TurboTime=0;
@@ -131,6 +144,7 @@ namespace Kommunisty.Games1
             nextOil-=dt;
             if(nextOil<=0){
                 WarningX=pos;
+                WarningHeight=Grounded?Height:0f;
                 OilFlight=.95f;
                 nextOil=Shield?1.45f:1.9f;
             }
@@ -138,13 +152,15 @@ namespace Kommunisty.Games1
                 OilFlight=Math.Max(0,OilFlight-dt);
                 if(OilFlight==0){
                     SlickX[spill]=WarningX;
+                    SlickHeight[spill]=WarningHeight;
                     SlickTime[spill]=4.6f;
                     spill=(spill+1)%SlickTime.Length;
                 }
             }
             for(int i=0;i<SlickTime.Length;i++){
                 SlickTime[i]=Math.Max(0,SlickTime[i]-dt);
-                if(SlickTime[i]>0&&!Mushroom&&Height<32&&Math.Abs(pos-SlickX[i])<91&&hitDelay<=0){
+                float above=Height-SlickHeight[i];
+                if(SlickTime[i]>0&&!Mushroom&&above>=0&&above<32&&Math.Abs(pos-SlickX[i])<91&&hitDelay<=0){
                     Life=Math.Max(0,Life-12);
                     hitDelay=1;
                     if(Lost)Running=false;

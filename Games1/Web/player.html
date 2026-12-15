@@ -12,7 +12,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;background:#171411;color:#f5e6c
 main{width:min(100%,1600px,calc((100dvh - 116px)*16/9));min-width:min(100%,550px)}
 header,footer{display:flex;align-items:center;gap:14px;min-height:58px;padding:8px 14px}
 header{border-bottom:1px solid #554531}
-h1{font-size:clamp(16px,1.58vw,24px);text-transform:uppercase;letter-spacing:.045em;font-weight:900;margin:0}
+h1{color:#ffca1c;font-style:italic;font-size:clamp(16px,1.58vw,24px);text-transform:uppercase;letter-spacing:.045em;font-weight:900;margin:0}
 .star{color:#dd492c;font-size:30px;line-height:1}
 small{font-size:14px;color:#edb559;letter-spacing:.09em}
 button{color:#f5e6c6;border:1px solid #785836;background:#28211c;padding:8px 14px;font:bold 14px Arial;cursor:pointer}
@@ -22,15 +22,12 @@ button:hover,button:focus-visible{background:#a42d20;border-color:#e9a845}
 canvas{display:block;width:100%;height:100%;outline:none;object-fit:contain}
 #screen:fullscreen{display:grid;place-items:center;background:#000;width:100%;height:100%}
 #screen:fullscreen canvas{width:min(100vw,177.7778vh);height:min(100vh,56.25vw)}
-#loading{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 140%,#ae3823 0%,#642118 50%,#331510 100%)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#120d0b url("art/cover.png") center / contain no-repeat}
 #loading[hidden],button[hidden]{display:none}
-#info{width:min(84%,570px);text-align:center}
-.emblem{display:flex;align-items:center;gap:16px;color:#f4bd63;font-size:clamp(36px,6vw,78px)}
-.emblem:before,.emblem:after{content:"";flex:1;height:5px;border-block:1px solid #e8ad53}
-#loading h2{margin:0 0 5%;font:bold clamp(18px,4vw,48px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.025em}
+#info{position:absolute;left:4%;bottom:6%;width:29%;text-align:left;text-shadow:1px 2px 3px #000}
 #bar{height:6px;background:#30140c}
 #bar span{display:block;width:0;height:100%;background:#ffcb6e;transition:width .2s}
-#status{font-size:15px;margin-top:12px}
+#status{font-size:clamp(11px,1.35vw,17px);margin:7px 0 0;color:#ffdb76;font-weight:bold}
 footer{justify-content:center;flex-wrap:wrap;font-size:clamp(12px,1.4vw,14px);color:#cdbd9f;gap:6px clamp(8px,1.35vw,22px)}
 footer span{white-space:nowrap}
 b{color:#f4b655;margin-right:5px}
@@ -44,9 +41,9 @@ b{color:#f4b655;margin-right:5px}
 <button id="expand" aria-label="На весь экран"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6V1H6 M10 1H15V6 M15 10V15H10 M6 15H1V10"/></svg><span>На весь экран</span></button></header>
 <section id="screen">
 <canvas id="game" tabindex="0" width="1280" height="720" aria-label="Игра. Клавиша 4 во вступлении открывает вокзал."></canvas>
-<div id="loading"><div id="info"><div class="emblem">★</div><h2>Коммунисты<br>против Плесени</h2><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
+<div id="loading"><div id="info"><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
 </section>
-<footer><span><b>A / D</b> Движение</span><span><b>W</b> Прыжок</span><span><b>ЛКМ</b> Выстрел</span><span><b>Q</b> Смена</span><span><b>1 / 2</b> Лечение</span><span><b>I</b> Рюкзак</span><span><b>B</b> Лавка</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span></footer>
+<footer><span><b>A / D</b> Движение</span><span><b>W</b> Прыжок</span><span><b>S</b> Спуск / подкат</span><span><b>Shift</b> Рывок</span><span><b>ЛКМ</b> Выстрел</span><span><b>Q</b> Смена</span><span><b>1 / 2</b> Лечение</span><span><b>I</b> Рюкзак</span><span><b>B</b> Лавка</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span><span><b>Esc</b> Пауза</span></footer>
 </main>
 <script src="./__LOADER__"></script>
 <script>

@@ -10,9 +10,52 @@ internal static class RouteChecks
     {
         foreach (var run in new[] { (30,"drink"), (60,"medkit"), (15,"ammo") })
         {
+            Session(data,run.Item1);
             CheckActions(data,run.Item1);
             Play(data, run.Item1, run.Item2);
         }
+    }
+
+    static void Session(CampaignData data,int fps)
+    {
+        void Require(bool ok,string error){if(!ok)throw new Exception("session "+error);}
+        var session=new GameSession(data,"G1|60|1|!!!");
+        void Step(string key=null,string click=null,int axis=0)=>
+            session.Advance(1f/fps,axis,key,click,980,240,click=="aim");
+        Require(!session.Saved&&session.Screen=="home","bad data");
+        Step(null,"settings"); Step(null,"camera"); Step(null,"quieter"); Step("close");
+        Step(null,"chapters");Step(null,"chapter4");Step("next");Step("next");
+        var save=session.TakeSave();
+        var g=session.Game;
+        Require(save!=null&&g.OnRoad&&g.Id=="04.01","route entry");
+        float origin=g.WorldX;
+        Step("jump","aim",1);
+        Require(g.Height>0&&g.WorldX>origin&&g.Flash&&session.Audio.Contains("g1_mosin"),"three inputs");
+        Require(session.Draw().Any(m=>m.art=="arms"&&m.angle<0),"point up");
+        Step("close");float at=g.Time;Step(null,"aim",1);
+        Require(g.Time==at&&session.Screen=="pause"&&session.Audio==null,"pause");
+        Step("close");Step(null,null,1);Require(g.Time>at,"unpause");
+        session.Advance(1f/fps,1,null,null,52,530,true);
+        Require(session.Draw().Any(m=>m.art=="arms"&&m.flip&&m.angle<0),"point left");
+        for(int i=0;i<fps;i++)Step();
+        foreach(string cue in new[]{"g1_obrez","g1_pistol","g1_mosin"}){
+            Step("switch");
+            for(int i=0;i<fps/3;i++)Step();
+            Step(null,"aim");
+            Require(session.Audio!=null&&session.Audio.Contains(cue),"missing sound "+cue);
+            for(int i=0;i<fps;i++)Step();
+        }
+        session=new GameSession(data,save);Step("next");
+        Require(session.Screen==null&&session.Game.OnRoad&&session.Game.WorldX==origin,"continue");
+        Require(!session.Camera&&session.Volume==50,"settings");
+        Require(session.Game.AimFire(800,440)&&session.Game.Input("jump"),"jump after fire");
+        Step("close");Step(null,"home");Step(null,"new");Step("close");
+        Require(session.Saved&&session.Screen=="home","cancel reset");
+        Step(null,"new");Step(null,"fresh");Require(session.Game.Id=="01.01","reset");
+        for(int i=0;i<4;i++)Step("next");
+        Step("two");Require(session.Game.Flow.Done,"sleep");
+        session=new GameSession(data,session.TakeSave());Step("next");
+        Require(session.Game.Flow.Done&&session.Game.Id=="01.04","sleep checkpoint");
     }
 
     // Isolate each behaviour using the real station route, without carrying damage into campaign QA.
@@ -70,6 +113,36 @@ internal static class RouteChecks
         Setup(SliceGame.Foe.Spitter,470);
         Wait(1.13f);g.Input("jump");Wait(.85f);
         Assert(g.Life==84,"jump over spore");
+        Setup(SliceGame.Foe.Spitter,470);
+        var spitter=g.Enemies[0];
+        while(spitter.OrbTime==0)Step();
+        while(spitter.OrbX>g.WorldX+155)Step();
+        Assert(g.Input("dash"),"dash parry");
+        Wait(.2f);Assert(spitter.Returning&&spitter.ReturnFlash>0,"spore reflected");
+        Wait(.75f);Assert(spitter.Health==1&&g.Life==84,"return hit");
+        Setup(SliceGame.Foe.Courier,805);
+        var courier=g.Enemies[0];
+        Wait(.17f);Assert(courier.Hop>0&&courier.Rise>0,"courier takeoff");
+        Wait(.56f);Assert(courier.Hop==0&&courier.Rise==106,"courier landed");
+        Assert(g.Input("retry")&&g.Enemies[0].Rise==100,"perched spitter restored");
+        while(g.WorldX<535)Step(1);
+        Assert(g.Input("jump"),"climb toward spitter");
+        while(g.WorldX<764)Step(1);
+        var high=g.Enemies[0];
+        Assert(g.Grounded&&g.CanDrop&&high.MarkY<510,"hero locked above floor");
+        float target=high.MarkY;
+        Assert(g.Input("slide")&&!g.Sliding&&!g.Input("slide"),"single descent");
+        Wait(.45f);Assert(g.Grounded&&g.Height==0&&high.MarkY==target,"drop avoids fixed aim");
+        Wait(2.2f);Assert(g.Life==84,"overhead spore evaded");
+        Setup(SliceGame.Foe.Spitter,470);
+        g.Enemies[0].Rise=180;
+        Assert(g.AimFire(690,590)&&!g.HitTarget,"under platform miss");
+        Wait(.45f);
+        Assert(g.AimFire(690,325)&&g.HitTarget&&g.ImpactY<=432,"elevated hit");
+        Wait(.45f);
+        Assert(g.Input("fire")&&g.Enemies[0].Health==0,"keyboard assist");
+        Wait(.24f);
+        Assert(SliceStage.Compose(g).Count(m=>m.art=="enemycast"&&m.angle!=0)>=8,"sprite fragments");
         Setup(SliceGame.Foe.Brute,145);
         Wait(.37f);Assert(g.Enemies[0].Windup>0,"slam warning");
         g.Input("jump");Wait(.54f);Assert(g.Life==84,"evade slam");
@@ -87,6 +160,9 @@ internal static class RouteChecks
     {
         var g = new SliceGame(data);
         var visited = new HashSet<string>();
+        var platformRoutes = new HashSet<string>();
+        int platforms=0;
+        var spoken = new HashSet<string>();
         var art = new HashSet<string>();
         var distances = new float[5];
         var cameraMax = new float[5];
@@ -94,7 +170,18 @@ internal static class RouteChecks
         void Check(bool ok,string msg) {
             if(!ok) throw new Exception($"{msg}: {g.Id} beat={g.Beat} x={g.WorldX} y={g.Height} {g.Flow.Pending} life={g.Life} t={g.Time}");
         }
+        var restored=new HashSet<string>();
+        void RoundTrip(){
+            if(!restored.Add(g.Id+g.OnRoad+g.Flow.Done))return;
+            string payload=g.Checkpoint();
+            var copy=new SliceGame(data);
+            Check(!copy.RestoreCheckpoint(payload+"!"),"accepted corrupt checkpoint");
+            Check(copy.RestoreCheckpoint(payload),"restore "+payload);
+            Check(copy.Id==g.Id && copy.OnRoad==g.OnRoad && copy.Flow.Done==g.Flow.Done &&
+                copy.Checkpoint()==payload,"mismatched "+payload+" -> "+copy.Checkpoint());
+        }
         void Frame(int axis=0){
+            RoundTrip();
             int chapter=g.Chapter;
             float x=g.WorldX;
             bool walking=g.OnRoad, arena=g.Arena;
@@ -108,7 +195,20 @@ internal static class RouteChecks
             visited.Add(g.Id);
             Check(g.X>=90&&g.X<=1135,"player offscreen");
             cameraMax[g.Chapter]=Math.Max(cameraMax[g.Chapter],g.CameraX);
-            foreach(var m in SliceStage.Compose(g)){
+            if((g.OnRoad||g.Arena)&&platformRoutes.Add(g.Id)){
+                var roofs=g.ActiveCanopies;
+                Check(roofs.Length>=2,"missing platforms");
+                platforms+=roofs.Length;
+                Check(g.Arena||roofs.All(r=>r.Right<g.Goal),"platform obstructs exit");
+            }
+            var frame=SliceStage.Compose(g);
+            if(frame.Any(m=>m.balloon)){
+                Check(!frame.Any(m=>m.text=="ЛЕНИН"),"duplicate narration");
+                spoken.Add(g.Id);
+                foreach(var m in frame.Where(m=>m.balloon))
+                    Check(m.action==null&&m.x>=0&&m.x+m.w<=1280&&m.y>69&&m.y+m.h<612,"bubble bounds");
+            }
+            foreach(var m in frame){
                 if(g.OnRoad&&m.art!=null&&m.w>=1280&&m.x<=640&&m.x+m.w>=640)
                     areas[g.Chapter].Add(m.art);
                 Check(float.IsFinite(m.x+m.y+m.w+m.h)&&m.w>=0&&m.h>0,"layout");
@@ -116,7 +216,7 @@ internal static class RouteChecks
             }
         }
         void Wait(float seconds) {for(int i=0;i<fps*seconds;i++)Frame();}
-        void Press(string k){Check(g.Input(k),"rejected "+k);visited.Add(g.Id);}
+        void Press(string k){Check(g.Input(k),"rejected "+k);visited.Add(g.Id);RoundTrip();}
         void CheckMold(bool air) {
             var draw=SliceStage.Compose(g);
             var body=draw.Single(m=>m.art==(air?"moldlenin":"moldrest")&&m.h>100);
@@ -155,9 +255,9 @@ internal static class RouteChecks
                     var e=g.Nearest;
                     int hp=e.Health;
                     var aim=e.World-g.CameraX;
-                    Check(g.AimFire(aim,513),"mouse shot");
+                    Check(g.AimFire(aim,e.Foot-99),"mouse shot");
                     Check(g.HitTarget&&e.Health==Math.Max(0,hp-g.RoadPower),"individual health");
-                    Check(!g.Input("slide")&&!g.Input("jump"),"attack lock");
+                    Check(!g.Input("slide"),"slide lock");
                 }
                 Frame(axis);
             }
@@ -209,7 +309,20 @@ internal static class RouteChecks
         Press("restart");
         Frame();Until("01.03");Wait(7);Check(!g.Input("next"),"decision");Press("sleep");Frame();
         Check(g.Flow.Done,"sleep");Press("restart");Until("01.03");Press("wake");
-        Until("01.05");Next();Next();Next();Walk();
+        Until("01.05");Next();Next();Next();
+        float SpeechTop() => SliceStage.Compose(g).Single(m=>m.text=="Товарищ, погоди!").y;
+        while(g.WorldX<510)Frame(1);
+        float standing=SpeechTop();
+        Press("jump");while(g.WorldX<750)Frame(1);
+        Check(g.Height==100 && g.Grounded && SpeechTop()<standing-70,"speech follows first jump");
+        Press("jump");while(g.WorldX<1030)Frame(1);
+        Check(g.Height==150 && g.Grounded,"second gallery ledge");
+        Wait(.9f);Check(!g.CallingGuide,"ambient speech expires");
+        Check(Hit(902,681)=="slide","drop button");
+        Press("bag");Check(!g.Input("slide")&&!g.CanDrop,"pause blocks descent");Press("close");
+        Press(Hit(902,681));Wait(.55f);Check(g.Grounded&&g.Height==0,"drop landed");
+        while(g.WorldX>220)Frame(-1);
+        Walk();
         Next();Next();Next();Walk();
         Until("01.08");Next();Walk();
         Until("02.02");Wait(101);Check(g.Lost&&!g.ContactLoss,"thirst");Press("retry");
@@ -262,6 +375,16 @@ internal static class RouteChecks
         Until("04.06");
         Check(!g.Input("next")&&!g.Input("turbo")&&!g.Flow.Campaign.Items.Contains("tablet"),"battle gate");
         int ammo=g.Ammo;
+        int battleCoins=g.Coins;
+        Press("jump");
+        while(g.X<604)Frame(1);
+        Wait(.2f);
+        Check(g.Grounded&&g.Height>0&&g.WarningHeight==g.Height&&g.Coins==battleCoins+3,"oil targets ledge");
+        float beforeOil=g.Life;
+        Wait(1);
+        Check(g.Life<beforeOil&&g.SlickHeight[0]==g.Height,"upper slick hits");
+        Press("retry");
+        Check(g.Coins==battleCoins&&g.SlickHeight.All(h=>h==0)&&g.ActiveCanopies.All(c=>!c.CoinTaken),"arena rollback");
         Press("fire");Wait(16);
         Check(g.Lost&&g.Boss>0,"oil death");
         Press("retry");Check(!g.Lost&&g.Boss==12&&g.Ammo==ammo&&g.SlickTime.All(t=>t==0),"battle reset");
@@ -274,7 +397,7 @@ internal static class RouteChecks
         Check(g.Shield&&!g.Lost&&g.Ammo==(ammo==0?0:2),"last phase");
         float beforeTurbo=g.Life;
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
-        Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");CheckMold(false);
+        Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");CheckMold(!g.Grounded);
         Wait(.1f);Check(g.Arena&&g.Life<beforeTurbo,"must dash, turbo costs life");
         if(supply=="ammo"){
             Wait(2.42f);
@@ -292,6 +415,11 @@ internal static class RouteChecks
         Check(cameraMax[1]>=5.8f*1280&&cameraMax[4]>8*1280&&cameraMax[2]>=10*1280&&cameraMax[3]>=11*1280,"short pan");
         Check(areas[4].SetEquals(new[]{"station","freight"})&&areas[1].SetEquals(new[]{"hall","gallery","service","colonnade"})&&
               areas[2].SetEquals(new[]{"square","gates"})&&areas[3].SetEquals(new[]{"future","tunnel"}),"missing background");
+        RoundTrip();Console.WriteLine($"{fps} fps: {restored.Count} checkpoint round trips OK");
+        Check(platformRoutes.Count==16,"missing route coverage");
+        if(auto)Check(new[]{"01.02","01.05","01.07","01.08","01.10","02.01","02.06","02.08",
+            "02.09","03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
+        Console.WriteLine($"{fps} fps: {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
         Check(visited.Count==41,"missing scenes "+visited.Count);
         Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
         Press("restart");Check(g.WorldX==220&&g.Supply==""&&!g.Flow.FoundSecret&&g.Flow.Campaign.Items.Count==0,"reset");

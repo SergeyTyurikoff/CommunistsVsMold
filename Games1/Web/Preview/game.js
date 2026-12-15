@@ -3,6 +3,16 @@ const $=q=>document.querySelector(q),canvas=$('#game'),screenBox=$('#screen'),ct
 const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.createElement('canvas'),fx=fade.getContext('2d');
 const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',KeyT:'turbo',Enter:'next',KeyR:'retry',KeyW:'jump',Space:'jump',KeyI:'bag',KeyB:'store',Escape:'close',ShiftLeft:'dash',ShiftRight:'dash',KeyS:'slide',KeyF:'fire',KeyE:'secret',KeyQ:'switch'};
 let state,last=0;
+const cues={},storageKey='games1.story.v1';
+let stored=null;
+try{stored=localStorage.getItem(storageKey)}catch{console.warn('Хранилище сохранений недоступно')}
+function play(state){
+ if(!state.volume||!state.sound)return;
+ for(const name of state.sound.split(',')){
+  const clip=cues[name]??=new Audio('art/'+name+'.wav');
+  clip.volume=state.volume/100;clip.currentTime=0;clip.play().catch(()=>{});
+ }
+}
 function error(err){
  console.error(err);$('#loading').hidden=false;$('#status').textContent='Ошибка запуска. '+err.message;$('#retry').hidden=false
 }
@@ -33,7 +43,15 @@ function render(m){
    }
   }else ctx.drawImage(a,l,t,r-l,b-t,0,0,w,h)
  }else{
-  if(paper){ctx.fillStyle='#'+paper;ctx.fillRect(0,0,w,h)}
+  if(paper){
+   ctx.fillStyle='#'+paper;
+   const points=m.polygon;
+   if(points){
+    ctx.beginPath();ctx.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+    ctx.closePath();ctx.fill()
+   }else ctx.fillRect(0,0,w,h)
+  }
   if(text){
    ctx.font='700 '+size+'px PT, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#'+ink;
    const lines=[];
@@ -62,15 +80,17 @@ function hit({x,y}){
   if(m.action&&x>=(m.x||0)&&x<(m.x||0)+m.w&&y>=(m.y||0)&&y<(m.y||0)+m.h)return m.action;
  }
 }
-let aim={x:0,y:0};
+let aim={x:0,y:0},tracking=false;
+canvas.onpointerleave=()=>tracking=false;
 canvas.onpointerdown=e=>{
  canvas.focus({preventScroll:true});
  if(e.button!==0||pending.mouse)return;
- aim=point(e);
+ aim=point(e);tracking=!!state?.canAim;
  pending.mouse=hit(aim)||(state?.canAim?'aim':null);
 };
 canvas.onpointermove=e=>{
- const action=hit(point(e));
+ if(!pending.mouse)aim=point(e);
+ const action=hit(aim);tracking=!action&&!!state?.canAim;
  canvas.style.cursor=action==='panel'?'default':action?'pointer':state?.canAim?'crosshair':'default';
 };
 addEventListener('keydown',e=>{
@@ -80,18 +100,23 @@ addEventListener('keydown',e=>{
  let key=actions[e.code];
  if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
  if(e.code==='Enter'&&state.done)key='restart';
+ if(key==='fire'){pending.mouse??='fire';tracking=false;return}
  const rank=Object.keys(actions).indexOf(e.code);if(key&&rank<pending.rank){pending.key=key;pending.rank=rank}
 });
 addEventListener('keyup',e=>held.delete(e.code));
-function take(){const k=pending.key||pending.mouse||'';pending.key=pending.mouse=null;pending.rank=99;return k}
-function reset(){held.clear();take();last=0}
+function take(){const k=[pending.key,pending.mouse];pending.key=pending.mouse=null;pending.rank=99;return k}
+function reset(){held.clear();take();last=0;tracking=false;if(!state?.menu)pending.key='pause'}
 addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
 function update(now){
  try{
   if(!document.hidden){
    const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
    const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
-   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,take(),aim.x,aim.y));
+   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,tracking));
+   if(state.save){
+    try{localStorage.setItem(storageKey,state.save)}catch{console.warn('Прогресс не сохранён')}
+   }
+   play(state);
    ctx.fillStyle='#171411';ctx.fillRect(0,0,1280,720);
    state.draw.forEach(render);canvas.dataset.scene=state.id;
    canvas.dataset.world=String(Math.round(state.x||0));canvas.dataset.beat=String(state.beat||0);
@@ -108,5 +133,5 @@ function update(now){
  document.fonts.load('700 26px PT','Мавзолей'),
  Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+'.png';await a.decode();progress(2+Math.floor(++n/names.length*90))}))
  ]);
- DotNet.invokeMethod('Games1Browser','StartGame',data);progress(100);$('#loading').hidden=true;canvas.focus();requestAnimationFrame(update)
+ DotNet.invokeMethod('Games1Browser','StartGame',data,stored);progress(100);$('#loading').hidden=true;canvas.focus();requestAnimationFrame(update)
 })().catch(error);

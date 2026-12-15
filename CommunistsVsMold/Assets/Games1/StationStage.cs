@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
             Box(x,y,(float)Math.Sqrt(dx*dx+dy*dy),width,ink);
             marks[marks.Count-1].angle=(float)(Math.Atan2(dy,dx)*180/Math.PI);
         }
-        void Burst(float x,float y,float radius,bool flip)
+        void Burst(float x,float y,float radius,bool flip=false)
         {
             Art("stationfx",x,y+radius,2*radius,6,6,590,588,flip);
         }
@@ -47,7 +47,7 @@ namespace Kommunisty.Games1
             }
         }
 
-        void Guard(float x)=>Art("stationcast",x,608,231,15,632,490,1250);
+        void Guard(float x)=>Cell(5,0,x,608,231,false);
         void Carriage(float x)=>Art("stationcast",x,615,490,658,627,1215,1250);
         void Tycoon(float x,bool angry,float size=321,float floor=610)
         {
@@ -138,20 +138,21 @@ namespace Kommunisty.Games1
         void Battle(SliceGame g)
         {
             Carriage(1065);
+            foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;
                 float x=g.SlickX[i],r=Unit(g.SlickTime[i]*2);
-                Art("stationfx",x,620,64*r,4,858,603,1093,(i&1)!=0);
+                Art("stationfx",x,620-g.SlickHeight[i],64*r,4,858,603,1093,(i&1)!=0);
             }
-            Tycoon(SliceGame.BossX+(g.HitTarget?g.ShotLeft*62:0),g.OilFlight>0,342);
+            Cell(4,g.BossPose,SliceGame.BossX+(g.HitTarget?g.ShotLeft*62:0),610,342,false);
             if(g.OilFlight>0){
                 float p=Unit(1-g.OilFlight/.95f);
-                float x=g.WarningX;
-                Box(x-92,613,184,8,Red);
-                for(int i=0;i<6;i++)Stroke(x-83+30*i,609,x-73+30*i,596,5,Gold);
+                float x=g.WarningX, y=g.WarningHeight;
+                Box(x-92,613-y,184,8,Red);
+                for(int i=0;i<6;i++)Stroke(x-83+30*i,609-y,x-73+30*i,596-y,5,Gold);
                 for(int i=0;i<5;i++){
                     float t=Unit(p-.046f*i);
-                    float a=841+(x-841)*t,b=368+233*t-540*t*(1-t);
+                    float a=841+(x-841)*t,b=368+(233-y)*t-540*t*(1-t);
                     Art("stationfx",a,b+15,61-i*9,786,6,1100,588);
                 }
             }

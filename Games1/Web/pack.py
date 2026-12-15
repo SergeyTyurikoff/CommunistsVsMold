@@ -15,6 +15,9 @@ def pack(export, target):
     target.mkdir(parents=True, exist_ok=True)
     (target / ".nojekyll").touch()
     shutil.copyfile(Path(__file__).with_name("OFL.txt"), target / "OFL.txt")
+    (target / "art").mkdir()
+    cover = Path(__file__).resolve().parents[2] / "CommunistsVsMold/Assets/Games1/Resources/Games1Art/cover.png"
+    shutil.copyfile(cover, target / "art/cover.png")
     parts = {}
     for kind, suffix in (("loader", ".loader.js"), ("data", ".data"),
                          ("framework", ".framework.js"), ("code", ".wasm")):

@@ -1,0 +1,228 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    internal sealed class Soundscape
+    {
+        // Earlier entries take priority when a frame has more than three cues.
+        private enum Cue
+        {
+            Victory, PlayerDown, Pistol, Mosin, Obrez, PlayerHit,
+            Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
+            Growl, Oil, FoeHit, Water, Coin, Land, Walk, Run
+        }
+
+        private static readonly (string Name, float Interval)[] Sounds =
+        {
+            ("g1_boss_victory", .5f), ("g1_player_down", .5f),
+            ("g1_pistol", .12f), ("g1_mosin", .18f), ("g1_obrez", .15f),
+            ("g1_player_hit", .2f),
+            ("g1_jump", .13f), ("g1_slide", .2f), ("g1_dash", .15f),
+            ("g1_foe_down", .16f), ("g1_brute_slam", .18f),
+            ("g1_courier_dash", .14f), ("g1_spore", .12f),
+            ("g1_boss_growl", .35f), ("g1_boss_oil", .24f),
+            ("g1_foe_hit", .10f), ("g1_water", .13f), ("g1_coin", .10f),
+            ("g1_land", .12f), ("g1_walk", .14f), ("g1_run", .11f)
+        };
+
+        private readonly float[] readyAt = new float[Sounds.Length];
+        private SliceGame game;
+        private string scene;
+        private SliceGame.Foe[] enemies;
+        private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
+        private int coins, defeated, foeHealth, boss;
+        private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
+        private ulong attacking, returning;
+        private (string Item, float X, float Y, float ImpactX, float ImpactY, bool Hit) shot;
+
+        internal string Sample(SliceGame g)
+        {
+            string id = g.Id;
+            bool sameGame = ReferenceEquals(game, g);
+            bool sameScene = sameGame && scene == id;
+            bool continuing = sameScene && g.Time >= time && !(lost && !g.Lost);
+            float elapsed = continuing ? g.Time - time : g.Time;
+            if (!continuing)
+            {
+                clock = stepDistance = 0;
+                Array.Clear(readyAt, 0, readyAt.Length);
+            }
+            clock += elapsed;
+
+            bool onRoad = g.OnRoad;
+            bool inField = onRoad || g.Arena;
+            bool groundedNow = inField && g.Grounded;
+            bool mushroomNow = g.Mushroom;
+            var foes = g.Enemies;
+            // Arriving can change Id without replacing the road's enemies or pickup state.
+            bool sameRoad = sameGame && road && !g.Arena && ReferenceEquals(enemies, foes)
+                && !(lost && !g.Lost);
+            // Victory can advance the scene and reset its timers in the same tick.
+            int cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
+            bool inTrial = id == "02.09" || id == "03.04";
+            var currentShot = (Item: g.ShotItem, X: g.ShotX, Y: g.ShotY,
+                ImpactX: g.ImpactX, ImpactY: g.ImpactY, Hit: g.HitTarget);
+            if (inField || inTrial)
+            {
+                // ShotLeft can expire during a long Tick while the shot details persist.
+                if (g.ShotLeft > (continuing ? shotLeft : 0) || (sameGame && currentShot != shot))
+                {
+                    switch (g.ShotItem)
+                    {
+                        case "pistol": cues |= Bit(Cue.Pistol); break;
+                        case "mosin": cues |= Bit(Cue.Mosin); break;
+                        case "obrez": cues |= Bit(Cue.Obrez); break;
+                    }
+                }
+            }
+
+            if (inField)
+            {
+                if (g.Lost && (!continuing || !lost))
+                    cues |= Bit(Cue.PlayerDown);
+                else if (g.Hurt > (continuing ? hurt : 0))
+                    cues |= Bit(Cue.PlayerHit);
+
+                if (g.Sliding && (!continuing || !sliding))
+                    cues |= Bit(Cue.Slide);
+                float travel = continuing ? Math.Abs(g.WorldX - x) : 0;
+                // A dash can finish inside one Tick. Ordinary movement and arena drift are slower.
+                bool shortDash = continuing && elapsed >= .2f && !mushroomNow && !mushroom && !g.Sliding
+                    && !sliding && travel > 420 * elapsed + 1;
+                if ((g.Dashing || shortDash) && (!continuing || !dashing))
+                    cues |= Bit(Cue.Dash);
+
+                if (continuing && field && !g.Lost)
+                {
+                    if (grounded && !groundedNow && g.Height > height + .5f)
+                        cues |= Bit(Cue.Jump);
+                    else if (!grounded && groundedNow)
+                        cues |= Bit(Cue.Land);
+                }
+
+                bool onFoot = elapsed > 0 && continuing && grounded && groundedNow && g.Running
+                    && !g.Sliding && !g.Dashing && !sliding && !dashing && !shortDash && !g.Lost;
+                if (onFoot)
+                {
+                    float spacing = mushroomNow ? 155 : 110;
+                    stepDistance += travel;
+                    if (!stepping || stepDistance >= spacing)
+                    {
+                        cues |= Bit(mushroomNow ? Cue.Run : Cue.Walk);
+                        stepDistance = stepping ? stepDistance % spacing : 0;
+                    }
+                }
+                else if (elapsed > 0 || !continuing)
+                    stepDistance = 0;
+                if (elapsed > 0 || !continuing)
+                    stepping = onFoot;
+
+                if (g.Arena && g.Boss > 0)
+                {
+                    bool ongoingBattle = continuing && arena;
+                    if (g.OilFlight > (ongoingBattle ? oil : 0)
+                        || (ongoingBattle && boss > g.Boss && g.Shield))
+                        cues |= Bit(Cue.Growl);
+                    if (ongoingBattle && oil > 0 && g.OilFlight == 0)
+                        cues |= Bit(Cue.Oil);
+                    if (ongoingBattle && g.Boss < boss)
+                        cues |= Bit(Cue.FoeHit);
+                }
+            }
+            else
+                stepping = false;
+
+            ulong attacksNow = 0, returnsNow = 0;
+            int healthNow = 0;
+            if (onRoad || sameRoad)
+            {
+                // Each route has at most eleven enemies. Keep their attack edges in two masks.
+                for (int i = 0; i < foes.Length; i++)
+                {
+                    var foe = foes[i];
+                    healthNow += foe.Health;
+                    ulong bit = 1UL << i;
+                    if (foe.ReturnFlash > 0)
+                    {
+                        returnsNow |= bit;
+                        if (!sameRoad || (returning & bit) == 0)
+                            cues |= Bit(Cue.Spore);
+                    }
+
+                    // The initial cooldown also detects spores that hit on their launch frame.
+                    Cue attack;
+                    if (foe.Style == SliceGame.Foe.Spitter && foe.Cooldown >= 1.99f)
+                        attack = Cue.Spore;
+                    else if (foe.Slam > 0)
+                        attack = Cue.Brute;
+                    else if (foe.Sprint > 0)
+                        attack = Cue.Courier;
+                    else
+                        continue;
+                    attacksNow |= bit;
+                    if (!sameRoad || (attacking & bit) == 0)
+                        cues |= Bit(attack);
+                }
+            }
+
+            bool foeDown = sameRoad && g.Defeated > defeated;
+            if (foeDown)
+                cues |= Bit(Cue.FoeDown);
+            else if (sameRoad && healthNow < foeHealth)
+                cues |= Bit(Cue.FoeHit);
+            if (sameRoad && (onRoad || foeDown) && g.Coins > coins)
+                cues |= Bit(Cue.Coin);
+            if (g.WaterFlash > (sameGame ? water : 0))
+                cues |= Bit(Cue.Water);
+
+            game = g;
+            scene = id;
+            time = g.Time;
+            x = g.WorldX;
+            height = g.Height;
+            road = onRoad;
+            field = inField;
+            grounded = groundedNow;
+            sliding = g.Sliding;
+            dashing = g.Dashing;
+            mushroom = mushroomNow;
+            lost = g.Lost;
+            hurt = g.Hurt;
+            shotLeft = g.ShotLeft;
+            shot = currentShot;
+            enemies = foes;
+            attacking = attacksNow;
+            returning = returnsNow;
+            foeHealth = healthNow;
+            defeated = g.Defeated;
+            coins = g.Coins;
+            water = g.WaterFlash;
+            arena = g.Arena;
+            boss = g.Boss;
+            oil = g.OilFlight;
+
+            return cues == 0 ? null : SelectCues(cues);
+        }
+
+        private static int Bit(Cue cue) => 1 << (int)cue;
+
+        private string SelectCues(int cues)
+        {
+            string first = null, second = null;
+            for (int i = 0; i < Sounds.Length; i++)
+            {
+                if ((cues & (1 << i)) == 0 || clock < readyAt[i])
+                    continue;
+                var sound = Sounds[i];
+                readyAt[i] = clock + sound.Interval;
+                if (first == null)
+                    first = sound.Name;
+                else if (second == null)
+                    second = sound.Name;
+                else
+                    return $"{first},{second},{sound.Name}";
+            }
+            return second == null ? first : string.Concat(first, ",", second);
+        }
+    }
+}

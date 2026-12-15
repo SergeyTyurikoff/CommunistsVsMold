@@ -22,10 +22,11 @@ namespace Kommunisty.Games1
 
                 // Every vista has the same scale. Only the incoming edge fades.
                 Art(row[Math.Min(i, row.Length - 1)], left + (Tile + overlap) / 2f,
-                    720, 720, flip: (i & 1) != 0, width: Tile + overlap);
+                    720, 720, flip: (i & 1) != 0 && g.Chapter != 4, width: Tile + overlap);
                 marks[marks.Count - 1].blendLeft = i == 0 ? 0f : overlap;
             }
 
+            Atmosphere(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
             // These props use world coordinates, independently of the vistas.
@@ -38,7 +39,7 @@ namespace Kommunisty.Games1
                 if (g.Chapter == 1 && i % 3 != 0)
                     RoadLandmark(x, 355, 156, 3, 378, 502, 7, 41);
                 else if (i % 3 == 0)
-                    RoadLandmark(x, 292, 1110, 512, 1506, 1016, 8, 39);
+                    Banner(x,g.Time);
                 else
                     RoadLandmark(x, 310, 1078, 3, 1468, 502, 11, 27);
             }
@@ -100,6 +101,7 @@ namespace Kommunisty.Games1
             Box(x, y, width, 5, frame);
             Box(x + 2, y, width - 4, 3, rim);
 
+            Ledge(g.Chapter,center,y,width);
             if (!canopy.CoinTaken)
             {
                 Box(center - 5, y - 37, 10, 21, "56381F");
@@ -108,10 +110,19 @@ namespace Kommunisty.Games1
                 Box(center - 6, y - 32, 12, 11, Gold);
                 Box(center - 3, y - 32, 2, 8, Cream);
             }
-            else if (canopy.Feedback > 0)
+        }
+
+        // Draw the award in front of the actors, just above the platform.
+        private void PlatformRewards(SliceGame game)
+        {
+            foreach(var roof in game.ActiveCanopies)
             {
-                float rise = 24 * (1 - canopy.Feedback / SliceGame.CanopyFeedbackDuration);
-                Box(center - 27, y - 51 - rise, 54, 25, Black, "+3", 17, Gold);
+                if(roof.Feedback<=0)continue;
+                float rise=36*(1-roof.Feedback/SliceGame.CanopyFeedbackDuration);
+                float left=roof.Center-game.CameraX+55;
+                float top=RoadFloor-roof.Height-68-rise;
+                Box(left,top,54,27,Black,"+3",19,Gold);
+                Box(left,top,3,27,Gold);
             }
         }
     }
@@ -141,9 +152,9 @@ namespace Kommunisty.Games1
         private const float RoadGravity = 1800f;
         private const float CanopyCoinRadius = 27f;
         private const float CanopyCoinReach = 36f;
-        internal const float CanopyFeedbackDuration = .55f;
+        internal const float CanopyFeedbackDuration = .78f;
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
-        internal Canopy[] ActiveCanopies => OnRoad ? roadCanopies : Array.Empty<Canopy>();
+        internal Canopy[] ActiveCanopies => Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
 
         public bool Grounded
         {
@@ -161,15 +172,34 @@ namespace Kommunisty.Games1
         {
             roadCanopies = Id switch
             {
-                "01.08" => new[] { new Canopy(7080, 320, 104), new Canopy(7340, 156, 152), new Canopy(7590, 144, 202) },
-                "02.02" => new[] { new Canopy(2660, 300, 96), new Canopy(2920, 160, 148) },
-                "02.03" => new[] { new Canopy(8800, 280, 110), new Canopy(9060, 156, 158) },
-                "02.08" => new[] { new Canopy(12610, 216, 94), new Canopy(12870, 152, 146) },
-                "03.01" => new[] { new Canopy(1430, 212, 98), new Canopy(1690, 152, 150) },
+                "01.05" => new[] { new Canopy(760, 184, 100), new Canopy(1040, 160, 150), new Canopy(1310, 184, 92) },
+                "01.06" => new[] { new Canopy(3180, 216, 96), new Canopy(3440, 156, 146), new Canopy(3690, 144, 196) },
+                "01.08" => new[] { new Canopy(5920, 280, 112),
+                    new Canopy(7080, 320, 104), new Canopy(7340, 156, 152), new Canopy(7590, 144, 202) },
+                "02.02" => new[] { new Canopy(978, 218, 90), new Canopy(1238, 166, 142),
+                    new Canopy(2660, 300, 96), new Canopy(2920, 160, 148) },
+                "02.03" => new[] {
+                    new Canopy(4010, 216, 98), new Canopy(4270, 156, 148), new Canopy(4520, 144, 200),
+                    new Canopy(5770, 240, 104), new Canopy(6030, 156, 155),
+                    new Canopy(7420, 312, 120),
+                    new Canopy(8800, 280, 110), new Canopy(9060, 156, 158) },
+                "02.08" => new[] {
+                    new Canopy(10150, 216, 96), new Canopy(10410, 156, 146),
+                    new Canopy(12610, 216, 94), new Canopy(12870, 152, 146) },
+                "03.01" => new[] { new Canopy(710, 240, 108), new Canopy(1430, 212, 98), new Canopy(1690, 152, 150) },
                 "03.03" => new[] { new Canopy(4650, 312, 108), new Canopy(4910, 152, 156) },
-                "04.01" => new[] { new Canopy(1530, 216, 100), new Canopy(1790, 156, 149) },
-                "04.02" => new[] { new Canopy(6000, 340, 116), new Canopy(6260, 152, 164), new Canopy(6510, 144, 214) },
-                "04.03" => new[] { new Canopy(9100, 216, 102), new Canopy(9360, 152, 153), new Canopy(9610, 144, 201) },
+                "03.04" => new[] { new Canopy(6160, 216, 98), new Canopy(6420, 156, 150), new Canopy(6670, 144, 201) },
+                "03.07" => new[] { new Canopy(8620, 216, 102), new Canopy(8880, 156, 152), new Canopy(9130, 144, 202) },
+                "03.12" => new[] { new Canopy(10540, 240, 120), new Canopy(11240, 206, 174), new Canopy(11940, 204, 218) },
+                "03.13" => new[] { new Canopy(12860, 216, 98), new Canopy(13120, 156, 148), new Canopy(13370, 144, 198) },
+                "04.01" => new[] { new Canopy(775, 212, 106), new Canopy(1530, 216, 100), new Canopy(1790, 156, 149) },
+                "04.02" => new[] {
+                    new Canopy(3730, 216, 100), new Canopy(3990, 156, 150),
+                    new Canopy(6000, 340, 116), new Canopy(6260, 152, 164), new Canopy(6510, 144, 214) },
+                "04.03" => new[] {
+                    new Canopy(7700, 216, 98), new Canopy(7960, 156, 150),
+                    new Canopy(9100, 216, 102), new Canopy(9360, 152, 153), new Canopy(9610, 144, 201),
+                    new Canopy(10525, 318, 113) },
                 _ => Array.Empty<Canopy>()
             };
         }

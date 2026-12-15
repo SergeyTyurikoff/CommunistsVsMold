@@ -67,6 +67,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(g.Mushroom)Fungus(g);else Player(g);
+            IncomingSpores(g);
             Box(105,20,317,44,Black,places[g.Chapter-1][area].ToUpperInvariant(),17);
             Box(440,20,400,44,Black,objective,19,Gold);
             Box(440,64,400,5,"584131");
@@ -91,35 +92,19 @@ namespace Kommunisty.Games1
             }
             if(g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
             foreach(var e in g.Enemies){
-                if(e.OrbTime>0){
-                    float ox=e.OrbX-g.CameraX;
-                    if(ox> -60 && ox<1340){
-                        for(int i=1;i<=4;i++){
-                            float trail=ox-Math.Sign(e.OrbSpeed)*i*11;
-                            Box(trail,503+(i%2)*6,11-i,9-i,Lime);
-                        }
-                        Spore(ox,510,39);
-                    }
-                }
+                if(e.ReturnFlash>0)Box(g.X-78,Math.Max(110,324-g.Height),156,33,Black,"ОТБИТО!",19,Sun);
                 if(!g.Visible(e)||(e.Health==0&&e.Fall<=0))continue;
                 float x=e.World-g.CameraX;
-                bool left=e.Windup>0||e.Sprint>0?e.Direction>0:x<g.X;
+                bool left=e.Health==0?e.Knock<0:e.Windup>0||e.Sprint>0||e.Hop>0?e.Direction>0:x<g.X;
                 float sign=left?-1:1;
-                float fall=e.Health==0?1-e.Fall/.58f:0;
-                x+=sign*e.Stagger*83;
-                ContactShadow(x,84);
+                float fall=.82f-e.Fall;
+                if(e.Health>0)x+=sign*e.Stagger*83;
+                if(e.Rise==0&&e.Health>0)ContactShadow(x,84);
                 if(e.Style>=SliceGame.Foe.Courier)SpecialFoe(e,x,left);
-                else if(e.Style==2)Art("stationcast",x,612,231,15,632,490,1250,left);
-                else if(e.Style==1)Art("squarecast",x,612,204,659,72,1247,609,left);
-                else Art("squarecast",x,612,217,27,15,530,613,left);
+                else EnemyFrame(e,x,left,e.Style==2?231:e.Style==1?204:217);
                 if(e.Health==0){
-                    var m=marks[marks.Count-1];
-                    float angle=sign*1.52f*Unit(fall*1.65f);
-                    float c=(float)Math.Cos(angle),s=(float)Math.Sin(angle);
-                    m.angle=angle*180/(float)Math.PI;
-                    m.x=x-c*m.w/2+s*m.h;
-                    m.y=612-s*m.w/2-c*m.h-Math.Abs(s)*m.w*.47f;
-                    Box(x-36,337-42*fall,72,30,Black,"+2",18,Gold);
+                    PrintBurst(fall,e.Knock,612,(int)e.World);
+                    Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+2",18,Gold);
                     continue;
                 }
                 float bar=e.Top-30;
@@ -129,7 +114,7 @@ namespace Kommunisty.Games1
                 if(e.Style>=SliceGame.Foe.Courier){
                     string name=e.Style switch{
                         SliceGame.Foe.Spitter=>e.Windup>0?"СПОРА!":"СПОРОВИК",
-                        SliceGame.Foe.Courier=>e.Windup>0?"РЫВОК!":"КУРЬЕР",
+                        SliceGame.Foe.Courier=>e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
                         _=>e.Windup>0?"ПРЫГАЙ!":"ТРУТОВИК"
                     };
                     Box(x-60,bar-26,120,26,e.Windup>0?Red:Black,name,15,e.Windup>0?Cream:Gold);
@@ -149,23 +134,48 @@ namespace Kommunisty.Games1
             Box(x-4,y-4,8,8,"FFFAC6");
         }
 
-        // Draw the body last: the collapse animation rotates just that sprite.
+        // Keep threats in front of both the scenery and the hero.
+        void IncomingSpores(SliceGame game)
+        {
+            foreach(var e in game.Enemies){
+                if(e.OrbTime<=0)continue;
+                float x=e.OrbX-game.CameraX, y=e.OrbY;
+                if(x< -40||x>1320||y<79||y>600)continue;
+                float speed=e.Returning?780:435;
+                for(int i=1;i<=5;i++)
+                    Box(x-e.OrbSpeed/speed*i*13-5,y-e.OrbVertical/speed*i*13-5,12-i,12-i,e.Returning?Sun:Lime);
+                Spore(x,y,39);
+                if(e.Returning)Burst(x,y,15);
+            }
+        }
+
+        // Draw the body last so that PrintBurst can split the actual sprite.
+
         void SpecialFoe(SliceGame.Foe e,float x,bool flip)
         {
             float dir=flip?1:-1;
             if(e.Style==SliceGame.Foe.Courier){
-                int frame=(int)(e.Travel/46)%6;
+                int frame=e.Hop>0?3:(int)(e.Travel/46)%6;
                 int u=frame%3*512,v=frame/3*512;
                 float lift=frame%3==0?13:0;
                 if(e.Sprint>0)for(int j=0;j<3;j++)
                     Stroke(x-55*dir,466+17*j,x-(131-j*18)*dir,466+17*j,4,Red);
-                Art("courier",x,612-lift,198,u,v,u+512,v+512,flip);
+                Art("courier",x,e.Foot-lift,198,u,v,u+512,v+512,flip);
             }else if(e.Style==SliceGame.Foe.Spitter){
                 if(e.Windup>0){
                     float t=1-e.Windup/.64f;
-                    Spore(x+dir*88,510,23+31*t);
+                    float tx=e.MarkX-e.World+x, ty=e.MarkY;
+                    float from=x+dir*Math.Min(71,Math.Abs(e.MarkX-e.World)*.55f);
+                    float sy=e.Foot-102;
+                    for(int i=1;i<13;i++){
+                        float f=i/13f;
+                        float xx=from+(tx-from)*f,yy=sy+(ty-sy)*f;
+                        Box(xx-4,yy-4,8,8,Black);
+                        Box(xx-2,yy-2,4,4,i<=t*13?Sun:Lime);
+                    }
+                    Spore(from,sy,23+31*t);
                 }
-                Art("foes",x,612,226,704,3,1320,716,flip);
+                EnemyFrame(e,x,flip,226);
             }else{
                 float radius=SliceGame.Foe.Radius;
                 if(e.Health>0&&(e.Windup>0||e.Slam>0)){
@@ -177,7 +187,7 @@ namespace Kommunisty.Games1
                     }
                 }
                 float crouch=e.Windup>0?23*(1-e.Windup/.73f):0;
-                Art("foes",x,612,264-crouch,1345,6,2170,714,flip,width:300);
+                EnemyFrame(e,x,flip,264-crouch);
             }
         }
 
@@ -222,6 +232,7 @@ namespace Kommunisty.Games1
         void Fungus(SliceGame g)
         {
             float bottom=612-g.Height;
+            Head(g.X+g.Facing*22,bottom-236);
             bool left=g.Facing<0;
             if(!g.Grounded)Art("moldlenin",g.X,bottom,228,1232,12,2069,682,left);
             else{
@@ -251,7 +262,7 @@ namespace Kommunisty.Games1
                 case "03.03":Talk("ЛЕНИН","Ну и вонь.");break;
                 case "03.04":
                     if(!g.Flash||g.ShotLeft>0)
-                        Art("squarecast",927+(g.Flash?24*(1-g.ShotLeft/SliceGame.ShotDuration):0),610,214,50,34,521,600);
+                        Cell(0,(int)(g.Time*5)%4,927+(g.Flash?24*(1-g.ShotLeft/SliceGame.ShotDuration):0),610,214,false);
                     Talk("НАХОДКА","Винтовка Мосина и последние капли кипятка.");
                     if(g.Flow.Selected=="mosin")Button(372,360,"ЛКМ   /   Проверить","fire");
                     else Box(222,646,516,52,null,"Выберите находку клавишей Q",19,Gold);

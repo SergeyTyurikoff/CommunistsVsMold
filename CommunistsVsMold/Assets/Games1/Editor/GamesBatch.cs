@@ -256,6 +256,9 @@ public static class GamesBatch
     static IEnumerable<Key[]> Play(){
         for(int i=0;i<5;i++)yield return null;
         var p=UnityEngine.Object.FindAnyObjectByType<SlicePlayer>();
+        var session=(GameSession)typeof(SlicePlayer).GetField("session",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
+        session.Advance(0,0,null,"fresh",0,0,false);
+        yield return null;
         g=(SliceGame)typeof(SlicePlayer).GetField("game",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
         Require(g.Id=="01.01"&&SceneManager.GetActiveScene().path==SliceSceneMenu.ScenePath,"Play Mode start");
         for(int i=0;i<7;i++)yield return null;

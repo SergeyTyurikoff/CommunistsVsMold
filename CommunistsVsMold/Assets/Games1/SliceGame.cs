@@ -39,6 +39,12 @@ namespace Kommunisty.Games1
         public float Goal => goal;
         public int Length => Chapter==1 ? HallEnd : Chapter==2 ? 13700 : Chapter==3 ? 14500 : StationEnd;
         float goal, origin, checkpointLife;
+        float callUntil;
+        internal string SoundCue => OnRoad ? null :
+            Id=="01.06" && Beat==0 && Time>=1.08f ? "InkCrack" :
+            Id=="01.06" && Beat==1 ? "InkBoom" :
+            ShotLeft>0 && Id=="01.11" ? "InkCrack" : null;
+        internal bool CallingGuide => OnRoad && !Lost && Time<callUntil;
         float slide,flash,dash,change,velocity,hitDelay;
         bool trialHit;
         public SliceGame(CampaignData data) { Flow=new SliceFlow(data); ResetStage(); }
@@ -46,7 +52,7 @@ namespace Kommunisty.Games1
         public bool AtIntro => Id=="01.01"||Id=="01.02"||Id=="01.03";
         public bool Cinematic => !Active&&!Lost&&!Flow.Done&&!Flow.Campaign.NeedsIntroChoice;
         public float BeatDuration => Id switch {
-            "01.01"=>4f, "01.05" when Beat>0=>3.6f, "01.06"=>1.65f,
+            "01.01"=>5.6f, "01.05" when Beat>0=>3.6f, "01.06"=>1.65f,
             "01.09"=>1.5f, "01.11" when Beat==0=>1.15f,
             "02.01" when Beat==0=>4.8f, "02.09"=>6f, "03.11"=>2.6f,
             "04.01" when Beat==0=>3.6f, "04.02"=>3.4f, "04.05"=>3.3f,
@@ -67,7 +73,8 @@ namespace Kommunisty.Games1
 
         void Settle()
         {
-            Stride=0; Time=Beat=0; Running=false; Facing=1;
+            Tracking=MovingBackwards=false;
+            Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
         }
@@ -183,10 +190,17 @@ namespace Kommunisty.Games1
                 else Emit(X,X+Facing*1190,false);
                 return true;
             }
-            if((!OnRoad&&!Arena) || Flash)return false;
+            if(!OnRoad&&!Arena)return false;
             if(key=="jump"&&CanJump){
                 velocity=Mushroom?960:705;
                 if(Training)Flow.Signal(key);
+                return true;
+            }
+            if(Flash)return false;
+            if(key=="slide"&&CanDrop){
+                // Start below the support so PlatformStep can continue the fall.
+                Height-=.01f;
+                velocity=-1f;
                 return true;
             }
             if(Mushroom)return false;
@@ -194,6 +208,11 @@ namespace Kommunisty.Games1
             if(key=="slide"&&CanSlide){slide=.35f;if(Training)Flow.Signal(key);return true;}
             return false;
         }
+        internal void EnterFromMenu(){
+            // The menu already showed the cover.
+            if(Id=="01.01")Time=1.61f;
+        }
+
         public void Tick(float dt,int axis)
         {
             if(PanelOpen||!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
@@ -228,10 +247,13 @@ namespace Kommunisty.Games1
                 TimedOut=TurboTime<=0;
             }
             if(Lost){Running=false;return;}
-            if(Flash)axis=0;
-            if(axis!=0&&!Sliding)Facing=axis;
+            if(!Sliding&&!Flash){
+                if(Tracking)Facing=CursorX<X?-1:1;
+                else if(axis!=0)Facing=axis;
+            }
             float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:370);
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
+            if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             PlatformStep(next,dt);
             if(Training&&next>=origin+32)Flow.Signal("move");
             EncounterStep(dt,next);

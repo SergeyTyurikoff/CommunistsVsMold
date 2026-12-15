@@ -118,6 +118,20 @@ namespace Kommunisty.Games1
 
         internal void RestoreSelection(string item) => Selected=item;
 
+        internal bool RestoreCheckpoint(string scene, string selected, bool foundSecret, bool done)
+        {
+            if ((scene == "01.04" && !done) || (done && scene != "01.04" && scene != Finale))
+                return false;
+            if (!Campaign.JumpToScene(scene))
+                return false;
+
+            trainingStep = 0;
+            completed = done && scene == Finale;
+            FoundSecret = foundSecret;
+            Selected = selected;
+            return true;
+        }
+
         internal void FinishTraining()
         {
             if(Scene!=Training)return;

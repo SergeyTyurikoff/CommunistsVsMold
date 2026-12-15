@@ -7,9 +7,10 @@ namespace Kommunisty.Games1
     {
         internal bool TurboCue => !OnRoad && (Id=="03.10"||Id=="03.11"||Id=="03.13");
         internal bool Dashing => dash>0;
-        internal bool CanJump => Grounded && !Sliding && !Flash;
+        internal bool CanJump => Grounded && !Sliding;
         internal bool CanDash => !Mushroom && !Sliding && !Flash && dash<=0;
-        internal bool CanSlide => !Mushroom && CanJump && Height==0;
+        internal bool CanSlide => !Mushroom && !Flash && CanJump && Height==0;
+        internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
         internal bool CanSwitch => !Mushroom && !Switching && !Flash && Flow.Campaign.Items.Contains("pistol");
 
@@ -62,7 +63,8 @@ namespace Kommunisty.Games1
             Box(725,626,293,24,null,"СПОСОБНОСТИ",16,Ivory);
             Slot(725,0,"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
             Slot(801,1,"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
-            Slot(877,2,"S","slide",field&&g.CanSlide,g.Sliding||g.Flow.Pending=="slide");
+            bool canDrop=g.CanDrop;
+            Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
             Slot(953,3,"T","turbo",tutorial||g.CanTransform,primed||mold||g.CanTransform);
             Divider(1033);
 
@@ -119,7 +121,8 @@ namespace Kommunisty.Games1
             Box(x,650,65,64,border,key:ready?action:"panel");
             HudIcon(index,x+32.5f,712,60);
             if(!ready&&!active)Box(x+2,652,61,60,"120F0BAB");
-            Box(x,694,keycap.Length==1?21:43,20,active?border:"382A1C",keycap,15,active?Black:Cream);
+            int keyWidth=keycap.Length==1?21:keycap.Length<=5?43:65;
+            Box(x,694,keyWidth,20,active?border:"382A1C",keycap,15,active?Black:Cream);
             if(count>=0)Box(x+43,650,22,21,count>0?Red:Black,count.ToString(),16);
         }
     }
