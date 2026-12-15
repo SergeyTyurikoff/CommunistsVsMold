@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(GameRoot)/CampaignFlow.cs;$(GameRoot)/SliceGame.cs;$(GameRoot)/SliceStage.cs;$(GameRoot)/SliceFlow.cs" />
-    <Compile Include="$(GameRoot)/RouteStage.cs" Condition="Exists('$(GameRoot)/RouteStage.cs')" />
+    <Compile Include="$(GameRoot)/RouteStage.cs;$(GameRoot)/Encounters.cs;$(GameRoot)/Panorama.cs;$(GameRoot)/Supplies.cs" Condition="Exists('$(GameRoot)/RouteStage.cs')" />
     <Compile Include="$(GameRoot)/StationBattle.cs;$(GameRoot)/StationStage.cs" Condition="Exists('$(GameRoot)/StationBattle.cs')" />
     <None Include="$(GameRoot)/Resources/Games1Campaign.json" CopyToOutputDirectory="Always" Link="campaign.json"/>
   </ItemGroup>

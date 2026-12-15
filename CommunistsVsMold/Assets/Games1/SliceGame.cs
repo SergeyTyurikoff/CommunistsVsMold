@@ -24,7 +24,6 @@ namespace Kommunisty.Games1
         public bool TimedOut { get; private set; }
         public bool ContactLoss { get; private set; }
         public int Defeated { get; private set; }
-        public float Rival => rivalWorld-CameraX;
         public bool IbrahimVisible => Id=="02.09" && (Flow.FoundSecret || Time%4<1.6f);
         public bool Training => Id=="02.02";
         public const int Kettle=3750;
@@ -38,23 +37,9 @@ namespace Kommunisty.Games1
         public bool Active => !Lost && !Flow.Done && (OnRoad || Flow.Pending.Length>0);
         public float Goal => goal;
         public int Length => Chapter==1 ? HallEnd : Chapter==2 ? 13700 : Chapter==3 ? 14500 : StationEnd;
-        public float NextGate => gateIndex<Gates.Length ? Gates[gateIndex] : float.PositiveInfinity;
-        public bool AtGate => OnRoad && NextGate-WorldX<=100 && NextGate<=goal;
-        public bool RivalVisible => Id=="02.03" && Defeated<3 && (Defeated!=2||ambush) && Rival>=-90 && Rival<=1370;
-        public bool CanHit => RivalVisible && Math.Abs(rivalWorld-WorldX)<=560;
-        public int[] Obstacles => barriers[Chapter-1];
-        public int[] Gates => doors[Chapter-1];
-        static readonly int[][] barriers = {
-            new[]{1320,3880,6340},
-            new[]{2290,5440,9040,11270,12800},
-            new[]{1120,2690,4520,7110,9160,10600,11400,12100,13640},
-            new[]{1380,2780,4660,6400,8090,9700,10900}
-        };
-        static readonly int[][] doors = {new[]{2280,4830},new[]{11900},new[]{3700,7650},new[]{5500,9170}};
-        float goal, origin, checkpointLife, rivalWorld;
+        float goal, origin, checkpointLife;
         float slide,flash,dash,change,velocity,hitDelay;
-        int gateIndex, checkpointGate;
-        bool trialHit, ambush;
+        bool trialHit;
         public SliceGame(CampaignData data) { Flow=new SliceFlow(data); ResetStage(); }
         public const int GalleryEnd=2820, BoilerEnd=5400, HallEnd=7900;
         public bool AtIntro => Id=="01.01"||Id=="01.02"||Id=="01.03";
@@ -88,7 +73,8 @@ namespace Kommunisty.Games1
         void ResetStage()
         {
             Settle();
-            WorldX=220; Life=84; goal=0; gateIndex=0;
+            WorldX=220; Life=84; goal=0; ResetBag();
+            Enemies=Array.Empty<Foe>(); Water=Array.Empty<int>(); Splatter=WaterFlash=0;
             ContactLoss=TimedOut=trialHit=false;
             Defeated=Scattered=Ammo=0;
             Charge=TurboTime=0; Supply=""; ResetArena();
@@ -97,8 +83,10 @@ namespace Kommunisty.Games1
         {
             Settle();
             goal=Destination; origin=WorldX;
-            checkpointGate=gateIndex; checkpointLife=Life;
-            if(Id=="02.03"){Defeated=0; rivalWorld=4350; ambush=false;}
+            checkpointLife=Life;
+            SaveBag();
+            ResetPlatforms();
+            PrepareEncounters();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
         void Arrive()
@@ -109,7 +97,7 @@ namespace Kommunisty.Games1
             {
                 case "02.02":
                     Life=Math.Min(100,Life+31);
-                    Flow.Signal("water");
+                    Flow.FinishTraining();
                     StartRoad();
                     return;
                 case "02.03":Flow.Signal("clear");break;
@@ -122,7 +110,7 @@ namespace Kommunisty.Games1
         {
             if(Arena){BeginBattle(true);return true;}
             if(!OnRoad)return false;
-            WorldX=origin;gateIndex=checkpointGate;
+            WorldX=origin;RestoreBag();
             Life=Math.Max(checkpointLife,Id=="03.12"?35:24);
             ContactLoss=TimedOut=false;
             if(Training)Flow.RetryTraining();
@@ -132,6 +120,9 @@ namespace Kommunisty.Games1
 
         public bool Input(string key)
         {
+            if(BagInput(key))return true;
+            if(PanelOpen)return false;
+            if(key=="chapter2"&&AtIntro){Flow.StartSquare();ResetStage();return true;}
             if(key=="restart"){Flow.Restart();ResetStage();return true;}
             if(key=="chapter4"&&AtIntro){Flow.StartStation();ResetStage();Charge=1;return true;}
             if(key=="chapter3"&&AtIntro){Flow.StartExhibition();ResetStage();return true;}
@@ -141,7 +132,6 @@ namespace Kommunisty.Games1
                 if(key!="sleep"&&key!="wake")return false;
                 Settle();return Flow.Choose(key=="wake");
             }
-            if(key=="secret"&&AtGate){gateIndex++;return true;}
             if(key=="secret")return IbrahimVisible && Flow.Signal("secret");
             if(Id=="03.05"){
                 if(key!="drink"&&key!="medkit"&&key!="ammo")return false;
@@ -168,8 +158,8 @@ namespace Kommunisty.Games1
                     if(Destination>0){StartRoad();return true;}
                     int chapter=Chapter;
                     Flow.Next();Settle();
-                    if(Chapter!=chapter){WorldX=220;gateIndex=0;Defeated=0;}
-                    if(Training){ResetStage();StartRoad();}
+                    if(Chapter!=chapter){WorldX=220;Defeated=0;}
+                    if(Training){StartRoad();}
                     if(Id=="03.12")StartRoad();
                     if(Arena)BeginBattle(false);
                 }
@@ -177,26 +167,22 @@ namespace Kommunisty.Games1
                 if(Id=="01.11"&&Beat==0)Emit(400,905,true);
                 return true;
             }
-            if(key=="fire"&&dash<=0&&velocity==0&&!Mushroom&&!Flash&&!Switching&&!Sliding&&Height<=0){
-                if(Id=="03.04"&&Flow.Selected=="mosin"&&!OnRoad&&!trialHit){trialHit=true;Emit(X,927,true);flash=.32f;return true;}
+            if(key=="fire"&&dash<=0&&!Mushroom&&!Flash&&!Switching&&!Sliding){
+                if(!OnRoad&&!Arena&&Id!="02.09"&&Id!="03.04")return false;
+                if(Flow.Selected.Length==0)return false;
+                if(aimed)Facing=aimX<X?-1:1;
+                if(Id=="03.04"&&!OnRoad){
+                    if(Flow.Selected!="mosin"||trialHit)return false;
+                    trialHit=InLine(927,65,390);
+                    Emit(X,927,trialHit);flash=.32f;return true;
+                }
                 if(Arena)return BattleShot();
-                if(Id=="02.03"&&Defeated<3){
-                    bool hit=CanHit && (rivalWorld-WorldX)*Facing>=-18;
-                    Emit(X,hit?Rival:X+Facing*1190,hit);
-                    if(hit){
-                        Defeated++;
-                        rivalWorld=Defeated==1?6480:Defeated==2?7540:0;
-                        hitDelay=.6f;
-                    }
-                    return true;
-                }
-                if((Id=="02.09"||OnRoad&&!Training)&&Flow.Selected.Length>0){
-                    Emit(X,X+Facing*1190,false);
-                    return true;
-                }
+                if(OnRoad)RoadShot();
+                else Emit(X,X+Facing*1190,false);
+                return true;
             }
             if((!OnRoad&&!Arena) || Flash)return false;
-            if(key=="jump"&&Height==0&&velocity==0&&!Sliding){
+            if(key=="jump"&&Grounded&&velocity==0&&!Sliding){
                 velocity=Mushroom?960:705;
                 if(Training)Flow.Signal(key);
                 return true;
@@ -208,9 +194,11 @@ namespace Kommunisty.Games1
         }
         public void Tick(float dt,int axis)
         {
-            if(!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
+            if(PanelOpen||!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
             dt=Math.Min(.25f,dt);
-            while(dt>0&&!Lost&&!Flow.Done){
+            // A new segment starts at its exact checkpoint, even on a long frame.
+            string scene=Id;
+            while(dt>0&&!Lost&&!Flow.Done&&Id==scene){
                 float part=Math.Min(1f/90f,dt);
                 Step(part,Math.Sign(axis));dt-=part;
             }
@@ -234,34 +222,13 @@ namespace Kommunisty.Games1
             if(axis!=0&&!Sliding)Facing=axis;
             float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:370);
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
-            Height=Math.Max(0,Height+velocity*dt-900*dt*dt);
-            velocity=Height<=0?0:velocity-1800*dt;
-            next=Math.Min(next,NextGate-76);
-            foreach(int obstacle in Obstacles){
-                if(obstacle<origin||obstacle>goal)continue;
-                if(Height<72 && WorldX<=obstacle-55 && next>obstacle-55)next=obstacle-55;
-                if(Height<72 && WorldX>=obstacle+55 && next<obstacle+55)next=obstacle+55;
-                if(Math.Abs(next-obstacle)<55 && Height<72){Height=72;velocity=0;}
-            }
-            if(Training){
-                if(next>=origin+32)Flow.Signal("move");
-                if(Flow.Pending!="water")next=Math.Min(next,goal-180);
-            }
-            if(Id=="02.03"&&Defeated<3){
-                next=Math.Min(next,Defeated==0?4460:Defeated==1?6590:8150);
-                if(Defeated==2&&WorldX>=7850)ambush=true;
-                if(Defeated!=2||ambush){
-                    float d=WorldX-rivalWorld;
-                    if(Math.Abs(d)<630&&Math.Abs(d)>45)rivalWorld+=Math.Sign(d)*(60+Defeated*14)*dt;
-                    if(Math.Abs(d)<70&&hitDelay<=0&&Height<65&&!Sliding){
-                        Life=Math.Max(0,Life-16);ContactLoss=Lost;hitDelay=1;
-                    }
-                }
-            }
-            if(Id=="03.12")while(Scattered<3&&next>Obstacles[5+Scattered])Scattered++;
+            PlatformStep(next,dt);
+            if(Training&&next>=origin+32)Flow.Signal("move");
+            EncounterStep(dt,next);
+            if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;
             Running=Math.Abs(next-WorldX)>.01f;
             WorldX=next;
-            if(!Lost&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
+            if(!Lost&&!MustClear&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }
     }
 }

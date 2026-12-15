@@ -82,14 +82,17 @@ namespace Kommunisty.Games1
             var k=Keyboard.current;
             if(k!=null){
                 axis=(k.dKey.isPressed||k.rightArrowKey.isPressed?1:0)-(k.aKey.isPressed||k.leftArrowKey.isPressed?1:0);
-                if(k.digit1Key.wasPressedThisFrame)key=game.Id=="03.05"?"drink":"wake";
+                if(k.iKey.wasPressedThisFrame)key="bag";
+                else if(k.bKey.wasPressedThisFrame)key="store";
+                else if(k.escapeKey.wasPressedThisFrame)key="close";
+                else if(k.digit1Key.wasPressedThisFrame)key=game.Id=="03.05"?"drink":"wake";
                 else if(k.digit2Key.wasPressedThisFrame)key=game.Id=="03.05"?"medkit":"sleep";
                 else if(k.digit3Key.wasPressedThisFrame)key=game.AtIntro?"chapter3":"ammo";
                 else if(k.digit4Key.wasPressedThisFrame)key="chapter4";
                 else if(k.tKey.wasPressedThisFrame)key="turbo";
                 else if(k.enterKey.wasPressedThisFrame)key=game.Flow.Done?"restart":"next";
                 else if(k.rKey.wasPressedThisFrame)key="retry";
-                else if(k.spaceKey.wasPressedThisFrame)key="jump";
+                else if(k.wKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)key="jump";
                 else if(k.leftShiftKey.wasPressedThisFrame||k.rightShiftKey.wasPressedThisFrame)key="dash";
                 else if(k.sKey.wasPressedThisFrame)key="slide";
                 else if(k.fKey.wasPressedThisFrame)key="fire";
@@ -98,14 +101,17 @@ namespace Kommunisty.Games1
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             axis=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
-            if(Input.GetKeyDown(KeyCode.Alpha1))key=game.Id=="03.05"?"drink":"wake";
+            if(Input.GetKeyDown(KeyCode.I))key="bag";
+            else if(Input.GetKeyDown(KeyCode.B))key="store";
+            else if(Input.GetKeyDown(KeyCode.Escape))key="close";
+            else if(Input.GetKeyDown(KeyCode.Alpha1))key=game.Id=="03.05"?"drink":"wake";
             else if(Input.GetKeyDown(KeyCode.Alpha2))key=game.Id=="03.05"?"medkit":"sleep";
             else if(Input.GetKeyDown(KeyCode.Alpha3))key=game.AtIntro?"chapter3":"ammo";
             else if(Input.GetKeyDown(KeyCode.Alpha4))key="chapter4";
             else if(Input.GetKeyDown(KeyCode.T))key="turbo";
             else if(Input.GetKeyDown(KeyCode.Return))key=game.Flow.Done?"restart":"next";
             else if(Input.GetKeyDown(KeyCode.R))key="retry";
-            else if(Input.GetKeyDown(KeyCode.Space))key="jump";
+            else if(Input.GetKeyDown(KeyCode.W)||Input.GetKeyDown(KeyCode.Space))key="jump";
             else if(Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))key="dash";
             else if(Input.GetKeyDown(KeyCode.S))key="slide";
             else if(Input.GetKeyDown(KeyCode.F))key="fire";
@@ -136,8 +142,12 @@ namespace Kommunisty.Games1
                 ? new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
                 : sceneCamera.pixelRect.center;
             var local = new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
-            foreach (var m in SliceStage.Compose(game))
-                if (m.action != null && new Rect(m.x,m.y,m.w,m.h).Contains(local)) return m.action;
+            var marks=SliceStage.Compose(game);
+            for(int i=marks.Count-1;i>=0;i--){
+                var m=marks[i];
+                if(m.action!=null&&new Rect(m.x,m.y,m.w,m.h).Contains(local))return m.action;
+            }
+            game.AimFire(local.x,local.y);
             return null;
         }
 

@@ -24,6 +24,8 @@ namespace Kommunisty.Games1
             if(game.Cinematic){
                 stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             }
+            if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
+            stage.BagOverlay(game);
             return stage.marks;
         }
         void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null)
@@ -51,12 +53,17 @@ namespace Kommunisty.Games1
             }
         }
         void Player(SliceGame g){
+            int start=marks.Count;
+            PlayerPose(g);
+            for(int i=start;i<marks.Count;i++)marks[i].y-=g.Height;
+        }
+        void PlayerPose(SliceGame g){
             float x=g.X;bool f=g.Facing<0;
             if(g.Switching){Pose(x,3,f);return;}
             if(g.Flash&&g.Flow.Selected=="mosin"){Art("poses",x,612,224,38,528,492,1019,f);return;}
             if(g.Flash){Pose(x,g.Flow.Selected=="pistol"?5:4,f);return;}
             if(g.Sliding){Art("action",x,612,146,30,189,598,569,f);return;}
-            if(g.Height>0){Art("action",x,612-g.Height,188,672,66,1095,493,f);return;}
+            if(!g.Grounded){Art("action",x,612,188,672,66,1095,493,f);return;}
             if(!g.Running){
                 if(g.Flow.Selected=="mosin")Art("poses",x,612,224,38,528,492,1019,f);
                 else Pose(x,g.Flow.Selected=="pistol"?1:g.Flow.Selected==""?0:2,f);
@@ -88,6 +95,7 @@ namespace Kommunisty.Games1
             Box(105,20,287,44,Black,hall?"I   /   МАВЗОЛЕЙ":"II   /   КРАСНАЯ ПЛОЩАДЬ",18);
             if(hall)Hall(g,id,n);else Square(g,id,n);
             if(g.AtIntro){
+                Box(693,20,174,44,Black,"Глава II",17,Gold,"chapter2");
                 Box(874,20,174,44,Black,"3   /   Глава III",17,Gold,"chapter3");
                 Box(1055,20,205,44,Black,"4   /   Глава IV",17,Gold,"chapter4");
             }

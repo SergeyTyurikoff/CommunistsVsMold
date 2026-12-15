@@ -23,10 +23,12 @@ namespace Kommunisty.Games1
             float x=g.ShotX,y=g.ShotY;
             float end=x+(g.ImpactX-x)*Unit(.37f+p*3.2f);
             float start=x+(end-x)*Unit(p*1.35f-.35f);
-            Stroke(start,y-3,end,y-3,8,"DF5717");
-            Stroke(start,y-1,end,y-1,4,"FFFAC6");
+            float endY=y+(g.ImpactY-y)*Unit(.37f+p*3.2f);
+            float startY=y+(endY-y)*Unit(p*1.35f-.35f);
+            Stroke(start,startY-3,end,endY-3,8,"DF5717");
+            Stroke(start,startY-1,end,endY-1,4,"FFFAC6");
             if(p<.74f)Burst(x,y,58*(1-.72f*p),g.ShotDir<0);
-            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,y,26+43*p,g.ShotDir>0);
+            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,26+43*p,g.ShotDir>0);
             for(int j=0;j<5;j++){
                 float sx=x+g.ShotDir*(14+110*p+j*8);
                 float sy=y+(j-2)*28*p;
@@ -151,7 +153,7 @@ namespace Kommunisty.Games1
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
             else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
                 g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте лужи, пока восстанавливается турбо.");
-            Box(20,647,680,48,null,"A / D    Движение      Пробел    Прыжок      F    Выстрел",19);
+            Box(20,647,680,48,null,"A / D    Движение      W    Прыжок      ЛКМ    Выстрел",19);
             Box(709,649,337,44,Ink,g.Mushroom?"ТУРБО    "+g.TurboTime.ToString("0.0")+" с":
                 g.Shield?"ТУРБО    "+(int)(100*g.Charge)+" %":g.Ammo>0?"УСИЛЕНИЕ    × "+g.Ammo:"НЕФТЬ    /    УКЛОНЯЙТЕСЬ",17,Gold);
             Button(1075,175,"R   /   Снова","retry","483D34");

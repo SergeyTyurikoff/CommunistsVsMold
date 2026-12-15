@@ -74,6 +74,9 @@ public static class GamesBatch
         Debug.Log("G1 MODE "+change);
         if(change==PlayModeStateChange.EnteredPlayMode){
             originalRate=Time.captureFramerate;
+            // Keep the temporary input settings alive until Cleanup restores the originals.
+            // A domain reload here would discard the device references and strand the runner.
+            EditorApplication.LockReloadAssemblies();
             attached=true;
             Time.captureFramerate=30;
             original=InputSystem.settings;
@@ -101,7 +104,10 @@ public static class GamesBatch
     }
     static void Cleanup(){
         if(!attached)return;
-        attached=false;
+        try { RestoreDevices(); }
+        finally { attached=false; EditorApplication.UnlockReloadAssemblies(); }
+    }
+    static void RestoreDevices(){
         // An update may already have been scheduled for this editor tick.
         route=null;
         InputSystem.onAfterUpdate-=UseVirtualInput;
@@ -211,41 +217,32 @@ public static class GamesBatch
         if(g.Training){
             for(int i=0;i<13;i++)yield return K(Key.D);
             Require(g.Flow.Pending=="jump","walk");
-            yield return K(Key.Space);
+            yield return K(Key.W);
             for(int i=0;i<28;i++)yield return K(Key.D);
             Require(g.Flow.Pending=="dash"&&g.Height==0,"jump and land");
             foreach(var k in Pulse(Key.LeftShift,9))yield return k;
             foreach(var k in Pulse(Key.S,13))yield return k;
             Require(g.Flow.Pending=="water","dash and slide");
         }
-        bool snapped=false,gate=false;
+        bool snapped=false;
         if(film)record=true;
         for(int i=0;i<1250&&g.Id==id&&!g.Lost;i++){
-            if(!snapped && (g.WorldX-start>1160 || (id=="03.12"&&g.Height>135))){
+            if(!g.Training&&!snapped && (g.WorldX-start>1160 || (id=="03.12"&&g.Height>135))){
                 snap="route-"+id;snapped=true;
             }
-            if(g.AtGate){
-                if(!gate){
-                    for(int j=0;j<8;j++)yield return K(Key.D);
-                    Require(g.AtGate,"locked gate "+id);
-                    snap="gate-"+id;yield return null;
-                    gate=true;
-                }
-                yield return K(Key.E);yield return null;continue;
-            }
             if(g.CanHit&&!g.Flash){
-                if(g.Defeated==2&&g.Facing>0){
-                    foreach(var k in Pulse(Key.F,9))yield return k;
-                    Require(g.Defeated==2,"turn required");
-                    yield return K(Key.A);yield return null;
-                }
+                var foe=g.Nearest;
+                int hp=foe.Health;
+                foreach(var k in Click((int)(foe.World-g.CameraX),498))yield return k;
+                Require(g.HitTarget&&foe.Health==hp-1,"aim and damage");
                 if(g.Defeated==0)snap="battle";
-                yield return K(Key.F);yield return K(Key.S);yield return null;
+                yield return K(Key.S);yield return null;
                 Require(!g.Sliding,"input lock");
                 continue;
             }
-            bool jump=g.Height==0&&!g.Flash&&g.Obstacles.Any(x=>x>g.WorldX&&x-g.WorldX<(g.Mushroom?290:150));
-            yield return jump?K(Key.D,Key.Space):K(Key.D);
+            if(g.Training&&g.WorldX>=2410&&g.WorldX<2440&&g.Grounded)yield return K(Key.W,Key.D);
+            if(g.Training&&g.Grounded&&g.Height>0&&g.WorldX>=2660&&!snapped){snap="platform";snapped=true;}
+            yield return K(Key.D);
         }
         Require(!g.Lost&&g.Id!=id&&Math.Abs(g.WorldX-target)<1,"arrived "+id+" at "+g.WorldX);
         if(!g.OnRoad){
@@ -298,6 +295,17 @@ public static class GamesBatch
         Require(g.Lost&&!g.ContactLoss,"thirst");snap="thirst";yield return null;
         foreach(var k in Pulse(Key.R))yield return k;
         Require(g.Training&&g.Life>83,"retry after thirst");
+        int cash=g.Coins;
+        foreach(var k in Pulse(Key.B))yield return k;
+        foreach(var k in Click(780,357))yield return k;
+        Require(g.PanelOpen&&g.Drinks==1&&g.Coins==cash-8&&!g.Flash,"buy water");
+        snap="store";yield return null;
+        foreach(var k in Pulse(Key.I))yield return k;
+        snap="bag";yield return null;
+        foreach(var k in Click(780,357))yield return k;
+        Require(!g.PanelOpen&&g.Drinks==0&&g.Life>95&&!g.Flash,"drink water");
+        foreach(var k in Pulse(Key.R))yield return k;
+        Require(g.Coins==cash&&g.Drinks==0,"rollback");
         foreach(var k in Travel())yield return k;
         Time.captureFramerate=5;
         for(int i=0;i<155&&!g.Lost;i++)yield return null;

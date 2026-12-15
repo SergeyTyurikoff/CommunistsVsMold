@@ -1,0 +1,111 @@
+'use strict';
+const $=q=>document.querySelector(q),canvas=$('#game'),screenBox=$('#screen'),ctx=canvas.getContext('2d',{alpha:false});
+const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.createElement('canvas'),fx=fade.getContext('2d');
+const actions={Digit1:'wake',Digit2:'sleep',Digit3:'chapter3',Digit4:'chapter4',KeyT:'turbo',Enter:'next',KeyR:'retry',KeyW:'jump',Space:'jump',KeyI:'bag',KeyB:'store',Escape:'close',ShiftLeft:'dash',ShiftRight:'dash',KeyS:'slide',KeyF:'fire',KeyE:'secret',KeyQ:'switch'};
+let state,last=0;
+function error(err){
+ console.error(err);$('#loading').hidden=false;$('#status').textContent='Ошибка запуска. '+err.message;$('#retry').hidden=false
+}
+$('#retry').onclick=()=>location.reload();
+$('#expand').hidden=!document.fullscreenEnabled;
+$('#expand').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await screenBox.requestFullscreen();canvas.focus()};
+document.addEventListener('fullscreenchange',()=>canvas.focus());
+const progress=n=>{$('#bar span').style.width=n+'%';$('#status').textContent='Загрузка игры · '+n+'%'};
+function render(m){
+ let {x=0,y=0,w=0,h=0,art:key,l=0,t=0,r,b,paper,size,ink,text,flip,angle,blendLeft}=m;
+ if(w<=0||h<=0)return;
+ ctx.save();ctx.translate(x,y);if(angle)ctx.rotate(angle*Math.PI/180);
+ if(key){
+  const a=art[key];if(!a)throw Error('Нет изображения '+key);
+  if(flip&&!blendLeft){ctx.translate(w,0);ctx.scale(-1,1)}
+  if(!r){r=a.naturalWidth;b=a.naturalHeight}
+  if(blendLeft>0){
+   const cut=Math.min(w,blendLeft),ww=Math.ceil(cut),hh=Math.ceil(h);
+   if(fade.width!==ww||fade.height!==hh){fade.width=ww;fade.height=hh}
+   fx.clearRect(0,0,ww,hh);fx.save();if(flip){fx.translate(w,0);fx.scale(-1,1)}fx.drawImage(a,l,t,r-l,b-t,0,0,w,h);fx.restore();
+   const grad=fx.createLinearGradient(0,0,cut,0);grad.addColorStop(0,'transparent');grad.addColorStop(1,'black');
+   fx.globalCompositeOperation='destination-in';fx.fillStyle=grad;fx.fillRect(0,0,ww,hh);fx.globalCompositeOperation='source-over';
+   ctx.drawImage(fade,0,0,cut,h,0,0,cut,h);
+   const source=(r-l)*cut/w;
+   if(w>cut){
+    if(flip){ctx.translate(w+cut,0);ctx.scale(-1,1)}
+    ctx.drawImage(a,flip?l:l+source,t,r-l-source,b-t,cut,0,w-cut,h)
+   }
+  }else ctx.drawImage(a,l,t,r-l,b-t,0,0,w,h)
+ }else{
+  if(paper){ctx.fillStyle='#'+paper;ctx.fillRect(0,0,w,h)}
+  if(text){
+   ctx.font='700 '+size+'px PT, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#'+ink;
+   const lines=[];
+   for(let p of text.split('\n')){
+    let row='';
+    for(const word of p.split(' ')){
+     const next=row?row+' '+word:word;
+     if(row&&ctx.measureText(next).width>w-4){lines.push(row);row=word}else row=next;
+    }
+    lines.push(row)
+   }
+   if(lines.length>1&&lines.length*size*1.13>h+3&&!text.includes('\n'))ctx.fillText(text,w/2,h/2,w-5);
+   else lines.forEach((v,i)=>ctx.fillText(v,w/2,h/2+(i-(lines.length-1)/2)*size*1.13,Math.max(w-3,1)))
+  }
+ }
+ ctx.restore();
+}
+function point(ev){
+ const r=canvas.getBoundingClientRect();
+ return {x:(ev.clientX-r.left)*1280/r.width,y:(ev.clientY-r.top)*720/r.height};
+}
+function hit({x,y}){
+ const draw=state?.draw||[];
+ for(let i=draw.length-1;i>=0;i--){
+  const m=draw[i];
+  if(m.action&&x>=(m.x||0)&&x<(m.x||0)+m.w&&y>=(m.y||0)&&y<(m.y||0)+m.h)return m.action;
+ }
+}
+let aim={x:0,y:0};
+canvas.onpointerdown=e=>{
+ canvas.focus({preventScroll:true});
+ if(e.button!==0||pending.mouse)return;
+ aim=point(e);
+ pending.mouse=hit(aim)||(state?.canAim?'aim':null);
+};
+canvas.onpointermove=e=>canvas.style.cursor=hit(point(e))?'pointer':state?.canAim?'crosshair':'default';
+addEventListener('keydown',e=>{
+ if(!state||e.ctrlKey||e.altKey||e.metaKey||!([...Object.keys(actions),'KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)))return;
+ if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(e.code))return;
+ e.preventDefault();held.add(e.code);if(e.repeat)return;
+ let key=actions[e.code];
+ if(state.id==='03.05'&&e.code==='Digit1')key='drink';
+ if(state.id==='03.05'&&e.code==='Digit2')key='medkit';
+ if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
+ if(e.code==='Enter'&&state.done)key='restart';
+ const rank=Object.keys(actions).indexOf(e.code);if(key&&rank<pending.rank){pending.key=key;pending.rank=rank}
+});
+addEventListener('keyup',e=>held.delete(e.code));
+function take(){const k=pending.key||pending.mouse||'';pending.key=pending.mouse=null;pending.rank=99;return k}
+function reset(){held.clear();take();last=0}
+addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
+function update(now){
+ try{
+  if(!document.hidden){
+   const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
+   const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
+   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,take(),aim.x,aim.y));
+   ctx.fillStyle='#171411';ctx.fillRect(0,0,1280,720);
+   state.draw.forEach(render);canvas.dataset.scene=state.id;
+   canvas.dataset.world=String(Math.round(state.x||0));canvas.dataset.beat=String(state.beat||0);
+   canvas.dataset.active=String(!!state.active);canvas.dataset.done=String(!!state.done);
+  }
+  requestAnimationFrame(update)
+ }catch(e){error(e)}
+}
+(async()=>{
+ progress(1);let n=0;
+ const [data]=await Promise.all([
+ fetch('campaign.json').then(r=>r.text()),
+ Blazor.start(),
+ document.fonts.load('700 26px PT','Мавзолей'),
+ Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+'.png';await a.decode();progress(2+Math.floor(++n/names.length*90))}))
+ ]);
+ DotNet.invokeMethod('Games1Browser','StartGame',data);progress(100);$('#loading').hidden=true;canvas.focus();requestAnimationFrame(update)
+})().catch(error);

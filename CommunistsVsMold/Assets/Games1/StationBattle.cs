@@ -29,8 +29,23 @@ namespace Kommunisty.Games1
             ShotLeft=ShotDuration;
             ShotDir=Facing;
             ShotX=x+Facing*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
-            ShotY=Flow.Selected=="pistol"?414:Flow.Selected=="mosin"?450:455;
+            ShotY=LaunchY;
             ImpactX=target;
+            ImpactY=ShotY;
+            if(aimed){
+                float dx=aimX-X, dy=aimY-ShotY;
+                float length=(float)Math.Sqrt(dx*dx+dy*dy);
+                if(length<.1f){dx=Facing;dy=0;length=1;}
+                float reach=Math.Min(1300f/length,Math.Abs(dy)<.01f?float.PositiveInfinity:
+                    ((dy>0?614:80)-ShotY)/dy);
+                if(hit){
+                    if(Math.Abs(dx)>.01f)reach=Math.Min(reach,Math.Max(0,(target-X)/dx));
+                    ImpactY=Math.Max(Arena?285:400,Math.Min(604,ShotY+dy*reach));
+                }else{ ImpactX=X+dx*reach; ImpactY=ShotY+dy*reach; }
+                float start=Math.Min(.45f,Math.Abs(ShotX-X)/Math.Max(1,Math.Abs(ImpactX-X)));
+                ShotX=X+(ImpactX-X)*start;
+                ShotY+=(ImpactY-ShotY)*start;
+            }
             HitTarget=hit;
             flash=ShotDuration;
         }
@@ -47,12 +62,12 @@ namespace Kommunisty.Games1
         void BeginBattle(bool retry)
         {
             if(!retry){
-                checkpointLife=Life;
+                checkpointLife=Life; SaveBag();
                 startAmmo=Ammo;
                 startItem=Flow.Selected;
             }else{
                 Life=Math.Max(48,checkpointLife);
-                Ammo=startAmmo;
+                Ammo=startAmmo; RestoreBag();
                 Flow.RestoreSelection(startItem);
             }
             Settle();
@@ -65,7 +80,7 @@ namespace Kommunisty.Games1
         bool BattleShot()
         {
             if(attackWait>0)return false;
-            bool hit=Facing>0&&!Shield;
+            bool hit=InLine(BossX,119,276)&&!Shield;
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
                 Boss=Math.Max(4,Boss-(Ammo>0?2:1));

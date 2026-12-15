@@ -68,26 +68,51 @@ internal static class RouteChecks
             }
             if(id=="01.05"){
                 for(int i=0;i<fps*5;i++)Frame(1);
-                Check(g.WorldX==1265,"crate stop");
+                Check(g.WorldX>1900&&g.Height==0,"unobstructed ground");
                 var x=g.WorldX; Frame(-1);Check(g.WorldX<x,"backtracking");
             }
             for(int i=0;i<fps*32&&g.Id==id&&!g.Lost;i++){
-                if(g.AtGate)Press("secret");
                 int axis=1;
                 if(g.CanHit&&!g.Flash){
-                    if(g.Defeated==2&&g.Facing==1){
-                        Press("fire");Check(g.Defeated==2,"turn required");Wait(.24f);
-                        Frame(-1);
-                    }
-                    Press("fire");
+                    var e=g.Nearest;
+                    int hp=e.Health;
+                    var aim=e.World-g.CameraX;
+                    Check(g.AimFire(aim,513),"mouse shot");
+                    Check(g.HitTarget&&e.Health==hp-1,"individual health");
                     Check(!g.Input("slide")&&!g.Input("jump"),"attack lock");
                 }
-                if(g.Height==0&&!g.Flash&&g.Obstacles.Any(o=>o>g.WorldX&&o-g.WorldX<(g.Mushroom?290:152)))
-                    Press("jump");
                 Frame(axis);
             }
             Check(g.Id!=id&&!g.Lost,"route failed");
         }
+        Press("chapter2");Until("02.02");
+        var cash=g.Coins;
+        Press("store");Press("buyWater");
+        float frozen=g.Life;
+        Wait(2);Check(g.Life==frozen&&g.Drinks==1&&g.Coins==cash-8&&!g.Input("buyMedkit"),"shop funds and pause");
+        Check(!g.AimFire(880,445)&&!g.Input("jump"),"modal input");
+        Press("bag");Press("useWater");
+        Check(!g.PanelOpen&&g.Life>frozen&&g.Drinks==0&&!g.Input("useWater"),"one dose");
+        Press("retry");Check(g.Coins==cash&&g.Drinks==0,"inventory rollback");
+        while(g.WorldX<2420&&g.Training&&!g.Lost)Frame(1);
+        Check(g.Water.Count(p=>p==0)==2&&g.Life>90,"two extra cups");
+        Press("jump");
+        for(int i=0;i<fps&&g.WorldX<2670;i++)Frame(1);
+        Check(g.Grounded&&g.Height>90&&g.Coins==cash+3,"upper route");
+        Press("jump");Wait(1);Check(g.Grounded&&g.Height>90&&g.Coins==cash+3,"no duplicate reward");
+        while(g.WorldX<3050&&g.Training&&!g.Lost)Frame(1);
+        Check(g.Grounded&&g.Height==0,"walk off canopy");
+        Press("retry");
+        for(int i=0;i<fps*11&&g.Training;i++)Frame(1);
+        Check(g.Id=="02.03"&&g.WorldX==SliceGame.Kettle&&g.Defeated==0&&g.Enemies.Length>3&&g.Coins==cash,"optional tutorial");
+        var first=g.Nearest;
+        Check(g.AimFire(g.X+80,95)&&!g.HitTarget&&g.ImpactY<g.ShotY,"angled miss");
+        Wait(.3f);
+        Check(g.AimFire(first.World-g.CameraX,515)&&first.Health>0&&first.Health<first.MaxHealth,"first hit");
+        Wait(.3f);
+        Check(g.AimFire(first.World-g.CameraX,515)&&first.Health==0&&g.Coins==cash+2,"reward");
+        Press("retry");Check(g.Coins==cash&&g.Nearest.Health==2,"no farming");
+        Press("restart");
         Frame();Until("01.03");Wait(7);Check(!g.Input("next"),"decision");Press("sleep");Frame();
         Check(g.Flow.Done,"sleep");Press("restart");Until("01.03");Press("wake");
         Until("01.05");Next();Next();Next();Walk();
@@ -104,7 +129,7 @@ internal static class RouteChecks
         Press("switch");Wait(.2f);Press("switch");Wait(.2f);Press("fire");Wait(.4f);Walk();
         var life=g.Life;Wait(3);Check(g.Life==life&&!g.Input("next"),"safe shop");
         Press(supply);Check(!g.Input(supply)&&g.Supply==supply,"one choice");
-        Check(supply=="ammo"?g.Ammo==6:g.Life>life,"supply effect");
+        Check(supply=="ammo"?g.Ammo==6:g.Life==Math.Min(100,life+(supply=="drink"?16:32)),"supply effect");
         Until("03.07");Next();Walk();
         life=g.Life;Wait(4);Check(!g.Flow.Campaign.ThirstActive&&life==g.Life,"cure");
         Until("03.10");Check(!g.Input("next"),"turbo gate");Wait(6);Press("turbo");Wait(.9f);

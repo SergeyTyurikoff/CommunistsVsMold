@@ -118,6 +118,20 @@ namespace Kommunisty.Games1
 
         internal void RestoreSelection(string item) => Selected=item;
 
+        internal void FinishTraining()
+        {
+            if(Scene!=Training)return;
+            trainingStep=0;
+            Advance();
+        }
+
+        internal void StartSquare()
+        {
+            Restart();
+            Campaign.JumpToScene("02.01");
+            Selected = "obrez";
+        }
+
         internal void StartStation()
         {
             Restart();

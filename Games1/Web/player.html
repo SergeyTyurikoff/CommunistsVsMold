@@ -31,7 +31,7 @@ canvas{display:block;width:100%;height:100%;outline:none;object-fit:contain}
 #bar{height:6px;background:#30140c}
 #bar span{display:block;width:0;height:100%;background:#ffcb6e;transition:width .2s}
 #status{font-size:15px;margin-top:12px}
-footer{justify-content:center;flex-wrap:wrap;font-size:14px;color:#cdbd9f;gap:7px 23px}
+footer{justify-content:center;flex-wrap:wrap;font-size:clamp(12px,1.4vw,14px);color:#cdbd9f;gap:6px clamp(8px,1.35vw,22px)}
 footer span{white-space:nowrap}
 b{color:#f4b655;margin-right:5px}
 @media(max-height:540px){main{width:min(100%,177.7778dvh);min-width:0}header,footer{display:none}}
@@ -46,7 +46,7 @@ b{color:#f4b655;margin-right:5px}
 <canvas id="game" tabindex="0" width="1280" height="720" aria-label="Игра. Клавиша 4 во вступлении открывает вокзал."></canvas>
 <div id="loading"><div id="info"><div class="emblem">★</div><h2>Коммунисты<br>против Плесени</h2><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
 </section>
-<footer><span><b>A / D</b> Движение</span><span><b>Пробел</b> Прыжок</span><span><b>F</b> Выстрел</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span><span><b>4</b> Вокзал во вступлении</span></footer>
+<footer><span><b>A / D</b> Движение</span><span><b>W</b> Прыжок</span><span><b>ЛКМ</b> Выстрел</span><span><b>Q</b> Смена</span><span><b>I</b> Рюкзак</span><span><b>B</b> Лавка</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span></footer>
 </main>
 <script src="./__LOADER__"></script>
 <script>
