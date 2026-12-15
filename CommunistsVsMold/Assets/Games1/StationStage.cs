@@ -58,12 +58,6 @@ namespace Kommunisty.Games1
         {
             Box(105,20,317,44,Black,"IV   /   МОСКОВСКИЙ ВОКЗАЛ",17);
             if(g.Arena){Battle(g);return;}
-            if(g.Flow.Done){
-                Carriage(925);
-                Art("poses",1060,472,211,1050,525,1490,1017);
-                Talk("ДАЛЬШЕ    /    ГЛАВА V","На крыше поезда");
-                Button(434,412,"Enter    /    Вернуться в Мавзолей","restart");return;
-            }
             int n=g.Beat;
             float p=Unit(g.Time/g.BeatDuration);
             switch(g.Id){
@@ -135,6 +129,43 @@ namespace Kommunisty.Games1
             Button(956,285,"Авто    /    Enter — дальше","next");
         }
 
+        void OilArc(float x,float height,float p,bool paired,bool flip=false)
+        {
+            float span=paired?SliceGame.PairedOilRadius:SliceGame.SingleOilRadius+1;
+            Box(x-span,613-height,2*span,8,paired?Ink:Red);
+            for(int i=0;i<6;i++){
+                float cut=x-span+9+i*(2*span-4)/6;
+                Stroke(cut,609-height,cut+10,596-height,paired?3:5,Gold);
+            }
+            for(int i=0;i<5;i++){
+                float t=Unit(p-.046f*i);
+                float a=841+(x-841)*t,b=368+(233-height)*t-540*t*(1-t);
+                Art("stationfx",a,b+15,(61-i*9)*(paired?.8f:1),786,6,1100,588,flip);
+            }
+        }
+
+        void OilWave(SliceGame g)
+        {
+            const float floor=614, width=2*SliceGame.WaveHalfWidth;
+            if(g.WaveWarning>0){
+                float progress=1-g.WaveWarning/SliceGame.WaveWindup;
+                Box(SliceGame.WaveEnd,floor,SliceGame.WaveStart-SliceGame.WaveEnd,5,Ink);
+                for(float x=SliceGame.WaveStart-14;x>SliceGame.WaveEnd+22;x-=48){
+                    Stroke(x,floor-22,x-18,floor-11,4,Gold);
+                    Stroke(x-18,floor-11,x,floor,4,Gold);
+                }
+                float cut=(SliceGame.WaveStart-SliceGame.WaveEnd)*progress;
+                Box(SliceGame.WaveStart-cut,floor+2,cut,3,Red);
+            }
+            if(g.WaveX<=0)return;
+            float left=g.WaveX-SliceGame.WaveHalfWidth, top=floor-SliceGame.WaveHeight;
+            Cutout(left,top,width,SliceGame.WaveHeight,Ink,
+                0,42, 12,24, 27,11, 48,0, 68,16, 76,42);
+            for(int i=0;i<4;i++)
+                Stroke(left+9+i*12,floor-3,left+28+i*10,top+18+i*4,3,Gold);
+            Box(left,floor,width,5,Red);
+        }
+
         void Battle(SliceGame g)
         {
             Carriage(1065);
@@ -142,28 +173,33 @@ namespace Kommunisty.Games1
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;
                 float x=g.SlickX[i],r=Unit(g.SlickTime[i]*2);
-                Art("stationfx",x,620-g.SlickHeight[i],64*r,4,858,603,1093,(i&1)!=0);
+                float size=64*r*g.SlickRadius[i]/SliceGame.SingleOilRadius;
+                Art("stationfx",x,620-g.SlickHeight[i],size,4,858,603,1093,(i&1)!=0);
             }
             Cell(4,g.BossPose,SliceGame.BossX+(g.HitTarget?g.ShotLeft*62:0),610,342,false);
             if(g.OilFlight>0){
-                float p=Unit(1-g.OilFlight/.95f);
-                float x=g.WarningX, y=g.WarningHeight;
-                Box(x-92,613-y,184,8,Red);
-                for(int i=0;i<6;i++)Stroke(x-83+30*i,609-y,x-73+30*i,596-y,5,Gold);
-                for(int i=0;i<5;i++){
-                    float t=Unit(p-.046f*i);
-                    float a=841+(x-841)*t,b=368+(233-y)*t-540*t*(1-t);
-                    Art("stationfx",a,b+15,61-i*9,786,6,1100,588);
-                }
+                float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
+                float p=Unit(1-g.OilFlight/windup);
+                OilArc(g.WarningX,g.WarningHeight,p,g.PairedOil);
+                if(g.PairedOil)OilArc(g.SecondOilX,0,p,true,true);
             }
+            OilWave(g);
             if(g.Hurt>0)Box(0,0,1280,622,"CB25102B");
             if(g.Mushroom)Fungus(g);else Player(g);
-            Box(422,20,498,44,Ink,"РОТШИЛЬД     "+g.Boss+" / "+SliceGame.MaxBoss,20,Sun);
+            Box(422,20,498,44,Ink);
+            Box(422,20,245,44,null,"РОТШИЛЬД     "+g.Boss+" / "+SliceGame.MaxBoss,20,Sun);
+            Box(667,28,2,28,Red);
+            string phase=g.BossPhase switch {
+                1=>"I   /   НЕФТЯНЫЕ ЗАЛПЫ",
+                2=>"II   /   ДВОЙНОЙ РАЗЛИВ",
+                _=>"III   /   НЕФТЯНОЙ ВАЛ"
+            };
+            Box(670,20,250,44,null,phase,17,Gold);
             Box(423,64,496,9,Black);
             Box(423,64,496f*g.Boss/SliceGame.MaxBoss,9,Red);
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
             else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
-                g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте лужи, пока восстанавливается турбо.");
+                g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте вал, пока восстанавливается турбо.");
         }
     }
 }

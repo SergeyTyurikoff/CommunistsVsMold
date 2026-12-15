@@ -1,0 +1,145 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        // A run and the resources that paid for it roll back together.
+        struct RunLog
+        {
+            internal int talents, rare, masters, papers, caches, talks, broken, cycle, wins, deals, orders;
+            internal bool Empty => (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
+            internal string Pack() => string.Join(",",talents,rare,masters,papers,caches,talks,broken,cycle,wins,deals)
+                +(orders==0?"":","+orders);
+            internal static bool Read(string text,int level,bool hasOrders,out RunLog run)
+            {
+                run=default;
+                var a=text.Split(',');
+                int[] limits={63,15,127,4095,4095,4095,4095,99,999999,12,4095};
+                if(a.Length!=(hasOrders?11:10))return false;
+                int[] v=new int[a.Length];
+                for(int i=0;i<a.Length;i++)if(!TryCheckpointInt(a[i],limits[i],out v[i]))return false;
+                int t=v[0];
+                if((t&7)!=0&&(t&56)!=0 || (t&6)!=0&&(t&1)==0 || (t&48)!=0&&(t&8)==0 || CountBits(t)>Tokens(level))return false;
+                run=new RunLog{talents=t,rare=v[1],masters=v[2],papers=v[3],caches=v[4],talks=v[5],broken=v[6],cycle=v[7],wins=v[8],deals=v[9],orders=hasOrders?v[10]:0};
+                return true;
+            }
+        }
+        RunLog run,savedRun;
+        internal int RareMask {get=>run.rare;set=>run.rare=value;}
+        internal int MasterMask=>run.masters;
+        internal int NewsMask {get=>run.papers;set=>run.papers=value;}
+        internal int TalkMask {get=>run.talks;set=>run.talks=value;}
+        internal int BrokenMask {get=>run.broken;set=>run.broken=value;}
+        internal int CacheMask {get=>run.caches;set=>run.caches=value;}
+        internal int Talents=>run.talents;
+        internal int Wins=>run.wins;
+        internal int Deals=>run.deals;
+        internal int CycleNumber=>run.cycle;
+        public bool Plus=>run.cycle>0;
+        internal static int CountBits(int n){int count=0;while(n>0){n&=n-1;count++;}return count;}
+        static int Tokens(int level)=>level>=6?3:level>=3?2:1;
+        internal int Mandates=>Tokens(Level)-CountBits(Talents);
+        internal bool Capital=>(Talents&8)!=0;
+        internal bool Commune=>(Talents&1)!=0;
+        internal string PathName=>Capital?"Капиталист":Commune?"Коммунист":"Без мандата";
+        internal bool Gift(int i)=>(Talents&(1<<i))!=0;
+        internal bool CanLearn(int i)=>i>=0&&i<6&&!Gift(i)&&Mandates>0&&
+            (i==0?!Capital:i==3?!Commune:i<3?Commune:Capital);
+        internal void Inherit(SliceGame prior)
+        {
+            growth=prior.growth; Upgrades=prior.Upgrades;
+            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents};
+            Life=MaxLife;
+            SaveBag();
+        }
+
+        static readonly string[] MasterIds={"obrez","pistol","mosin","maxim","conductor","gas","special"};
+        static readonly string[] Names={"Конфискация","Сверхурочная","Красная нить","Стахановец","Попутный ветер","Густой туман","Второе дыхание"};
+        static readonly string[] Effects={"Дольше оглушает","Быстрее готов снова","+1 к силе удара","Ещё один импульс","Сильнее отталкивает","Шире облако","Возвращает 2 ОЗ за удар"};
+        int MasterIndex=>Array.IndexOf(MasterIds,Flow.Selected);
+        internal int MasterBit=>MasterIndex<0||Chapter>=11?0:1<<MasterIndex;
+        internal bool Mastered=>(MasterMask&MasterBit)!=0;
+        internal string MasterName=>MasterBit==0?"Нет предмета":Names[MasterIndex];
+        internal string MasterEffect=>MasterBit==0?"":Effects[MasterIndex];
+        internal int MasterPrice=>12+2*Math.Max(0,MasterIndex)-(Gift(4)?4:0);
+
+        internal float Mutation {get;private set;}
+        internal float Rest {get;private set;}
+        internal bool Mutant=>Mutation>0;
+        internal bool CanMutate=>OnRoad&&BagAvailable&&!Mushroom&&!Training&&Chapter>=3&&Rest<=0&&!Mutant;
+        bool dealTaken;
+        float contractTime;
+        internal bool Tempted=>!Exhibition&&OnRoad&&Life>3&&Coins<=CoinLimit-6&&Chapter>=6&&Chapter<=10&&Infection>=.5f&&
+            !WhiteMarch&&!dealTaken&&Time>1.3f&&Time<6.5f;
+        internal string Contract=>contractTime>0?"Списано 3 ОЗ   /   +6 монет":Tempted?"H   /   Приказ № 0   ·   Получить 60 монет":null;
+        void ResetPulse(){Mutation=Rest=contractTime=0;dealTaken=false;}
+        void PolicyTick(float dt){
+            Rest=Math.Max(0,Rest-dt);Mutation=Math.Max(0,Mutation-dt);contractTime=Math.Max(0,contractTime-dt);
+        }
+        bool PolicyInput(string key){
+            if(StatsOpen&&key!=null&&key.Length==5&&key.StartsWith("gift",StringComparison.Ordinal)){
+                int i=key[4]-'0';
+                if(!CanLearn(i))return false;
+                run.talents|=1<<i;return true;
+            }
+            if(key=="master"&&StoreOpen&&MasterBit!=0&&!Mastered&&Coins>=MasterPrice){
+                Coins-=MasterPrice;run.masters|=MasterBit;return true;
+            }
+            if(PanelOpen||Lost||Flow.Done)return false;
+            if(key=="mutation"&&CanMutate){Mutation=6;Rest=18;return true;}
+            if(key=="deal"&&Tempted&&Life>3&&Coins<=CoinLimit-6){
+                Reward(6);Life-=3;dealTaken=true;contractTime=2;
+                run.deals=Math.Min(12,run.deals+1);return true;
+            }
+            return false;
+        }
+        internal float Exposure=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+
+            (Capital?.16f:Commune?-.12f:0)+Deals*.035f+(Mutant?.22f:0)));
+        internal int HealBonus=>RareHealing+(Commune?5:0);
+        void PayVictory(Foe e){
+            int elite=EliteBonus(e);
+            int cash=Coins;
+            run.wins=Math.Min(999999,run.wins+1);
+            Reward((2+RareIncome+elite+(Capital?1:0))*(Mutant&&Capital?2:1));
+            e.Paid=Coins-cash;
+            if(Gift(1))Life=Math.Min(MaxLife,Life+2);
+            EarnVictory();
+            if(elite>0||Plus&&run.wins%3==0)EarnVictory();
+        }
+    }
+
+    public sealed partial class SliceStage
+    {
+        void Branches(SliceGame g){
+            Box(10,48,1260,319,Brass,key:"panel");
+            Box(13,51,1254,313,Soot);
+            Box(25,60,350,48,SupplyRed,"ПАРТИЙНЫЙ БИЛЕТ",23);
+            Box(385,60,260,48,Black,"Мандаты   "+g.Mandates+"   /   ур. 1 · 3 · 6",17,Gold);
+            Box(652,60,280,48,Black,g.PathName.ToUpperInvariant(),20,Ivory);
+            Box(939,60,315,48,Black,"Плесень    "+(int)(100*g.Infection)+" %",20,Lime);
+            string[] title={"Коммунист","Взаимопомощь","Солидарность","Капиталист","Скидка акционера","Монополия"};
+            string[] note={"+5 ОЗ к лечению  ·  −12% плесени","+2 ОЗ за победу","−10% входящего урона","+1 монета за победу  ·  +16% плесени","Мастерство дешевле на 4","+1 к силе при 30 монетах"};
+            for(int i=0;i<6;i++){
+                int x=28+i%3*416,y=121+i/3*95;
+                bool own=g.Gift(i), can=g.CanLearn(i);
+                string tone=i<3?"973328":"996827";
+                if(i%3>0)Box(x-24,y+40,26,4,own||can?Gold:DarkBrass);
+                Box(x,y,393,84,own?tone:can?SupplyPaper:"372D25",key:can?"gift"+i:"panel");
+                Box(x+3,y+7,387,34,null,(own?"★  ":can?"+  ":"")+title[i],21,can?Black:Ivory);
+                Box(x+3,y+44,387,30,null,note[i],16,can?SupplyMuted:own?Cream:"C6B994");
+            }
+            Box(26,310,1228,43,null,g.Talents==0?"Выберите один путь на всё прохождение. На уровнях 3 и 6 откроются следующие таланты.":
+                "V   /   Мутация с III главы на 6 с     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),18,Gold);
+        }
+        void MandateHud(SliceGame g){
+            if(!g.OnRoad||g.TwinScene||g.Lost||g.PanelOpen)return;
+            if(g.Chapter>=3&&g.BagAvailable&&!g.Mushroom){
+                string text=g.Mutant?(g.Capital?"×2 доход  /  −20% бег":"Бег +20%  /  урон +25%")+"   "+Math.Ceiling(g.Mutation):
+                    g.Rest>0?"Мутация    "+Math.Ceiling(g.Rest)+" с":"V    /    Мутация";
+                Box(92,85,224,38,g.Mutant?Leaf:Black,text,15,g.CanMutate?Lime:Cream,g.CanMutate?"mutation":"panel");
+            }
+            if(g.Contract!=null)Box(850,85,405,38,Leaf,g.Contract,17,Ivory,g.Tempted?"deal":"panel");
+        }
+    }
+}

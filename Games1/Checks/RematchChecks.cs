@@ -1,0 +1,81 @@
+using System;
+using System.Linq;
+using Kommunisty.Games1;
+
+internal static class RematchChecks
+{
+    static void Check(bool ok,string name){if(!ok)throw new Exception("iteration 4/5: "+name);}
+    internal static void Run(CampaignData data){
+        var s=new GameSession(data);
+        void K(string key)=>s.Advance(.02f,0,key,null,0,0,false);
+        void Walk(int x){
+            for(int i=0;i<500&&s.Game.WorldX<x;i++)s.Advance(.02f,1,null,null,0,0,false);
+            Check(s.Game.WorldX>=x,"walk "+x);
+        }
+        Check(s.Draw().Any(m=>m.art=="cover"),"original poster");
+        K("up");K("right");K("next");Check(s.Screen=="bill","keyboard rematch");
+        K("close");K("chapter3");K("next");
+        var g=s.Game;
+        int coins=g.Coins;
+        void Earn(){
+            Walk(940);K("secret");Check(g.OrderProgress==1,"poster");
+            Walk(1240);int stash=g.Coins;K("secret");
+            Check(g.OrderMask==4&&g.Coins>=stash+7&&g.StreetOpen,"room");
+            K("close");int paid=g.Coins;K("secret");K("close");
+            Check(g.Coins==paid,"paid once");
+            K("orders");
+            Check(s.Draw().Any(m=>m.text=="ВЫПОЛНЕНО"),"stamp");
+            K("closeJournal");
+        }
+        Earn();K("retry");
+        Check(g.Coins==coins&&g.OrderMask==0&&g.OrderProgress==0,"rollback");
+        Earn();
+        for(int i=0;i<700&&g.OnRoad&&!g.Lost;i++)
+            s.Advance(.025f,1,g.CanHit&&!g.Flash?"fire":null,null,0,0,false);
+        var copy=new SliceGame(data);
+        Check(g.Id!="03.01"&&!g.Lost&&copy.RestoreCheckpoint(g.Checkpoint())&&copy.OrderMask==4,"seal survives");
+        K("close");K("home");K("slots");K("slot2");K("chapter4");
+        K("close");K("home");K("slots");K("slot3");K("chapter9");K("close");K("home");
+        var before=s.TakeSave();
+        Check(s.Labels.All(v=>v!=null),"three populated slots");
+        var legacy=before.Split('|').Take(10).ToArray();legacy[0]="G4";
+        Check(new GameSession(data,string.Join("|",legacy)).Labels.SequenceEqual(s.Labels),"G4");
+        var original=s.Game;
+        K("bill");Check(s.Draw().Count(m=>m.art=="boutprints")==6,"sheet");
+        K("bout3");K("fight");K("close");
+        int paused=s.RoundMs;
+        K(null);Check(s.Screen=="matchPause"&&s.RoundMs==paused,"pause");
+        K("resume");K("retry");Check(s.Screen=="ready"&&s.RoundMs==0,"retry");
+        K("bill");K("close");
+        Check(s.Game==original&&s.TakeSave()==null,"exit");
+        K("bill");K("bout3");K("fight");
+        for(int i=0;i<1200&&s.Screen==null;i++)s.Advance(.1f,0,null,null,0,0,false);
+        Check(s.Screen=="score"&&!s.RoundWon&&s.BestMs(3)==0&&s.TakeSave()==null,"loss");
+        K("bill");K("marathon");
+        void Fight(int ix){
+            Check(s.Screen=="ready"&&s.Bout==ix,"ready "+ix);
+            K("fight");g=s.Game;
+            for(int i=0;i<1200&&s.Screen==null;i++){
+                if(i%30==0)s.Draw();
+                if(ix==2)s.Advance(1f/30,0,null,"aim",g.EngineWorld-g.CameraX,542,true);
+                else s.Advance(1f/30,ix==1?1:0,ix==1&&g.Shield?"turbo":"fire",null,0,0,false);
+            }
+            Check(s.Screen=="score"&&s.RoundWon,"bout "+ix+" "+g.Id+" "+g.Life+" boss="+g.Boss+" X="+g.WorldX+" hp="+g.EngineHP);
+            s.Draw();
+        }
+        for(int ix=1;ix<=5;ix++){
+            Fight(ix);
+            if(ix<5){Check(s.TakeSave()==null,"partial series");K("following");}
+        }
+        Check(s.NewBest&&s.BestMs(6)==s.TotalMs&&s.BestMs(3)==0,"series record");
+        K("bill");K("bout3");Fight(3);
+        var after=s.TakeSave();
+        Check(s.NewBest&&after.Split('|').Take(10).SequenceEqual(before.Split('|').Take(10)),"all slots and statistics");
+        var restored=new GameSession(data,after);
+        Check(restored.BestMs(6)>0&&restored.BestMs(3)==s.RoundMs,"record reload");
+        s=restored;
+        K("settings");K("difficulty");K("close");Check(s.BestMs(3)==0,"difficulty record");
+        K("continue");Check(s.Game.Id=="09.01","resume campaign");
+        Console.WriteLine("PASS original poster, keyboard navigation, chapter III reward and rollback, G4/G5, slots, pause, defeat, series and solo");
+    }
+}

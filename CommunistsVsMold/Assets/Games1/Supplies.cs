@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        private enum SupplyPanel { Closed, Bag, Store }
+        private enum SupplyPanel { Closed, Bag, Store, Stats }
 
         private const int StartingCoins = 14, CoinLimit = 999;
         internal const int WaterPrice = 8, WaterLimit = 3, WaterHealing = 18;
@@ -16,10 +16,10 @@ namespace Kommunisty.Games1
 
         public int Coins { get; private set; }
         public int Drinks => drinks;
-        public bool PanelOpen => BagOpen || StoreOpen;
+        public bool PanelOpen => StreetOpen || CellarOpen || BagOpen || StoreOpen || StatsOpen;
 
         internal int Medkits => medkits;
-        internal bool BagAvailable => !Lost && !Flow.Done && Id != "03.12" && Id != "03.05"
+        internal bool BagAvailable => !Exhibition&&Chapter!=11&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12" && Id != "03.05"
             && (OnRoad || Arena);
         internal bool StoreAvailable => BagAvailable && OnRoad && !Arena;
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
@@ -27,6 +27,8 @@ namespace Kommunisty.Games1
 
         private void ResetBag()
         {
+            run=default;growth=default;
+            Upgrades=0;CellarOpen=TeaTaken=false;
             Coins = StartingCoins;
             drinks = medkits = 0;
             SaveBag();
@@ -34,12 +36,16 @@ namespace Kommunisty.Games1
 
         private void SaveBag()
         {
+            savedRun=run;savedGrowth=growth;
+            savedPrints=Upgrades;
             bagCheckpoint = (Coins, drinks, medkits);
             supplyPanel = SupplyPanel.Closed;
         }
 
         private void RestoreBag()
         {
+            run=savedRun;growth=savedGrowth;
+            Upgrades=savedPrints;
             (Coins, drinks, medkits) = bagCheckpoint;
             supplyPanel = SupplyPanel.Closed;
         }
@@ -54,6 +60,10 @@ namespace Kommunisty.Games1
         {
             switch (key)
             {
+                case "stats" when CanInspect:
+                    supplyPanel = StatsOpen ? SupplyPanel.Closed : SupplyPanel.Stats;
+                    return true;
+                case "vitality": case "speed": case "defense": return Raise(key);
                 case "bag" when BagAvailable:
                     supplyPanel = BagOpen ? SupplyPanel.Closed : SupplyPanel.Bag;
                     return true;
@@ -63,6 +73,9 @@ namespace Kommunisty.Games1
                 case "close" when PanelOpen:
                     supplyPanel = SupplyPanel.Closed;
                     return true;
+                case "buyPower":return BuyPrint(PowerPrint);
+                case "buyDash":return BuyPrint(LongDash);
+                case "buyGuard":return BuyPrint(GuardPrint);
                 case "buyWater" when StoreOpen:
                     return BuySupply(ref drinks, WaterPrice, WaterLimit);
                 case "buyMedkit" when StoreOpen:
@@ -90,11 +103,11 @@ namespace Kommunisty.Games1
 
         private bool UseSupply(ref int stock, int healing)
         {
-            if (stock <= 0 || Life >= 100)
+            if (stock <= 0 || Life >= MaxLife)
                 return false;
 
             stock--;
-            Life = Math.Min(100, Life + healing);
+            Life = Math.Min(MaxLife, Life + healing + HealBonus);
             // Close after a dose so a repeated click cannot spend the next item.
             supplyPanel = SupplyPanel.Closed;
             return true;
@@ -107,46 +120,8 @@ namespace Kommunisty.Games1
 
         void BagOverlay(SliceGame g)
         {
-            if (!g.PanelOpen)
-                return;
-
-            bool shop = g.StoreOpen;
-            Box(0, 0, 1280, 720, "18130DB5", key: "close");
-            Box(344, 178, 592, 364, Gold, key: "panel");
-            Box(347, 181, 586, 358, Black);
-            Box(347, 181, 586, 75, SupplyRed);
-            Box(347, 254, 586, 2, Gold);
-
-            Box(368, 197, 138, 42, shop ? Black : Gold, "РЮКЗАК", 18, shop ? Cream : Black, shop ? "bag" : "panel");
-            if (g.StoreAvailable)
-                Box(514, 197, 138, 42, shop ? Gold : Black, "ЛАВКА", 18, shop ? Black : Cream, shop ? "panel" : "store");
-            Box(743, 197, 169, 42, Black, "Esc   /   Закрыть", 17, Gold, "close");
-            Box(368, 264, 258, 33, null, $"МОНЕТЫ   {g.Coins}", 17, Gold);
-            Box(654, 264, 258, 33, null, $"ЖИЗНЬ   {(int)Math.Ceiling(g.Life)} / 100", 17, Cream);
-
-            SupplyRow(g, 307, 0, "Кипяток", g.Drinks, SliceGame.WaterLimit, SliceGame.WaterHealing,
-                SliceGame.WaterPrice, "buyWater", "Выпить", "useWater");
-            SupplyRow(g, 417, 1, "Аптечка", g.Medkits, SliceGame.MedkitLimit, SliceGame.MedkitHealing,
-                SliceGame.MedkitPrice, "buyMedkit", "Применить", "useMedkit");
-        }
-
-        private void SupplyRow(SliceGame g, int y, int iconColumn, string name, int stock, int limit, int healing,
-            int price, string buyKey, string useLabel, string useKey)
-        {
-            bool shop = g.StoreOpen;
-            string label = shop ? $"Купить за {price}" : useLabel;
-            string key = shop ? buyKey : useKey;
-            string unavailable = shop ? (stock >= limit ? "Рюкзак полон" : g.Coins < price ? $"Нужно монет · {price}" : "")
-                : (stock == 0 ? "Нет в рюкзаке" : g.Life >= 100 ? "Здоровье полное" : "");
-            bool enabled = unavailable.Length == 0;
-
-            Box(368, y, 544, 100, SupplyPaper);
-            Box(368, y, 6, 100, SupplyRed);
-            HudIcon(4+iconColumn,418,y+81,64);
-            Box(456, y + 11, 204, 33, null, name, 25, Black);
-            Box(456, y + 49, 204, 30, null, $"+{healing} ОЗ   ·   {stock} / {limit}", 17, SupplyMuted);
-            Box(669, y + 25, 225, 50, enabled ? SupplyRed : SupplyMuted,
-                enabled ? label : unavailable, 18, Cream, enabled ? key : null);
+            if (g.StatsOpen) { StatsPanel(g); return; }
+            if (g.PanelOpen && !g.StreetOpen) Market(g);
         }
     }
 }

@@ -5,7 +5,7 @@ using System.Text;
 namespace Kommunisty.Games1
 {
     // One session per player. Hosts only persist opaque snapshots and route input.
-    public sealed class GameSession
+    public sealed partial class GameSession
     {
         readonly CampaignData data;
         Soundscape sounds = new Soundscape();
@@ -13,6 +13,9 @@ namespace Kommunisty.Games1
         public string Screen {get; private set;} = "home";
         public SliceGame Game {get; private set;}
         public bool Saved => !string.IsNullOrEmpty(checkpoint);
+        internal bool AtEnding => Game.Id=="12.08"&&Game.Flow.Done;
+        public int Difficulty {get;private set;}=1;
+        internal string DifficultyName=>Difficulty==0?"Лёгкая":Difficulty==1?"Обычная":"Тяжёлая";
         public int Volume {get; private set;} = 60;
         public bool Camera {get; private set;} = true;
         public string Audio {get; private set;}
@@ -23,60 +26,161 @@ namespace Kommunisty.Games1
             data=campaign;
             Game=new SliceGame(data);
             if(string.IsNullOrEmpty(saved)||saved.Length>65536)return;
-            var p=saved.Split('|');
-            if(p.Length!=4||p[0]!="G1"||!int.TryParse(p[1],out int volume)||volume<0||volume>100)return;
-            Volume=volume; Camera=p[2]!="0";
-            if(p[3].Length==0)return;
-            try{
-                string value=Encoding.UTF8.GetString(Convert.FromBase64String(p[3]));
-                if(new SliceGame(data).RestoreCheckpoint(value))checkpoint=value;
-            }catch(FormatException){}
-        }
-        void Store(){
-            pending="G1|"+Volume+"|"+(Camera?1:0)+"|"+Convert.ToBase64String(Encoding.UTF8.GetBytes(checkpoint??""));
+            RestoreProfile(saved);
         }
         void Save(){
+            if(InMatch)return;
             var value=Game.Checkpoint();
             if(string.IsNullOrEmpty(value))return;
-            checkpoint=value;Store();
+            checkpoint=value;SavedScene=Game.Id;Store();
         }
         void Begin(string action){
             var next=new SliceGame(data);
+            int chapter=Array.IndexOf(Chapters,action)+1;
             if(action=="continue"){
                 if(!Saved||!next.RestoreCheckpoint(checkpoint))return;
-            }else if(action.StartsWith("chapter")&&action!="chapter1")next.Input(action);
+            }else if(action=="plus"){
+                var end=new SliceGame(data);
+                if(!Finished||!end.RestoreCheckpoint(checkpoint)||!end.Flow.Done)return;
+                next.Inherit(end);
+            }else if(chapter>=2)next.Input(action);
+            if(chapter>=5&&next.Id!=chapter.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".01")return;
             if(next.Id=="01.01")next.EnterFromMenu();
-            Game=next;
-            Screen=null;lastCue=null;sounds=new Soundscape();
+            Game=next;Game.Difficulty=Difficulty;
+            Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
             sounds.Sample(next);
+            if(action=="plus")Achievements|=512;
             if(action!="continue")Save();
         }
+        // A menu owns input until it closes. Game controls beneath the pause card are inert.
+        static readonly string[] Home={"new","continue","chapters","settings","records","slots","bill"};
+        static readonly string[] Completed={"new","continue","chapters","settings","records","slots","bill","plus"};
+        static readonly string[] RecordsPage={"close"};
+        static readonly string[] Paused={"resume","settings","chapters","home","journal","close"};
+        const int ChapterRows=4;
+        static readonly string[] Chapters={
+            "chapter1","chapter2","chapter3","chapter4","chapter5","chapter6","chapter7","chapter8",
+            "chapter9","chapter10","chapter11","chapter12","close"
+        };
+        static readonly string[] Settings={"quieter","louder","camera","difficulty","keys","close"};
+        static readonly string[] Confirm={"fresh","close"};
+        string focus,requested;
+        internal string Selection => focus ?? (Saved?"continue":"new");
+        internal bool ChangingChapter => requested!=null;
+        internal string SavedScene {get;private set;}
+        string[] Choices => Screen switch{
+            "bill"=>BillOptions,"ready"=>ReadyOptions,"matchPause"=>MatchPause,
+            "score"=>Series&&RoundWon&&Bout<5?SeriesScores:Scores,
+            "slots"=>SlotKeys,"journal"=>Pages,"keys"=>KeyChoices,"epilogue"=>EndKeys,
+            "home"=>Finished?Completed:Home,"records"=>RecordsPage,"pause"=>Paused,"chapters"=>Chapters,"settings"=>Settings,_=>Confirm
+        };
+        void Show(string name,string selected=null){
+            Screen=name;
+            focus=selected??(name switch{
+                "records"=>"close","pause"=>"resume","chapters"=>"chapter1","settings"=>"quieter","confirm"=>"close",_=>null
+            });
+        }
         public void Pause(){
-            if(Screen==null)Screen="pause";
+            if(Screen==null&&!AtEnding)Show(InMatch?"matchPause":"pause","resume");
             Audio=null;
+        }
+        void Navigate(string direction){
+            var choices=Choices;
+            int index=Array.IndexOf(choices,Selection);
+            bool horizontal=direction=="left"||direction=="right";
+            if(Screen=="home"){
+                // Match the printed rows: slots / rematch, play, chapters / settings, records.
+                if(horizontal){
+                    index=index switch{0=>Saved?1:3,1=>0,2=>3,3=>2,5=>6,6=>5,_=>index};
+                }else if(direction=="up"){
+                    index=index switch{0=>5,1=>6,2=>0,3=>Saved?1:6,4=>2,7=>4,_=>Finished?7:4};
+                }else{
+                    index=index switch{0=>2,1=>3,2 or 3=>4,4=>Finished?7:5,5=>0,6=>Saved?1:3,_=>5};
+                }
+            }else if(Screen=="chapters"&&horizontal){
+                int target=index+(direction=="right"?ChapterRows:-ChapterRows);
+                if(index>=0&&index<choices.Length-1&&target>=0&&target<choices.Length-1)index=target;
+                else return;
+            }else if(Screen=="settings"&&index<2){
+                if(horizontal){
+                    Menu(direction=="left"?"quieter":"louder");
+                    return;
+                }
+                index=direction=="down"?2:choices.Length-1;
+            }else{
+                int step=direction=="left"||direction=="up"?-1:1;
+                index=(index+step+choices.Length)%choices.Length;
+            }
+            focus=choices[index];
         }
         void Menu(string k){
             if(string.IsNullOrEmpty(k))return;
-            if(k=="next"||k=="restart")k=Screen=="home"?(Saved?"continue":"new"):Screen=="pause"?"resume":"close";
+            if(Binding){TakeBinding(k);return;}
+            if(k=="up"||k=="down"||k=="left"||k=="right"){Navigate(k);return;}
+            if(k=="next")k=Selection;
+            if(BoutMenu(k)||ExtraMenu(k))return;
+            if(k=="close"){
+                if(Screen=="confirm"){
+                    if(ChangingChapter)Show("chapters",requested);
+                    else Show("home");
+                    requested=null;
+                }else if(Screen=="pause")Show(null);
+                else if(Screen!="home")Show(back,Screen);
+                return;
+            }
+            int chapterIndex=Array.IndexOf(Chapters,k);
+            if(chapterIndex>=2){
+                if(Screen=="home")back="home";
+                else if(Screen!="chapters")return;
+            }else if(Array.IndexOf(Choices,k)<0)return;
+            if(k=="new"||chapterIndex>=0){
+                if(!Saved){Begin(k);return;}
+                requested=k=="new"?null:k;
+                Show("confirm");return;
+            }
             switch(k){
-                case "close":
-                    Screen=Screen switch{"pause"=>null,"confirm" or "home"=>"home",_=>back};
-                    break;
-                case "resume":Screen=null;break;
-                case "home":Screen="home";break;
-                case "settings":case "chapters":back=Screen;Screen=k;break;
-                case "quieter":case "louder":Volume=Math.Max(0,Math.Min(100,Volume+(k=="louder"?10:-10)));Store();break;
-                case "camera":Camera=!Camera;Store();break;
-                case "new":if(Saved)Screen="confirm";else Begin(k);break;
-                case "fresh":case "continue":case "chapter1":case "chapter2":case "chapter3":case "chapter4":Begin(k);break;
+                case "resume":Show(null);break;
+                case "home":Show("home");break;
+                case "settings":case "chapters":case "records":back=Screen;Show(k);break;
+                case "quieter":case "louder":
+                    focus=k;
+                    Volume=Math.Max(0,Math.Min(100,Volume+(k=="louder"?10:-10)));Store();break;
+                case "difficulty":
+                    focus=k;Difficulty=(Difficulty+1)%3;Game.Difficulty=Difficulty;Store();break;
+                case "camera":focus=k;Camera=!Camera;Store();break;
+                case "fresh":Begin(requested??"new");break;
+                case "continue":Begin(k);break;
             }
         }
+        void Hover(float x,float y){
+            foreach(var m in Draw())
+                if(m.action!=null&&x>=m.x&&x<m.x+m.w&&y>=m.y&&y<m.y+m.h){
+                    focus=m.action;
+                    return;
+                }
+        }
+        internal float InkTime { get; private set; }
         public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer){
             Audio=null;
-            if(Screen!=null){Menu(click??key);return;}
-            if(key=="pause"||click=="pause"||key=="close"&&!Game.PanelOpen){Pause();return;}
+            if(Screen!=null){
+                if(Screen=="home"&&Camera&&dt>0&&dt<1)InkTime=(InkTime+dt)%12;
+                if(!Binding&&pointer&&click==null&&key==null)Hover(x,y);
+                Menu(click??key);return;
+            }
             var g=Game;
-            var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret;
+            if(InMatch&&(key=="retry"||click=="retry")){RestartBout();return;}
+            if(AtEnding){
+                if(key=="journal"||key=="pause"||key=="close"||click=="journal"){Show("epilogue","home");return;}
+                if(key!="next"&&key!="restart")return;
+                key="restart";
+                click=null;
+                axis=0;
+            }
+            if((key=="journal"||click=="journal"||key=="orders"||click=="orders")&&!InMatch&&!g.PanelOpen&&!g.Lost&&!g.Flow.Done&&!g.TwinScene){OpenBook(key=="orders"||click=="orders");return;}
+            if(key=="pause"||click=="pause"||key=="close"&&!g.PanelOpen){Pause();return;}
+            int level=g.Level, previous=g.Defeated,orderBefore=g.OrderMask;
+            bool dead=g.Lost,arena=g.Arena;
+            var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret,tea=g.TeaTaken;
             bool track=CanAim&&pointer&&!g.Mushroom&&x>=0&&x<1280&&y>=76&&y<622;
             g.Point(track,x,y);
             if(!string.IsNullOrEmpty(key))g.Input(key);
@@ -86,66 +190,120 @@ namespace Kommunisty.Games1
                 else if(key==null&&click!=null&&click!="aim")g.Input(click);
             }else if(panel&&key==null&&click!=null)g.Input(click);
             g.Tick(dt,axis);
+            if(InMatch){MatchStep(dt);if(Screen!=null)return;}
+            else Tally(previous,dead,arena);
             g.MovingBackwards=axis*g.Facing<0;
-            if(g.Id!=id||road!=g.OnRoad||done!=g.Flow.Done||secret!=g.Flow.FoundSecret)Save();
+            if(g.Id!=id||road!=g.OnRoad||done!=g.Flow.Done||secret!=g.Flow.FoundSecret||tea!=g.TeaTaken)Save();
             string cue=g.SoundCue;
             Audio=sounds.Sample(g);
             if(cue!=null&&cue!=lastCue)Audio=cue;
+            if(tea!=g.TeaTaken&&g.TeaTaken)Audio="g1_water,g1_coin";
+            if(!InMatch&&g.OrderMask!=orderBefore)Audio="g1_coin";
+            if(g.Level>level)Audio=string.IsNullOrEmpty(Audio)?"g1_coin":Audio+",g1_coin";
+            if(g.Flow.Campaign.Blackout)Audio=null;
             lastCue=cue;
         }
-        public List<StageMark> Draw()=>SliceStage.SessionView(this);
+        public List<StageMark> Draw()=>Hints(SliceStage.SessionView(this));
     }
 
     public sealed partial class SliceStage
     {
         internal static List<StageMark> SessionView(GameSession s){
+            if(s.AtEnding&&s.Screen==null)return Compose(s.Game,s.Camera);
             var page=new SliceStage();
+            if(s.Screen=="bill"||s.InMatch&&s.Screen!=null){
+                page.BoutOverlay(s);return page.marks;
+            }
             if(s.Screen==null||s.Screen=="pause"){
                 page.marks.AddRange(Compose(s.Game,s.Camera));
                 if(s.Screen==null){
-                    if(!s.Game.PanelOpen&&!s.Game.AtIntro)page.Box(28,85,54,38,Black,"II",19,Gold,"pause");
+                    if(!s.Game.TwinScene&&!s.Game.PanelOpen&&!s.Game.AtIntro){
+                        page.Box(28,85,54,38,Black,"II",19,Gold,"pause");
+                        if(!s.InMatch&&s.Game.OnRoad&&!s.Game.Lost){
+                            page.Box(28,130,54,38,Black,"M",19,Gold,"journal");
+                            if(s.Game.OrderActive)page.OrderBadge(s.Game);
+                        }
+                    }
+                    if(s.InMatch)page.MatchWatch(s);
+                    page.PadCursor(s);
                     return page.marks;
                 }
-            }else page.Art("cover",640,720,720,width:1280);
-            page.MenuPage(s);
+                foreach(var mark in page.marks)mark.action=null;
+            }else page.Poster();
+            if(page.ExtraPage(s))return page.marks;
+            if(s.Screen=="home"&&s.Camera)page.PosterSpores(s.InkTime);
+            if(s.Screen=="records")page.Records(s);else page.MenuPage(s);
             return page.marks;
         }
         void MenuPage(GameSession s){
-            void Tab(float x,float y,float w,string text,string key,bool main=false){
+            void Tab(float x,float y,float w,string text,string key,string secondLine=null){
+                bool main=key!=null&&s.Selection==key;
+                string ink=main?Black:key==null?"978D7A":Cream;
                 Box(x,y,w,54,"120F0DEC");
-                Box(x+2,y+2,w-4,50,main?"F8BE33":"261F1B",text,21,main?Black:key==null?"978D7A":Cream,key);
+                Box(x+2,y+2,w-4,50,main?"F8BE33":"261F1B",secondLine==null?text:"",21,ink,key);
                 Box(x+2,y+2,5,50,key==null?"544B42":"D4331B");
+                if(secondLine!=null){
+                    Box(x+8,y+3,w-16,24,null,text,19,ink);
+                    Box(x+8,y+27,w-16,24,null,secondLine,19,ink);
+                }
             }
             if(s.Screen=="home"){
-                Tab(38,546,260,"НОВАЯ ИГРА","new",!s.Saved);
-                Tab(306,546,260,"ПРОДОЛЖИТЬ",s.Saved?"continue":null,s.Saved);
-                Tab(38,608,260,"ВЫБОР ГЛАВЫ","chapters");
-                Tab(306,608,260,"НАСТРОЙКИ","settings");
+                // Keep the bottom of the printed title clear, including on a completed save.
+                void Ticket(int x,int y,int width,string label,string key){
+                    bool hot=key!=null&&s.Selection==key;
+                    Box(x,y,width,43,hot?Gold:"211D19FA",label,20,
+                        hot?Black:key==null?"988C76":Ivory,key);
+                    Box(x,y,4,43,key==null?"544B42":"D4331B");
+                }
+                if(s.Finished)Ticket(271,459,233,"НОВАЯ ИГРА +","plus");
+                Ticket(30,509,233,"ДЕЛО   № 0"+(s.Slot+1)+"   /   3","slots");
+                Ticket(271,509,233,"РЕВАНШ","bill");
+                Ticket(30,559,233,"НОВАЯ ИГРА","new");
+                Ticket(271,559,233,s.Saved?"ПРОДОЛЖИТЬ  "+s.SavedScene:"ПРОДОЛЖИТЬ",s.Saved?"continue":null);
+                Ticket(30,609,233,"ВЫБОР ГЛАВЫ","chapters");
+                Ticket(271,609,233,"НАСТРОЙКИ","settings");
+                Ticket(30,659,474,"ДОСТИЖЕНИЯ   /   СТАТИСТИКА","records");
                 return;
             }
             Box(0,0,1280,720,"100D0AB8");
-            Box(347,104,586,512,Gold);
-            Box(351,108,578,504,Black);
-            string title=s.Screen switch{"chapters"=>"ГЛАВЫ   /   I — IV","settings"=>"НАСТРОЙКИ","confirm"=>"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
-            Box(351,108,578,77,Red,title,32);
-            void Row(int n,string label,string key,bool hot=false)=>Tab(395,213+n*72,490,label,key,hot);
+            float width=s.Screen=="chapters"?1088:586;
+            float left=(1280-width)/2;
+            Box(left,104,width,512,Gold);
+            Box(left+4,108,width-8,504,Black);
+            string title=s.Screen switch{"chapters"=>"ГЛАВЫ   /   I — XII","settings"=>"НАСТРОЙКИ","confirm"=>s.ChangingChapter?"СМЕНИТЬ ГЛАВУ?":"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
+            Box(left+4,108,width-8,77,Red,title,32);
+            void Row(int n,string label,string key)=>Tab(395,213+n*72,490,label,key);
             switch(s.Screen){
                 case "chapters":
-                    Row(0,"I    Мавзолей","chapter1");Row(1,"II    Красная площадь","chapter2");
-                    Row(2,"III    Гриб будущего","chapter3");Row(3,"IV    Московский вокзал","chapter4");
-                    Box(370,475,540,27,null,"Выбор главы заменит контрольную точку",17,Gold);break;
+                    Tab(112,205,348,"I    Мавзолей","chapter1");
+                    Tab(112,274,348,"II    Красная площадь","chapter2");
+                    Tab(112,343,348,"III    Гриб будущего","chapter3");
+                    Tab(112,412,348,"IV    Московский вокзал","chapter4");
+                    Tab(466,205,348,"V    Крыша едет","chapter5");
+                    Tab(466,274,348,"VI    Предъявите билет","chapter6");
+                    Tab(466,343,348,"VII    Достоинство","chapter7");
+                    Tab(466,412,348,"VIII    Атака мертвецов","chapter8");
+                    Tab(820,205,348,"IX    Русы, ящеры, пельмени","chapter9");
+                    Tab(820,274,348,"X    Прибавочная стоимость есть?","chapter10","А если найду?");
+                    Tab(820,343,348,"XI    Вперёд, в светлое будущее!","chapter11");
+                    Tab(820,412,348,"XII    Окно Овертона","chapter12");
+                    Tab(395,509,490,"Esc    /    Назад","close");
+                    if(s.Saved)Box(370,573,540,27,null,"Текущая контрольная точка   /   "+s.SavedScene,17,Gold);
+                    return;
                 case "confirm":
-                    Box(370,238,540,56,null,"Прежняя контрольная точка будет заменена.",20);
-                    Row(2,"Начать новую игру","fresh",true);break;
+                    Box(370,238,540,56,null,"Сохранение "+s.SavedScene+" будет заменено.",20);
+                    Row(2,s.ChangingChapter?"Перейти к главе":"Начать новую игру","fresh");break;
                 case "settings":
                     Tab(395,213,74,"−","quieter");Tab(811,213,74,"+","louder");
                     Box(471,213,338,54,null,"ЗВУК     "+s.Volume+" %",22);
                     Box(395,287,490,7,"4C4032");Box(395,287,4.9f*s.Volume,7,Gold);
-                    Row(2,"Движение камеры    /    "+(s.Camera?"ВКЛ":"ВЫКЛ"),"camera");
-                    Box(374,432,532,47,null,"A, D   ход    ·    W   прыжок    ·    ЛКМ   прицел и выстрел",17,Gold);break;
+                    Tab(395,310,490,"Камера в сценах    /    "+(s.Camera?"ВКЛ":"ВЫКЛ"),"camera");
+                    Tab(395,375,490,"Сложность    /    "+s.DifficultyName,"difficulty");
+                    Tab(395,440,490,"Назначить клавиши","keys");break;
                 default:
-                    Row(0,"Продолжить","resume",true);Row(1,"Настройки","settings");
-                    Row(2,"Выбор главы","chapters");Row(3,"Главное меню","home");break;
+                    Row(0,"Продолжить","resume");Row(1,"Настройки","settings");
+                    Tab(395,357,239,"Выбор главы","chapters");Tab(646,357,239,"Журнал","journal");
+                    Row(3,"Главное меню","home");break;
             }
             Row(4,"Esc    /    Назад","close");
         }

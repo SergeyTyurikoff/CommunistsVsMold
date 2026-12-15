@@ -5,8 +5,8 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        private const string CheckpointVersion = "1";
-        private const int CheckpointRoad = 1, CheckpointDone = 2, CheckpointSecret = 4;
+        private const string CheckpointVersion = "3";
+        private const int CheckpointRoad = 1, CheckpointDone = 2, CheckpointSecret = 4, CheckpointTea = 8;
 
         // Capture at an Input or Tick boundary after Id, OnRoad or Flow.Done changes.
         internal string Checkpoint()
@@ -19,17 +19,21 @@ namespace Kommunisty.Games1
             float charge = Arena ? 1 : Id == "03.12" ? 0 : Charge;
             string selected = Arena ? startItem : Flow.Selected;
             int flags = (OnRoad ? CheckpointRoad : 0) | (Flow.Done ? CheckpointDone : 0)
-                | (Flow.FoundSecret ? CheckpointSecret : 0);
+                | (Flow.FoundSecret ? CheckpointSecret : 0) | (TeaTaken ? CheckpointTea : 0);
+            var stats=activeSegment?savedGrowth:growth;
+            int prints=activeSegment?savedPrints:Upgrades;
 
             string body = FormattableString.Invariant(
-                $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}");
+                $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
+            var extra=activeSegment?savedRun:run;
+            if(!extra.Empty)body=(extra.orders==0?"4":"5")+body.Substring(1)+"|"+extra.Pack();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
 
         // Restore into a fresh game. Validate the entire record before changing game state.
         internal bool RestoreCheckpoint(string payload)
         {
-            if (string.IsNullOrEmpty(payload) || payload.Length > 128)
+            if (string.IsNullOrEmpty(payload) || payload.Length > 256)
                 return false;
             int end = payload.LastIndexOf('|');
             if (end < 0 || payload.Length - end != 9)
@@ -40,10 +44,22 @@ namespace Kommunisty.Games1
                 return false;
 
             string[] fields = body.Split('|');
-            if (fields.Length != 12 || fields[0] != CheckpointVersion ||
-                !TryCheckpointInt(fields[2], CheckpointRoad | CheckpointDone | CheckpointSecret, out int flags) ||
+            string extra=null;
+            bool hasOrders=fields[0]=="5";
+            if(fields.Length==18 && (fields[0]=="4"||hasOrders)){
+                extra=fields[17];Array.Resize(ref fields,17);fields[0]=CheckpointVersion;
+            }
+            RunLog restored=default;
+            bool legacy=fields.Length==12 && fields[0]=="1";
+            int prints=0;
+            bool second=fields.Length==13 && fields[0]=="2";
+            Growth stats=default;
+            if ((!legacy && !second && (fields[0]!=CheckpointVersion || !ReadGrowth(fields,out stats))) ||
+                (extra!=null&&!RunLog.Read(extra,stats.Level,hasOrders,out restored)) ||
+                (!legacy && !TryCheckpointInt(fields[12],7,out prints)) ||
+                !TryCheckpointInt(fields[2], legacy?7:15, out int flags) ||
                 !TryCheckpointFloat(fields[3], 220, 14500, out float position) ||
-                !TryCheckpointFloat(fields[4], 0, 100, out float life) || life <= 0 ||
+                !TryCheckpointFloat(fields[4], 0, stats.Health, out float life) || life <= 0 ||
                 !TryCheckpointInt(fields[5], CoinLimit, out int coins) ||
                 !TryCheckpointInt(fields[6], WaterLimit, out int water) ||
                 !TryCheckpointInt(fields[7], MedkitLimit, out int medicine) ||
@@ -54,8 +70,13 @@ namespace Kommunisty.Games1
             string scene = fields[1], selected = fields[10], supply = fields[11];
             bool road = (flags & CheckpointRoad) != 0;
             bool done = (flags & CheckpointDone) != 0;
+            bool tea=(flags & CheckpointTea)!=0;
             bool foundSecret = (flags & CheckpointSecret) != 0;
-            if (scene.Length != 5 || scene[0] != '0' || scene[1] < '1' || scene[1] > '4' ||
+            int chapter=ChapterOf(scene);
+            if ((tea&&!foundSecret) || chapter<1||chapter>12||
+                (chapter==5 && (position!=RoofStart(scene) || road && scene!="05.01" && scene!="05.02" && scene!="05.03" || done&&road)) ||
+                (chapter>=6&&chapter<=8 && (position!=LineStart(scene)||road&&done)) ||
+                (chapter>=9&&(position!=LastStart(scene)||road&&done||done!=(scene=="12.08"))) ||
                 !ValidCheckpointPosition(scene, road, position) ||
                 !ValidCheckpointSelection(scene, selected) ||
                 (supply != "" && supply != "drink" && supply != "medkit" && supply != "ammo") ||
@@ -67,6 +88,9 @@ namespace Kommunisty.Games1
                 return false;
 
             ResetStage();
+            TeaTaken=tea;
+            run=restored;growth=stats;
+            Upgrades=prints;
             WorldX = position;
             Life = life;
             (Coins, drinks, medkits) = (coins, water, medicine);
@@ -80,8 +104,17 @@ namespace Kommunisty.Games1
                 BeginBattle(false);
             else if (scene == "01.11")
                 Emit(400,905,true);
-            else if (scene == "04.07")
+            else if(scene=="08.04"&&done){
+                Flow.Next();WorldX=220;BoardLine();
+            }
+            else if(scene=="05.05"&&done){
+                Flow.Next();WorldX=220;BoardLine();
+            }
+            else if (scene == "04.07"){
                 Boss = 0;
+                // The old I–IV demo ended here. Keep the same inventory and start on the roof.
+                if(done){Flow.Next();WorldX=220;Life=Math.Max(36,Life);ResetArena();ResetRoof();}
+            }
 
             return true;
         }
@@ -98,11 +131,13 @@ namespace Kommunisty.Games1
                     "03.01" => 3200, "03.03" => 5800, "03.04" => 8250, "03.07" => 9900,
                     "03.12" => 12500, "03.13" => 14500,
                     "04.01" => 3380, "04.02" => 7360, "04.03" => StationEnd,
-                    _ => 0
+                    "05.01"=>RoofSchool,"05.02"=>RoofPatrol,"05.03"=>RoofEnd,
+                    _ => ChapterOf(scene)>=9?LastDestination(scene):LineDestination(scene)
                 };
                 return position < destination;
             }
 
+            if(ChapterOf(scene)>=9)return position==LastStart(scene);
             return scene switch
             {
                 "02.02" or "02.03" or "03.12" => false,
@@ -118,6 +153,13 @@ namespace Kommunisty.Games1
 
         private static bool ValidCheckpointSelection(string scene, string selected)
         {
+            if(ChapterOf(scene)>=9)return selected=="maxim"||selected=="pistol"||selected=="obrez"||selected=="mosin"||selected=="gas"||selected=="conductor";
+            if(scene[1]>='6'){
+                if(scene[1]=='6'&&scene[4]>='6'||scene[1]=='7'&&scene[4]<'3')return selected=="";
+                if(scene[1]=='7'&&scene[4]<'8')return selected=="special";
+                return selected=="obrez"||selected=="pistol"||selected=="mosin"||selected=="maxim"||
+                    selected=="conductor"&&scene[1]>='7'||selected=="gas"&&scene[1]=='8'&&scene[4]>='2';
+            }
             if (string.CompareOrdinal(scene, "01.06") < 0)
                 return selected == "";
             return selected == "obrez" ||

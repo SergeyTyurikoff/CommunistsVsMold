@@ -257,7 +257,8 @@ public static class GamesBatch
         for(int i=0;i<5;i++)yield return null;
         var p=UnityEngine.Object.FindAnyObjectByType<SlicePlayer>();
         var session=(GameSession)typeof(SlicePlayer).GetField("session",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
-        session.Advance(0,0,null,"fresh",0,0,false);
+        session.Advance(0,0,null,"new",0,0,false);
+        if(session.Screen=="confirm")session.Advance(0,0,null,"fresh",0,0,false);
         yield return null;
         g=(SliceGame)typeof(SlicePlayer).GetField("game",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
         Require(g.Id=="01.01"&&SceneManager.GetActiveScene().path==SliceSceneMenu.ScenePath,"Play Mode start");
@@ -415,13 +416,30 @@ public static class GamesBatch
         Require(g.Mushroom&&g.Arena,"battle turbo");snap="rush";yield return null;
         for(int i=0;i<70&&g.Arena;i++)yield return K(Key.D);
         Require(g.Id=="04.07"&&g.Flow.Campaign.Items.Count(x=>x=="tablet")==1,"one reward");
-        for(int i=0;i<285&&!g.Flow.Done;i++){
+        for(int i=0;i<285&&g.Id=="04.07";i++){
             if(i==48)snap="tablet";
             if(i==211)snap="ladder";
             yield return null;
         }
+        Require(g.Id=="05.01","board moving train");
+        for(int i=0;i<2700&&g.Chapter==5&&!g.Lost;i++){
+            if(!g.OnRoad)yield return null;
+            else if(g.Id=="05.02"&&!g.Bounced)yield return K(Key.T);
+            else if(g.EngineAlive&&g.EngineWorld<g.WorldX)yield return null;
+            else if(i%3==0)yield return K(Key.D,Key.F);
+            else yield return K(Key.D);
+        }
         record=false;
-        Require(g.Flow.Done&&visited.Count==41,"41 scenes, chapter V boundary");
+        Require(g.Id=="06.01"&&!g.Flow.Done,"enter carriage");
+        for(int i=0;i<22000&&!g.Flow.Done&&!g.Lost;i++){
+            if(!g.OnRoad){yield return null;continue;}
+            bool cover=g.Id=="07.06"&&g.WorldX>=4180&&g.WorldX<=4260&&!g.Stamp;
+            if(cover){yield return null;continue;}
+            if((g.Id=="08.02"||g.Id=="08.03")&&g.NeedFog!=(g.Flow.Selected=="gas")&&!g.Flash&&!g.Switching)yield return K(Key.D,Key.E);
+            else if(i%4==0&&g.WorldX<g.Goal-125)yield return K(Key.D,Key.F);
+            else yield return K(Key.D);
+        }
+        Require(g.Flow.Done&&visited.Count==103,"103 scenes, end of chapter XII");
         snap="end";yield return null;
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="01.01"&&g.Supply==""&&!g.Flow.FoundSecret,"clean restart");

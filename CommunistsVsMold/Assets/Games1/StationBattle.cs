@@ -6,16 +6,25 @@ namespace Kommunisty.Games1
     {
         public const int StationEnd=11580, MaxBoss=12;
         public const float ShotDuration=.23f, BossX=1030;
+        internal const float SingleOilWindup=.95f, PairedOilWindup=1.08f;
+        internal const float SingleOilRadius=91, PairedOilRadius=64;
+        internal const float WaveWindup=1.15f, WaveStart=905, WaveEnd=56, WaveHalfWidth=38, WaveHeight=42;
         public bool Arena => Id=="04.06";
         public int Boss { get; private set; }
         public bool Shield => Arena&&Boss==4;
+        internal int BossPhase => !Arena||Boss==0?0:Shield?3:Boss<=8?2:1;
         public float WarningX { get; private set; }
         public float WarningHeight { get; private set; }
         public float OilFlight { get; private set; }
+        internal bool PairedOil { get; private set; }
+        internal float SecondOilX { get; private set; }
+        internal float WaveWarning { get; private set; }
+        internal float WaveX { get; private set; }
         public float Hurt => Math.Max(0,hitDelay-.63f);
         public float TrainOffset { get; private set; }
         public readonly float[] SlickX=new float[3], SlickTime=new float[3];
         public readonly float[] SlickHeight = new float[3];
+        internal readonly float[] SlickRadius = new float[3];
         public float ShotLeft { get; private set; }
         public float ShotX { get; private set; }
         public float ShotY { get; private set; }
@@ -24,6 +33,7 @@ namespace Kommunisty.Games1
         public int ShotDir { get; private set; }
         public bool HitTarget { get; private set; }
         float attackWait, nextOil;
+        bool openingOil;
         int spill, startAmmo;
         string startItem;
         private Canopy[] arenaCanopies = Array.Empty<Canopy>();
@@ -60,21 +70,31 @@ namespace Kommunisty.Games1
         void ResetArena()
         {
             Boss=MaxBoss;
-            WarningX=WarningHeight=OilFlight=attackWait=TrainOffset=0;
-            spill=0;
+            attackWait=TrainOffset=0;
+            ClearOil();
+            openingOil=true;
             nextOil=.65f;
-            Array.Clear(SlickX,0,SlickX.Length);
-            Array.Clear(SlickTime,0,SlickTime.Length);
-            Array.Clear(SlickHeight,0,SlickHeight.Length);
             arenaCanopies = Arena ? new[] {
                 new Canopy(StationEnd - 360 + 215, 190, 96),
                 new Canopy(StationEnd - 360 + 615, 220, 126)
             } : Array.Empty<Canopy>();
         }
 
+        void ClearOil()
+        {
+            WarningX=WarningHeight=OilFlight=SecondOilX=WaveWarning=WaveX=nextOil=0;
+            openingOil=PairedOil=false;
+            spill=0;
+            Array.Clear(SlickX,0,SlickX.Length);
+            Array.Clear(SlickTime,0,SlickTime.Length);
+            Array.Clear(SlickHeight,0,SlickHeight.Length);
+            Array.Clear(SlickRadius,0,SlickRadius.Length);
+        }
+
         void BeginBattle(bool retry)
         {
             if(!retry){
+                Attempt=1;
                 checkpointLife=Life; SaveBag();
                 startAmmo=Ammo;
                 startItem=Flow.Selected;
@@ -97,10 +117,14 @@ namespace Kommunisty.Games1
                 (InLine(BossX,119,276,Spread)||InLine(BossX,119,276,-Spread))));
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
-                Boss=Math.Max(4,Boss-(Ammo>0?2:1));
+                Boss=Math.Max(4,Boss-PowerBonus-(Mastered&&Flow.Selected=="mosin"?1:0)-(Ammo>0?2:1));
                 if(Ammo>0)Ammo--;
+                if(Shield){
+                    ClearOil();
+                    nextOil=.2f;
+                }
             }
-            attackWait=Flow.Selected=="pistol"?.3f:Flow.Selected=="mosin"?.58f:.47f;
+            attackWait=Flow.Selected=="pistol"?(Mastered?.21f:.3f):Flow.Selected=="mosin"?.58f:.47f;
             flash=ShotHold;
             return true;
         }
@@ -128,44 +152,86 @@ namespace Kommunisty.Games1
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
-            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?660:370);
+            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?660:RunSpeed);
             float old=X;
             float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
             float next=CameraX+pos;
             PlatformStep(next,dt);
             WorldX=next;
             if(Mushroom&&old<875&&pos>=875){
-                Boss=0;OilFlight=0;
+                Boss=0;
+                ClearOil();
                 TurboTime=0;
                 Flow.Signal("battle");
                 Settle();
                 return;
             }
+            if(Shield)WaveStep(dt,pos);
+            else OilStep(dt,pos);
+        }
+
+        void OilStep(float dt,float pos)
+        {
             nextOil-=dt;
             if(nextOil<=0){
                 WarningX=pos;
                 WarningHeight=Grounded?Height:0f;
-                OilFlight=.95f;
-                nextOil=Shield?1.45f:1.9f;
+                PairedOil=!openingOil&&BossPhase==2;
+                openingOil=false;
+                SecondOilX=PairedOil?pos+(pos<440?172:-172):0;
+                OilFlight=PairedOil?PairedOilWindup:SingleOilWindup;
+                nextOil=PairedOil?2.45f:1.9f;
             }
             if(OilFlight>0){
                 OilFlight=Math.Max(0,OilFlight-dt);
                 if(OilFlight==0){
-                    SlickX[spill]=WarningX;
-                    SlickHeight[spill]=WarningHeight;
-                    SlickTime[spill]=4.6f;
-                    spill=(spill+1)%SlickTime.Length;
+                    SpillOil(WarningX,WarningHeight);
+                    if(PairedOil)SpillOil(SecondOilX,0);
                 }
             }
             for(int i=0;i<SlickTime.Length;i++){
                 SlickTime[i]=Math.Max(0,SlickTime[i]-dt);
                 float above=Height-SlickHeight[i];
-                if(SlickTime[i]>0&&!Mushroom&&above>=0&&above<32&&Math.Abs(pos-SlickX[i])<91&&hitDelay<=0){
-                    Life=Math.Max(0,Life-12);
-                    hitDelay=1;
-                    if(Lost)Running=false;
-                }
+                if(SlickTime[i]>0&&above>=0&&above<32&&Math.Abs(pos-SlickX[i])<SlickRadius[i])
+                    OilHit(12);
             }
+        }
+
+        void SpillOil(float x,float height)
+        {
+            SlickX[spill]=x;
+            SlickHeight[spill]=height;
+            SlickRadius[spill]=PairedOil?PairedOilRadius:SingleOilRadius;
+            SlickTime[spill]=PairedOil?2.35f:4.6f;
+            spill=(spill+1)%SlickTime.Length;
+        }
+
+        void WaveStep(float dt,float pos)
+        {
+            nextOil-=dt;
+            if(nextOil<=0){
+                WaveWarning=WaveWindup;
+                nextOil=2.85f;
+            }
+            if(WaveWarning>0){
+                WaveWarning=Math.Max(0,WaveWarning-dt);
+                if(WaveWarning==0)WaveX=WaveStart;
+                return;
+            }
+            if(WaveX<=0)return;
+            float previous=WaveX;
+            WaveX=Math.Max(WaveEnd,WaveX-960*dt);
+            if(Height<WaveHeight&&pos>=WaveX-WaveHalfWidth&&pos<=previous+WaveHalfWidth)
+                OilHit(8);
+            if(WaveX==WaveEnd)WaveX=0;
+        }
+
+        void OilHit(int damage)
+        {
+            if(Mushroom||hitDelay>0)return;
+            Life=Math.Max(0,Life-Incoming(damage));
+            hitDelay=1;
+            if(Lost)Running=false;
         }
     }
 }

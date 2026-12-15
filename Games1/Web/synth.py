@@ -209,7 +209,129 @@ def victory(fx):
 
 
 # Duration in seconds, peak amplitude, and the synthesis recipe.
+def roof_knock(fx):
+    for t in (0, .185):
+        fx.noise(t, .062, .42, 320, 3500, decay=7)
+        fx.tone(t, .215, .72, 232, 161, color=.38, decay=6)
+        fx.tone(t, .25, .16, 565, 543, decay=4)
+
+
+def roof_whistle(fx):
+    fx.noise(0, .84, .19, 800, 3600, end=720, attack=.03, decay=2)
+    for f in (466, 590):
+        fx.tone(.02, .78, .35, f, f*.53, attack=.05, color=.22, decay=1.5)
+
+
+def roof_wind(fx):
+    fx.noise(0, 2.45, .55, 74, 1285, end=248, attack=.45, decay=1.6)
+    fx.noise(.43, 1.65, .25, 480, 1520, end=810, attack=.25, decay=2)
+
+
+def ticket(fx):
+    for delay, gain, pitch in ((0, .84, 1340), (.126, 1, 960)):
+        fx.noise(delay, .064, gain, 620, 6400, end=2350, decay=6)
+        fx.tone(delay, .077, gain * .57, pitch, pitch * .72, color=.36, decay=6)
+        fx.tone(delay + .006, .054, gain * .40, 290, 177, color=.46, decay=6)
+    for delay, gain in ((.202, .56), (.244, .43), (.279, .32), (.307, .22), (.332, .15)):
+        fx.noise(delay, .045, gain, 470, 4700, end=1700, decay=5)
+        fx.tone(delay, .051, gain * .34, 790, 528, decay=5)
+
+
+def gust(fx):
+    fx.noise(0, .84, 1, 95, 5600, end=380, attack=.035, decay=3.0)
+    fx.noise(.026, .69, .85, 530, 8200, end=1450, attack=.049, decay=4)
+    fx.noise(.069, .70, .62, 42, 950, end=200, attack=.065, decay=2.8)
+    fx.noise(.25, .48, .29, 250, 3100, end=780, attack=.060, decay=2.6)
+
+
+def fog(fx):
+    fx.noise(0, 2.57, .75, 920, 5900, end=1750, attack=.36, decay=2.6)
+    fx.noise(.18, 2.32, .70, 130, 1300, end=340, attack=.61, decay=1.9)
+    fx.tone(.05, 2.47, .24, 81, 57, color=.52, wobble=.53, attack=.46, decay=2.3)
+    fx.tone(.11, 2.31, .19, 84, 60, color=.41, wobble=.67, attack=.57, decay=2.4)
+    fx.tone(.64, 1.85, .09, 207, 108, wobble=.82, attack=.51, decay=2.1)
+
+
+def steps(fx):
+    for step, gain in enumerate((.27, .38, .52, .66, .82, 1)):
+        beat = .52 * step
+        fx.tone(beat, .31, gain, 106, 38, color=.38, decay=3.1)
+        fx.noise(beat, .22, gain * .83, 86, 1870, end=410, decay=3.7)
+        fx.tone(beat + .016, .25, gain * .48, 71, 34, color=.31, decay=3.3)
+        fx.noise(beat + .029, .21, gain * .42, 220, 3200, end=630, decay=4.2)
+
+
+def wheel(fx):
+    fx.noise(0, .56, .64, 230, 2500, end=700, attack=.040, decay=2.3)
+    for delay, start, end, gain in ((.026, 490, 920, .61),
+                                    (.181, 970, 580, .46),
+                                    (.337, 690, 440, .33)):
+        fx.tone(delay, .23, gain, start, end, color=.67, wobble=1.3,
+                attack=.027, decay=2.4)
+        fx.noise(delay, .075, gain, 510, 4200, end=1500, decay=5)
+
+
+def pulse(fx):
+    for delay, pitch, gain in ((0, 76, 1), (.19, 62, .60)):
+        fx.tone(delay, .27, gain, pitch, 44, color=.36, attack=.011, decay=4.5)
+        fx.noise(delay, .105, gain * .33, 72, 560, end=210, attack=.008, decay=4)
+
+
+def seed(fx):
+    fx.noise(0, .045, 1, 950, 6900, end=2300, attack=.001, decay=7)
+    fx.tone(.001, .051, .64, 1740, 710, color=.38, attack=.001, decay=7)
+    fx.tone(.009, .063, .33, 470, 235, attack=.002, decay=6)
+
+
+def breath(fx):
+    fx.noise(0, .74, 1, 190, 2350, end=900, attack=.31, decay=1.1)
+    fx.noise(.17, .50, .58, 630, 4000, end=1450, attack=.18, decay=1.6)
+    fx.noise(.37, .39, .51, 135, 780, end=360, attack=.11, decay=2)
+
+
+def strange(fx):
+    for delay, pitch, filter_high, gain in ((0, 187, 1240, 1),
+                                            (.29, 173, 820, .55),
+                                            (.63, 154, 590, .34),
+                                            (1.01, 131, 410, .20)):
+        fx.tone(delay, .46, .74 * gain, pitch, pitch * .63, color=.46,
+                wobble=2.4, attack=.044, decay=2.8)
+        fx.tone(delay + .019, .43, .37 * gain, pitch * 1.47, pitch * .84,
+                wobble=1.9, attack=.051, decay=2.5)
+        fx.noise(delay, .43, gain, 100, filter_high, end=220, attack=.023, decay=2.6)
+
+
+def rock(fx):
+    # Original two-bar riff, with a chord still ringing when the cue cuts.
+    for start, duration, root, gain in (
+        (0, .39, 82.41, 1), (.50, .19, 82.41, .70), (.75, .41, 98.00, .90),
+        (1.25, .19, 82.41, .72), (1.50, .38, 116.54, .93),
+        (2, .38, 110.00, 1), (2.50, .19, 82.41, .70), (2.75, .42, 98.00, .89),
+        (3.25, .19, 116.54, .80), (3.50, .90, 82.41, 1),
+    ):
+        for ratio, level in ((1, .83), (1.5, .61), (2, .37)):
+            pitch = root * ratio
+            fx.tone(start, duration, gain * level, pitch, pitch * .998,
+                    color=.83, attack=.005, decay=1.3)
+    fx.mix = [math.tanh(2.6 * sample) for sample in fx.mix]
+    for start in (0, .75, 1.50, 2, 2.75, 3.50):
+        fx.tone(start, .18, .73, 128, 43, color=.25, decay=4.3)
+    for start in (.50, 1.50, 2.50, 3.50):
+        fx.noise(start, .20, .79, 360, 5400, end=1900, decay=4.1)
+        fx.tone(start, .12, .33, 210, 135, decay=4.3)
+    for step in range(16):
+        fx.noise(step * .25, .083, .26, 3700, 9950, end=5300, decay=5.1)
+    fx.noise(3.50, .72, .43, 2200, 9500, end=4200, decay=1.8)
+    # Keep the abrupt stop while smoothing the last few samples.
+    cut_frames = round(.003 * RATE)
+    for index in range(cut_frames):
+        fx.mix[-cut_frames + index] *= 1 - index / (cut_frames - 1)
+
+
 EFFECTS = {
+    "g1_roof_knock": (.47, .77, roof_knock),
+    "g1_roof_whistle": (.89, .64, roof_whistle),
+    "g1_roof_wind": (2.5, .52, roof_wind),
     "g1_pistol": (.13, .80, pistol),
     "g1_mosin": (.31, .88, mosin),
     "g1_obrez": (.21, .85, obrez),
@@ -231,6 +353,16 @@ EFFECTS = {
     "g1_boss_growl": (.45, .77, growl),
     "g1_boss_oil": (.34, .68, oil),
     "g1_boss_victory": (1.18, .89, victory),
+    "g1_ticket": (.40, .72, ticket),
+    "g1_gust": (.84, .72, gust),
+    "g1_fog": (2.60, .58, fog),
+    "g1_steps": (2.93, .81, steps),
+    "g1_wheel": (.58, .62, wheel),
+    "g1_pulse": (.46, .67, pulse),
+    "g1_seed": (.075, .58, seed),
+    "g1_breath": (.78, .54, breath),
+    "g1_strange": (1.49, .63, strange),
+    "g1_rock": (4, .86, rock),
 }
 
 

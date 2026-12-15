@@ -1,0 +1,202 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal const int WagonExit=4650, SquareBags=3550, SquareExit=5100,
+            Arch=2050, Formation=3960, HollandExit=6890, Luggage=4220;
+        internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
+        static int LineStart(string id)=>id switch{
+            "06.01" or "07.01" or "07.02" or "07.03" or "08.01"=>220,
+            "07.04" or "07.05" or "07.06"=>SquareBags,
+            "07.07" or "07.08"=>SquareExit,"08.02"=>Arch,"08.03"=>Formation,"08.04"=>HollandExit,
+            _ when id.StartsWith("06.",StringComparison.Ordinal)=>WagonExit,_=>-1
+        };
+        static int LineDestination(string id)=>id switch{
+            "06.01"=>WagonExit,"07.03"=>SquareBags,"07.06"=>SquareExit,
+            "08.01"=>Arch,"08.02"=>Formation,"08.03"=>HollandExit,_=>0
+        };
+
+        // These effects belong to a single stretch of road, not the player's inventory.
+        string lineSelection;
+        internal float Gust, Mist, Swing, Reversal, GateLift, Croc, Recoil, FogX;
+        public bool Stamp {get;private set;}
+        internal bool UsedGust, UsedFog, FirstHit;
+        string beforeGas;
+        internal bool QuickFog(){
+            if(!OnRoad||!WhiteMarch||Lost||Switching||Flash||!CanSwitch)return false;
+            if(Flow.Selected=="gas")Flow.RestoreSelection(beforeGas??"obrez");
+            else {beforeGas=Flow.Selected;Flow.RestoreSelection("gas");}
+            change=.12f;return true;
+        }
+        internal float InspectorCycle=>Time%3.25f;
+        internal bool Cover=>Math.Abs(WorldX-Luggage)<=115&&Height<22;
+        internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
+        internal bool Baggage=>OnRoad&&Id=="07.06";
+        internal bool AutoMold=>OnRoad&&Id=="07.03"&&Croc>0;
+        internal bool CanSnap=>OnRoad&&Id=="07.03"&&FirstHit&&Croc<=0&&Charge>=1;
+        int burst;
+        float burstGap;
+        bool burstAimed;
+        float burstAimX,burstAimY;
+
+        public sealed partial class Foe
+        {
+            internal bool Ceiling,Walker;
+            internal float Rising;
+            internal bool Dormant=>Walker&&Rising!=0&&Health>0;
+        }
+
+        void BoardLine(){
+            ResetArena();ResetRoof();ResetLine();
+            Charge=TurboTime=0;
+            Life=Math.Max(54,Life);
+        }
+        void ResetLine(){
+            Gust=Mist=Swing=Reversal=GateLift=Croc=Recoil=FogX=0;
+            Stamp=UsedGust=UsedFog=FirstHit=false;
+            beforeGas=null;burst=0;burstGap=0;
+        }
+        void BeginLine(){
+            ResetLine();
+            lineSelection=Flow.Selected;
+            if(Id=="07.03")Charge=0;
+            for(int i=0;i<Enemies.Length;i++){
+                var e=Enemies[i];
+                if(Id=="06.01"&&(i==1||i==4||i==7)){e.Ceiling=true;e.Rise=310;}
+                if(WhiteMarch){e.Walker=true;e.Rising=-1;}
+            }
+        }
+        internal string LineSound=>Flow.Done?null:Id switch{
+            "06.06" when Beat==2=>"g1_gust","06.07"=>"g1_ticket",
+            "06.09" when Time>1.3f=>"g1_land","07.08" when Beat==1=>"g1_ticket",
+            "07.04" when Time%.72f<.12f=>"g1_brute_slam",
+            "08.04" when Time>2.4f=>"g1_land",
+            _ when Reversal>.88f || Gust>.56f=>"g1_gust",
+            _ when Mist>1.05f=>"g1_fog",
+            _ when WhiteMarch&&OnRoad&&UsedFog&&Mist>.2f=>"g1_steps",
+            _ when Swing>.26f=>AutoMold?"g1_boss_growl":"g1_brute_slam",
+            _=>null
+        };
+
+        bool LineSkill(){
+            if(!CanSnap)return false;
+            Croc=4;Charge=0;
+            // No shop during confiscation. This mastery is earned by transforming.
+            if(Flow.Selected=="special")run.masters|=MasterBit;
+            return true;
+        }
+
+        // Special actions use the same keyboard, mouse, and pad input path.
+        bool LineAction(){
+            switch(Flow.Selected){
+                case "maxim":
+                    burst=Mastered?3:2;burstGap=.092f;
+                    burstAimed=aimed;burstAimX=aimX;burstAimY=aimY;
+                    RoadShot();flash=.375f;return true;
+                case "special":
+                    Swing=.38f;flash=.34f;
+                    bool hit=false;
+                    foreach(var e in Enemies){
+                        float d=(e.World-WorldX)*Facing;
+                        if(e.Health<=0||d< -70||d>(AutoMold?368:240)||Math.Abs(Height-e.Rise)>158)continue;
+                        Damage(e,AutoMold?7:3);hit=true;
+                    }
+                    if(hit&&Mastered)Life=Math.Min(MaxLife,Life+2);
+                    if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
+                    return true;
+                case "conductor":
+                    Gust=.72f;flash=.68f;
+                    foreach(var e in Enemies){
+                        float d=(e.World-WorldX)*Facing;
+                        if(e.Health<=0||e.Dormant||d< -65||d>850)continue;
+                        UsedGust=true;
+                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
+                        Damage(e,Id=="08.01"?9:2+PowerBonus);
+                    }
+                    return true;
+                case "gas":
+                    int awakened=0;
+                    Mist=1.28f;flash=.55f;FogX=WorldX+315*Facing;
+                    foreach(var e in Enemies){
+                        if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
+                        if(e.Walker){
+                            if(e.Rising<0){e.Rising=1.05f;UsedFog=true;awakened++;}
+                            else if(e.Rising==0)e.Stagger=.23f;
+                        }else Damage(e,2+PowerBonus);
+                    }
+                    if(awakened>0&&OrderActive){
+                        MarkOrder(awakened);
+                        if(awakened<3)MissOrder();
+                    }
+                    return true;
+                default:return false;
+            }
+        }
+        bool LineEnemy(Foe e,float next,float dt){
+            if(e.Health<=0)return false;
+            if(e.Ceiling){
+                e.Active|=Math.Abs(next-e.World)<740;
+                if(!e.Active)return true;
+                e.World-=138*dt;e.Travel+=138*dt;
+                if(next>=e.World-144||e.Rise<310)e.Rise=Math.Max(0,e.Rise-415*dt);
+                if(e.Rise<=0)e.Ceiling=false;
+                return true;
+            }
+            if(e.Dormant){
+                if(e.Rising>0)e.Rising=Math.Max(0,e.Rising-dt);
+                return true;
+            }
+            return false;
+        }
+        float LineStep(float next,float dt){
+            Gust=Math.Max(0,Gust-dt);Mist=Math.Max(0,Mist-dt);Swing=Math.Max(0,Swing-dt);
+            Reversal=Math.Max(0,Reversal-dt);Recoil=Math.Max(0,Recoil-dt);
+            if(burst>0&&(burstGap-=dt)<=0){
+                burst--;burstGap=.092f;
+                aimed=burstAimed;aimX=burstAimX;aimY=burstAimY;
+                RoadShot();aimed=false;flash=.18f;
+            }
+            if(Id=="07.03"){
+                Croc=Math.Max(0,Croc-dt);
+                if(FirstHit&&Croc<=0)Charge=Math.Min(1,Charge+dt/5);
+                if(!FirstHit)next=Math.Min(610,next);
+            }
+            if(Baggage&&!Stamp){
+                // First gust after the warning. A miss pushes the player back for another try.
+                next=Math.Min(Luggage+193,next);
+                if(InspectorCycle>=2.55f&&InspectorCycle-dt<2.55f){
+                    if(Cover){Stamp=true;Reversal=1.25f;}
+                    else {HurtPlayer(11,false);Recoil=.58f;}
+                }
+                if(Recoil>0)next=Math.Max(origin,next-680*dt);
+            }
+            if(Id=="08.01"&&!UsedGust)next=Math.Min(origin+452,next);
+            if(WhiteMarch){
+                if(Defeated==Enemies.Length)GateLift=Math.Min(1,GateLift+dt*1.6f);
+                else foreach(var e in Enemies)
+                    if(e.Health>0)next=Math.Min(next,Math.Max(WorldX,e.World-(e.Dormant?94:30)));
+                if(GateLift<1)next=Math.Min(goal-152,next);
+            }
+            return next;
+        }
+        internal string LineObjective=>Id switch{
+            "06.01"=>Flow.Selected=="maxim"?"Пробейтесь через вагоны":"Q    /    Выберите «Максим»",
+            "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
+            "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
+            "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":"Встаньте за тележкой",
+            "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Освободите проход!":"Q    /    Бортпроводница",
+            _ when GateLift>0=>"Шлагбаум открыт",
+            _ when NeedFog=>Flow.Selected=="gas"?"ЛКМ или F    /    Выпустите облако":"E    /    Выберите газомёт",
+            _ when Flow.Selected=="gas"=>"E    /    Смените снаряжение",
+            _=>"Белые ходоки     "+Defeated+" / "+Enemies.Length
+        };
+        public bool NeedFog{
+            get{
+                foreach(var e in Enemies)if(e.Health>0)return e.Rising<0;
+                return false;
+            }
+        }
+    }
+}

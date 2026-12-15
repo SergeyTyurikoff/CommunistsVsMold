@@ -68,7 +68,42 @@ namespace Kommunisty.Games1
         readonly List<Text> labels = new List<Text>();
         int usedImages, usedLabels;
         float scale;
-        AudioSource effects;
+        AudioSource effects, music;
+        string playingScore;
+        void SyncMusic(){
+            string track=session.Music;
+            music.volume=session.Volume*.004f;
+            if(track==null){if(music.isPlaying)music.Pause();return;}
+            if(track!=playingScore){
+                playingScore=track;
+                music.clip=Resources.Load<AudioClip>(track);
+                if(music.clip)music.Play();
+            }else if(!music.isPlaying)music.UnPause();
+        }
+
+        static int Controller(out Vector2 left,out Vector2 right){
+            int mask=0;
+            left=right=Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+            var pad=Gamepad.current;
+            if(pad==null)return 0;
+            left=pad.leftStick.ReadValue();right=pad.rightStick.ReadValue();
+            void Set(int i,bool pressed){if(pressed)mask|=1<<i;}
+            Set(0,pad.buttonSouth.isPressed);Set(1,pad.buttonEast.isPressed);
+            Set(2,pad.buttonWest.isPressed);Set(3,pad.buttonNorth.isPressed);
+            Set(4,pad.leftShoulder.isPressed);Set(5,pad.rightShoulder.isPressed);
+            Set(6,pad.leftTrigger.isPressed);Set(7,pad.rightTrigger.isPressed);
+            Set(8,pad.selectButton.isPressed);Set(9,pad.startButton.isPressed);
+            Set(10,pad.leftStickButton.isPressed);Set(11,pad.rightStickButton.isPressed);
+            Set(12,pad.dpad.up.isPressed);Set(13,pad.dpad.down.isPressed);
+            Set(14,pad.dpad.left.isPressed);Set(15,pad.dpad.right.isPressed);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            left=new Vector2(Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));
+            for(int i=0;i<12;i++)
+                if(Input.GetKey((KeyCode)((int)KeyCode.JoystickButton0+i)))mask|=1<<i;
+#endif
+            return mask;
+        }
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         void Awake(){
@@ -79,6 +114,8 @@ namespace Kommunisty.Games1
             effects=gameObject.AddComponent<AudioSource>();
             effects.playOnAwake=false;
             effects.volume=.43f;
+            music=gameObject.AddComponent<AudioSource>();
+            music.playOnAwake=false;music.loop=true;
             sceneCamera = FindAnyObjectByType<Camera>();
             if (!sceneCamera) throw new InvalidOperationException("Не найдена камера Games1");
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -102,43 +139,72 @@ namespace Kommunisty.Games1
             int axis=0;string key=null;
 #if ENABLE_INPUT_SYSTEM
             var k=Keyboard.current;
+            bool HeldLetter(char c)=>c=='!'?k.leftShiftKey.isPressed||k.rightShiftKey.isPressed:k[(Key)((int)Key.A+c-'A')].isPressed;
+            bool PressLetter(char c)=>c=='!'?k.leftShiftKey.wasPressedThisFrame||k.rightShiftKey.wasPressedThisFrame:k[(Key)((int)Key.A+c-'A')].wasPressedThisFrame;
             if(k!=null){
-                axis=(k.dKey.isPressed||k.rightArrowKey.isPressed?1:0)-(k.aKey.isPressed||k.leftArrowKey.isPressed?1:0);
-                if(k.iKey.wasPressedThisFrame)key="bag";
-                else if(k.bKey.wasPressedThisFrame)key="store";
+                axis=(HeldLetter(session.Bindings[1])||k.rightArrowKey.isPressed?1:0)-(HeldLetter(session.Bindings[0])||k.leftArrowKey.isPressed?1:0);
+                if((session.Screen!=null||game.PanelOpen)&&k.upArrowKey.wasPressedThisFrame)key="up";
+                else if((session.Screen!=null||game.PanelOpen)&&k.downArrowKey.wasPressedThisFrame)key="down";
+                else if((session.Screen!=null||game.PanelOpen)&&k.leftArrowKey.wasPressedThisFrame)key="left";
+                else if((session.Screen!=null||game.PanelOpen)&&k.rightArrowKey.wasPressedThisFrame)key="right";
                 else if(k.escapeKey.wasPressedThisFrame)key="close";
                 else if(k.digit1Key.wasPressedThisFrame)key="one";
                 else if(k.digit2Key.wasPressedThisFrame)key="two";
                 else if(k.digit3Key.wasPressedThisFrame)key=game.AtIntro?"chapter3":"ammo";
+                else if(k.digit6Key.wasPressedThisFrame)key="chapter6";
+                else if(k.digit7Key.wasPressedThisFrame)key="chapter7";
+                else if(k.digit8Key.wasPressedThisFrame)key="chapter8";
+                else if(k.digit9Key.wasPressedThisFrame)key="chapter9";
+                else if(k.digit0Key.wasPressedThisFrame)key="chapter10";
+                else if(k.minusKey.wasPressedThisFrame)key="chapter11";
+                else if(k.equalsKey.wasPressedThisFrame)key="chapter12";
+                else if(k.digit5Key.wasPressedThisFrame)key="chapter5";
                 else if(k.digit4Key.wasPressedThisFrame)key="chapter4";
-                else if(k.tKey.wasPressedThisFrame)key="turbo";
-                else if(k.enterKey.wasPressedThisFrame)key=game.Flow.Done?"restart":"next";
-                else if(k.rKey.wasPressedThisFrame)key="retry";
-                else if(k.wKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)key="jump";
-                else if(k.leftShiftKey.wasPressedThisFrame||k.rightShiftKey.wasPressedThisFrame)key="dash";
-                else if(k.sKey.wasPressedThisFrame)key="slide";
-                else if(k.fKey.wasPressedThisFrame)key="fire";
-                else if(k.eKey.wasPressedThisFrame)key="secret";
-                else if(k.qKey.wasPressedThisFrame)key="switch";
+                else if(k.enterKey.wasPressedThisFrame)key=session.Screen==null&&game.Flow.Done?"restart":"next";
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            axis=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
-            if(Input.GetKeyDown(KeyCode.I))key="bag";
-            else if(Input.GetKeyDown(KeyCode.B))key="store";
+            bool HeldLetter(char c)=>c=='!'?Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift):Input.GetKey((KeyCode)((int)KeyCode.A+c-'A'));
+            bool PressLetter(char c)=>c=='!'?Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift):Input.GetKeyDown((KeyCode)((int)KeyCode.A+c-'A'));
+            axis=(HeldLetter(session.Bindings[1])||Input.GetKey(KeyCode.RightArrow)?1:0)-(HeldLetter(session.Bindings[0])||Input.GetKey(KeyCode.LeftArrow)?1:0);
+            if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.UpArrow))key="up";
+            else if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.DownArrow))key="down";
+            else if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.LeftArrow))key="left";
+            else if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.RightArrow))key="right";
             else if(Input.GetKeyDown(KeyCode.Escape))key="close";
             else if(Input.GetKeyDown(KeyCode.Alpha1))key="one";
             else if(Input.GetKeyDown(KeyCode.Alpha2))key="two";
             else if(Input.GetKeyDown(KeyCode.Alpha3))key=game.AtIntro?"chapter3":"ammo";
+            else if(Input.GetKeyDown(KeyCode.Alpha6))key="chapter6";
+            else if(Input.GetKeyDown(KeyCode.Alpha7))key="chapter7";
+            else if(Input.GetKeyDown(KeyCode.Alpha8))key="chapter8";
+            else if(Input.GetKeyDown(KeyCode.Alpha9))key="chapter9";
+            else if(Input.GetKeyDown(KeyCode.Alpha0))key="chapter10";
+            else if(Input.GetKeyDown(KeyCode.Minus))key="chapter11";
+            else if(Input.GetKeyDown(KeyCode.Equals))key="chapter12";
+            else if(Input.GetKeyDown(KeyCode.Alpha5))key="chapter5";
             else if(Input.GetKeyDown(KeyCode.Alpha4))key="chapter4";
-            else if(Input.GetKeyDown(KeyCode.T))key="turbo";
-            else if(Input.GetKeyDown(KeyCode.Return))key=game.Flow.Done?"restart":"next";
-            else if(Input.GetKeyDown(KeyCode.R))key="retry";
-            else if(Input.GetKeyDown(KeyCode.W)||Input.GetKeyDown(KeyCode.Space))key="jump";
-            else if(Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))key="dash";
-            else if(Input.GetKeyDown(KeyCode.S))key="slide";
-            else if(Input.GetKeyDown(KeyCode.F))key="fire";
-            else if(Input.GetKeyDown(KeyCode.E))key="secret";
-            else if(Input.GetKeyDown(KeyCode.Q))key="switch";
+            else if(Input.GetKeyDown(KeyCode.Return))key=session.Screen==null&&game.Flow.Done?"restart":"next";
+#endif
+#if ENABLE_INPUT_SYSTEM
+            if(k!=null)
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            if(true)
+#endif
+#if ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
+            {
+                if(key==null && KeyboardSpace())key="jump";
+                for(int i=0;i<27&&key==null;i++){
+                    char c=i==26?'!':(char)('A'+i);
+                    if(PressLetter(c))key=session.Physical(c);
+                }
+            }
+            bool KeyboardSpace() {
+#if ENABLE_INPUT_SYSTEM
+                return k.spaceKey.wasPressedThisFrame;
+#else
+                return Input.GetKeyDown(KeyCode.Space);
+#endif
+            }
 #endif
             Resize();
             Vector2 point=cursor;
@@ -146,16 +212,21 @@ namespace Kommunisty.Games1
 #if ENABLE_INPUT_SYSTEM
             var mouse=Mouse.current;
             if(mouse!=null){point=mouse.position.ReadValue();click=mouse.leftButton.wasPressedThisFrame;}
-            fire=k!=null&&k.fKey.wasPressedThisFrame;
+            fire=k!=null&&!session.Binding&&PressLetter(session.Bindings[5]);
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=Input.GetKeyDown(KeyCode.F);
+            point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
 #endif
-            if(point!=cursor||click)tracking=session.CanAim;
+            bool moved=point!=cursor;
+            if(moved||click)tracking=session.CanAim;
             if(fire)tracking=false;
             cursor=point;
             var local=Local(point);
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
-            session.Advance(Time.deltaTime,axis,key,action,local.x,local.y,tracking);
+            int mask=Controller(out var left,out var right);
+            if(moved)session.MouseMoved();
+            session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,session.Screen!=null?moved:tracking,
+                mask,left.x,-left.y,right.x,-right.y);
+            SyncMusic();
             game=session.Game;
             var save=session.TakeSave();
 #if UNITY_EDITOR

@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        public sealed class Foe
+        public sealed partial class Foe
         {
             public const int Courier=3, Spitter=4, Brute=5;
             public const float Radius=211;
@@ -15,14 +15,16 @@ namespace Kommunisty.Games1
             public bool Returning;
             public float Rise, Hop, HopFromX, HopFromY, HopToX, HopToY, HopWait;
             public int Knock;
-            public float Foot=>612-Rise;
+            internal int Paid;
+            public float Foot=>612-Rise-Hover;
             public int Direction=-1;
             public float Width=>Style==Brute?96:58;
             public float Top=>Foot-(Style==Brute?261:Style==Courier?190:221);
-            public readonly int Style, MaxHealth;
+            public readonly int Style;
+            public int MaxHealth;
             public int Health;
             public float Stagger, Fall;
-            public bool Active;
+            public bool Active, Crew;
             public Foe(int x,int style) {
                 World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
             }
@@ -42,6 +44,11 @@ namespace Kommunisty.Games1
         {
             Defeated=0; Splatter=WaterFlash=0;
             int[] positions=Id switch {
+                "06.01"=>new[]{735,1210,1560,1880,2260,2640,2980,3290,3700,4120},
+                "07.03"=>new[]{640,1120,1460,2050,2610,3030}, "08.01"=>new[]{690,790,925,1360},
+                "08.02"=>new[]{2510,2660,2800}, "08.03"=>new[]{4410,4560,4710,5540,5720,5880},
+                "05.02"=>new[]{2330,2620,3210,3730,4190},
+                "05.03"=>new[]{5130,5480,5910,6220,6590},
                 "02.02"=>new[]{1420},
                 "02.03"=>new[]{4350,4890,5100,5540,6090,6430,7140,7700,8170,8610,9320},
                 "02.08"=>new[]{10410,11070,11500,11900,12450,13100},
@@ -59,6 +66,7 @@ namespace Kommunisty.Games1
             for(int i=0;i<positions.Length;i++){
                 int x=positions[i];
                 int style=(Id,x) switch{
+                    ("05.02",3730)=>Foe.Courier, ("05.03",6220)=>Foe.Spitter, ("05.03",_)=>2,
                     ("02.02",_)=>Foe.Courier,
                     ("02.03",5100 or 7700)=>Foe.Spitter,
                     ("02.03",5540 or 6090 or 7140 or 8170 or 9320)=>Foe.Courier,
@@ -75,11 +83,16 @@ namespace Kommunisty.Games1
                     _=>Chapter==4?2:i%2
                 };
                 var enemy=Enemies[i]=new Foe(x,style);
+                PrepareStrain(enemy,x);
+                enemy.Crew=Id=="05.03"&&x==6220;
                 if(style==Foe.Spitter)
                     foreach(var roof in ActiveCanopies)
                         if(roof.Center==x)enemy.Rise=roof.Height;
             }
             Water=Id switch{
+                "06.01"=>new[]{960,2090,3110,4020},"07.03"=>new[]{875,1770,2450,3210},
+                "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},"08.03"=>new[]{4210,5200,6250},
+                "05.01"=>new[]{610,1850}, "05.02"=>new[]{2900,4480}, "05.03"=>new[]{5080,6170,7030},
                 "02.02"=>new[]{780,1660,3120},
                 "02.03"=>new[]{4680,5650,7420,8740,9660},
                 "02.08"=>new[]{10430,12150,13370},
@@ -101,17 +114,40 @@ namespace Kommunisty.Games1
             Splatter=Math.Max(0,Splatter-dt);
             for(int i=0;i<Water.Length;i++){
                 if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135)continue;
-                Life=Math.Min(100,Life+22);
+                Life=Math.Min(MaxLife,Life+22);
                 Water[i]=0; WaterFlash=.9f;
             }
-            foreach(var e in Enemies)EnemyStep(e,next,dt);
+            CrateStep(dt);
+            SpoilsStep(next,dt);
+            foreach(var e in Enemies){
+                if(Chapter>=9&&LastEnemy(e,next,dt))continue;
+                if(Chapter>=6&&LineEnemy(e,next,dt))continue;
+                if(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
+                if(e.Health>0&&StepArrival(e,next,dt))continue;
+                if(e.Crew&&e.Health>0){
+                    // Fixed lane with a break between bursts. The warning tracks the deck.
+                    e.Active|=Math.Abs(next-e.World)<795;
+                    e.Stagger=Math.Max(0,e.Stagger-dt);
+                    if(e.Active){
+                        e.Cooldown=(e.Cooldown+dt)%3;
+                        e.Direction=next>e.World?1:-1;
+                        e.Windup=e.Cooldown<.95f?.95f-e.Cooldown:0;
+                        if(e.Cooldown>=.95f&&e.Cooldown<1.54f&&Height<79&&Math.Abs(next-e.World)<835)
+                            HurtPlayer(9,true);
+                    }
+                    continue;
+                }
+                EnemyStep(e,next,dt);
+            }
         }
 
         // Each live attack belongs to a route enemy. Retrying creates fresh enemies and clears the lane.
         void HurtPlayer(int amount,bool canSlide)
         {
             if(hitDelay>0||dash>0||(canSlide&&Sliding)||Lost)return;
-            Life=Math.Max(0,Life-amount);
+            if(Chapter==9)MissOrder();
+            BreakChain();
+            Life=Math.Max(0,Life-Incoming(amount));
             ContactLoss=Lost;
             hitDelay=1;
             if(Life<=35||amount>=12)Splatter=.44f;
@@ -200,6 +236,8 @@ namespace Kommunisty.Games1
                 return;
             }
             if(e.Stagger>0)return;
+            if(e.Strain!=FoeStrain.None&&StepStrain(e,player,d,distance,dt))return;
+            if(StepTactics(e,player,dt))return;
 
             if(e.Windup>0){
                 e.Windup=Math.Max(0,e.Windup-dt);
@@ -251,7 +289,8 @@ namespace Kommunisty.Games1
                 e.World+=e.Direction*speed*dt;
                 e.Travel+=speed*dt;
             }
-            if(!heavy&&!shooter&&distance<68&&Height<62)HurtPlayer(fast?8:10,true);
+            if(!heavy&&!shooter&&distance<68&&(e.Hover==0?Height<62:Math.Abs(Height-e.Hover)<62))
+                HurtPlayer(fast?8:10,true);
         }
 
         public bool AimFire(float x,float y)
@@ -281,46 +320,52 @@ namespace Kommunisty.Games1
             get {
                 Foe pick=null;
                 foreach(var e in Enemies)
-                    if(e.Health>0&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
+                    if(e.Health>0&&!Entering(e)&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
                 return pick;
             }
         }
         public bool CanHit=>OnRoad&&Nearest!=null&&Math.Abs(Nearest.World-WorldX)<800;
         // One damage event per victim, even where two outer rays overlap.
-        public int RoadPower => Flow.Selected=="mosin"?2:1;
-        public float ShotHold => Flow.Selected=="pistol"?.16f:Flow.Selected=="mosin"?.39f:.27f;
+        public int RoadPower => PowerBonus+(Flow.Selected=="mosin"?(Mastered?3:2):1);
+        public float ShotHold => Flow.Selected=="pistol"?(Mastered?.11f:.16f):Flow.Selected=="mosin"?.39f:.27f;
         public const float Spread=.14f;
 
         void RoadShot()
         {
+            if(EngineShot())return;
             Foe primary=null;
+            Foe aimedNearest=aimed?Nearest:null;
             bool fan=Flow.Selected=="obrez", pierce=Flow.Selected=="mosin";
             foreach(var e in Enemies){
-                if(e.Health<=0||!Visible(e))continue;
+                if(e.Health<=0||Entering(e)||!Visible(e))continue;
                 float center=e.World-CameraX;
                 if(!InLine(center,e.Width,e.Top,0,e.Foot) && !(fan&&(InLine(center,e.Width,e.Top,Spread,e.Foot)||
                     InLine(center,e.Width,e.Top,-Spread,e.Foot))))continue;
                 if(primary==null||Math.Abs(e.World-WorldX)<Math.Abs(primary.World-WorldX))primary=e;
-                if(fan||pierce)Damage(e);
+                if(fan||pierce)RoadHit(e,aimedNearest);
             }
-            if(primary!=null&&!fan&&!pierce)Damage(primary);
+            if(primary!=null&&!fan&&!pierce)RoadHit(primary,aimedNearest);
             Emit(X,primary==null?X+Facing*1300:primary.World-CameraX,primary!=null);
             if(primary!=null){
                 // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
                 ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102;
             }
+            CrackCrate();
             flash=ShotHold;
         }
 
         void Damage(Foe e,int power=0)
         {
-            e.Stagger=e.Style==Foe.Brute?.04f:.15f;
+            if(e.Dormant||(Id=="08.01"&&!UsedGust))return;
+            if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
+            e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             e.Health=Math.Max(0,e.Health-(power==0?RoadPower:power));
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;
             e.Sprint=e.Windup=0;
-            Defeated++; Reward(2);
+            if(e.NoReward)return;
+            Defeated++; PayVictory(e);DropSpoils(e);VictoryOrder(e);
             if((Defeated+Chapter)%3==0)Splatter=.38f;
         }
     }

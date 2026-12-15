@@ -172,6 +172,16 @@ namespace Kommunisty.Games1
         {
             roadCanopies = Id switch
             {
+                _ when Chapter>=9=>LastPlatforms(),
+                "06.01"=>new[]{new Canopy(810,218,108),new Canopy(1120,188,171),new Canopy(2040,236,117),new Canopy(2910,235,120),new Canopy(3660,237,103)},
+                "07.03"=>new[]{new Canopy(942,184,100),new Canopy(1240,210,161),new Canopy(2230,206,117),new Canopy(2950,248,142)},
+                "07.06"=>new[]{new Canopy(3740,156,98),new Canopy(4770,193,101)},
+                "08.01"=>new[]{new Canopy(850,200,112),new Canopy(1270,192,110)},
+                "08.02"=>new[]{new Canopy(2810,201,125),new Canopy(3390,224,97)},
+                "08.03"=>new[]{new Canopy(4270,201,115),new Canopy(4730,212,98),new Canopy(5270,224,127),new Canopy(5920,206,105)},
+                "05.01" => new[] {new Canopy(770,215,100),new Canopy(1050,182,155),new Canopy(1590,240,112)},
+                "05.02" => new[] {new Canopy(3020,236,96),new Canopy(3370,156,158),new Canopy(4010,260,113)},
+                "05.03" => new[] {new Canopy(5350,227,94),new Canopy(5650,178,150),new Canopy(6220,222,116),new Canopy(7380,165,108)},
                 "01.05" => new[] { new Canopy(760, 184, 100), new Canopy(1040, 160, 150), new Canopy(1310, 184, 92) },
                 "01.06" => new[] { new Canopy(3180, 216, 96), new Canopy(3440, 156, 146), new Canopy(3690, 144, 196) },
                 "01.08" => new[] { new Canopy(5920, 280, 112),
@@ -285,6 +295,7 @@ namespace Kommunisty.Games1
             if (canopy.CoinTaken) return;
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
+            if(Chapter==5)MarkOrder(orderProgress+1);
             Reward(3);
         }
     }

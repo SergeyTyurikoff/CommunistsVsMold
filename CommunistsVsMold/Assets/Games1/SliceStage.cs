@@ -21,15 +21,30 @@ namespace Kommunisty.Games1
         readonly List<StageMark> marks=new List<StageMark>();
         public static List<StageMark> Compose(SliceGame game,bool motion=true){
             var stage=new SliceStage();
+            if(game.Flow.Campaign.Blackout){
+                stage.Box(0,0,1280,720,"000000");
+                stage.Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");
+                return stage.marks;
+            }
+            if(game.CellarOpen){stage.Cellar(game);return stage.marks;}
             stage.Paint(game);
+            stage.HazardSignals(game);
             if(game.ShotLeft>0)stage.Shot(game);
-            if(motion)stage.Lens(game);
+            if(motion&&!game.TwinScene)stage.Lens(game);
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
-            if(game.OnRoad||game.Arena)stage.PlatformRewards(game);
+            if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
-            stage.DrawSpeech(game);
-            if(game.OnRoad||game.Arena||game.TurboCue)stage.FieldHud(game);
-            if(game.Cinematic)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
+            var health=stage.DrawPlayerHealth(game);
+            stage.DialogueInk(game);
+            stage.DrawSpeech(game,stage.speaker==null?health:null);
+            stage.ChapterPrint(game);
+            if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
+            else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
+            if(game.Cinematic&&!game.TwinScene)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
+            if(game.Lost)stage.LossPrint(game,game.Attempt);
+            if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;
+            stage.MandateHud(game);
+            if(game.OnRoad&&!game.Lost)stage.StreetOverlay(game);
             stage.BagOverlay(game);
             return stage.marks;
         }
@@ -41,14 +56,45 @@ namespace Kommunisty.Games1
         }
         void Talk(string who,string line){
             if(who=="ЛЕНИН"){speech=line;return;}
+            if(who=="ВОЕННЫЙ"||who=="ПЛЕСНЕВЫЙ ВОЕННЫЙ"||who=="ИЗ-ЗА КИОСКА"||
+               who=="СО СКАМЬИ"||who=="КАРАУЛ"||who=="РОТШИЛЬД"||who=="ЗАРАЖЁННЫЙ"){
+                speech=line;speaker=who;return;
+            }
+            speakerBanner=true;
             Box(282,105,716,90,Black);
             Box(282,105,8,90,Red);
             Box(295,109,688,28,null,who,17,Gold);
             Box(295,136,688,51,null,line,21);
         }
         string speech;
+        bool hasHead, speakerBanner;
         float headX, headY;
-        void Head(float x,float y){headX=x;headY=y;}
+        void Head(float x,float y){headX=x;headY=y;hasHead=true;}
+
+        float FieldOverlayTop => speakerBanner?200:124;
+
+        StageMark DrawPlayerHealth(SliceGame game){
+            if(game.TwinScene||!hasHead||!(game.OnRoad||game.Arena)||game.Cinematic||game.PanelOpen||game.Lost||game.Flow.Done)
+                return null;
+
+            const float width=76,height=22,gap=8;
+            float top=headY-height-gap;
+            float center=headX;
+            if(top<FieldOverlayTop){
+                // At the ceiling, keep the bar beside the head and clear of the HUD.
+                top=FieldOverlayTop;
+                center+=headX<640?64:-64;
+            }
+            float x=Math.Max(8,Math.Min(1272-width,center-width/2));
+            float fill=(width-6)*Unit(game.Life/Math.Max(1f,game.MaxLife));
+            Box(x,top,width,height,Soot);
+            var border=marks[marks.Count-1];
+            Box(x+2,top+2,width-4,height-4,Brass);
+            Box(x+3,top+3,width-6,height-6,"362D25");
+            if(fill>0)Box(x+3,top+3,fill,height-6,Red);
+            Box(x,top,width,height,null,((int)Math.Ceiling(Math.Max(0,game.Life))).ToString(),15,Cream);
+            return border;
+        }
 
         void Cutout(float x,float y,float width,float height,string color,params float[] points){
             Box(x,y,width,height,color);
@@ -56,8 +102,8 @@ namespace Kommunisty.Games1
         }
 
         // The speaker can be drawn after the line (the Ibrahim scene), or move mid-sentence.
-        void DrawSpeech(SliceGame game){
-            if(speech==null || game.PanelOpen)return;
+        void DrawSpeech(SliceGame game,StageMark health=null){
+            if(speech==null || (game.PanelOpen&&!game.CellarOpen))return;
             string line=speech;
             int longest=line.Length;
             bool two=longest>28;
@@ -74,24 +120,47 @@ namespace Kommunisty.Games1
             float w=Math.Max(144,48+longest*13),h=two?88:60;
             float limit=game.Id=="04.03"?517:1258; // keep the newspaper poster readable
             float x=Math.Max(18,Math.Min(limit-w,headX-w*.32f));
-            float tip=headY-7;
-            h=Math.Min(h,tip-90); // compress padding at the apex of a high jump
-            float y=Math.Max(74,tip-32-h);
+            float anchor=health==null?headX:health.x+health.w/2;
+            float tip=health==null?headY-7:health.y-5;
+            float floor=health==null?74:FieldOverlayTop;
+            bool beside=health!=null&&tip-h-16<floor;
+            bool right=false;
+            float y;
+            if(beside){
+                float leftRoom=health.x-36;
+                float rightRoom=limit-health.x-health.w-18;
+                bool barBesideHead=health.y+health.h+8>headY;
+                right=barBesideHead?anchor>headX:rightRoom>=w||(leftRoom<w&&anchor<640);
+                x=right?health.x+health.w+18:health.x-18-w;
+                y=health.y;
+            }else{
+                h=Math.Min(h,tip-floor-16); // compress padding at the apex of a high jump
+                y=Math.Max(floor,tip-32-h);
+                if(h<36)return;
+            }
             float tail=tip-y-h;
-            if(h<36)return;
-            float point=headX-x;
+            float point=Math.Max(8,Math.Min(w-8,anchor-x));
             float baseX=Math.Max(36,Math.Min(w-36,point+(point>w/2?-30:30)));
+            float sideX=right?x-14:x+w-5;
+            float sideBase=right?19:0;
+            float sideTip=right?0:19;
             void Paper(float left,float top,float width,float height,string color){
                 const float c=13;
                 Cutout(left,top,width,height,color,c,0,width-c,0,width,c,width,height-c,
                     width-c,height,c,height,0,height-c,0,c);
             }
+            void SideTail(string color,float tipX,float tipY,float upper,float lower){
+                Cutout(sideX,y+6,19,36,color,tipX,tipY,
+                    sideBase,right?upper:lower,sideBase,right?lower:upper);
+            }
             int first=marks.Count;
-            Paper(x+4,y+5,w,h,Red);
+            Paper(x+4,y+5,w,h,speaker==null?Red:Leaf);
             Paper(x,y,w,h,Black);
-            Cutout(x,y+h-5,w,tail+5,Black,baseX-19,0,baseX+19,0,point,tail+5);
+            if(beside)SideTail(Black,sideTip,0,10,36);
+            else Cutout(x,y+h-5,w,tail+5,Black,baseX-19,0,baseX+19,0,point,tail+5);
             Paper(x+4,y+4,w-8,h-8,"FFF0CA");
-            Cutout(x,y+h-6,w,tail+1,"FFF0CA",baseX-14,0,baseX+13,0,point+(baseX>point?7:-7),tail-2);
+            if(beside)SideTail("FFF0CA",sideTip+(right?5:-5),7,14,31);
+            else Cutout(x,y+h-6,w,tail+1,"FFF0CA",baseX-14,0,baseX+13,0,point+(baseX>point?7:-7),tail-2);
             for(int i=first;i<marks.Count;i++)marks[i].balloon=true;
             Box(x+12,y,w-24,h,null,line,23,Black);
         }
@@ -117,6 +186,7 @@ namespace Kommunisty.Games1
             Head(g.X+g.Facing*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?376-g.Height:body.y);
         }
         void PlayerPose(SliceGame g){
+            if(g.Chapter>=6&&LinePose(g))return;
             float x=g.X;bool f=g.Facing<0;
             if(g.Switching){Pose(x,3,f);return;}
             if(g.Tracking&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
@@ -159,20 +229,30 @@ namespace Kommunisty.Games1
                 bottom*scale,l,t,l+443,t+bottom,g.Facing<0);
         }
 
+        void Poster(){
+            Art("cover",640,720,720,width:1280);
+            // Also used on the loading screen in Games1/Web/player.html.
+            Art("sporebreak",1195,322,170,width:170);
+            Art("sporebreak",1023,242,196,flip:true,width:196);
+        }
+
         void Paint(SliceGame g){
             string id=g.Id;int n=g.Beat;
             bool hall=id.StartsWith("01",StringComparison.Ordinal);
             if((id=="01.01" && g.Time<1.6f) || (id=="01.11" && n==1)){
-                Art("cover",640,720,720,width:1280);
+                Poster();
                 if(id=="01.01"||g.Time>=.75f)
                     Box(39,601,344,52,Black,id=="01.01"?"Enter    /    Пропустить":"Enter    /    Продолжить",21,Gold,"next");
                 return;
             }
-            Panorama(g);
+            if(g.Chapter>=9){LastView(g);return;}
+            if(g.Chapter>=6)LineView(g);else if(g.Chapter==5)RoofView(g);else Panorama(g);
             Box(0,626,1280,94,Black);Box(0,622,1280,4,Gold);
             Box(0,20,105,44,Red,id,22);
             if(g.OnRoad){Route(g);return;}
             if(g.Chapter==3){Exhibition(g);return;}
+            if(g.Chapter>=6){LineStory(g);return;}
+            if(g.Chapter==5){RoofStory(g);return;}
             if(g.Chapter==4){Station(g);return;}
             Box(105,20,287,44,Black,hall?"I   /   МАВЗОЛЕЙ":"II   /   КРАСНАЯ ПЛОЩАДЬ",18);
             if(hall)Hall(g,id,n);else Square(g,id,n);
@@ -187,7 +267,7 @@ namespace Kommunisty.Games1
             }
             if(id=="01.03"){SandwichChoice();return;}
             if(id=="02.09"){
-                if(g.IbrahimVisible&&!g.Flow.FoundSecret)Button(30,242,"E    /    Окликнуть","secret","584131");
+                if(g.IbrahimVisible)Button(30,242,g.Flow.FoundSecret?"E    /    В чайную":"E    /    Окликнуть","secret","584131");
                 Button(295,228,"Q    /    Смена","switch","584131");
                 Button(545,226,"F    /    Атака","fire","584131");
             }else{

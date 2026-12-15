@@ -25,6 +25,7 @@ namespace Kommunisty.Games1
                 AtmosphereSky(chapter, g.CameraX, vistaOffset, g.Time);
 
             AtmosphereAir(chapter, g.CameraX, vistaOffset, g.Time);
+            MoldInPrint(g,vistaOffset);
             if (chapter != 2)
                 AtmosphereWalls(chapter, vistaOffset, g.Time);
             if (chapter > 1 && g.OnRoad)

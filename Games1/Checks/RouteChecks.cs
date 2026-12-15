@@ -8,6 +8,10 @@ internal static class RouteChecks
 {
     internal static void Run(CampaignData data)
     {
+        MenuChecks.Run(data);
+        ArcadeChecks.Run(data);
+        ProfileChecks.Run(data);
+        RematchChecks.Run(data);
         foreach (var run in new[] { (30,"drink"), (60,"medkit"), (15,"ammo") })
         {
             Session(data,run.Item1);
@@ -164,9 +168,9 @@ internal static class RouteChecks
         int platforms=0;
         var spoken = new HashSet<string>();
         var art = new HashSet<string>();
-        var distances = new float[5];
-        var cameraMax = new float[5];
-        var areas = Enumerable.Range(0,5).Select(_=>new HashSet<string>()).ToArray();
+        var distances = new float[13];
+        var cameraMax = new float[13];
+        var areas = Enumerable.Range(0,13).Select(_=>new HashSet<string>()).ToArray();
         void Check(bool ok,string msg) {
             if(!ok) throw new Exception($"{msg}: {g.Id} beat={g.Beat} x={g.WorldX} y={g.Height} {g.Flow.Pending} life={g.Life} t={g.Time}");
         }
@@ -195,13 +199,18 @@ internal static class RouteChecks
             visited.Add(g.Id);
             Check(g.X>=90&&g.X<=1135,"player offscreen");
             cameraMax[g.Chapter]=Math.Max(cameraMax[g.Chapter],g.CameraX);
-            if((g.OnRoad||g.Arena)&&platformRoutes.Add(g.Id)){
+            if(g.Chapter<11&&(g.OnRoad||g.Arena)&&platformRoutes.Add(g.Id)){
                 var roofs=g.ActiveCanopies;
                 Check(roofs.Length>=2,"missing platforms");
                 platforms+=roofs.Length;
                 Check(g.Arena||roofs.All(r=>r.Right<g.Goal),"platform obstructs exit");
             }
             var frame=SliceStage.Compose(g);
+            if(!g.TwinScene&&(g.OnRoad||g.Arena)&&!g.PanelOpen&&!g.Lost){
+                var hp=frame.Single(m=>m.w==76&&m.h==22&&m.text==Math.Ceiling(g.Life).ToString());
+                Check(hp.y>=70&&hp.y<500&&Math.Abs(hp.x+38-g.X)<125&&hp.action==null,"health anchor");
+                Check(!frame.Any(m=>m.balloon&&m.y<hp.y+hp.h&&m.y+m.h>hp.y&&m.x<hp.x+hp.w&&m.x+m.w>hp.x),"health vs speech");
+            }
             if(frame.Any(m=>m.balloon)){
                 Check(!frame.Any(m=>m.text=="ЛЕНИН"),"duplicate narration");
                 spoken.Add(g.Id);
@@ -270,7 +279,7 @@ internal static class RouteChecks
         Check(Hit(433,675)=="panel"&&!g.Input("one")&&!g.Input("two"),"empty shortcuts");
         Check(Hit(588,675)=="bag"&&Hit(660,675)=="store"&&Hit(750,675)=="jump","field controls");
         Check(SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"normal portrait");
-        Press("store");Press("buyMedkit");Check(!g.Input("two")&&Hit(510,668)=="close","modal guard");
+        Press("store");Press("buyMedkit");Check(!g.Input("two")&&Hit(510,668)=="panel"&&Hit(1140,78)=="close"&&Hit(10,10)=="close","modal guard");
         Press("close");Check(Hit(510,668)=="quickMedkit","medkit slot");
         Press("two");Check(g.Medkits==0&&g.Life==100&&!g.Input("quickMedkit"),"first aid");
         Press("retry");Press("store");Press("buyWater");Press("close");
@@ -300,6 +309,7 @@ internal static class RouteChecks
         for(int i=0;i<fps*11&&g.Training;i++)Frame(1);
         Check(g.Id=="02.03"&&g.WorldX==SliceGame.Kettle&&g.Defeated==0&&g.Enemies.Length>3&&g.Coins==cash,"optional tutorial");
         var first=g.Nearest;
+        Check(g.Hidden(g.Enemies[1]),"waiting ambush");
         Check(g.AimFire(g.X+80,95)&&!g.HitTarget&&g.ImpactY<g.ShotY,"angled miss");
         Wait(.3f);
         Check(g.AimFire(first.World-g.CameraX,515)&&first.Health>0&&first.Health<first.MaxHealth,"first hit");
@@ -329,6 +339,17 @@ internal static class RouteChecks
         Walk();Wait(22);Check(g.Lost&&g.ContactLoss,"contact");Press("retry");Walk();
         Until("02.08");Next();Walk();
         if(supply!="ammo")Press("secret");
+        if(supply=="drink"){
+            Press("secret");
+            Check(g.CellarOpen&&SliceStage.Compose(g).Any(m=>m.art=="cellar"),"hidden tea room");
+            int stash=g.Coins;
+            Press("secret");
+            Check(g.TeaTaken&&g.Coins==stash+8&&!g.Input("secret"),"one tea only");
+            var visitor=new SliceGame(data);
+            Check(visitor.RestoreCheckpoint(g.Checkpoint())&&visitor.TeaTaken&&visitor.Input("secret")
+                &&visitor.CellarOpen&&!visitor.Input("secret")&&visitor.Coins==g.Coins,"saved tea room");
+            Press("close");Check(!g.CellarOpen,"return to kiosk");
+        }
         Next();Check(g.Id=="03.01"&&g.Flow.FoundSecret==(supply!="ammo"),"chapter link");
         Next();Walk();Until("03.03");Next();Walk();
         Check(!g.Input("next"),"target gate");
@@ -376,6 +397,16 @@ internal static class RouteChecks
         Check(!g.Input("next")&&!g.Input("turbo")&&!g.Flow.Campaign.Items.Contains("tablet"),"battle gate");
         int ammo=g.Ammo;
         int battleCoins=g.Coins;
+        var phases=new SliceGame(data);
+        Check(phases.RestoreCheckpoint(g.Checkpoint())&&phases.BossPhase==1,"phase one");
+        for(int i=0;i<8&&phases.BossPhase==1;i++){
+            Check(phases.Input("fire"),"phase transition hit");
+            for(int j=0;j<39;j++)phases.Tick(1f/60,0);
+        }
+        Check(phases.BossPhase==2,"phase two");
+        for(int j=0;j<240&&!(phases.PairedOil&&phases.OilFlight>0);j++)phases.Tick(1f/60,0);
+        Check(phases.PairedOil&&phases.OilFlight>0&&phases.SecondOilX!=phases.WarningX,"paired markers");
+        Check(phases.Input("retry")&&!phases.PairedOil&&phases.BossPhase==1,"reset phase");
         Press("jump");
         while(g.X<604)Frame(1);
         Wait(.2f);
@@ -395,6 +426,7 @@ internal static class RouteChecks
             if(i==2){Press("jump");Wait(.86f);}
         }
         Check(g.Shield&&!g.Lost&&g.Ammo==(ammo==0?0:2),"last phase");
+        Check(g.BossPhase==3&&(g.WaveWarning>0||g.WaveX>0),"wave warning");
         float beforeTurbo=g.Life;
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
         Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");CheckMold(!g.Grounded);
@@ -411,16 +443,121 @@ internal static class RouteChecks
         }
         for(int i=0;i<fps*2&&g.Arena;i++)Frame(1);
         Check(g.Id=="04.07"&&g.Flow.Campaign.Items.Count(x=>x=="tablet")==1,"reward");
-        Next();Next();Next();Check(g.Flow.Done&&!g.Input("next"),"end");
+        // Migrate the original completed 04.07 save, including its checksum and inventory.
+        string[] old=g.Checkpoint().Split('|');
+        old[2]=(int.Parse(old[2])|2).ToString();
+        string body=string.Join("|",old.Take(old.Length-1));
+        uint hash=2166136261;
+        foreach(char c in body)hash=unchecked((hash^c)*16777619u);
+        var resumed=new SliceGame(data);
+        Check(resumed.RestoreCheckpoint(body+"|"+hash.ToString("X8"))&&resumed.Id=="05.01"&&!resumed.Flow.Done&&
+            resumed.Coins==g.Coins&&resumed.Level==g.Level&&resumed.Flow.Campaign.Items.Contains("tablet"),"legacy station finish");
+        Next();Next();Next();
+        Check(g.Id=="05.01"&&g.Flow.Campaign.Items.Contains("tablet"),"board roof");
+        Next();Check(!g.Input("turbo"),"bounce before unlock");Walk();
+        Check(g.Id=="05.02","reach bounce school");Next();
+        for(int i=0;i<fps;i++)Frame(1);
+        Check(!g.Bounced&&g.WorldX<=SliceGame.RoofSchool+180,"school guard");
+        Press("turbo");Check(!g.Mushroom&&g.Bounced&&!g.Input("turbo"),"bounce cooldown");
+        Wait(1.76f);Check(g.Height>0&&g.Echo>0,"imitator returned pulse");
+        Wait(.6f);Walk();Check(g.Id=="05.03","reach train");Next();
+        for(int i=0;i<fps*32&&g.Id=="05.03"&&!g.Lost;i++){
+            if(!g.EngineAlive&&g.EngineHP>0&&g.CanHit&&!g.Flash)g.AimFire(g.Nearest.World-g.CameraX,g.Nearest.Foot-90);
+            if(g.EngineAlive&&g.EngineTime>3.7f&&!g.Flash)
+                g.AimFire(g.EngineWorld-g.CameraX,542);
+            Frame(1);
+        }
+        Check(g.Id=="05.04"&&g.EngineHP==0&&g.EngineTime>3.7f,"engine battle");
+        Next();Next();Check(g.Id=="05.05","last passenger");
+        old=g.Checkpoint().Split('|');
+        old[2]=(int.Parse(old[2])|2).ToString();
+        body=string.Join("|",old.Take(old.Length-1));
+        hash=2166136261;
+        foreach(char c in body)hash=unchecked((hash^c)*16777619u);
+        resumed=new SliceGame(data);
+        Check(resumed.RestoreCheckpoint(body+"|"+hash.ToString("X8"))&&resumed.Id=="06.01"&&!resumed.Flow.Done&&
+            resumed.Coins==g.Coins&&resumed.Level==g.Level&&resumed.Flow.Selected=="maxim","legacy roof finish");
+        Next();
+        Check(g.Id=="06.01"&&g.Flow.Selected=="maxim","inside the train");
+        bool sawBite=false, sawGust=false, sawGas=false, sawStamp=false;
+        for(int scene=0;scene<42&&g.Chapter<=8&&!g.Flow.Done;scene++){
+            if(!g.OnRoad){
+                if(g.Id=="08.04"){
+                    old=g.Checkpoint().Split('|');old[2]=(int.Parse(old[2])|2).ToString();
+                    body=string.Join("|",old.Take(old.Length-1));hash=2166136261;
+                    foreach(char c in body)hash=unchecked((hash^c)*16777619u);
+                    resumed=new SliceGame(data);
+                    Check(resumed.RestoreCheckpoint(body+"|"+hash.ToString("X8"))&&resumed.Id=="09.01"&&!resumed.Flow.Done&&
+                        resumed.Coins==g.Coins&&resumed.Level==g.Level,"legacy holland finish");
+                }
+                Next();continue;
+            }
+            string road=g.Id;
+            if(road=="07.06"){
+                float hp=g.Life;
+                Wait(2.81f);
+                Check(!g.Stamp&&g.Life<hp,"unprotected gust");
+                Press("retry");Check(!g.Stamp&&g.Life==hp&&!g.BagAvailable,"restore luggage retry");
+            }
+            if(road=="08.02"){
+                Press("fire");Wait(1.3f);
+                Check(g.UsedFog&&!g.NeedFog,"first rank");
+                Press("retry");Check(!g.UsedFog&&g.NeedFog&&g.Flow.Selected=="gas","reset fog");
+            }
+            if(road=="07.03")Check(!g.BagAvailable&&!g.Input("switch"),"seized equipment");
+            for(int tick=0;tick<fps*45&&g.OnRoad&&!g.Lost;tick++){
+                bool stay=g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40;
+                if(!g.Flash&&!g.Switching&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<800)){
+                    if(g.WhiteMarch&&g.NeedFog!=(g.Flow.Selected=="gas"))Press(auto?"secret":"switch");
+                    else g.Input("fire");
+                }
+                sawGust|=g.UsedGust;sawGas|=g.UsedFog;sawStamp|=g.Stamp;sawBite|=g.AutoMold;
+                Frame(stay?0:1);
+            }
+            Check(!g.Lost&&!g.OnRoad&&g.Id!=road,"line road "+road+" "+g.Flow.Selected+" "+g.LineObjective);
+        }
+        Check(sawBite&&sawGust&&sawGas&&sawStamp,"missing special action");
+        Check(g.Id=="09.01","exit arch");
+        foreach(int chapter in new[]{9,10,11,12}){
+            var menu=new GameSession(data,null);
+            menu.Advance(.02f,0,"chapter"+chapter,null,0,0,false);
+            Check(menu.Game.Chapter==chapter&&menu.Screen==null,"chapter menu "+chapter);
+            Check(menu.Game.LockedFace==(chapter>10),"chapter form "+chapter);
+        }
+        for(int scene=0;scene<86&&!g.Flow.Done;scene++){
+            Check(!g.Lost,"late loss");
+            if(g.Id=="10.10"||g.Id=="10.16")Check(g.LockedFace,"marked");
+            if(g.Id=="10.12")Check(!g.LockedFace,"brief return");
+            if(!g.OnRoad){Frame();Next();continue;}
+            string road=g.Id;
+            if(road=="10.08"||road=="11.06"||road=="12.06"){
+                Press("fire");Frame(1);Press("retry");
+                Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");
+            }
+            for(int tick=0;tick<fps*36&&g.OnRoad&&!g.Lost;tick++){
+                if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
+                Frame(1);
+            }
+            Check(!g.OnRoad&&!g.Lost,"unfinished "+road+" "+g.Flow.Selected);
+        }
+        Check(g.Id=="12.08"&&g.Flow.Done&&!g.Input("next")&&g.Flow.Campaign.Blackout,"ending");
+        var endFrame=SliceStage.Compose(g);
+        Check(endFrame.Count==2&&endFrame[1].text.Contains("ПЛЕСЕНИ")&&endFrame.All(m=>m.action==null),"blackout");
+        var finale=new GameSession(data,null);
+        finale.Advance(.02f,0,"chapter12",null,0,0,false);
+        Check(finale.Game.RestoreCheckpoint(g.Checkpoint())&&finale.Draw().Count==2&&finale.Music==null,"final save");
+        finale.Advance(.02f,0,"next",null,0,0,false);
+        Check(finale.Game.Id=="01.01","end restart");
+        ProfileChecks.Finish(data,g);
         Check(cameraMax[1]>=5.8f*1280&&cameraMax[4]>8*1280&&cameraMax[2]>=10*1280&&cameraMax[3]>=11*1280,"short pan");
-        Check(areas[4].SetEquals(new[]{"station","freight"})&&areas[1].SetEquals(new[]{"hall","gallery","service","colonnade"})&&
+        Check(areas[5].SetEquals(new[]{"rail"})&&areas[4].SetEquals(new[]{"station","freight"})&&areas[1].SetEquals(new[]{"hall","gallery","service","colonnade"})&&
               areas[2].SetEquals(new[]{"square","gates"})&&areas[3].SetEquals(new[]{"future","tunnel"}),"missing background");
         RoundTrip();Console.WriteLine($"{fps} fps: {restored.Count} checkpoint round trips OK");
-        Check(platformRoutes.Count==16,"missing route coverage");
+        Check(platformRoutes.Count==33,"missing route coverage");
         if(auto)Check(new[]{"01.02","01.05","01.07","01.08","01.10","02.01","02.06","02.08",
             "02.09","03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
         Console.WriteLine($"{fps} fps: {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
-        Check(visited.Count==41,"missing scenes "+visited.Count);
+        Check(visited.Count==103,"missing scenes "+visited.Count);
         Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
         Press("restart");Check(g.WorldX==220&&g.Supply==""&&!g.Flow.FoundSecret&&g.Flow.Campaign.Items.Count==0,"reset");
         Press("chapter4");Check(g.Id=="04.01"&&g.Charge==1&&!g.Flow.Campaign.ThirstActive&&g.Flow.Campaign.Skills.Contains("turbo"),"station select");

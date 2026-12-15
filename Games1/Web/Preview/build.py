@@ -17,7 +17,8 @@ art = site / "art"
 art.mkdir(exist_ok=True)
 for cue in (file.name for file in resources.glob("*.wav")):
     shutil.copyfile(resources / cue,art / cue)
-names = []
+names = ["iskria"]
+shutil.copyfile(resources / "Games1Art" / "iskria.jpg", art / "iskria.jpg")
 for image in sorted((resources / "Games1Art").glob("*.png")):
     shutil.copyfile(image, art / image.name)
     names.append(image.stem)
@@ -32,6 +33,7 @@ body,h1,button{font-family:PT,sans-serif}
 body{font-weight:700}
 #game{touch-action:none}
 </style>""")
+page=page.replace('<span><b>Esc</b> Пауза</span>','<span><b>M</b> Журнал</span><span><b>V</b> Мутация</span><span><b>Esc</b> Пауза</span>')
 page += '<script>const names=' + json.dumps(names) + '</script>\n'
 page += '<script src="_framework/blazor.webassembly.js" autostart="false"></script>\n'
 page += '<script src="game.js"></script></body></html>'

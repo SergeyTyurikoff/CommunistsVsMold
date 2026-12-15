@@ -7,7 +7,7 @@ namespace Kommunisty.Games1
         private static readonly string[] TrainingActions = { "move", "jump", "dash", "slide", "water" };
         private const string Training = "02.02";
         private const string Clear = "02.03";
-        private const string Finale = "04.07";
+        private const string Finale = "12.08";
 
         private int trainingStep;
         private bool completed;
@@ -55,7 +55,13 @@ namespace Kommunisty.Games1
             if (!Campaign.Advance())
                 return false;
 
-            if (Scene == "01.06")
+            if(Scene=="09.01"&&Selected=="gas")Selected="obrez";
+            if(Scene=="06.01")Selected="maxim";
+            else if(Scene=="06.06")Selected="";
+            else if(Scene=="07.03")Selected="special";
+            else if(Scene=="07.08"||Scene=="08.01")Selected="conductor";
+            else if(Scene=="08.02")Selected="gas";
+            else if (Scene == "01.06")
                 Selected = "obrez";
             else if (Scene == "02.06")
                 Selected = "pistol";
@@ -120,7 +126,7 @@ namespace Kommunisty.Games1
 
         internal bool RestoreCheckpoint(string scene, string selected, bool foundSecret, bool done)
         {
-            if ((scene == "01.04" && !done) || (done && scene != "01.04" && scene != Finale))
+            if ((scene == "01.04" && !done) || (done && scene != "01.04" && scene != "04.07" && scene != "05.05" && scene != "08.04" && scene != Finale))
                 return false;
             if (!Campaign.JumpToScene(scene))
                 return false;
@@ -146,6 +152,20 @@ namespace Kommunisty.Games1
             Selected = "obrez";
         }
 
+        internal void StartLast(int chapter)
+        {
+            Restart();
+            Campaign.JumpToScene(chapter.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".01");
+            Selected="obrez";
+        }
+
+        internal void StartRoof()
+        {
+            Restart();
+            Campaign.JumpToScene("05.01");
+            Selected = "mosin";
+        }
+
         internal void StartStation()
         {
             Restart();
@@ -160,6 +180,13 @@ namespace Kommunisty.Games1
             Selected = "pistol";
         }
 
+        internal void StartLine(int chapter)
+        {
+            Restart();
+            Campaign.JumpToScene(chapter==6?"06.01":chapter==7?"07.01":"08.01");
+            Selected=chapter==6?"maxim":chapter==7?"":"conductor";
+        }
+
         public bool Cycle()
         {
             if (Done || !Campaign.Items.Contains("pistol"))
@@ -168,7 +195,10 @@ namespace Kommunisty.Games1
             Selected = Selected switch
             {
                 "pistol" when Campaign.Items.Contains("mosin") => "mosin",
-                "pistol" or "mosin" => "obrez",
+                "mosin" when Campaign.Items.Contains("maxim") => "maxim",
+                "maxim" when Campaign.Items.Contains("conductor") => "conductor",
+                "conductor" when Campaign.Items.Contains("gas") => "gas",
+                "pistol" or "mosin" or "maxim" or "conductor" or "gas" => "obrez",
                 _ => "pistol"
             };
             return true;

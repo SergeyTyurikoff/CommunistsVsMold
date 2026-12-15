@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#181411">
-<title>Коммунисты против Плесени · Главы I–IV</title>
+<title>Коммунисты против Плесени · Главы I–XII</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23c13924' d='M32 1 40 22 63 23 45 38 51 61 32 48 13 61 19 38 1 23 24 22Z'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
@@ -23,6 +23,13 @@ canvas{display:block;width:100%;height:100%;outline:none;object-fit:contain}
 #screen:fullscreen{display:grid;place-items:center;background:#000;width:100%;height:100%}
 #screen:fullscreen canvas{width:min(100vw,177.7778vh);height:min(100vh,56.25vw)}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#120d0b url("art/cover.png") center / contain no-repeat}
+#screen:fullscreen #loading{width:min(100vw,177.7778vh);height:min(100vh,56.25vw);margin:auto}
+/* Match SliceStage.Poster at 1280 × 720, including in fullscreen. */
+#loading::before{content:"";position:absolute;right:0;top:21.111111%;width:13.28125%;aspect-ratio:1;background:url("art/sporebreak.png") center / contain no-repeat;pointer-events:none}
+#loading .flakes{position:absolute;left:72.265625%;top:6.388889%;width:15.3125%;aspect-ratio:1;background:url("art/sporebreak.png") center / contain no-repeat;transform:scaleX(-1);pointer-events:none}
+#loading::after{content:"";position:absolute;left:90%;top:32%;width:1%;aspect-ratio:1;background:#9ba739;box-shadow:-1.7em -1em #5e782a,1em 2em #353b17,2em -1em #c4bf35;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){#loading::after{animation:spores 1.4s ease-out infinite}}
+@keyframes spores{from{transform:scale(.3)}to{transform:translate(1em,-4em) rotate(112deg);opacity:0}}
 #loading[hidden],button[hidden]{display:none}
 #info{position:absolute;left:4%;bottom:6%;width:29%;text-align:left;text-shadow:1px 2px 3px #000}
 #bar{height:6px;background:#30140c}
@@ -37,13 +44,13 @@ b{color:#f4b655;margin-right:5px}
 </head>
 <body>
 <main>
-<header><span class="star" aria-hidden="true">★</span><h1>Коммунисты против Плесени</h1><small>ГЛАВЫ I–IV</small>
+<header><span class="star" aria-hidden="true">★</span><h1>Коммунисты против Плесени</h1><small>ГЛАВЫ I–XII</small>
 <button id="expand" aria-label="На весь экран"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6V1H6 M10 1H15V6 M15 10V15H10 M6 15H1V10"/></svg><span>На весь экран</span></button></header>
 <section id="screen">
-<canvas id="game" tabindex="0" width="1280" height="720" aria-label="Игра. Клавиша 4 во вступлении открывает вокзал."></canvas>
-<div id="loading"><div id="info"><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
+<canvas id="game" tabindex="0" width="1280" height="720" aria-label="Игра. Клавиша 4 во вступлении открывает вокзал, 5 — крышу, 6 — вагон, 7 — площадь Восстания, 8 — Новую Голландию."></canvas>
+<div id="loading"><i class="flakes" aria-hidden="true"></i><div id="info"><div id="bar"><span></span></div><p id="status" role="status">Загрузка игры…</p><button id="retry" hidden>Повторить</button></div></div>
 </section>
-<footer><span><b>A / D</b> Движение</span><span><b>W</b> Прыжок</span><span><b>S</b> Спуск / подкат</span><span><b>Shift</b> Рывок</span><span><b>ЛКМ</b> Выстрел</span><span><b>Q</b> Смена</span><span><b>1 / 2</b> Лечение</span><span><b>I</b> Рюкзак</span><span><b>B</b> Лавка</span><span><b>E</b> Действие</span><span><b>T</b> Турбо</span><span><b>Esc</b> Пауза</span></footer>
+<footer><span><b>A / D</b> Движение</span><span><b>W</b> Прыжок</span><span><b>S</b> Спуск / подкат</span><span><b>Shift</b> Рывок</span><span><b>ЛКМ</b> Выстрел</span><span><b>Q</b> Смена</span><span><b>1 / 2</b> Лечение</span><span><b>C</b> Уровень</span><span><b>I</b> Рюкзак</span><span><b>B</b> Лавка</span><span><b>E</b> Действие</span><span><b>T</b> Турбо / подскок</span><span><b>Esc</b> Пауза</span></footer>
 </main>
 <script src="./__LOADER__"></script>
 <script>

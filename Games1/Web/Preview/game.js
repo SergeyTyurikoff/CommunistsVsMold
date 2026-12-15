@@ -1,12 +1,33 @@
 'use strict';
 const $=q=>document.querySelector(q),canvas=$('#game'),screenBox=$('#screen'),ctx=canvas.getContext('2d',{alpha:false});
 const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.createElement('canvas'),fx=fade.getContext('2d');
-const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',KeyT:'turbo',Enter:'next',KeyR:'retry',KeyW:'jump',Space:'jump',KeyI:'bag',KeyB:'store',Escape:'close',ShiftLeft:'dash',ShiftRight:'dash',KeyS:'slide',KeyF:'fire',KeyE:'secret',KeyQ:'switch'};
+const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',Digit5:'chapter5',Digit6:'chapter6',Digit7:'chapter7',Digit8:'chapter8',Digit9:'chapter9',Digit0:'chapter10',Minus:'chapter11',Equal:'chapter12',Enter:'next',Space:'jump',Escape:'close',};
 let state,last=0;
 const cues={},storageKey='games1.story.v1';
 let stored=null;
 try{stored=localStorage.getItem(storageKey)}catch{console.warn('Хранилище сохранений недоступно')}
+let score,playing;
+function music(frame){
+ if(!frame.music||!frame.volume){if(score&&!score.paused)score.pause();return}
+ if(playing!==frame.music){
+  score?.pause();playing=frame.music;score=new Audio('art/'+playing+'.wav');score.loop=true;
+ }
+ score.volume=frame.volume*.004;
+ if(score.paused&&!score.error&&!score.pending&&navigator.userActivation?.hasBeenActive!==false){
+  const current=score;current.pending=true;
+  current.play().catch(()=>{}).finally(()=>{current.pending=false});
+ }
+}
+function pad(){
+ let input;
+ try{input=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.mapping==='standard')}catch{}
+ if(!input)return [0,0,0,0,0];
+ let mask=0;
+ for(let i=0;i<16;i++)if(input.buttons[i]?.pressed)mask|=1<<i;
+ return [mask,...[0,1,2,3].map(i=>input.axes[i]||0)];
+}
 function play(state){
+ music(state);
  if(!state.volume||!state.sound)return;
  for(const name of state.sound.split(',')){
   const clip=cues[name]??=new Audio('art/'+name+'.wav');
@@ -80,7 +101,7 @@ function hit({x,y}){
   if(m.action&&x>=(m.x||0)&&x<(m.x||0)+m.w&&y>=(m.y||0)&&y<(m.y||0)+m.h)return m.action;
  }
 }
-let aim={x:0,y:0},tracking=false;
+let aim={x:0,y:0},tracking=false,moved=false;
 canvas.onpointerleave=()=>tracking=false;
 canvas.onpointerdown=e=>{
  canvas.focus({preventScroll:true});
@@ -90,29 +111,51 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  if(!pending.mouse)aim=point(e);
+ moved=true;
  const action=hit(aim);tracking=!action&&!!state?.canAim;
  canvas.style.cursor=action==='panel'?'default':action?'pointer':state?.canAim?'crosshair':'default';
 };
 addEventListener('keydown',e=>{
- if(!state||e.ctrlKey||e.altKey||e.metaKey||!([...Object.keys(actions),'KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)))return;
+ if((state?.menu||state?.panel)&&e.code.startsWith('Arrow')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  e.preventDefault();pending.key=e.code.slice(5).toLowerCase();pending.rank=0;return
+ }
+ const letter=/^Key[A-Z]$/.test(e.code)?e.code[3]:e.code.startsWith('Shift')?'!':null;
+ if(!state||e.ctrlKey||e.altKey||e.metaKey||!letter&&!([...Object.keys(actions),'KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)))return;
  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(e.code))return;
  e.preventDefault();held.add(e.code);if(e.repeat)return;
  let key=actions[e.code];
+ if(letter){
+   const i=state.keys.indexOf(letter);
+   key=state.binding?'raw'+letter:i>=2?state.commands[i]:null;
+ }
  if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
- if(e.code==='Enter'&&state.done)key='restart';
+ if(e.code==='Enter'&&!state.menu&&state.done)key='restart';
  if(key==='fire'){pending.mouse??='fire';tracking=false;return}
  const rank=Object.keys(actions).indexOf(e.code);if(key&&rank<pending.rank){pending.key=key;pending.rank=rank}
 });
 addEventListener('keyup',e=>held.delete(e.code));
 function take(){const k=[pending.key,pending.mouse];pending.key=pending.mouse=null;pending.rank=99;return k}
-function reset(){held.clear();take();last=0;tracking=false;if(!state?.menu)pending.key='pause'}
+function reset(){score?.pause();held.clear();take();last=0;tracking=false;if(!state?.menu)pending.key='pause'}
 addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
+const legends=[...document.querySelectorAll('footer b')];
+const original=legends.map(el=>el.textContent);
+let lastKeys;
+function keyboardLegend(keys){
+ if(!keys||keys===lastKeys)return;
+ lastKeys=keys;
+ const name=i=>keys[i]==='!'?'Shift':keys[i];
+ const labels=[name(0)+' / '+name(1),name(2),name(3),name(4),'ЛКМ',name(7),null,name(12),name(10),name(11),name(6),name(8),name(13),name(14)];
+ legends.forEach((v,i)=>v.textContent=labels[i]||original[i]);
+}
 function update(now){
  try{
   if(!document.hidden){
-   const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
+   const down=c=>c==='!'?held.has('ShiftLeft')||held.has('ShiftRight'):held.has('Key'+c);
+   const axis=Number(down(state?.keys[1])||held.has('ArrowRight'))-Number(down(state?.keys[0])||held.has('ArrowLeft'));
    const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
-   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,tracking));
+   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,state?.menu?moved:tracking,...pad(),moved));
+   keyboardLegend(state.keys);
+   moved=false;
    if(state.save){
     try{localStorage.setItem(storageKey,state.save)}catch{console.warn('Прогресс не сохранён')}
    }
@@ -131,7 +174,7 @@ function update(now){
  fetch('campaign.json').then(r=>r.text()),
  Blazor.start(),
  document.fonts.load('700 26px PT','Мавзолей'),
- Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+'.png';await a.decode();progress(2+Math.floor(++n/names.length*90))}))
+ Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+(key==='iskria'?'.jpg':'.png');await a.decode();progress(2+Math.floor(++n/names.length*90))}))
  ]);
  DotNet.invokeMethod('Games1Browser','StartGame',data,stored);progress(100);$('#loading').hidden=true;canvas.focus();requestAnimationFrame(update)
 })().catch(error);

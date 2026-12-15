@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+
+namespace Kommunisty.Games1
+{
+    internal enum LastKind { Plain, Dumpling, Lizard, King, Hood, Chief, Medusa, Double }
+    public sealed partial class SliceGame
+    {
+        public sealed partial class Foe
+        {
+            internal LastKind Kind;
+            internal bool NoReward;
+        }
+        // Every pair is also the save point on entry and the exact boundary on exit.
+        static int LastStart(string scene)=>scene switch {
+            "09.01" or "10.01" or "11.01" or "12.01"=>220,
+            "09.02"=>3200,"09.03"=>4660,"09.04" or "09.05"=>6860,
+            "10.02"=>2080,"10.03"=>3830,"10.04" or "10.05"=>5330,
+            "10.06" or "10.07" or "10.08"=>6930,
+            _ when scene.StartsWith("10.",StringComparison.Ordinal)=>8500,
+            "11.02" or "11.03"=>2840,"11.04" or "11.05" or "11.06"=>5100,"11.07"=>7820,
+            "12.02" or "12.03"=>2120,"12.04" or "12.05" or "12.06"=>3650,
+            "12.07" or "12.08"=>4930,_=>-1
+        };
+        static int LastDestination(string scene)=>scene switch{
+            "09.01"=>3200,"09.02"=>4660,"09.03"=>6860,
+            "10.01"=>2080,"10.02"=>3830,"10.03"=>5330,"10.05"=>6930,"10.08"=>8500,
+            "11.01"=>2840,"11.03"=>5100,"11.06"=>7820,
+            "12.01"=>2120,"12.03"=>3650,"12.06"=>4930,_=>0
+        };
+        internal int LastEnd=>Chapter==9?6860:Chapter==10?8500:Chapter==11?7820:4930;
+        internal bool Duel=>Id=="12.06"&&OnRoad;
+        internal bool TwinScene=>Chapter==12&&string.CompareOrdinal(Id,"12.04")>=0;
+        internal bool LockedFace=>Flow.Campaign.Form!=CampaignForm.Normal;
+        // These are reversible visual symptoms. The campaign owns both forced changes of face.
+        internal float Infection=>LockedFace?1:Exposure;
+        internal bool Flicker=>OnRoad&&Chapter>=3&&Chapter<=10&&Time>1.3f&&(Time+Chapter*.17f)%6.4f<Infection*.55f;
+        internal string LastMusic=>Flow.Done||Id=="09.05"||Id=="09.03"&&OnRoad&&WorldX>goal-650||TwinScene?null:
+            Id=="09.04"?"g1_rock":"g1_music"+Chapter;
+        internal string LastSound=>Flow.Done?null:Id switch{
+            "10.10" or "10.11" or "10.16"=>"g1_strange",
+            "11.04" when Time>1=>"g1_strange",
+            "12.07" when Beat==0&&Time>.65f=>"g1_breath",
+            "12.03" when OnRoad&&WorldX<goal-155&&Time%.88f<.23f=>"g1_pulse",
+            _ when Chapter==11&&OnRoad&&Time%1.56f<.18f=>"g1_wheel",
+            _ when Id=="12.01"&&OnRoad&&Time%1.05f<.21f=>"g1_wheel",
+            _ when seedSound>0=>"g1_seed",_ when Chapter==12&&Swing>.26f=>"g1_boss_growl",
+            _ when Chapter==12=>null,_=>LineSound
+        };
+        internal string LastObjective=>Id switch{
+            "09.01"=>"К Александровской колонне","09.02"=>Defeated>0?"К Зимнему дворцу":"W    /    Перепрыгните волну",
+            "09.03"=>"Под арку Главного штаба","10.01"=>"Найдите другой подъезд",
+            "10.02"=>"S    /    Уклонитесь от семечек","10.03"=>"Прорвитесь через двор",
+            "10.05"=>"К работницам рудника","10.08"=>Defeated>0?"Заберите ключ":"Ключ у Гопника",
+            "11.01"=>"D    Разгон    /    W    Прыжок","11.03"=>"F    /    Таран",
+            "11.06"=>"F    /    Таран на сближении","12.01"=>"Спуститесь в карьер",
+            "12.03"=>"Идите на звук",_=>""
+        };
+        internal sealed class Hazard
+        {
+            internal float x,y,dx,dy,gravity,age;
+            internal int kind;
+        }
+        internal readonly List<Hazard> Hazards=new List<Hazard>();
+        internal float[] Stones=Array.Empty<float>();
+        internal float Ram, seedSound, mirrorFlash, echoHeight;
+        readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
+        int echoHead;
+        void ResetLast(){
+            Hazards.Clear();Stones=Array.Empty<float>();Ram=seedSound=mirrorFlash=echoHeight=0;echoHead=0;
+        }
+        Canopy[] LastPlatforms(){
+            if(Chapter>=11)return Array.Empty<Canopy>();
+            float length=goal-origin;
+            return new[]{new Canopy(origin+length*.26f,205,107),new Canopy(origin+length*.57f,191,155),
+                new Canopy(origin+length*.78f,172,111)};
+        }
+        void BeginLast(){
+            ResetLast();
+            var pack=new List<Foe>();
+            void Add(LastKind kind,int distance,int life){
+                var e=new Foe((int)origin+distance,0){Kind=kind,MaxHealth=life,Health=life,Cooldown=.95f+pack.Count*.09f};
+                pack.Add(e);
+            }
+            switch(Id){
+                case "09.01":
+                    for(int i=0;i<13;i++)Add(i<3||i%2==0?LastKind.Dumpling:i==7?LastKind.Plain:LastKind.Lizard,
+                        473+187*i,i<3?2:3);
+                    break;
+                case "09.02":Add(LastKind.King,803,21);break;
+                case "09.03":
+                    for(int i=0;i<8;i++)Add((LastKind)(i%3),436+i*158,3);
+                    break;
+                case "10.01":case "10.02":case "10.03":
+                    for(int i=0;i<5;i++)Add(LastKind.Hood,437+201*i,3);
+                    break;
+                case "10.08":Add(LastKind.Chief,747,22);break;
+                case "11.01":case "11.03":
+                    for(int i=0;i<4;i++)Add(LastKind.Hood,591+428*i,3);
+                    Stones=new[]{origin+881,origin+1570,origin+2070};break;
+                case "11.06":Add(LastKind.Medusa,706,24);break;
+                case "12.06":
+                    Add(LastKind.Double,760,18);pack[0].NoReward=true;
+                    Array.Fill(pastX,origin);Array.Clear(pastH,0,pastH.Length);
+                    Array.Clear(pastTime,0,pastTime.Length);Array.Clear(pastSwing,0,pastSwing.Length);
+                    break;
+            }
+            Enemies=pack.ToArray();
+            Water=Chapter>=11?Array.Empty<int>():new[]{(int)origin+355,(int)goal-225};
+        }
+        bool LastAction(){
+            if(Chapter==11){
+                if(Ram>0)return false;
+                Ram=.62f;flash=.27f;
+                foreach(var e in Enemies){
+                    if(e.Health<=0||Math.Abs(e.World-WorldX)>598)continue;
+                    Damage(e,4);
+                }
+                return true;
+            }
+            if(!Duel)return false;
+            Swing=.38f;flash=.41f;
+            var twin=Enemies[0];
+            if(twin.Health>0&&Math.Abs(twin.World-WorldX)<340&&Math.Abs(twin.Rise-Height)<146)
+                Damage(twin,3);
+            return true;
+        }
+        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0){
+            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity});
+        }
+        void Mirror(Foe e,float player,float dt){
+            // Sample by simulation time so the lag doesn't depend on display frame rate.
+            pastX[echoHead]=player;pastH[echoHead]=Height;pastSwing[echoHead]=Swing;pastTime[echoHead]=Time;
+            int k=echoHead;
+            float delay=.085f+.69f*e.Health/e.MaxHealth;
+            for(int i=0;i<pastX.Length-1&&pastTime[k]>Time-delay;i++)k=(k+pastX.Length-1)%pastX.Length;
+            echoHead=(echoHead+1)%pastX.Length;
+            float target=origin+810-(pastX[k]-origin);
+            float diff=Math.Max(-540*dt,Math.Min(540*dt,target-e.World));
+            e.World+=diff;e.Travel+=Math.Abs(diff);
+            echoHeight=e.Rise=pastH[k];mirrorFlash=pastSwing[k];
+            if(mirrorFlash>.19f&&Math.Abs(e.World-player)<298&&Math.Abs(e.Rise-Height)<88)HurtPlayer(9,false);
+        }
+
+        bool LastEnemy(Foe e,float player,float dt){
+            if(e.Kind==LastKind.Plain)return false;
+            e.Fall=Math.Max(0,e.Fall-dt);
+            if(e.Health<=0)return true;
+            float diff=player-e.World,d=Math.Abs(diff);
+            e.Active|=d<890;
+            if(!e.Active)return true;
+            e.Stagger=Math.Max(0,e.Stagger-dt);
+            e.Cooldown-=dt;
+            e.Direction=diff>0?1:-1;
+            if(e.Kind==LastKind.Double){Mirror(e,player,dt);return true;}
+            if(Chapter==11&&e.Kind==LastKind.Hood){
+                if(d<145&&Height<112){if(Ram<=0)HurtPlayer(6,false);Damage(e,9);}
+                return true;
+            }
+            float approach=0;
+            switch(e.Kind){
+                case LastKind.Dumpling:
+                    e.Rise=Math.Abs((float)Math.Sin(Time*(e.MaxHealth==2?3.5:5.2)+e.MaxHealth))*(e.MaxHealth==2?90:182);
+                    approach=239;break;
+                case LastKind.Lizard:
+                    approach=e.Cooldown<0?430:119;
+                    if(e.Cooldown<-.49f)e.Cooldown=1.25f;
+                    break;
+                case LastKind.King:
+                    approach=d>446?100:0;
+                    if(e.Cooldown<=0){
+                        e.Cooldown=3.35f;
+                        HazardAt(0,e.World,584,e.Direction*611);
+                        for(int i=-2;i<=2;i++)HazardAt(1,player+i*138,52-45*Math.Abs(i),0,0,550);
+                    }
+                    break;
+                case LastKind.Hood:case LastKind.Chief:
+                    bool big=e.Kind==LastKind.Chief;
+                    approach=d>(big?397:288)?105:0;
+                    if(e.Cooldown<=0){
+                        seedSound=.15f;e.Cooldown=big?2.77f:2.08f;
+                        HazardAt(big?3:2,e.World,493,e.Direction*(big?340:451));
+                        if(big)for(int j=1;j<=6;j++)HazardAt(2,e.World-j*61*e.Direction,451+j*16,e.Direction*380);
+                    }
+                    break;
+                case LastKind.Medusa:
+                    e.World=player+492+162*(float)Math.Cos(Time*2.7f);
+                    if(e.Cooldown<=0){
+                        HazardAt(4,e.World,388,-405,-153,473);
+                        e.Cooldown=1.46f;
+                    }
+                    if(e.World-player<357&&Height<90&&Ram<=0)HurtPlayer(7,false);
+                    return true;
+            }
+            if(d>56&&e.Stagger==0){e.World+=e.Direction*approach*dt;e.Travel+=approach*dt;}
+            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
+            return true;
+        }
+        float LastStep(float next,float dt){
+            Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
+            for(int i=Hazards.Count-1;i>=0;i--){
+                var p=Hazards[i];p.age+=dt;p.x+=p.dx*dt;p.dy+=p.gravity*dt;p.y+=p.dy*dt;
+                if(Math.Abs(p.x-next)<(p.kind==3?77:49)&&p.y>=426-Height&&p.y<=614-Height){
+                    if(Ram<=0)HurtPlayer(p.kind==3?13:7,p.kind==2);
+                    Hazards.RemoveAt(i);
+                }else if(p.y>653||p.age>3.2f)Hazards.RemoveAt(i);
+            }
+            for(int i=0;i<Stones.Length;i++){
+                if(Stones[i]<=0||Math.Abs(next-Stones[i])>57)continue;
+                if(Height<65&&Ram<=0)HurtPlayer(7,false);
+                else if(Height>=65&&Ram<=0)MarkOrder(orderProgress+1);
+                Stones[i]=0;
+            }
+            if(Enemies.Length==1&&Enemies[0].Health>0){
+                float stop=origin+(Duel?373:Id=="11.06"?2130:514);
+                next=Math.Min(stop,next);
+            }
+            if(Duel&&Enemies[0].Health<=0){
+                next=Math.Min(goal,WorldX+735*dt);
+                Enemies[0].World=next+410;
+            }
+            return next;
+        }
+    }
+}

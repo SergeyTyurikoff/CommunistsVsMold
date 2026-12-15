@@ -1,0 +1,304 @@
+using System;
+using TacticRank = Kommunisty.Games1.SliceGame.TacticRank;
+using TacticPhase = Kommunisty.Games1.SliceGame.TacticPhase;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal enum TacticRank { None, Regular, Elite, Ring, Wave, Mark }
+        internal enum TacticPhase { Pursue, Reposition, Windup, Impact }
+
+        public sealed partial class Foe
+        {
+            internal TacticRank TacticRole;
+            internal TacticPhase Tactic;
+            internal float TacticHome, TacticTarget, TacticSpeed, TacticReady;
+            internal float TacticTime, TacticLeft, TacticRight;
+            internal bool TacticRetreated;
+        }
+
+        const float TacticImpactTime = .20f;
+
+        void PrepareTactics()
+        {
+            if (!OnRoad || Arena || MustClear ||
+                !(Id is "02.08" or "03.01" or "03.03" or "04.01" or "04.02" or "04.03"))
+                return;
+
+            foreach (var e in Enemies)
+            {
+                if (e.TacticRole != TacticRank.None || e.Strain != FoeStrain.None || e.Crew ||
+                    e.Rise > 0 || e.World < origin + 32 || e.World > goal - 72)
+                    continue;
+
+                e.TacticRole = (Id, (int)e.World) switch
+                {
+                    ("02.08", 13100) or ("04.01", 2100) or ("04.03", 9820) => TacticRank.Elite,
+                    ("03.01", 2230) => TacticRank.Ring,
+                    ("03.03", 4040) => TacticRank.Wave,
+                    ("04.02", 6950) => TacticRank.Mark,
+                    _ => e.Style <= Foe.Courier ? TacticRank.Regular : TacticRank.None
+                };
+                if (e.TacticRole == TacticRank.None) continue;
+
+                e.TacticHome = e.World;
+                if (e.TacticRole == TacticRank.Regular) continue;
+
+                int extraLife = e.TacticRole == TacticRank.Elite ? 2 : 3;
+                e.MaxHealth += extraLife + (Plus ? 1 : 0);
+                e.Health = e.MaxHealth;
+                e.Cooldown = .45f;
+            }
+        }
+
+        internal int EliteBonus(Foe e)
+        {
+            if (e.Health > 0 || e.NoReward) return 0;
+            return e.TacticRole switch
+            {
+                TacticRank.Elite => 2,
+                TacticRank.Ring or TacticRank.Wave or TacticRank.Mark => 5,
+                _ => 0
+            };
+        }
+
+        // The trigger range, warning, and hit rules are shared by all ground attacks.
+        internal static (float Reach, float Lead, float HeightLimit, int Damage, float Recovery, bool CanSlide)
+            TacticAttack(TacticRank rank) => rank switch
+            {
+                TacticRank.Elite => (172f, .52f, 64f, 9, 1.65f, true),
+                TacticRank.Ring => (150f, .70f, 54f, 11, 1.65f, false),
+                TacticRank.Wave => (335f, .74f, 72f, 10, 1.80f, false),
+                TacticRank.Mark => (320f, .78f, 110f, 10, 1.85f, false),
+                _ => (94f, .33f, 58f, 6, 1.35f, true)
+            };
+
+        float TacticMin(Foe e) => Math.Max(origin + 32, e.TacticHome - 400);
+        float TacticMax(Foe e) => Math.Min(goal - 72, e.TacticHome + 350);
+        float TacticClamp(Foe e, float target) => Math.Max(TacticMin(e), Math.Min(TacticMax(e), target));
+
+        static void WalkTactic(Foe e, float target, float step)
+        {
+            float next = Math.Max(e.World - step, Math.Min(e.World + step, target));
+            e.Travel += Math.Abs(next - e.World);
+            e.World = next;
+        }
+
+        bool StepTactics(Foe e, float player, float dt)
+        {
+            if (e.TacticRole == TacticRank.None) return false;
+            if (e.Tactic != TacticPhase.Pursue)
+            {
+                ContinueTactic(e, player, dt);
+                return true;
+            }
+
+            float delta = player - e.World, distance = Math.Abs(delta);
+            e.Direction = delta >= 0 ? 1 : -1;
+            bool regular = e.TacticRole == TacticRank.Regular;
+
+            if (e.Rise > 0)
+            {
+                HopTactically(e, player);
+                return true;
+            }
+            if (distance > 660)
+            {
+                WalkTactic(e, e.TacticHome, 116 * dt);
+                return true;
+            }
+
+            if (regular && TryRegroup(e, player, distance)) return true;
+            if (regular && Time >= e.TacticReady && TryTacticManeuver(e, player, distance)) return true;
+            if (regular && e.Style == Foe.Courier && Height >= 90 && distance > 185 &&
+                HopTactically(e, player))
+                return true;
+
+            var attack = TacticAttack(e.TacticRole);
+            if (e.Cooldown <= 0 && distance <= attack.Reach && Height < attack.HeightLimit + 24)
+            {
+                StartTacticAttack(e, player, attack.Reach, attack.Lead);
+                return true;
+            }
+
+            float gap = attack.Reach * .56f;
+            if (distance > gap)
+            {
+                float speed = regular ? (e.Style == Foe.Courier ? 230 : 196) : 146;
+                float target = TacticClamp(e, player - e.Direction * gap);
+                WalkTactic(e, target, (speed + (distance > 310 ? 30 : 0)) * dt);
+            }
+            return true;
+        }
+
+        bool HopTactically(Foe e, float player)
+        {
+            if (!TryHop(e, player)) return false;
+            if (e.HopToX >= TacticMin(e) && e.HopToX <= TacticMax(e)) return true;
+
+            if (e.Rise > 0)
+            {
+                e.HopToX = e.World;
+                e.HopToY = 0;
+                return true;
+            }
+            e.Hop = 0;
+            return false;
+        }
+
+        bool TacticAllyReady(Foe e) => e.TacticRole == TacticRank.Regular && e.Health > 0 &&
+            e.Rise == 0 && e.Hop <= 0 && e.Tactic == TacticPhase.Pursue &&
+            e.Stagger <= 0 && !Entering(e);
+
+        bool TryRegroup(Foe e, float player, float distance)
+        {
+            if (e.TacticRetreated || e.Health * 2 > e.MaxHealth || distance > 225) return false;
+            int away = -e.Direction;
+            float target = TacticClamp(e, e.World + away * 116);
+            if (Math.Abs(target - e.World) < 52) return false;
+
+            bool group = false;
+            foreach (var other in Enemies)
+            {
+                if (other == e || other.TacticRetreated || !TacticAllyReady(other)) continue;
+                float offset = (other.World - player) * away;
+                if (offset <= 0 || offset > 345 || Math.Abs(other.World - e.World) > 225) continue;
+
+                float otherTarget = TacticClamp(other, other.World + away * 116);
+                if (Math.Abs(otherTarget - other.World) < 52) continue;
+                other.TacticRetreated = true;
+                RepositionTactically(other, otherTarget, 200);
+                group = true;
+            }
+            if (!group) return false;
+
+            e.TacticRetreated = true;
+            RepositionTactically(e, target, 200);
+            return true;
+        }
+
+        bool TryTacticManeuver(Foe e, float player, float distance)
+        {
+            bool charging = (Sliding || dash > 0) && distance < 145 && (e.World - WorldX) * Facing > 0;
+            bool inSight = Tracking && distance < 270 && Height < 72 &&
+                CursorY >= e.Top && CursorY <= e.Foot && Math.Abs(CursorX - (e.World - CameraX)) < e.Width;
+            if (charging || inSight)
+            {
+                float dodge = TacticClamp(e, e.World - e.Direction * 92);
+                if (Math.Abs(dodge - e.World) >= 44)
+                {
+                    RepositionTactically(e, dodge, 292);
+                    return true;
+                }
+            }
+
+            if (distance > 132 || (Height < 76 && !Sliding)) return false;
+            float flank = player + e.Direction * 126;
+            if (flank < TacticMin(e) || flank > TacticMax(e)) return false;
+
+            // A second foe behind this one can hold the original side while this one passes.
+            foreach (var other in Enemies)
+            {
+                if (!TacticAllyReady(other)) continue;
+                float behind = (e.World - other.World) * e.Direction;
+                if (behind < 36 || behind > 275) continue;
+                RepositionTactically(e, flank, 300);
+                return true;
+            }
+            return false;
+        }
+
+        void RepositionTactically(Foe e, float target, float speed)
+        {
+            e.Tactic = TacticPhase.Reposition;
+            e.TacticTarget = target;
+            e.TacticSpeed = speed;
+            e.TacticReady = Time + 2.8f;
+        }
+
+        void StartTacticAttack(Foe e, float player, float reach, float lead)
+        {
+            // Fixed world-space endpoints are used for both the warning and the hit.
+            var (a, b) = e.TacticRole switch
+            {
+                TacticRank.Ring => (e.World - reach, e.World + reach),
+                TacticRank.Wave => (e.World + e.Direction * 28, e.World + e.Direction * reach),
+                TacticRank.Mark => (player - 88, player + 88),
+                _ => (e.World - e.Direction * 46, e.World + e.Direction * reach)
+            };
+            e.TacticLeft = Math.Max(origin, Math.Min(a, b));
+            e.TacticRight = Math.Min(goal, Math.Max(a, b));
+            e.Tactic = TacticPhase.Windup;
+            e.TacticTime = lead;
+        }
+
+        void ContinueTactic(Foe e, float player, float dt)
+        {
+            if (e.Tactic == TacticPhase.Reposition)
+            {
+                WalkTactic(e, e.TacticTarget, e.TacticSpeed * dt);
+                if (e.World == e.TacticTarget) e.Tactic = TacticPhase.Pursue;
+                return;
+            }
+
+            e.TacticTime = Math.Max(0, e.TacticTime - dt);
+            if (e.TacticTime > 0) return;
+            if (e.Tactic == TacticPhase.Impact)
+            {
+                e.Tactic = TacticPhase.Pursue;
+                return;
+            }
+
+            var attack = TacticAttack(e.TacticRole);
+            e.Tactic = TacticPhase.Impact;
+            e.TacticTime = TacticImpactTime;
+            e.Cooldown = attack.Recovery;
+            if (player >= e.TacticLeft && player <= e.TacticRight && Height < attack.HeightLimit)
+                HurtPlayer(attack.Damage, attack.CanSlide);
+        }
+    }
+
+    public sealed partial class SliceStage
+    {
+        void TacticMarks(SliceGame g, SliceGame.Foe e, float x, float bar)
+        {
+            if (e.TacticRole == TacticRank.None || e.Health <= 0) return;
+            bool warning = e.Tactic == TacticPhase.Windup;
+            bool impact = e.Tactic == TacticPhase.Impact;
+            if (warning || impact) DrawTacticZone(g, e, impact);
+            if (e.TacticRole == TacticRank.Regular && !warning) return;
+
+            string label = warning ? e.TacticRole switch
+            {
+                TacticRank.Regular => "ВЫПАД",
+                TacticRank.Elite => "ПОДКАТ",
+                TacticRank.Mark => "УЙДИ С МЕТКИ",
+                _ => "ПРЫЖОК"
+            } : e.TacticRole switch
+            {
+                TacticRank.Ring => "КРУГОВИК",
+                TacticRank.Wave => "ВОЛНОВИК",
+                TacticRank.Mark => "МЕТОЧНИК",
+                _ => "ЭЛИТА"
+            };
+            float y = bar - (e.Style >= SliceGame.Foe.Courier ? 48 : 22);
+            Box(Math.Max(0, Math.Min(1138, x - 71)), y, 142, 20,
+                warning ? Red : Black, label, 15, warning ? Cream : Gold);
+        }
+
+        void DrawTacticZone(SliceGame g, SliceGame.Foe e, bool impact)
+        {
+            float start = e.TacticLeft - g.CameraX, end = e.TacticRight - g.CameraX;
+            float left = Math.Max(0, start), right = Math.Min(1280, end);
+            if (right <= left) return;
+
+            float fill = impact ? 1 : 1 - e.TacticTime / SliceGame.TacticAttack(e.TacticRole).Lead;
+            Box(left, 604, right - left, 6, Red);
+            float filled = Math.Min(right, start + (end - start) * fill) - left;
+            if (filled > 0) Box(left, 605, filled, 4, Gold);
+            if (start >= 0) Box(left, 596, 3, 14, impact ? Gold : Red);
+            if (end <= 1280) Box(right - 3, 596, 3, 14, impact ? Gold : Red);
+        }
+    }
+}

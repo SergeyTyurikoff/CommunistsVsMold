@@ -1,0 +1,89 @@
+using System;
+using System.Linq;
+using System.Text;
+using Kommunisty.Games1;
+
+internal static class ProfileChecks
+{
+    static void Check(bool ok,string name){if(!ok)throw new Exception("iteration 3: "+name);}
+    static void Key(GameSession s,string key)=>s.Advance(0,0,key,null,0,0,false);
+    static string Pack(string point)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(point));
+    static string Sign(string body){
+        uint h=2166136261;
+        foreach(char c in body)h=unchecked((h^c)*16777619u);
+        return body+"|"+h.ToString("X8");
+    }
+    internal static void Run(CampaignData data){
+        var s=new GameSession(data);
+        void K(string key)=>Key(s,key);
+        K("chapter3");K("next");
+        var g=s.Game;
+        Check(g.OnRoad&&g.Enemies.Any(e=>e.TacticRole==SliceGame.TacticRank.Ring),"mini boss");
+        string v3=g.Checkpoint();
+        foreach(var old in new[]{"G1|70|1|"+Pack(v3),"G2|70|1|"+Pack(v3)+"|2","G3|70|1|"+Pack(v3)+"|1|3,1,1,3,1"}){
+            var legacy=new GameSession(data,old);
+            Check(legacy.SavedScene=="03.01"&&legacy.Slot==0&&legacy.Labels[1]==null,"import");
+        }
+        K("close");K("home");K("slots");K("slot2");K("chapter9");
+        K("close");K("home");K("slots");K("slot3");K("new");
+        K("close");K("home");K("settings");K("keys");K("bind3");K("rawF");
+        Check(s.Physical('F')=="jump"&&s.Physical('W')=="fire","swap");
+        var payload=s.TakeSave();
+        var fields=payload.Split('|');fields[8]="!";
+        var read=new GameSession(data,string.Join("|",fields));
+        Check(read.Slot==2&&read.Labels[0]=="03.01"&&read.Labels[1]==null&&read.Labels[2]=="01.01","isolated corruption");
+        s=new GameSession(data,payload);
+        Check(s.Labels[1]=="09.01"&&s.Bindings[2]=='F',"reload slot and keys");
+        K("slots");K("slot1");K("continue");g=s.Game;
+        Check(g.Id=="03.01"&&g.OnRoad,"continue");
+        float baseExposure=g.Infection;
+        K("stats");K("gift0");K("gift3");Check(g.Commune&&!g.Capital&&g.Infection<baseExposure,"exclusive path");
+        K("close");K("mutation");Check(g.Mutant&&g.RunSpeed>370,"temporary");
+        K("retry");Check(!g.Mutant&&!g.Commune&&g.Talents==0,"restore policy");
+        for(int i=0;i<60&&g.WorldX<420;i++)g.Tick(.02f,1);
+        Check(g.NewsMask==4&&g.StreetHere!=null,"issue 3");
+        K("secret");Check(g.StreetOpen&&s.Draw().Any(m=>m.text!=null&&m.text.Contains("ЛИСТОК")),"street read");
+        K("close");K("journal");K("journalNews");
+        Check(s.Screen=="journal"&&s.Draw().Any(m=>m.text!=null&&m.text.Contains("Выпуск III")),"newspaper");
+        K("journalMap");K("folio1");K("journalFoes");Check(s.Draw().Any(m=>m.art!=null),"portrait");
+        K("closeJournal");Check(s.Screen==null,"field return");
+        var f=v3.Split('|');f[5]="100";f[13]="180";
+        var leveled=new SliceGame(data);
+        Check(leveled.RestoreCheckpoint(Sign(string.Join("|",f.Take(17)))),"funded checkpoint");
+        g=leveled;
+        Check(g.Input("stats")&&g.Input("gift3")&&g.Input("gift4")&&!g.Input("gift1")&&g.Input("close"),"talents");
+        Check(g.Input("store")&&g.Input("master")&&!g.Input("master")&&g.Input("buyRareTag")&&!g.Input("buyRareTag")&&!g.Input("buyRareCharm"),"inventory");
+        Check(g.Input("close")&&g.Mastered&&g.RareIncome==2,"mastery");
+        for(int i=0;i<500&&g.OnRoad&&!g.Lost;i++){
+            if(g.CanHit&&!g.Flash)g.Input("fire");
+            if(g.WorldX>=1210&&g.WorldX<1280&&g.CacheMask==0){
+                Check(g.Input("secret")&&g.StreetOpen&&g.CacheMask==4,"room");
+                int coins=g.Coins;g.Input("close");g.Input("secret");g.Input("close");Check(g.Coins==coins,"one prize");
+            }
+            g.Tick(.025f,1);
+        }
+        var copy=new SliceGame(data);
+        Check(!g.Lost&&g.Id!="03.01"&&copy.RestoreCheckpoint(g.Checkpoint())&&copy.Checkpoint()==g.Checkpoint()&&copy.CacheMask==4&&copy.Mastered&&copy.RareIncome==2&&copy.Capital,"signed extension");
+        var bad=g.Checkpoint().Split('|');bad[17]="9,0,0,0,0,0,0,0,0,0";
+        Check(!new SliceGame(data).RestoreCheckpoint(Sign(string.Join("|",bad.Take(18)))),"bad tree");
+        var dusk=new GameSession(data);
+        Key(dusk,"chapter9");Key(dusk,"next");
+        var d=dusk.Game;
+        for(int i=0;i<16;i++)d.Tick(.1f,0);
+        float before=d.Life;int money=d.Coins;
+        Check(d.Tempted&&d.Input("deal")&&!d.Input("deal")&&d.Coins==money+6&&d.Life==before-3&&d.Deals==1,"false premium");
+        Check(d.Input("retry")&&d.Deals==0&&d.Coins==money,"premium rollback");
+        Check(d.Input("mutation"),"second mutation");
+        for(int i=0;i<65;i++)d.Tick(.1f,0);
+        Check(!d.Mutant&&d.Rest>0&&!d.Input("mutation"),"expiry");
+        Console.WriteLine("G1-G4, slot isolation, remap, talents, mutations, masteries, street, journal and shop OK");
+    }
+    internal static void Finish(CampaignData data,SliceGame final){
+        Check(final.NewsMask==4095,"every chapter issue collected "+final.NewsMask);
+        var s=new GameSession(data,"G3|60|1|"+Pack(final.Checkpoint())+"|1|0,0,0,1,0");
+        Key(s,"continue");Check(s.AtEnding&&s.Draw().Count==2,"ending");
+        Key(s,"journal");Check(s.Screen=="epilogue"&&s.Draw().Any(m=>m.action=="plus"),"epilogue");
+        Key(s,"plus");Check(s.Game.Plus&&s.Game.Level==final.Level&&s.Game.Upgrades==final.Upgrades&&s.Game.NewsMask==0&&s.Game.Id=="01.01","inheritance");
+        s=new GameSession(data,s.TakeSave());Key(s,"continue");Check(s.Game.Plus&&s.Game.Level==final.Level,"NG reload");
+    }
+}
