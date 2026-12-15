@@ -21,10 +21,9 @@ namespace Kommunisty.Games1
             var stage=new SliceStage();
             stage.Paint(game);
             if(game.ShotLeft>0)stage.Shot(game);
-            if(game.Cinematic){
-                stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
-            }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
+            if(game.OnRoad||game.Arena||game.TurboCue)stage.FieldHud(game);
+            if(game.Cinematic)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             stage.BagOverlay(game);
             return stage.marks;
         }
@@ -75,14 +74,30 @@ namespace Kommunisty.Games1
                 Art("run",x,612,236,col,row,col+512,row+512,f);
                 return;
             }
-            float d=f?-1:1;
-            switch((int)(g.Time*10)%4){
-                case 0:Art("carry",x-18*d,591,200,82,65,627,517,f);break;
-                case 1:Art("carry",x-32*d,612,220,688,65,1076,574,f);break;
-                case 2:Art("carry",x-26*d,574,178,59,670,623,1075,f);break;
-                case 3:Art("carry",x-24*d,612,224,701,668,1099,1196,f);break;
-            }
+            CarryStride(g);
         }
+
+        // Align the head and the planted boot in each original print. Frames 3 and 7 are airborne.
+        static readonly int[][] bootLine={
+            new[]{430,427,429,400,438,430,437,419},
+            new[]{421,424,424,383,432,429,428,397},
+            new[]{427,427,427,387,430,432,431,410}
+        };
+        static readonly int[] strideLift={0,0,0,22,0,0,0,16};
+
+        void CarryStride(SliceGame g)
+        {
+            int kit=g.Flow.Selected=="pistol"?1:g.Flow.Selected=="mosin"?2:0;
+            string atlas=kit==1?"rushside":kit==2?"rushlong":"rushshort";
+            int frame=(int)(g.Stride/40);
+            int l=frame%4*443, t=frame<4?0:444;
+            float scale=kit==1?.536f:.521f;
+            float offset=kit==2?-8:-16;
+            int bottom=bootLine[kit][frame];
+            Art(atlas,g.X+(g.Facing<0?-offset:offset),612-strideLift[frame],
+                bottom*scale,l,t,l+443,t+bottom,g.Facing<0);
+        }
+
         void Paint(SliceGame g){
             string id=g.Id;int n=g.Beat;
             bool hall=id.StartsWith("01",StringComparison.Ordinal);

@@ -234,7 +234,7 @@ public static class GamesBatch
                 var foe=g.Nearest;
                 int hp=foe.Health;
                 foreach(var k in Click((int)(foe.World-g.CameraX),498))yield return k;
-                Require(g.HitTarget&&foe.Health==hp-1,"aim and damage");
+                Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),"aim and damage");
                 if(g.Defeated==0)snap="battle";
                 yield return K(Key.S);yield return null;
                 Require(!g.Sliding,"input lock");

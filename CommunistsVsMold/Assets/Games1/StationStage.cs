@@ -25,8 +25,19 @@ namespace Kommunisty.Games1
             float start=x+(end-x)*Unit(p*1.35f-.35f);
             float endY=y+(g.ImpactY-y)*Unit(.37f+p*3.2f);
             float startY=y+(endY-y)*Unit(p*1.35f-.35f);
-            Stroke(start,startY-3,end,endY-3,8,"DF5717");
-            Stroke(start,startY-1,end,endY-1,4,"FFFAC6");
+            bool fan=g.ShotItem=="obrez", pierce=g.ShotItem=="mosin";
+            if(fan){
+                float sy=(endY-y)*SliceGame.Spread, sx=(end-x)*SliceGame.Spread;
+                for(int i=-1;i<=1;i+=2)
+                    Stroke(start,startY,end-i*sy,endY+i*sx,3,Gold);
+            }
+            if(pierce&&g.HitTarget&&g.OnRoad){
+                float dx=end-x,dy=endY-y;
+                float ratio=880/Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
+                Stroke(end,endY,end+dx*ratio,endY+dy*ratio,3,"C9F5FFE0");
+            }
+            Stroke(start,startY-3,end,endY-3,pierce?10:fan?7:5,pierce?"2D90AC":"DF5717");
+            Stroke(start,startY-1,end,endY-1,pierce?5:3,pierce?"F2FDFF":"FFFAC6");
             if(p<.74f)Burst(x,y,58*(1-.72f*p),g.ShotDir<0);
             if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,26+43*p,g.ShotDir>0);
             for(int j=0;j<5;j++){
@@ -146,17 +157,12 @@ namespace Kommunisty.Games1
             }
             if(g.Hurt>0)Box(0,0,1280,622,"CB25102B");
             if(g.Mushroom)Fungus(g);else Player(g);
-            Health(g);
             Box(422,20,498,44,Ink,"РОТШИЛЬД     "+g.Boss+" / "+SliceGame.MaxBoss,20,Sun);
             Box(423,64,496,9,Black);
             Box(423,64,496f*g.Boss/SliceGame.MaxBoss,9,Red);
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
             else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
                 g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте лужи, пока восстанавливается турбо.");
-            Box(20,647,680,48,null,"A / D    Движение      W    Прыжок      ЛКМ    Выстрел",19);
-            Box(709,649,337,44,Ink,g.Mushroom?"ТУРБО    "+g.TurboTime.ToString("0.0")+" с":
-                g.Shield?"ТУРБО    "+(int)(100*g.Charge)+" %":g.Ammo>0?"УСИЛЕНИЕ    × "+g.Ammo:"НЕФТЬ    /    УКЛОНЯЙТЕСЬ",17,Gold);
-            Button(1075,175,"R   /   Снова","retry","483D34");
         }
     }
 }

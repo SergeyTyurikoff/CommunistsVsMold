@@ -68,8 +68,10 @@ namespace Kommunisty.Games1
                 case "buyMedkit" when StoreOpen:
                     return BuySupply(ref medkits, MedkitPrice, MedkitLimit);
                 case "useWater" when BagOpen:
+                case "quickWater" when BagAvailable && !PanelOpen:
                     return UseSupply(ref drinks, WaterHealing);
                 case "useMedkit" when BagOpen:
+                case "quickMedkit" when BagAvailable && !PanelOpen:
                     return UseSupply(ref medkits, MedkitHealing);
                 default:
                     return false;
@@ -105,20 +107,8 @@ namespace Kommunisty.Games1
 
         void BagOverlay(SliceGame g)
         {
-            if (!g.BagAvailable)
-                return;
-
             if (!g.PanelOpen)
-            {
-                if (g.Arena)
-                    SupplyButton(1040, 84, 216, "I   /   Рюкзак", "bag");
-                else
-                {
-                    SupplyButton(432, 20, 214, "I   /   Рюкзак", "bag");
-                    SupplyButton(658, 20, 242, $"B   /   Лавка    ·    {g.Coins} мон.", "store");
-                }
                 return;
-            }
 
             bool shop = g.StoreOpen;
             Box(0, 0, 1280, 720, "18130DB5", key: "close");
@@ -134,19 +124,13 @@ namespace Kommunisty.Games1
             Box(368, 264, 258, 33, null, $"МОНЕТЫ   {g.Coins}", 17, Gold);
             Box(654, 264, 258, 33, null, $"ЖИЗНЬ   {(int)Math.Ceiling(g.Life)} / 100", 17, Cream);
 
-            SupplyRow(g, 307, "Кипяток", g.Drinks, SliceGame.WaterLimit, SliceGame.WaterHealing,
+            SupplyRow(g, 307, 0, "Кипяток", g.Drinks, SliceGame.WaterLimit, SliceGame.WaterHealing,
                 SliceGame.WaterPrice, "buyWater", "Выпить", "useWater");
-            SupplyRow(g, 417, "Аптечка", g.Medkits, SliceGame.MedkitLimit, SliceGame.MedkitHealing,
+            SupplyRow(g, 417, 1, "Аптечка", g.Medkits, SliceGame.MedkitLimit, SliceGame.MedkitHealing,
                 SliceGame.MedkitPrice, "buyMedkit", "Применить", "useMedkit");
         }
 
-        private void SupplyButton(int x, int y, int width, string label, string key)
-        {
-            Box(x, y, width, 44, SupplyRed, label, 19, Cream, key);
-            Box(x, y + 42, width, 2, Gold);
-        }
-
-        private void SupplyRow(SliceGame g, int y, string name, int stock, int limit, int healing,
+        private void SupplyRow(SliceGame g, int y, int iconColumn, string name, int stock, int limit, int healing,
             int price, string buyKey, string useLabel, string useKey)
         {
             bool shop = g.StoreOpen;
@@ -158,16 +142,7 @@ namespace Kommunisty.Games1
 
             Box(368, y, 544, 100, SupplyPaper);
             Box(368, y, 6, 100, SupplyRed);
-            if(buyKey=="buyWater")
-                Art("props",418,y+81,66,695,634,1214,1210);
-            else{
-                Box(389,y+27,58,47,Black);
-                Box(392,y+30,52,41,SupplyRed);
-                Box(412,y+36,12,29,Cream);
-                Box(403,y+45,30,11,Cream);
-                Box(405,y+20,26,8,Black);
-                Box(409,y+23,18,4,SupplyPaper);
-            }
+            HudIcon(4+iconColumn,418,y+81,64);
             Box(456, y + 11, 204, 33, null, name, 25, Black);
             Box(456, y + 49, 204, 30, null, $"+{healing} ОЗ   ·   {stock} / {limit}", 17, SupplyMuted);
             Box(669, y + 25, 225, 50, enabled ? SupplyRed : SupplyMuted,

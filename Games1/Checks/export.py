@@ -34,7 +34,7 @@ def export(src):
     require(len(scenes)==103 and all(index.values()),'Неполный набор сцен или лишние ресурсы')
     path=base/'Unity/Assets/Games1/Resources/Games1Campaign.json'
     path.write_text(json.dumps({'scenes':scenes},ensure_ascii=False,indent=2),encoding='utf-8')
-    art={'plate_band':'plate.png','shawarma_boss':'shawarma.png','arch':'arch.png','lenin':'poses.png, carry.png, action.png, sleep.png','mausoleum':'hall.png','red_square':'square.png','sunny_ochre_countryside':'rail.png','ibrahim_gorilla':'ibrahim.png','maxim_gun':'maxim.png','parabellum':'poses.png','mosin':'poses.png','obrez':'poses.png'}
+    art={'plate_band':'plate.png','shawarma_boss':'shawarma.png','arch':'arch.png','lenin':'poses.png, rushshort.png, rushside.png, rushlong.png, action.png, sleep.png, hudfaces.png, hudimpact.png','mausoleum':'hall.png','red_square':'square.png','sunny_ochre_countryside':'rail.png','ibrahim_gorilla':'ibrahim.png','maxim_gun':'maxim.png','parabellum':'poses.png','mosin':'poses.png','obrez':'poses.png'}
     art.update({'officer':'officer.png','plague_officer':'officer.png','zombie':'squarecast.png','ostap_bender':'squarecast.png (временный силуэт)','press_kiosk':'squarecast.png','red_blue_choice':'props.png (бутерброд)','air_burst':'props.png','delorean':'props.png','boiling_water':'props.png'})
     groups={'music':'Звук','actor':'Персонажи','vehicle':'Транспорт','fx':'Эффекты','background':'Окружение','prop':'Предметы','shot':'Постановка','ui':'Интерфейс','weapon':'Оружие'}
     rows=[['Код','Тип','Название','Главы и локации','Сцены','Состояния','Пакет','Статус']]

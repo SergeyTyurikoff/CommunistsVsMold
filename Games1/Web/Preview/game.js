@@ -1,7 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q),canvas=$('#game'),screenBox=$('#screen'),ctx=canvas.getContext('2d',{alpha:false});
 const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.createElement('canvas'),fx=fade.getContext('2d');
-const actions={Digit1:'wake',Digit2:'sleep',Digit3:'chapter3',Digit4:'chapter4',KeyT:'turbo',Enter:'next',KeyR:'retry',KeyW:'jump',Space:'jump',KeyI:'bag',KeyB:'store',Escape:'close',ShiftLeft:'dash',ShiftRight:'dash',KeyS:'slide',KeyF:'fire',KeyE:'secret',KeyQ:'switch'};
+const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',KeyT:'turbo',Enter:'next',KeyR:'retry',KeyW:'jump',Space:'jump',KeyI:'bag',KeyB:'store',Escape:'close',ShiftLeft:'dash',ShiftRight:'dash',KeyS:'slide',KeyF:'fire',KeyE:'secret',KeyQ:'switch'};
 let state,last=0;
 function error(err){
  console.error(err);$('#loading').hidden=false;$('#status').textContent='Ошибка запуска. '+err.message;$('#retry').hidden=false
@@ -69,14 +69,15 @@ canvas.onpointerdown=e=>{
  aim=point(e);
  pending.mouse=hit(aim)||(state?.canAim?'aim':null);
 };
-canvas.onpointermove=e=>canvas.style.cursor=hit(point(e))?'pointer':state?.canAim?'crosshair':'default';
+canvas.onpointermove=e=>{
+ const action=hit(point(e));
+ canvas.style.cursor=action==='panel'?'default':action?'pointer':state?.canAim?'crosshair':'default';
+};
 addEventListener('keydown',e=>{
  if(!state||e.ctrlKey||e.altKey||e.metaKey||!([...Object.keys(actions),'KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)))return;
  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(e.code))return;
  e.preventDefault();held.add(e.code);if(e.repeat)return;
  let key=actions[e.code];
- if(state.id==='03.05'&&e.code==='Digit1')key='drink';
- if(state.id==='03.05'&&e.code==='Digit2')key='medkit';
  if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
  if(e.code==='Enter'&&state.done)key='restart';
  const rank=Object.keys(actions).indexOf(e.code);if(key&&rank<pending.rank){pending.key=key;pending.rank=rank}

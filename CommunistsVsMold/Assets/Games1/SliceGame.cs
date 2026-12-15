@@ -16,6 +16,7 @@ namespace Kommunisty.Games1
         public float Height { get; private set; }
         public float Life { get; private set; }
         public int Facing { get; private set; }
+        internal float Stride { get; private set; }
         public bool Running { get; private set; }
         public bool Sliding => slide>0;
         public bool Flash => flash>0;
@@ -66,7 +67,7 @@ namespace Kommunisty.Games1
 
         void Settle()
         {
-            Time=Beat=0; Running=false; Facing=1;
+            Stride=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
         }
@@ -120,6 +121,7 @@ namespace Kommunisty.Games1
 
         public bool Input(string key)
         {
+            if(key=="one"||key=="two")key=NumberAction(key=="one"?1:2);
             if(BagInput(key))return true;
             if(PanelOpen)return false;
             if(key=="chapter2"&&AtIntro){Flow.StartSquare();ResetStage();return true;}
@@ -182,14 +184,14 @@ namespace Kommunisty.Games1
                 return true;
             }
             if((!OnRoad&&!Arena) || Flash)return false;
-            if(key=="jump"&&Grounded&&velocity==0&&!Sliding){
+            if(key=="jump"&&CanJump){
                 velocity=Mushroom?960:705;
                 if(Training)Flow.Signal(key);
                 return true;
             }
             if(Mushroom)return false;
-            if(key=="dash"&&dash<=0&&!Sliding){dash=.21f;if(Training)Flow.Signal(key);return true;}
-            if(key=="slide"&&Height==0&&velocity==0&&!Sliding){slide=.35f;if(Training)Flow.Signal(key);return true;}
+            if(key=="dash"&&CanDash){dash=.21f;if(Training)Flow.Signal(key);return true;}
+            if(key=="slide"&&CanSlide){slide=.35f;if(Training)Flow.Signal(key);return true;}
             return false;
         }
         public void Tick(float dt,int axis)
@@ -198,10 +200,18 @@ namespace Kommunisty.Games1
             dt=Math.Min(.25f,dt);
             // A new segment starts at its exact checkpoint, even on a long frame.
             string scene=Id;
+            float previous=WorldX;
             while(dt>0&&!Lost&&!Flow.Done&&Id==scene){
                 float part=Math.Min(1f/90f,dt);
-                Step(part,Math.Sign(axis));dt-=part;
+                Step(part,Math.Sign(axis));
+                dt-=part;
             }
+            // The final physics substep can be a rounding remainder with zero displacement.
+            // Measure the whole rendered tick so the stride also works at 15 and 30 fps.
+            float travel=Math.Abs(WorldX-previous);
+            Running=!Lost && Id==scene && (OnRoad||Arena) && travel>.01f;
+            if(!Running||Sliding)Stride=0;
+            else if(Grounded)Stride=(Stride+travel)%(Mushroom?480f:320f);
         }
         void Step(float dt,int axis)
         {
@@ -226,7 +236,6 @@ namespace Kommunisty.Games1
             if(Training&&next>=origin+32)Flow.Signal("move");
             EncounterStep(dt,next);
             if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;
-            Running=Math.Abs(next-WorldX)>.01f;
             WorldX=next;
             if(!Lost&&!MustClear&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }

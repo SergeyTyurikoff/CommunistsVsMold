@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
         public float ShotX { get; private set; }
         public float ShotY { get; private set; }
         public float ImpactX { get; private set; }
+        public string ShotItem { get; private set; }="";
         public int ShotDir { get; private set; }
         public bool HitTarget { get; private set; }
         float attackWait, nextOil;
@@ -26,6 +27,7 @@ namespace Kommunisty.Games1
 
         void Emit(float x,float target,bool hit)
         {
+            ShotItem=Flow.Selected;
             ShotLeft=ShotDuration;
             ShotDir=Facing;
             ShotX=x+Facing*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
@@ -80,20 +82,23 @@ namespace Kommunisty.Games1
         bool BattleShot()
         {
             if(attackWait>0)return false;
-            bool hit=InLine(BossX,119,276)&&!Shield;
+            bool hit=!Shield&&(InLine(BossX,119,276)||(Flow.Selected=="obrez"&&
+                (InLine(BossX,119,276,Spread)||InLine(BossX,119,276,-Spread))));
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
                 Boss=Math.Max(4,Boss-(Ammo>0?2:1));
                 if(Ammo>0)Ammo--;
             }
-            attackWait=.55f;
+            attackWait=Flow.Selected=="pistol"?.3f:Flow.Selected=="mosin"?.58f:.47f;
+            flash=ShotHold;
             return true;
         }
 
         bool Transform()
         {
-            if(!Shield||Charge<1||Flash||Switching||Sliding)return false;
+            if(!CanTransform)return false;
             Charge=0;
+            Running=false; Stride=0;
             TurboTime=3;
             return true;
         }
@@ -114,7 +119,6 @@ namespace Kommunisty.Games1
             float old=X;
             float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
             WorldX=StationEnd+pos-360;
-            Running=Math.Abs(old-pos)>.01f;
             Height=Math.Max(0,Height+velocity*dt-900*dt*dt);
             velocity=Height<=0?0:velocity-1800*dt;
             if(Mushroom&&old<875&&pos>=875){

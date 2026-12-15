@@ -85,8 +85,8 @@ namespace Kommunisty.Games1
                 if(k.iKey.wasPressedThisFrame)key="bag";
                 else if(k.bKey.wasPressedThisFrame)key="store";
                 else if(k.escapeKey.wasPressedThisFrame)key="close";
-                else if(k.digit1Key.wasPressedThisFrame)key=game.Id=="03.05"?"drink":"wake";
-                else if(k.digit2Key.wasPressedThisFrame)key=game.Id=="03.05"?"medkit":"sleep";
+                else if(k.digit1Key.wasPressedThisFrame)key="one";
+                else if(k.digit2Key.wasPressedThisFrame)key="two";
                 else if(k.digit3Key.wasPressedThisFrame)key=game.AtIntro?"chapter3":"ammo";
                 else if(k.digit4Key.wasPressedThisFrame)key="chapter4";
                 else if(k.tKey.wasPressedThisFrame)key="turbo";
@@ -104,8 +104,8 @@ namespace Kommunisty.Games1
             if(Input.GetKeyDown(KeyCode.I))key="bag";
             else if(Input.GetKeyDown(KeyCode.B))key="store";
             else if(Input.GetKeyDown(KeyCode.Escape))key="close";
-            else if(Input.GetKeyDown(KeyCode.Alpha1))key=game.Id=="03.05"?"drink":"wake";
-            else if(Input.GetKeyDown(KeyCode.Alpha2))key=game.Id=="03.05"?"medkit":"sleep";
+            else if(Input.GetKeyDown(KeyCode.Alpha1))key="one";
+            else if(Input.GetKeyDown(KeyCode.Alpha2))key="two";
             else if(Input.GetKeyDown(KeyCode.Alpha3))key=game.AtIntro?"chapter3":"ammo";
             else if(Input.GetKeyDown(KeyCode.Alpha4))key="chapter4";
             else if(Input.GetKeyDown(KeyCode.T))key="turbo";
@@ -197,8 +197,8 @@ namespace Kommunisty.Games1
                 }
                 if(!texture)return;
                 // UVs refer to the unscaled sheet, even when Unity imports at 2048.
-                float w=m.art switch{"officer" or "moldlenin"=>2172,"carry"=>1261,"landmarks"=>1536,"run"=>1536,"poses"=>1536,"sleep"=>1536,_=>1254};
-                float h=m.art switch{"officer" or "moldlenin"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>1254};
+                float w=m.art switch{"officer" or "moldlenin"=>2172,"carry"=>1261,"landmarks"=>1536,"run"=>1536,"poses"=>1536,"sleep"=>1536,_=>texture.width};
+                float h=m.art switch{"officer" or "moldlenin"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>texture.height};
                 var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
                     new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
                 var picture = Layer(images,ref usedImages,m);
