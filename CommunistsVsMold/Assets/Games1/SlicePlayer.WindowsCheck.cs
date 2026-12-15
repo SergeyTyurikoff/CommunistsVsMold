@@ -1,0 +1,279 @@
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Kommunisty.Games1
+{
+    // Exercise the shipped player twice. No window messages, desktop input or changes to the main save.
+    public sealed partial class SlicePlayer
+    {
+        partial void ConfigureWindowsCheck()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-games1-check");
+            if (i < 0) return;
+            if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
+                || (args[i + 2] != "save" && args[i + 2] != "resume"))
+            {
+                Application.Quit(2);
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume");
+            }
+            saveKey += ".check." + id.ToString("N");
+            StartCoroutine(new WindowsCheck(this).Run(args[i + 2] == "save", id));
+        }
+
+        sealed class WindowsCheck
+        {
+            readonly SlicePlayer player;
+            GameSession Session => player.session;
+            SliceGame Game => player.game;
+            string Profile => PlayerPrefs.GetString(player.saveKey);
+            Keyboard keyboard;
+            Gamepad pad;
+            Mouse mouse;
+            string folder;
+            int frame;
+            Texture2D pixels;
+            readonly float[] samples = new float[2048];
+            public WindowsCheck(SlicePlayer target) => player = target;
+
+            void Check(bool ok, string step)
+            {
+                string message = $"G1WIN {step} screen={Session.Screen ?? "play"} scene={Game.Id} x={Game.WorldX} road={Game.OnRoad}";
+                if (!ok)
+                {
+                    PlayerPrefs.DeleteKey(player.saveKey);
+                    PlayerPrefs.Save();
+                    Application.Quit(1);
+                    throw new InvalidOperationException(message);
+                }
+                Debug.Log(message);
+            }
+
+            void Current()
+            {
+                keyboard.MakeCurrent();
+                mouse.MakeCurrent();
+                pad.MakeCurrent();
+            }
+
+            IEnumerator Press(Key key, int frames = 2)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                for (int i = 0; i < frames; i++) yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+
+            IEnumerator Button(GamepadButton button)
+            {
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(button));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+                yield return null;
+            }
+
+            IEnumerator Click(string action)
+            {
+                var mark = Session.Draw().FirstOrDefault(m => m.action == action);
+                Check(mark != null, "mouse " + action);
+                var pos = player.sceneCamera.pixelRect.center + player.scale *
+                    new Vector2(mark.x + mark.w / 2 - 640, 360 - mark.y - mark.h / 2);
+                var state = new MouseState { position = pos };
+                InputSystem.QueueStateEvent(mouse, state);
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left, false));
+                yield return null;
+            }
+
+            IEnumerator Signal(bool expected, string label)
+            {
+                yield return new WaitForSecondsRealtime(.35f);
+                float peak = 0;
+                for (int i = 0; i < 12; i++)
+                {
+                    AudioListener.GetOutputData(samples, 0);
+                    foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+                    yield return null;
+                }
+                Check((peak > .0001f) == expected, label + " peak=" + peak);
+            }
+
+            IEnumerator Save()
+            {
+                Check(!Session.Saved && Profile == "", "fresh");
+                yield return Click("settings");
+                yield return Click("keys");
+                yield return Click("bind2");
+                yield return Press(Key.L);
+                Check(Session.Bindings[1] == 'L', "remap");
+                yield return Press(Key.Escape);
+                for (int i = 0; i < 6; i++) yield return Click("quieter");
+                Check(Session.Volume == 0, "mute");
+                yield return Press(Key.Escape);
+                yield return Click("chapters");
+                yield return Click("chapter4");
+                int beats = Game.Beats;
+                for (int i = 0; i < beats && !Game.OnRoad; i++) yield return Press(Key.Enter);
+                Check(Game.Id == "04.01" && Game.OnRoad && Session.Music != null, "station");
+                yield return Signal(false, "muted");
+                yield return Press(Key.Escape);
+                yield return Click("settings");
+                for (int i = 0; i < 5; i++) yield return Click("louder");
+                yield return Press(Key.Escape);
+                Check(Session.Screen == "pause" && Session.Selection == "settings", "pause focus");
+                yield return Button(GamepadButton.DpadUp);
+                yield return Button(GamepadButton.South);
+                Check(Session.Screen == null && Session.Volume == 50, "pad resume");
+                yield return Signal(true, "music");
+                yield return Button(GamepadButton.Start);
+                Check(Session.Screen == "pause", "pad pause");
+                yield return Signal(false, "paused");
+                Check(Session.Volume == 50 && Session.Saved && SnapshotMatches(), "saved");
+            }
+
+            bool SnapshotMatches()
+            {
+                var fields = Profile.Split('|');
+                return fields.Length == 11 && Session.Slot == 0 &&
+                    fields[7] == Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Game.Checkpoint()));
+            }
+
+            IEnumerator Capture()
+            {
+                // A hidden Windows window can have an empty back buffer. Read the actual
+                // scene camera and its ScreenSpaceCamera canvas into a reusable target.
+                var camera = player.sceneCamera;
+                var target = RenderTexture.GetTemporary(camera.pixelWidth, camera.pixelHeight, 24);
+                pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                camera.targetTexture = target;
+                try
+                {
+                    while (true)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        var previous = RenderTexture.active;
+                        try
+                        {
+                            Canvas.ForceUpdateCanvases();
+                            camera.Render();
+                            RenderTexture.active = target;
+                            pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                            pixels.Apply(false);
+                        }
+                        finally { RenderTexture.active = previous; }
+                        File.WriteAllBytes(Path.Combine(folder, $"{frame++:D5}.jpg"), pixels.EncodeToJPG(94));
+                    }
+                }
+                finally
+                {
+                    camera.targetTexture = null;
+                    RenderTexture.ReleaseTemporary(target);
+                    UnityEngine.Object.Destroy(pixels);
+                }
+            }
+
+            IEnumerator Hold(float seconds, string shot = null)
+            {
+                yield return new WaitForSeconds(seconds);
+                if (shot == null) yield break;
+                yield return new WaitForEndOfFrame();
+                var colors = pixels.GetRawTextureData<byte>();
+                int min = 255, max = 0;
+                for (int i = 0; i < colors.Length; i += 127)
+                {
+                    min = Math.Min(min, colors[i]);
+                    max = Math.Max(max, colors[i]);
+                }
+                Check(max - min > 32, "visible " + shot);
+                File.WriteAllBytes(Path.Combine(folder, shot + ".png"), pixels.EncodeToPNG());
+            }
+
+            IEnumerator Resume(Guid id)
+            {
+                Check(Session.Saved && Session.SavedScene == "04.01" && Session.Volume == 50 &&
+                    Session.Bindings[1] == 'L' && Session.Selection == "continue", "profile restored");
+                folder = Path.Combine(Application.temporaryCachePath, "Games1-" + id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures=" + folder);
+                Time.captureFramerate = 24;
+                var recording = player.StartCoroutine(Capture());
+                yield return Hold(1.7f, "menu");
+                yield return Button(GamepadButton.South);
+                Check(Session.Screen == null && Game.OnRoad && SnapshotMatches(), "continue");
+                string checkpoint = Game.Checkpoint();
+                float start = Game.WorldX;
+                yield return Press(Key.L, 33);
+                Check(Game.WorldX > start + 10, "remapped movement");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
+                yield return null;
+                Check(Session.Audio?.Contains("g1_mosin") == true && player.effects.isPlaying, "shot cue");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return Hold(.1f, "station");
+                yield return Press(Key.Space);
+                yield return Press(Key.L, 23);
+                yield return Press(Key.Escape);
+                float paused = Game.WorldX;
+                yield return Press(Key.L, 8);
+                Check(Session.Screen == "pause" && Game.WorldX == paused, "input blocked");
+                yield return Click("home");
+                string before = Profile;
+                yield return Hold(.5f);
+                yield return Click("bill");
+                yield return Hold(1.3f, "bill");
+                yield return Button(GamepadButton.South);
+                Check(Session.Screen == "ready", "bout selection");
+                yield return Button(GamepadButton.East);
+                Check(Session.Screen == "bill" && !Session.InMatch, "cancel bout");
+                yield return Click("bout1");
+                yield return Hold(.9f);
+                yield return Press(Key.Enter);
+                Check(Session.InMatch && Session.Screen == null, "fight");
+                yield return Hold(.5f);
+                yield return Press(Key.F);
+                yield return Hold(.2f, "bout");
+                yield return Hold(.8f);
+                yield return Button(GamepadButton.Start);
+                Check(Session.Screen == "matchPause", "pause bout");
+                yield return Hold(.8f);
+                yield return Click("bill");
+                yield return Hold(.6f);
+                yield return Press(Key.Escape);
+                Check(Session.Screen == "home" && !Session.InMatch && before == Profile, "slots unchanged");
+                yield return Hold(.9f);
+                yield return Click("continue");
+                Check(Session.Screen == null && Game.Checkpoint() == checkpoint, "campaign restored");
+                yield return Hold(1);
+                player.StopCoroutine(recording);
+                Debug.Log("G1WIN frames=" + frame);
+                PlayerPrefs.DeleteKey(player.saveKey);
+                PlayerPrefs.Save();
+            }
+
+            public IEnumerator Run(bool first, Guid id)
+            {
+                Application.runInBackground = true;
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                mouse = InputSystem.AddDevice<Mouse>();
+                pad = InputSystem.AddDevice<Gamepad>();
+                InputSystem.onAfterUpdate += Current;
+                yield return new WaitForSecondsRealtime(.6f);
+                Check(Session.Screen == "home", "menu");
+                yield return first ? Save() : Resume(id);
+                InputSystem.onAfterUpdate -= Current;
+                Debug.Log("G1WIN PASS");
+                Application.Quit(0);
+            }
+        }
+    }
+}
+#endif

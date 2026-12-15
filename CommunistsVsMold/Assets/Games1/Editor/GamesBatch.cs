@@ -27,7 +27,7 @@ public static class GamesBatch
     static RenderTexture rt;
     static Texture2D buffer;
     static string snap;
-    static bool record, attached;
+    static bool record, attached, saveFrames;
     static int originalRate;
     static InputSettings overrides;
     static void UseVirtualInput(){
@@ -44,14 +44,17 @@ public static class GamesBatch
         EditorApplication.playModeStateChanged+=Changed;
         if(SessionState.GetBool(Flag,false)) Watch();
     }
-    public static void Run(){
+    public static void Run()=>StartRun(true);
+    public static void Check()=>StartRun(false);
+    static void StartRun(bool capture){
         if (EditorApplication.isPlayingOrWillChangePlaymode || (!Application.isBatchMode &&
             (SceneManager.sceneCount!=1 || SceneManager.GetActiveScene().path!=SliceSceneMenu.ScenePath || SceneManager.GetActiveScene().isDirty)))
             throw new InvalidOperationException("Open a saved Games1 scene outside Play Mode.");
         SessionState.SetInt("G1.Exit",7);
         last=-1; seq=ticks=0; height=720; visited.Clear(); g=null; route=null; record=false; snap=null;
         SessionState.SetString("G1.CaptureDir", "Captures/Games1/" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "/");
-        Directory.CreateDirectory(Dir+"frames");
+        SessionState.SetBool("G1.SaveFrames",capture);
+        Directory.CreateDirectory(capture?Dir+"frames":Dir);
         Debug.Log("G1 OUTPUT "+Dir);
         SliceSceneMenu.Open();
         SliceSceneMenu.Open(); // reopening must not create another scene
@@ -65,7 +68,7 @@ public static class GamesBatch
         EditorApplication.EnterPlaymode();
     }
     static void Watch(){
-        deadline=EditorApplication.timeSinceStartup+360;
+        deadline=EditorApplication.timeSinceStartup+600;
         EditorApplication.update-=Step;
         EditorApplication.update+=Step;
     }
@@ -78,6 +81,7 @@ public static class GamesBatch
             // A domain reload here would discard the device references and strand the runner.
             EditorApplication.LockReloadAssemblies();
             attached=true;
+            saveFrames=SessionState.GetBool("G1.SaveFrames",true);
             Time.captureFramerate=30;
             original=InputSystem.settings;
             var settings=overrides=UnityEngine.Object.Instantiate(original);
@@ -133,18 +137,20 @@ public static class GamesBatch
             if(EditorApplication.timeSinceStartup>deadline)throw new Exception("G1 timed out");
             if(!attached||route==null||!EditorApplication.isPlaying||last==Time.frameCount)return;
             last=Time.frameCount;
-            if(++ticks>14000)throw new Exception("frame limit");
+            // Chapters VI–XII alone allow 22000 ticks, after the first five and the sleep ending.
+            if(++ticks>36000)throw new Exception("frame limit");
             if(!route.MoveNext()){Debug.Log("G1 DONE frames="+seq+" visited="+visited.Count);Stop(0);return;}
             var keys=route.Current??Array.Empty<Key>();
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
             if(g==null)return;
             if(visited.Add(g.Id)) Debug.Log("G1 SCENE "+g.Id+" frame "+ticks+" world "+g.WorldX);
             if(ticks%120==0)Debug.Log("G1 TRACE "+g.Id+" frame "+ticks+" world "+g.WorldX+" camera "+g.CameraX);
-            if(record)File.AppendAllText(Dir+"frames.csv", $"{seq};{last};{g.Id};{g.WorldX};{g.CameraX};{g.Height};{g.Beat};{g.ShotLeft};{g.Boss};{g.OilFlight}\n");
-            if(snap!=null||record||ticks<12||rt==null||rt.height!=height){
+            bool capture=record&&saveFrames;
+            if(capture)File.AppendAllText(Dir+"frames.csv", $"{seq};{last};{g.Id};{g.WorldX};{g.CameraX};{g.Height};{g.Beat};{g.ShotLeft};{g.Boss};{g.OilFlight}\n");
+            if(snap!=null||capture||ticks<12||rt==null||rt.height!=height){
                 Draw();
                 if(snap!=null){Write(Dir+snap+".png",true);snap=null;}
-                if(record)Write(Dir+"frames/"+(seq++).ToString("D5")+".jpg",false);
+                if(capture)Write(Dir+"frames/"+(seq++).ToString("D5")+".jpg",false);
             }
         }catch(Exception e){Debug.LogException(e);Stop(5);}
     }
@@ -170,6 +176,10 @@ public static class GamesBatch
     static void Write(string file,bool png){
         if(png)Debug.Log("G1 SNAP "+file+" "+cam.pixelWidth+"x"+cam.pixelHeight+" "+buffer.GetPixel(64,buffer.height-42));
         File.WriteAllBytes(file,png?buffer.EncodeToPNG():buffer.EncodeToJPG(90));
+    }
+    static IEnumerable<Key[]> ClickAction(string action){
+        var target=SliceStage.Compose(g).Last(m=>m.action==action);
+        return Click((int)(target.x+target.w/2),(int)(target.y+target.h/2)+(height-720)/2);
     }
     static IEnumerable<Key[]> Click(int x,int y){
         var state=new MouseState{position=new Vector2(x,height-y)};
@@ -230,11 +240,13 @@ public static class GamesBatch
             if(!g.Training&&!snapped && (g.WorldX-start>1160 || (id=="03.12"&&g.Height>135))){
                 snap="route-"+id;snapped=true;
             }
-            if(g.CanHit&&!g.Flash){
+            if(g.CanHit&&!g.Flash&&!g.Sliding&&!g.Switching){
                 var foe=g.Nearest;
                 int hp=foe.Health;
-                foreach(var k in Click((int)(foe.World-g.CameraX),498))yield return k;
-                Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),"aim and damage");
+                int x=(int)(foe.World-g.CameraX), y=(int)((foe.Top+foe.Foot)/2);
+                foreach(var k in Click(x,y))yield return k;
+                Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),
+                    $"aim and damage at {x},{y} hp={hp}->{foe.Health} hit={g.HitTarget} flash={g.Flash}");
                 if(g.Defeated==0)snap="battle";
                 yield return K(Key.S);yield return null;
                 Require(!g.Sliding,"input lock");
@@ -277,7 +289,7 @@ public static class GamesBatch
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="01.01","restart after sleep");
         foreach(var k in Until("01.03"))yield return k;
-        foreach(var k in Click(440,672))yield return k;
+        foreach(var k in ClickAction("wake"))yield return k;
         Require(g.Id=="01.05","wake");
         Time.captureFramerate=10;
         foreach(var k in Auto("01.05",true))yield return k;
@@ -301,12 +313,12 @@ public static class GamesBatch
         Require(g.Training&&g.Life>83,"retry after thirst");
         int cash=g.Coins;
         foreach(var k in Pulse(Key.B))yield return k;
-        foreach(var k in Click(780,357))yield return k;
+        foreach(var k in ClickAction("buyWater"))yield return k;
         Require(g.PanelOpen&&g.Drinks==1&&g.Coins==cash-8&&!g.Flash,"buy water");
         snap="store";yield return null;
         foreach(var k in Pulse(Key.I))yield return k;
         snap="bag";yield return null;
-        foreach(var k in Click(780,357))yield return k;
+        foreach(var k in ClickAction("useWater"))yield return k;
         Require(!g.PanelOpen&&g.Drinks==0&&g.Life>95&&!g.Flash,"drink water");
         foreach(var k in Pulse(Key.R))yield return k;
         Require(g.Coins==cash&&g.Drinks==0,"rollback");
@@ -351,7 +363,7 @@ public static class GamesBatch
         snap="shop";yield return null;
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="03.05","shop choice");
-        foreach(var k in Click(618,672))yield return k;
+        foreach(var k in ClickAction("medkit"))yield return k;
         Require(g.Supply=="medkit"&&g.Id=="03.06","medkit click");
         snap="bottle";yield return null;
         foreach(var k in Until("03.07"))yield return k;
@@ -439,8 +451,10 @@ public static class GamesBatch
             else if(i%4==0&&g.WorldX<g.Goal-125)yield return K(Key.D,Key.F);
             else yield return K(Key.D);
         }
-        Require(g.Flow.Done&&visited.Count==103,"103 scenes, end of chapter XII");
+        Require(g.Flow.Done&&g.Id=="12.08","end of chapter XII");
+        // Step records the scene once this iterator yields the final frame.
         snap="end";yield return null;
+        Require(visited.Count==103,"103 scenes including sleep and finale");
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="01.01"&&g.Supply==""&&!g.Flow.FoundSecret,"clean restart");
         foreach(int h in new[]{720,800}){
@@ -449,7 +463,7 @@ public static class GamesBatch
             snap="layout"+h;yield return null;
             foreach(var k in Click(870,h-6))yield return k;
             Require(g.Id=="01.03","outside "+h);
-            foreach(var k in Click(870,672+(h-720)/2))yield return k;
+            foreach(var k in ClickAction("sleep"))yield return k;
             Require(g.Id=="01.04","mouse sleep "+h);
             foreach(var k in Pulse(Key.Enter))yield return k;
         }

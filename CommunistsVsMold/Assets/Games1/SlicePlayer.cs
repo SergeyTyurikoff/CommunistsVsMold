@@ -52,11 +52,12 @@ namespace Kommunisty.Games1
     }
 
     [DisallowMultipleComponent]
-    public sealed class SlicePlayer : MonoBehaviour
+    public sealed partial class SlicePlayer : MonoBehaviour
     {
         SliceGame game;
         GameSession session;
-        const string SaveKey="games1.story.v1";
+        string saveKey="games1.story.v1";
+        partial void ConfigureWindowsCheck();
         Vector2 cursor;
         bool tracking;
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
@@ -109,7 +110,8 @@ namespace Kommunisty.Games1
         void Awake(){
             var file=Resources.Load<TextAsset>("Games1Campaign");
             if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
-            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),PlayerPrefs.GetString(SaveKey));
+            ConfigureWindowsCheck();
+            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),PlayerPrefs.GetString(saveKey));
             game=session.Game;
             effects=gameObject.AddComponent<AudioSource>();
             effects.playOnAwake=false;
@@ -232,7 +234,7 @@ namespace Kommunisty.Games1
 #if UNITY_EDITOR
             if(UnityEditor.SessionState.GetBool("G1.Batch",false))save=null;
 #endif
-            if(save!=null){PlayerPrefs.SetString(SaveKey,save);PlayerPrefs.Save();}
+            if(save!=null){PlayerPrefs.SetString(saveKey,save);PlayerPrefs.Save();}
             effects.volume=session.Volume*.01f;
             if(session.Audio!=null&&session.Volume>0)foreach(string cue in session.Audio.Split(',')){
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);

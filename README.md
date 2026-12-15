@@ -6,7 +6,7 @@
 
 1. Если репозиторий уже есть, проверьте `git status` в его корне. Сохраните местные изменения, затем в ветке `master` выполните `git pull --ff-only origin master`. Для новой копии выполните `git clone https://github.com/SergeyTyurikoff/CommunistsVsMold.git`.
 2. В Unity Hub добавьте существующий проект из [вложенной папки CommunistsVsMold](CommunistsVsMold), где рядом лежат `Assets`, `Packages` и `ProjectSettings`. Редактор **6000.4.4f1**. Для первого импорта понадобятся доступ к пакетам и Git, поскольку Unity MCP подключён из GitHub.
-3. Откройте **Tools → Игры1 → Открыть главы 01–12** и нажмите **Play**. В файле [Games1_01_02.unity](CommunistsVsMold/Assets/Games1/Games1_01_02.unity) запускается вся кампания. Для сборки Windows задайте эту сцену первой в списке сцен отдельного профиля сборки. Глобальный список пока указывает на старую Sandbox.
+3. Откройте **Tools → Игры1 → Открыть главы 01–12** и нажмите **Play**. В файле [Games1_01_02.unity](CommunistsVsMold/Assets/Games1/Games1_01_02.unity) запускается вся кампания. Для Windows выберите профиль **Games1 Windows x64**. В нём только сцена игры. Глобальный список с Sandbox менять не нужно. [Сборка и проверка Windows](Games1/README.md#windows-x64).
 4. Актуальные исходники и ресурсы лежат в [Assets/Games1](CommunistsVsMold/Assets/Games1). Папка `Games1/Unity` относится к ранней передаче. Оригинал раскадровки остаётся в Яндексе, в проекте есть [данные игры](CommunistsVsMold/Assets/Games1/Resources/Games1Campaign.json). Прогресс и рекорды хранятся на устройстве. Подключение Codex к Unity MCP настраивается на каждом компьютере отдельно.
 
 ## Предлагаемые итерации
