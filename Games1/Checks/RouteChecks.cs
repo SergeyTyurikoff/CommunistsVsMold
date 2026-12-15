@@ -46,6 +46,11 @@ internal static class RouteChecks
         }
         void Wait(float seconds) {for(int i=0;i<fps*seconds;i++)Frame();}
         void Press(string k){Check(g.Input(k),"rejected "+k);visited.Add(g.Id);}
+        void CheckMold(bool air) {
+            var body=SliceStage.Compose(g).Single(m=>m.art=="moldlenin"&&m.h>100);
+            Check(body.l==(air?1232:149)&&body.r<=2172&&body.b<=724,"mold atlas cell");
+            Check(body.flip==(g.Facing<0)&&Math.Abs(body.y+body.h+g.Height-612)<.1f,"mold anchor");
+        }
         bool auto=fps==30;
         void Next(){
             if(!auto){Press("next");return;}
@@ -133,7 +138,8 @@ internal static class RouteChecks
         Until("03.07");Next();Walk();
         life=g.Life;Wait(4);Check(!g.Flow.Campaign.ThirstActive&&life==g.Life,"cure");
         Until("03.10");Check(!g.Input("next"),"turbo gate");Wait(6);Press("turbo");Wait(.9f);
-        Check(g.Mushroom&&life==g.Life,"read while transformed");Next();
+        Check(g.Mushroom&&life==g.Life,"read while transformed");CheckMold(false);Next();
+        Press("jump");Frame(-1);CheckMold(true);
         Wait(6.5f);Check(g.TimedOut&&g.Lost,"timeout");Press("retry");Walk();
         Check(!g.Mushroom&&g.Height==0&&g.Scattered==3&&g.Life<life,"landing");
         Next();Walk();Next();
@@ -164,7 +170,7 @@ internal static class RouteChecks
         }
         Check(g.Shield&&!g.Lost&&g.Ammo==(ammo==0?0:2),"last phase");
         float beforeTurbo=g.Life;
-        Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");
+        Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");CheckMold(false);
         Wait(.1f);Check(g.Arena&&g.Life<beforeTurbo,"must dash, turbo costs life");
         if(supply=="ammo"){
             Wait(2.42f);

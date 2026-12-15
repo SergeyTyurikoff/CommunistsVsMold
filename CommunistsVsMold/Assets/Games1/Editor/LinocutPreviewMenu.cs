@@ -83,7 +83,8 @@ namespace Kommunisty.Games1
 
         private static bool ConfigureImporter(TextureImporter importer)
         {
-            bool sheet = importer.assetPath.EndsWith("/officer.png", StringComparison.OrdinalIgnoreCase);
+            bool sheet = importer.assetPath.EndsWith("/officer.png", StringComparison.OrdinalIgnoreCase) ||
+                         importer.assetPath.EndsWith("/moldlenin.png", StringComparison.OrdinalIgnoreCase);
             if ((!sheet || importer.maxTextureSize >= 4096) &&
                 !importer.mipmapEnabled &&
                 importer.textureCompression == TextureImporterCompression.Uncompressed &&

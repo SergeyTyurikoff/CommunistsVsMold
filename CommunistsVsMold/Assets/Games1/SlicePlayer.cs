@@ -197,8 +197,8 @@ namespace Kommunisty.Games1
                 }
                 if(!texture)return;
                 // UVs refer to the unscaled sheet, even when Unity imports at 2048.
-                float w=m.art switch{"officer"=>2172,"carry"=>1261,"landmarks"=>1536,"run"=>1536,"poses"=>1536,"sleep"=>1536,_=>1254};
-                float h=m.art switch{"officer"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>1254};
+                float w=m.art switch{"officer" or "moldlenin"=>2172,"carry"=>1261,"landmarks"=>1536,"run"=>1536,"poses"=>1536,"sleep"=>1536,_=>1254};
+                float h=m.art switch{"officer" or "moldlenin"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>1254};
                 var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
                     new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
                 var picture = Layer(images,ref usedImages,m);

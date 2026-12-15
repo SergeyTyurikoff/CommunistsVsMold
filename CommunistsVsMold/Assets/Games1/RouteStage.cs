@@ -149,8 +149,8 @@ namespace Kommunisty.Games1
         void Fungus(SliceGame g)
         {
             float bottom=612-g.Height;
-            if(g.Height>0)Art("fungus",g.X,bottom,238,640,30,1248,531,g.Facing<0);
-            else Art("fungus",g.X,bottom,235,20,123,608,602,g.Facing<0);
+            if(g.Height>0)Art("moldlenin",g.X,bottom,228,1232,12,2069,682,g.Facing<0);
+            else Art("moldlenin",g.X,bottom,228,149,38,974,708,g.Facing<0);
             for(int i=0;i<10;i++){
                 float phase=(g.Time*.85f+i*.17f)%1;
                 float x=g.X+155*(float)Math.Cos(i*4.25f+phase);
@@ -208,7 +208,7 @@ namespace Kommunisty.Games1
             }
             if(!g.Flow.Campaign.ThirstActive && (id!="03.08"||g.Time>.32f)){
                 Box(920,84,255,48,Leaf,"ТУРБО",18);
-                Art("fungus",956,124,36,20,123,608,602);
+                Art("moldlenin",956,124,36,594,38,874,306);
                 Box(920,132,255*(id=="03.13"||id=="03.14"?g.Charge:1),5,Lime);
             }
             Box(12,640,650,64,null,footer,18,Gold);
