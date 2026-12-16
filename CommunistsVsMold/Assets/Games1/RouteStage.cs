@@ -58,6 +58,7 @@ namespace Kommunisty.Games1
             }
             if(g.Id=="02.03"&&target<1140)Art("squarecast",target+680,612,411,68,642,532,1230);
             Street(g);
+            DrawFixtures(g);
             DrawBreakables(g);
             Crates(g);
             Encounters(g,ref hint);

@@ -98,6 +98,7 @@ namespace Kommunisty.Games1
                     RoadShot();flash=Streaming?burstGap:.375f*AttackInterval;return true;
                 case "special":
                     Swing=.38f;flash=.34f*AttackInterval;
+                    SmashAt(WorldX+Facing*115,553-Height,127,Facing);
                     bool hit=false;
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
@@ -109,6 +110,7 @@ namespace Kommunisty.Games1
                     return true;
                 case "conductor":
                     Gust=.72f;flash=.68f*AttackInterval;
+                    SmashAt(WorldX+Facing*250,553-Height,270,Facing);
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||e.Dormant||d< -65||d>850)continue;
@@ -120,6 +122,7 @@ namespace Kommunisty.Games1
                 case "gas":
                     int awakened=0;
                     Mist=1.28f;flash=.55f*AttackInterval;FogX=WorldX+315*Facing;
+                    SmashAt(FogX,543,215,Facing);
                     foreach(var e in Enemies){
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
                         if(e.Walker){

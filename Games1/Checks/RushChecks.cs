@@ -51,15 +51,46 @@ internal static class RushChecks
         Check(g.Grounded&&g.Height==0,"reached ground");
         Check(g.Input("retry")&&g.ActiveCanopies.Single(p=>p.Home==1119).Center==1119,"restore phase");
         Walk(1320);
+        Check(g.BrokenScenery==0,"tutorial hydrant reserved");
         var foe=g.Enemies[0]=new SliceGame.Foe(1460,0){Health=3};
         Check(g.Input("dash"),"dash");
         for(int i=0;i<fps*.17f;i++)Step(1);
-        Check(g.BrokenScenery==1&&foe.Stagger>.25f&&foe.Health==3,"dash stun");
+        Check(g.BrokenScenery==1&&foe.Stagger>.25f&&foe.Health==3,$"dash stun {g.BrokenScenery} {foe.Stagger} {foe.Health}");
         Check(g.Input("retry")&&g.BrokenScenery==0&&g.Chain==0&&!g.ComboBoost,"rebuild scenery");
         Console.WriteLine($"PASS {fps} fps ride, drop, dash and stun");
     }
 
+    static void Demolition(CampaignData data){
+        var s=new GameSession(data);
+        void Key(string key=null)=>s.Advance(.02f,0,key,null,0,0,false);
+        Key("chapters");Key("chapter6");
+        var g=s.Game;
+        for(int i=0;i<8&&!g.OnRoad;i++)Key("next");
+        var drum=g.Fixtures.First(p=>p.Kind==SliceGame.MaterialPrint.Drum);
+        var box=g.Fixtures.First(p=>p.Kind==SliceGame.MaterialPrint.Freight);
+        Check(Math.Abs(drum.World-box.World)<200,"paired cargo");
+        int cash=g.Coins;
+        g.SmashAt(drum.World,210,12,1);
+        Check(!drum.Spent,"high miss");
+        g.SmashAt(drum.World,555,12,1);
+        Check(drum.Spent&&!box.Spent&&box.Delay>0,"delayed cascade");
+        g.SmashAt(drum.World,555,12,1);
+        int cries=0;
+        for(int i=0;i<70;i++){
+            Key();
+            if(s.Audio?.Contains("g1_fx_wilhelm")==true)cries++;
+        }
+        Check(box.Spent&&g.Crashes==2&&g.Coins==cash&&cries==1,"one cry, no repeated explosion or money "+g.Crashes+"/"+cries);
+        Key("retry");
+        Check(!g.Wilhelm&&g.Crashes==0&&g.Fixtures.All(p=>!p.Spent),"level reset");
+        var e=g.Enemies[0]=new SliceGame.Foe(901,SliceGame.Foe.Spitter){
+            Health=3,OrbTime=.5f,OrbX=drum.World+17,OrbY=563,OrbSpeed=-430};
+        Key();
+        Check(g.Crashes==1&&e.OrbTime>0&&g.Coins==cash,"enemy spore breaks scenery without absorbing attack");
+        Console.WriteLine("PASS 43: directional impacts, fuse, spore, one Wilhelm, reset, no extra reward");
+    }
     public static void Run(CampaignData data){
+        Demolition(data);
         foreach(int fps in new[]{15,30,60}){
             Ride(data,fps);
             var g=new SliceGame(data);

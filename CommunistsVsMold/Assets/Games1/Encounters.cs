@@ -221,6 +221,7 @@ namespace Kommunisty.Games1
             e.OrbTime=Math.Max(0,e.OrbTime-dt);
             e.OrbX+=dt*e.OrbSpeed;
             e.OrbY+=dt*e.OrbVertical;
+            SmashAt(e.OrbX,e.OrbY,10,Math.Sign(e.OrbSpeed));
             if(e.Returning){
                 if(Math.Abs(e.World-e.OrbX)<24 && Math.Abs(e.Foot-102*e.Scale-e.OrbY)<30){
                     e.OrbTime=0;
@@ -283,6 +284,7 @@ namespace Kommunisty.Games1
                     e.Cooldown=e.Reinforcement?1.38f:1.88f;
                 }else if(e.Style==Foe.Brute){
                     e.Slam=.29f;
+                    SmashAt(e.World,e.Foot-18,144,e.Direction);
                     if(distance<=Foe.Radius&&Height<49)HurtPlayer(16,false);
                     e.Cooldown=1.6f;
                 }else{
@@ -293,6 +295,7 @@ namespace Kommunisty.Games1
             e.Slam=Math.Max(0,e.Slam-dt);
             if(e.Slam>0)return;
             if(e.Sprint>0){
+                SmashAt(e.World,e.Foot-45,37,e.Direction);
                 e.Sprint=Math.Max(0,e.Sprint-dt);
                 e.World=Math.Max(origin,Math.Min(goal,e.World+e.Direction*610*dt));
                 e.Travel+=610*dt;
@@ -391,6 +394,7 @@ namespace Kommunisty.Games1
                 ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102*primary.Scale;
             }
             CrackCrate();
+            SmashAlongShot();
             flash=ShotHold;
         }
 

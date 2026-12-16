@@ -94,7 +94,9 @@ namespace Kommunisty.Games1
 
         private void BreakCrate(CoinCrate crate)
         {
+            if (crate.Broken) return;
             crate.Broken = true;
+            ImpactPrint(crate.World,Facing);
             crate.BreakLeft = CrateBreakDuration;
             crate.Direction = Facing;
             BrokenCrates++;

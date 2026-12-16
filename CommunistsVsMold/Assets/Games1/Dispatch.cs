@@ -182,6 +182,8 @@ namespace Kommunisty.Games1
         public float ScoreGain => Metal ? .56f : .40f;
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
+            "g1_fx_wilhelm" => speaking ? .044f : .115f,
+            "g1_fx_crash" => speaking ? .19f : .49f,
             "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .23f : .52f,
             "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
             "g1_fx_pile" => speaking ? .18f : .46f,

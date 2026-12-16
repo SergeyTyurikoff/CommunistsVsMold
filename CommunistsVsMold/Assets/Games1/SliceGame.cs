@@ -152,7 +152,7 @@ namespace Kommunisty.Games1
             if(Chapter>=6)BeginLine();
             if(Chapter>=9)BeginLast();
             PrepareTactics();
-            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();ResetBreakables();
+            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();ResetBreakables();PrepareFixtures();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
         void Arrive()
@@ -392,7 +392,7 @@ namespace Kommunisty.Games1
                 }else jumpBuffer=Math.Max(0,jumpBuffer-dt);
             }
             CrowdStep(next,dt);
-            StepBreakables(next,dt);
+            StepBreakables(next,dt);StepFixtures(next,dt);
             if(Training&&(LessonMask&1)==0&&next>=origin+32)Learn("move");
             EncounterStep(dt,next);
             if(Id=="03.12"&&Height<142){

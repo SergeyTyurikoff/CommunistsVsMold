@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         // Earlier entries take priority when a frame has more than three cues.
         private enum Cue
         {
-            Victory, PlayerDown, Pulse, Hiss, Howl, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
+            Victory, PlayerDown, Pulse, Hiss, Howl, Wilhelm, Crash, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
             Growl, Oil, Snarl, Morph, Splat,
             FoeHit, Water, Coin, Land, Walk, Run
@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
         {
             ("g1_boss_victory", .5f), ("g1_player_down", .5f),
             ("g1_fx_pulse", 4.5f), ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f),
+            ("g1_fx_wilhelm", 10f), ("g1_fx_crash", .138f),
             ("g1_fx_roll0", .048f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
             ("g1_pistol", .12f), ("g1_mosin", .18f), ("g1_obrez", .15f),
             ("g1_player_hit", .2f),
@@ -39,6 +40,8 @@ namespace Kommunisty.Games1
         private SliceGame.Foe[] enemies;
         private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
         private float airKick;
+        private int crashes;
+        private bool wilhelm;
         private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
         private bool rush, critical;
@@ -247,6 +250,12 @@ namespace Kommunisty.Games1
             }
             lastWave = crowd;
             airKick = g.AirKick;
+            if(onRoad&&liveFrame){
+                if(g.Crashes>crashes)cues |= Bit(Cue.Crash);
+                if(g.Wilhelm&&!wilhelm)cues |= Bit(Cue.Wilhelm);
+            }
+            crashes=g.Crashes;
+            wilhelm=g.Wilhelm;
             bool foeDown = sameRoad && g.Defeated > defeated;
             if (foeDown && (cues & Bit(Cue.Splat)) == 0)
                 cues |= Bit(Cue.FoeDown);

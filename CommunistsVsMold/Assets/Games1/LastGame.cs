@@ -265,6 +265,7 @@ namespace Kommunisty.Games1
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
             for(int i=Hazards.Count-1;i>=0;i--){
                 var p=Hazards[i];p.age+=dt;p.x+=p.dx*dt;p.dy+=p.gravity*dt;p.y+=p.dy*dt;
+                SmashAt(p.x,p.y,11,Math.Sign(p.dx));
                 if(p.bounces>0&&p.y>=600){
                     p.y=600;p.dy=-215;p.bounces--;
                 }
@@ -292,6 +293,7 @@ namespace Kommunisty.Games1
                 if(Stones[i]<=0||Math.Abs(next-Stones[i])>57)continue;
                 if(Height<65&&Ram<=0)HurtPlayer(7,false);
                 else if(Height>=65&&Ram<=0)MarkOrder(orderProgress+1);
+                if(Ram>0)ImpactPrint(Stones[i],1);
                 Stones[i]=0;
             }
             if(Duel&&Enemies[0].Health<=0){

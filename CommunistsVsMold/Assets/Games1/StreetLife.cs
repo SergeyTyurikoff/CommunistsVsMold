@@ -156,6 +156,7 @@ namespace Kommunisty.Games1
                 return;
             BrokenMask |= StreetBit;StreetOrder();
             StreetBreakLeft = StreetBreakDuration;
+            ImpactPrint(StreetHere.PropX,Facing);
             Reward(1);
             if(Chapter!=4)StreetAnnounce("РАЗБИТО   ·   +1 МОН.");
         }
@@ -255,7 +256,7 @@ namespace Kommunisty.Games1
             float offset = block.PropX - WorldX;
             if (Chapter == 11)
                 return Ram <= 0 && Math.Abs(offset) <= 165 && Height <= 110;
-            if (Chapter == 12 || Flow.Selected.Length == 0)
+            if (Flow.Selected.Length == 0)
                 return false;
 
             float screenX = block.PropX - CameraX;

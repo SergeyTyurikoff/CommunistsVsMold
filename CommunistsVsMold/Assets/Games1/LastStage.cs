@@ -80,6 +80,7 @@ namespace Kommunisty.Games1
                 Box(0,20,105,44,Red,g.Id,22);}
             if(g.OnRoad){
                 if(g.Chapter>=11){
+                    DrawFixtures(g);
                     if(g.Chapter==11)CartRace(g);
                     else{
                         Fungus(g);LineFight(g);

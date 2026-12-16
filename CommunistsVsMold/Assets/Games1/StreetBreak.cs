@@ -87,17 +87,24 @@ namespace Kommunisty.Games1
                 }
                 if (!canBreak || item.World < left || item.World > right) continue;
 
-                item.Broken = true;
-                item.BreakLeft = SceneryShatterTime;
-                BrokenScenery++;
-                foreach (var e in Enemies)
-                {
-                    if (e.Health <= 0 || e.Kind != LastKind.Plain || e.Dormant || e.NoReward ||
-                        e.PackLeader || e.TacticRole>TacticRank.Regular || e.Crew || (Id == "05.02" && e == Enemies[0]) || Hidden(e)) continue;
-                    if (Math.Abs(e.World - item.World) <= StreetWaveRadius &&
-                        Math.Abs(e.Foot - CrateFloor) <= 85f)
-                        e.Stagger = Math.Max(e.Stagger, .6f);
-                }
+                BreakStreetItem(item,Facing,true);
+            }
+        }
+
+        void BreakStreetItem(BreakableScenery item,int dir,bool stun){
+            if(item.Broken)return;
+            item.Broken = true;
+            item.BreakLeft = SceneryShatterTime;
+            BrokenScenery++;
+            ImpactPrint(item.World,dir,item.Hydrant);
+            if(!stun)return;
+            foreach (var e in Enemies)
+            {
+                if (e.Health <= 0 || e.Kind != LastKind.Plain || e.Dormant || e.NoReward ||
+                    e.PackLeader || e.TacticRole>TacticRank.Regular || e.Crew || (Id == "05.02" && e == Enemies[0]) || Hidden(e)) continue;
+                if (Math.Abs(e.World - item.World) <= StreetWaveRadius &&
+                    Math.Abs(e.Foot - CrateFloor) <= 85f)
+                    e.Stagger = Math.Max(e.Stagger, .6f);
             }
         }
     }
@@ -144,6 +151,93 @@ namespace Kommunisty.Games1
                     for (int i = 0; i < 4; i++) Stroke(x - 28 + i * 6, y - 46, x - 23 + i * 6, y - 54, 2, Black);
                 }
             }
+        }
+
+        void Rupture(float x, float floor, float elapsed, int seed, bool wet)
+        {
+            const float duration = .85f;
+            const float flashTime = .25f;
+            const string outline = "161319";
+            if (elapsed < 0f || elapsed >= duration) return;
+
+            float y = floor - 52f;
+            uint grain = unchecked((uint)seed) ^ 0x9E3779B9u;
+            if (grain == 0u) grain = 1u;
+
+            for (int i = 0; i < 3; i++)
+            {
+                float drift = (i - 1f) * 68f + (PrintRandom(ref grain) - .5f) * 18f;
+                float lift = 72f + 28f * PrintRandom(ref grain);
+                float size = PrintRandom(ref grain);
+                float delay = .04f + .035f * i;
+                float age = elapsed - delay;
+                if (age <= 0f) continue;
+
+                float fade = 1f - age / (duration - delay);
+                float opacity = Unit(age / .075f) * fade * fade;
+                float px = x + drift * (.08f + age * (1f - .29f * age));
+                float py = y - age * (lift - 40f * age);
+                float width = 17f + 6f * size + 15f * age;
+                float height = 12f + 5f * size + 13f * age;
+                float left = px - width * .5f;
+                float top = py - height * .5f;
+                Cutout(left, top, width, height, RuptureInk(outline, .58f * opacity),
+                    0f, .54f * height, .55f * width, .16f * height, width, .46f * height, .66f * width, height);
+                Cutout(left, top, width, height, RuptureInk(wet ? "75A6A0" : "A58A78", .62f * opacity),
+                    .10f * width, .42f * height, .45f * width, 0f, .85f * width, .25f * height, .68f * width, .75f * height);
+                Stroke(px - width * .19f, py + height * .19f, px + width * .04f, py + height * .06f,
+                    1.3f, RuptureInk(outline, .6f * opacity));
+            }
+
+            for (int i = 0; i < 7; i++)
+            {
+                float angle = .19f + .43f * i + (PrintRandom(ref grain) - .5f) * .17f;
+                float speed = 309f + 193f * PrintRandom(ref grain);
+                float weight = PrintRandom(ref grain);
+                bool water = wet && i % 4 != 0;
+                float lifetime = (water ? .64f : .48f) + .06f * weight;
+                float vx = speed * (float)Math.Cos(angle);
+                float vy = -speed * (float)Math.Sin(angle);
+                float halfGravity = water ? 310f : 255f;
+                float head = elapsed + .018f;
+                float tail = Math.Max(0f, head - .027f - .019f * weight);
+                float py = y + head * (vy + halfGravity * head);
+                float fade = Unit(1f - elapsed / lifetime);
+                float opacity = fade * fade * Unit((floor - py) / 12f);
+                if (opacity <= 0f) continue;
+
+                float px = x + vx * head;
+                float tx = x + vx * tail;
+                float ty = y + tail * (vy + halfGravity * tail);
+                float width = (water ? 3.4f : 2.5f) * (.45f + .55f * fade);
+                string ink = water ? (i % 2 == 0 ? "B8FFF0" : "53D9BA") : (i % 3 == 0 ? "FFF1AD" : "FFAD42");
+                Stroke(tx, ty, px, py, width + 1.8f, RuptureInk(outline, .88f * opacity));
+                Stroke(tx, ty, px, py, width, RuptureInk(ink, opacity));
+            }
+
+            if (elapsed < flashTime)
+            {
+                float t = elapsed / flashTime;
+                float radius = 49f + 72f * t * (2f - t);
+                float opacity = (1f - t) * (1f - t);
+                RuptureFlash(x, y, radius, RuptureInk(outline, opacity));
+                RuptureFlash(x, y, radius * .84f, RuptureInk("FF7527", opacity));
+                Cutout(x - radius, y - radius, 2f * radius, 2f * radius, RuptureInk("FFF1AD", opacity),
+                    .57f * radius, 1.03f * radius, .94f * radius, .65f * radius,
+                    1.49f * radius, .91f * radius, 1.06f * radius, 1.29f * radius);
+            }
+        }
+
+        string RuptureInk(string ink, float opacity) => ink + ((int)(255f * Unit(opacity))).ToString("X2");
+
+        void RuptureFlash(float x, float y, float radius, string ink)
+        {
+            float left = x - radius;
+            float top = y - radius;
+            float d = radius * 2f;
+            Cutout(left, top, d, d, ink, 0f, .61f * d, .46f * d, .39f * d, d, .38f * d, .55f * d, .62f * d);
+            Cutout(left, top, d, d, ink, .43f * d, 0f, .60f * d, .44f * d, .57f * d, .97f * d, .39f * d, .57f * d);
+            Cutout(left, top, d, d, ink, .13f * d, .14f * d, .58f * d, .41f * d, .90f * d, .84f * d, .42f * d, .59f * d);
         }
 
         void DrawStreetBreak(float x, float floor, SliceGame.BreakableScenery item)

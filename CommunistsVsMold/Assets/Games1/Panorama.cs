@@ -5,8 +5,8 @@ namespace Kommunisty.Games1
     public sealed partial class SliceStage
     {
         private const float RoadFloor = 612f;
-        private const int LandmarkSpacing = 1260;
-        private const int LandmarkPhase = 420;
+        private const int LandmarkSpacing = SliceGame.LandmarkStep;
+        private const int LandmarkPhase = SliceGame.LandmarkOrigin;
 
         private void Panorama(SliceGame g)
         {
@@ -37,6 +37,7 @@ namespace Kommunisty.Games1
             {
                 float x = i * LandmarkSpacing + LandmarkPhase - g.CameraX;
                 if (x >= Tile + 200) break;
+                if (g.OnRoad && g.LandmarkGone(i*LandmarkSpacing+LandmarkPhase)) continue;
 
                 if (g.Chapter == 1 && i % 3 != 0)
                     RoadLandmark(x, 355, 156, 3, 378, 502, 7, 41);
