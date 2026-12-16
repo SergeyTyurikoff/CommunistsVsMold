@@ -91,6 +91,8 @@ namespace Kommunisty.Games1
             var visited=new HashSet<string>();
             var archive=new HashSet<string>();
             var scores=new HashSet<string>();
+            var voices=new HashSet<string>();
+            var effects=new HashSet<string>();
             int ticks=0,local=0;
             string segment=null;
             while(!g.Flow.Done&&ticks<fps*1800){
@@ -98,6 +100,18 @@ namespace Kommunisty.Games1
                 visited.Add(id);
                 if(session.Archive!=null)archive.Add(id+"/"+session.Archive);
                 if(session.Music!=null)scores.Add(session.Music);
+                if(session.Audio!=null)foreach(var fx in session.Audio.Split(','))
+                    if(fx.StartsWith("g1_fx_"))effects.Add(fx.Substring(6));
+                if(!g.OnRoad&&!g.Arena && ticks%Math.Max(1,fps/8)==0){
+                    var frame=session.Draw();
+                    var line=session.VoiceFor(frame);
+                    if(line!=null&&line.StartsWith("g1_line_"))voices.Add(line.Substring(8));
+                    if(id=="01.07"||id=="04.03"||id=="09.02"){
+                        var actor=frame.First(m=>m.art=="poses");
+                        if(Math.Abs(actor.h-224*.57f)>.1f || Math.Abs(actor.y+actor.h-612)>2)
+                            throw new Exception($"Scale {id} {actor.h} foot {actor.y+actor.h}");
+                    }
+                }
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
                 if(id!=segment){local=0;segment=id;}
@@ -176,6 +190,10 @@ namespace Kommunisty.Games1
                 ticks++;local++;
             }
             visited.Add(g.Id);
+            if(!voices.IsSupersetOf(new[]{"01","02","05","21","27","35","38","39","41","51","57"}) ||
+               !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train"}))
+                throw new Exception("Missing dialogue or sound effects: "+string.Join(",",voices)+" / "+string.Join(",",effects));
+            Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));
             if(!archive.SetEquals(new[]{"02.03/g1_archive_question","04.01/g1_archive_comrades",
                     "04.07/g1_archive_victory","05.01/g1_archive_rail"}) ||
                !scores.IsSupersetOf(new[]{"g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_rock","g1_fight12"}))

@@ -211,6 +211,8 @@ namespace Kommunisty.Games1
             }
             if((key=="journal"||click=="journal"||key=="orders"||click=="orders")&&!InMatch&&!g.PanelOpen&&!g.Lost&&!g.Flow.Done&&!g.TwinScene){OpenBook(key=="orders"||click=="orders");return;}
             if(key=="pause"||click=="pause"||key=="close"&&!g.PanelOpen){Pause();return;}
+            float before=g.Time;
+            int beat=g.Beat;
             int level=g.Level, previous=g.Defeated,orderBefore=g.OrderMask;
             bool dead=g.Lost,arena=g.Arena;
             var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret,tea=g.TeaTaken;
@@ -248,9 +250,31 @@ namespace Kommunisty.Games1
             if(g.Level>level)Audio=string.IsNullOrEmpty(Audio)?"g1_coin":Audio+",g1_coin";
             string signal=g.TakeStinger();
             if(signal!=null)Audio=string.IsNullOrEmpty(Audio)?signal:signal+","+Audio;
+            if(!g.Lost && !g.PanelOpen && !g.Flow.Done && !panel && !dead && g.Id==id && beat==g.Beat && road==g.OnRoad && g.Time>before){
+                string foley=StageSound(g,before);
+                if(foley!=null)Audio=string.IsNullOrEmpty(Audio)?foley:Audio+","+foley;
+            }
             if(g.Flow.Campaign.Blackout)Audio=null;
             SyncArchive();
             lastCue=cue;
+        }
+        static string StageSound(SliceGame g,float before){
+            bool Cross(float at)=>before<at&&g.Time>=at;
+            if(g.OnRoad){
+                if(g.Chapter==5 && (Cross(.32f)||(int)((g.Time+2.08f)/2.4f)>(int)((before+2.08f)/2.4f)))return "g1_fx_train";
+                return null;
+            }
+            return g.Id switch{
+                "01.02" when g.Beat==0 && (Cross(.14f)||Cross(1.14f))=>"g1_fx_clock",
+                "01.06" when g.Beat==0&&Cross(.07f)=>"g1_fx_brakes",
+                "01.11" when g.Beat==0&&Cross(.10f)=>"g1_fx_splat",
+                "02.04" when Cross(.15f)=>"g1_fx_snore",
+                "02.06" or "02.07" when g.Beat==0&&Cross(.16f)=>"g1_fx_paper",
+                "04.07" when g.Beat==2&&Cross(1.74f)=>"g1_fx_door",
+                "03.11" when Cross(.09f)=>"g1_fx_morph",
+                "06.09" when Cross(2.48f)=>"g1_fx_door",
+                _=>null
+            };
         }
         public List<StageMark> Draw()=>Hints(SliceStage.SessionView(this));
     }

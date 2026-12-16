@@ -98,24 +98,31 @@ namespace Kommunisty.Games1
         AudioSource effects, music, voice;
         string playingScore, spoken;
         float duck=1;
-        void SyncMusic(){
-            if(spoken!=session.Archive){
-                voice.Stop();
-                spoken=session.Archive;
-                if(spoken!=null&&session.Volume>0){
-                    voice.clip=Resources.Load<AudioClip>(spoken);
-                    if(voice.clip)voice.Play();
-                }
-            }
+        List<StageMark> renderFrame;
+        void SyncMusic(List<StageMark> frame){
             if(session.AudioPaused || session.Volume==0){
                 voice.Pause();
                 music.Pause();
                 effects.Stop();
                 return;
             }
+            var line=session.VoiceFor(frame);
+            if(spoken!=line){
+                voice.Stop();
+                spoken=line;
+                if(spoken!=null&&session.Volume>0){
+                    voice.clip=Resources.Load<AudioClip>(spoken);
+                    if(voice.clip)voice.Play();
+                }
+            }
             voice.volume=session.Volume*.01f;
             voice.UnPause();
             duck=voice.isPlaying ? .18f:Mathf.MoveTowards(duck,1,Time.unscaledDeltaTime*3);
+            effects.volume=session.Volume*.01f;
+            if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
+                if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
+                if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,voice.isPlaying));
+            }
             string track=session.Music;
             music.volume=session.Volume*.01f*session.ScoreGain*duck;
             if(track==null){if(music.isPlaying)music.Pause();return;}
@@ -279,19 +286,15 @@ namespace Kommunisty.Games1
             if(moved)session.MouseMoved();
             session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,session.Screen!=null?moved:tracking,
                 mask,left.x,-left.y,right.x,-right.y);
-            SyncMusic();
             game=session.Game;
+            renderFrame=session.Draw();
+            SyncMusic(renderFrame);
             var save=session.TakeSave();
 #if UNITY_EDITOR
             if(UnityEditor.SessionState.GetBool("G1.Batch",false))save=null;
 #endif
             if(save!=null)unsaved=save;
             FlushSave();
-            effects.volume=session.Volume*.01f;
-            if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
-                if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
-                if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,voice.isPlaying));
-            }
         }
         void Resize()
         {
@@ -343,7 +346,8 @@ namespace Kommunisty.Games1
         {
             if (game == null) return;
             usedImages = usedLabels = 0;
-            foreach (var m in session.Draw()) Draw(m);
+            foreach (var m in renderFrame??session.Draw()) Draw(m);
+            renderFrame=null;
             if(unsaved!=null){
                 Draw(new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,
                     text="Прогресс не записан. Повторяем сохранение…"});

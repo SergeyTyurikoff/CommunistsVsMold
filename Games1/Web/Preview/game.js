@@ -28,14 +28,14 @@ function resumeAudio(clip){
  clip.play().catch(()=>{}).finally(()=>{clip.pending=false});
 }
 function music(frame){
- if(spoken!==frame.archive){
-  voice?.pause();spoken=frame.archive;
-  voice=spoken&&frame.volume?new Audio('art/'+spoken+'.wav'):null;
- }
  if(frame.paused||!frame.volume){
   voice?.pause();score?.pause();
   for(const clip of Object.values(cues))if(!clip.paused)clip.pause();
   return;
+ }
+ if(spoken!==frame.archive){
+  voice?.pause();spoken=frame.archive;
+  voice=spoken&&frame.volume?new Audio('art/'+spoken+'.wav'):null;
  }
  if(voice){
   voice.volume=frame.volume/100;

@@ -185,6 +185,7 @@ namespace Kommunisty.Games1
 
         void MinePlate(float x, float y, float w, float h, string paper)
         {
+            int first=marks.Count;
             Box(x + 5, y + 6, w - 5, h, "211D1977");
             Box(x, y, w, h, Black);
             Box(x + 4, y + 4, w - 8, h - 8, paper);
@@ -192,6 +193,7 @@ namespace Kommunisty.Games1
             Box(x + w - 13, y + 9, 4, 4, Gold);
             Box(x + 9, y + h - 13, 4, 4, Gold);
             Box(x + w - 13, y + h - 13, 4, 4, Gold);
+            if(w>=400)for(int j=first;j<marks.Count;j++)marks[j].fixedSize=true;
         }
 
         void MineProfit(float t)
@@ -199,6 +201,7 @@ namespace Kommunisty.Games1
             MinePlate(697, 210, 510, 106, MineRust);
             Box(709, 218, 486, 40, null, "ПРИБАВОЧНАЯ СТОИМОСТЬ.", 27, Gold);
             Box(709, 257, 486, 45, null, "РУКАМИ НЕ ТРОГАТЬ — СОБСТВЕННОСТЬ ХОЗЯИНА", 15);
+            int first=marks.Count;
             for (int i = 0; i < 2; i++)
             {
                 float x = 861 + i * 131;
@@ -207,6 +210,7 @@ namespace Kommunisty.Games1
                 MinePlate(x, y, 78, 74, MineShade);
                 Box(x, y + 3, 78, 68, null, "%", 53, Gold);
             }
+            for(int j=first;j<marks.Count;j++)marks[j].fixedSize=true;
         }
 
         void MineCrew(float anna, float vera, bool renamed)
@@ -331,9 +335,11 @@ namespace Kommunisty.Games1
 
         void MinePortrait()
         {
+            int first=marks.Count;
             MinePlate(83, 248, 134, 151, MineRust);
             Art("reactions", 150, 378, 113, 5, 632, 622, 1249);
             Box(95, 375, 110, 17, Black, "ЛЕНИН", 13, Gold);
+            for(int j=first;j<marks.Count;j++)marks[j].fixedSize=true;
         }
 
         void MineEmbeddedTag(float t)
@@ -347,17 +353,24 @@ namespace Kommunisty.Games1
 
         void MineSpeech(float x, float y, float w, float tipX, float tipY, string line)
         {
+            int first=marks.Count;
+            float dx=x-tipX,dy=y-tipY;
+            tipX=CastX(tipX);tipY=CastY(tipY);
+            x=tipX+dx; y=tipY+dy;
             const float h = 63;
             float point = tipX - x;
             float tail = tipY - y - h + 4;
             Cutout(x, y + h - 4, w, tail, Black, point - 20, 0, point + 20, 0, point, tail);
             MinePlate(x, y, w, h, "FFF0CA");
             Box(x + 14, y + 5, w - 28, h - 10, null, line, 24, Black);
+            marks[marks.Count-1].spokenText=line;
+            for(int i=first;i<marks.Count;i++)marks[i].fixedSize=true;
         }
 
         void MineWarpedLine(float t)
         {
             MinePlate(126, 225, 584, 92, MineShade);
+            marks[marks.Count-1].spokenText="Свободный труд — самый дешёвый";
             string[] words = "Свободный труд — самый дешёвый".Split(' ');
             int[] widths = { 152, 84, 43, 106, 161 };
             float x = 145;
@@ -366,6 +379,7 @@ namespace Kommunisty.Games1
                 float y = 246 + 5 * (float)Math.Sin(t * 5 + i * 1.8);
                 Box(x - 2, y + 4, widths[i], 48, null, words[i], 28, MineMoss);
                 Box(x, y, widths[i], 48, null, words[i], 28, MineSpore);
+                marks[marks.Count-2].fixedSize=marks[marks.Count-1].fixedSize=true;
                 x += widths[i];
             }
         }

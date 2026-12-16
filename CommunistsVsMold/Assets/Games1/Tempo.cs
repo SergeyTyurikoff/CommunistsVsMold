@@ -18,7 +18,8 @@ namespace Kommunisty.Games1
         internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
         internal bool AirReady=>DoubleEnabled&&!airUsed;
         internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>.055f;
-        internal float FigureScale=>FieldAction?.57f:1;
+        internal const float StreetScale=.57f;
+        internal float FigureScale=>FieldAction?StreetScale:1;
         public float CameraLift {get;private set;}
         internal float AirKick, Touchdown;
         bool airUsed;

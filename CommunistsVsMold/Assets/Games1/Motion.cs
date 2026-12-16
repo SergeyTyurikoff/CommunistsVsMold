@@ -99,29 +99,50 @@ namespace Kommunisty.Games1
             }
         }
 
-        void Lens(SliceGame g){
-            if(!g.Cinematic||g.PanelOpen||g.Flow.Done||g.OnRoad||g.Arena)return;
-            var (focus,power)=g.Id switch{
-                "01.02"=>(310,.15f),"01.05"=>(430,.16f),"01.06"=>(775,.12f),
-                "01.07"=>(g.Beat==0?400:790,.23f),"01.08"=>(450,.14f),
-                "01.09"=>(900,.23f),"01.10"=>(g.Beat==0?915:395,.26f),
-                "01.11" when g.Beat==0=>(895,.16f),
-                "02.01"=>(520,.09f),"04.04"=>(845,.17f),"04.05"=>(680,.13f),
-                _=>(0,0f)
+        // A single stage transform keeps hands, props, floor shadows, sparks and speech together.
+        // Leave the panorama and all screen-space controls at the canvas resolution.
+        int castStart=-1,castEnd=-1;
+        float castAnchor=640;
+        float CastX(float x)=>castAnchor+(x-castAnchor)*SliceGame.StreetScale;
+        float CastY(float y)=>612+(y-612)*SliceGame.StreetScale;
+        void FrameCast(SliceGame g){
+            if(castStart<0)return;
+            castAnchor=g.Id switch{
+                "01.01" or "01.02" or "01.03" or "01.05" or "04.01"=>220,
+                "04.03"=>340,
+                _=>640
             };
-            if(power==0)return;
-            float p=Unit(g.Time/g.BeatDuration);
-            float delta=power*(.26f+.74f*p*p*(3-2*p));
-            float zoom=1+delta,tx=-focus*delta,ty=-517*delta;
-            bool panorama=true;
-            foreach(var m in marks){
-                if(m.y==626&&m.w==1280&&m.paper==Black)panorama=false;
-                if(!panorama&&m.art==null&&(!string.IsNullOrEmpty(m.text)||m.action!=null||m.y<200||m.y>=622))continue;
-                m.x=m.x*zoom+tx;m.y=m.y*zoom+ty;
-                m.w*=zoom;m.h*=zoom;m.blendLeft*=zoom;
-                if(m.polygon!=null)for(int i=0;i<m.polygon.Length;i++)m.polygon[i]*=zoom;
+            if(hasHead){headX=CastX(headX);headY=CastY(headY);}
+            int end=castEnd<0?marks.Count:castEnd;
+            const float k=SliceGame.StreetScale;
+            for(int i=castStart;i<end;i++){
+                var m=marks[i];
+                if(m.fixedSize||m.action!=null||m.art=="vosstanie"||m.art=="iskria")continue;
+                if(m.art=="sleep"){
+                    // The stone slab is painted into the background at this height.
+                    m.w*=k;m.h*=k;m.x=135-m.w/2;m.y=555-m.h;
+                    if(g.Id=="01.02" && speaker==null)Head(135-m.w*.39f,m.y);
+                    continue;
+                }
+                if(m.art==null){
+                    if(m.w>=1279 || (m.y>=622 && m.h>=35) || g.Id=="06.09"&&m.h>=622)continue;
+                    if(m.y==105 && m.h==90)continue;
+                    if(g.Chapter==10){
+                        if(m.y<=200 && m.h<=60 || m.w>=400 && m.y<300)continue;
+                        if(!string.IsNullOrEmpty(m.text))m.size=(int)Math.Max(11,m.size*k);
+                    }else{
+                        if(!string.IsNullOrEmpty(m.text))continue;
+                        if(m.polygon==null){
+                            if(g.Id=="01.01" || g.Id=="04.01" || g.Id=="04.03" ||
+                               g.Id=="02.06" || g.Id=="02.07" || g.Id=="06.08")continue;
+                            if(m.w>=150 && m.y<378 && g.Id!="01.06" && g.Id!="06.03" && g.Id!="06.02")continue;
+                            if(g.Id=="09.04"&&m.y<150)continue;
+                        }
+                    }
+                }
+                m.x=CastX(m.x);m.y=CastY(m.y);m.w*=k;m.h*=k;m.blendLeft*=k;
+                if(m.polygon!=null)for(int j=0;j<m.polygon.Length;j++)m.polygon[j]*=k;
             }
-            headX=headX*zoom+tx;headY=headY*zoom+ty;
         }
     }
 }

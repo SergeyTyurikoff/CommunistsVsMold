@@ -46,7 +46,7 @@ namespace Kommunisty.Games1
         SliceGame reel;
         string reelScene;
         public string Archive {get; private set;}
-        public bool AudioPaused => Screen!=null || Game.PanelOpen;
+        public bool AudioPaused => Screen!=null || Game.PanelOpen&&!Game.CellarOpen;
         void SyncArchive()
         {
             var g=Game;
@@ -86,9 +86,83 @@ namespace Kommunisty.Games1
                 return g.Chapter>=9?g.LastMusic:"g1_music"+g.Chapter;
             }
         }
+        // Match the exact unsplit dialogue. A rewritten line stays silent until its take is updated.
+        public string VoiceFor(List<StageMark> frame){
+            if(Game.Lost||Game.Flow.Done||Game.Flow.Campaign.Blackout)return null;
+            if(Archive!=null && (Game.Id!="04.07"||Game.Beat==0))return Archive;
+            for(int i=frame.Count-1;i>=0;i--){
+                var line=frame[i].spokenText;
+                if(line==null)continue;
+                return line switch{
+                "Товарищ, погоди!"=>"g1_line_00",
+                "Поднимите мне веки."=>"g1_line_01",
+                "Нахрен меня разбудили, я же норм спал."=>"g1_line_02",
+                "Ах ты, бродяга, смертный прыщ!"=>"g1_line_03",
+                "Что за мазафака тут происходит? Что ты хотел показать?"=>"g1_line_04",
+                "Сильное заявление. Проверять я его, конечно, не буду."=>"g1_line_05",
+                "Сколько я проспал?"=>"g1_line_06",
+                "Ядрёная же эта самогонка."=>"g1_line_07",
+                "А деньги где, мазафака?"=>"g1_line_08",
+                "Пора остановить это мазафака."=>"g1_line_09",
+                "Ну и вонь."=>"g1_line_10",
+                "Что это? Ну ладно. Зато вода."=>"g1_line_11",
+                "А что это за кнопка выросла?"=>"g1_line_12",
+                "Ох, сейчас бы поугнетать!"=>"g1_line_13",
+                "Вот это вштырило."=>"g1_line_14",
+                "Заграница нам поможет!"=>"g1_line_15",
+                "А газета?"=>"g1_line_16",
+                "Кто не работает, тот не ест."=>"g1_line_17",
+                "Виагра?.. В карман."=>"g1_line_18",
+                "А если подпрыгнуть?"=>"g1_line_19",
+                "Вы тоже до Ленинграда?"=>"g1_line_20",
+                "Это уже не портрет. Это симулякр какой-то, мазафака."=>"g1_line_21",
+                "Я этот поезд взял."=>"g1_line_22",
+                "И что теперь делать? Опа, у меня остались только эти таблетки."=>"g1_line_23",
+                "Мне нужны мои шмотки и пукалки."=>"g1_line_24",
+                "Я овладею тобой."=>"g1_line_25",
+                "А покороче? У меня уже двадцать восьмой."=>"g1_line_26",
+                "О, красный соус!"=>"g1_line_27",
+                "Спасибо."=>"g1_line_28",
+                "Бегите, вы свободны! Вперёд, в светлое будущее!"=>"g1_line_29",
+                "Ещё!"=>"g1_line_30",
+                "Я теперь гопник?"=>"g1_line_31",
+                "Это што, что-то про жрачку?"=>"g1_line_32",
+                "Ты не можешь победить меня."=>"g1_line_33",
+                "А чай-то с грибом."=>"g1_line_34",
+                "Кто ты? Что ты?"=>"g1_line_35",
+                "Я — Ленин."=>"g1_line_36",
+                "Ты что-то перепутал. Я — настоящий Ленин, мазафака."=>"g1_line_37",
+                "А ты уверен, что настоящий? Ты продукт капиталистической пропаганды, симулякр — копия без оригинала. Ты превратил людей в рабов, сам стал буржуа."=>"g1_line_38",
+                "А ты думаешь, ты настоящий? Ты продукт коммунистической пропаганды, спаситель человечества, идеал без минусов."=>"g1_line_39",
+                "Но если нас не существует, то где настоящий Ленин?"=>"g1_line_40",
+                "В любом случае останется только один."=>"g1_line_41",
+                "Вы свободны"=>"g1_line_42",
+                "Она под кожей"=>"g1_line_43",
+                "Вперёд. Это временно"=>"g1_line_44",
+                "Сначала доберёмся. А там уж…"=>"g1_line_45",
+                "Вперёд, в светлое будущее!"=>"g1_line_46",
+                "Свободный труд — самый дешёвый"=>"g1_line_47",
+                "Ничего личного. Для общего дела."=>"g1_line_48",
+                "Общего? Я сказал — моего."=>"g1_line_49",
+                "Рабочих много. Я один."=>"g1_line_50",
+                "Деньги есть? А если найду?"=>"g1_line_51",
+                "Гоп-стоп"=>"g1_line_52",
+                "Абырвалг"=>"g1_line_53",
+                "Русы! Мы ждали вас тысячу лет!"=>"g1_line_54",
+                "Нефть наша. Плесень ваша."=>"g1_line_55",
+                "А это наш тираж."=>"g1_line_56",
+                "Я хотел показать, как ты сдохнешь!"=>"g1_line_57",
+                "А-а-а-а, сыкотно!"=>"g1_line_58",
+                    _=>null
+                };
+            }
+            return null;
+        }
         bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
         public float ScoreGain => Metal ? .56f : .40f;
         public float EffectGain(string cue,bool speaking) => cue switch{
+            "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
+            "g1_fx_splat" => speaking ? .22f : .56f,
             "g1_caution" or "g1_player_hit" or "g1_boss_oil" or "g1_turn" => 1,
             _ when speaking => .32f,
             _ when Metal => .54f,

@@ -93,6 +93,7 @@ namespace Kommunisty.Games1
                 }
                 return;
             }
+            if(g.Chapter<11)castStart=marks.Count;
             LastStory(g);
             Box(26,644,858,53,null,LastPlace(g),20,Gold);
             Button(938,312,"Enter    /    Дальше","next");

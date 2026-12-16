@@ -72,7 +72,10 @@ namespace Kommunisty.Games1
         public bool AtIntro => Id=="01.01"||Id=="01.02"||Id=="01.03";
         public bool Cinematic => !Active&&!Lost&&!Flow.Done&&!Flow.Campaign.NeedsIntroChoice;
         public float BeatDuration => Id switch {
-            "12.05" when Beat==3||Beat==4=>6.65f,
+            "12.05" when Beat==3=>7.92f,
+            "12.05" when Beat==4=>7.55f,
+            "01.08" or "01.10" or "06.03" or "07.02"=>3.75f,
+            "04.07" when Beat==0=>4.1f,
             "12.07" when Beat==1=>1.35f,"12.07" when Beat==0=>4.8f,
             "09.04"=>5.94f,"09.05" when Beat==0=>2.16f,
             "11.07"=>3.25f,

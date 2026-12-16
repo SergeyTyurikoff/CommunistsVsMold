@@ -201,6 +201,7 @@ namespace Kommunisty.Games1
                 Box(115,106,1050,158,"151312EF");
                 Box(left?115:1157,106,8,158,left?Lime:Red);
                 string line=MirrorLines[g.Beat];
+                marks[marks.Count-1].spokenText=line;
                 int words=0,row=0,start=0;
                 foreach(string word in line.Split(' ')){
                     if(words+word.Length>65){

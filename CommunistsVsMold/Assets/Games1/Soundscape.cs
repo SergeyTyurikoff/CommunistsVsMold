@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
@@ -9,7 +10,8 @@ namespace Kommunisty.Games1
         {
             Victory, PlayerDown, Pistol, Mosin, Obrez, PlayerHit,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
-            Growl, Oil, FoeHit, Water, Coin, Land, Walk, Run
+            Growl, Oil, Hiss, Howl, Snarl, Morph, Splat,
+            FoeHit, Water, Coin, Land, Walk, Run
         }
 
         private static readonly (string Name, float Interval)[] Sounds =
@@ -21,17 +23,22 @@ namespace Kommunisty.Games1
             ("g1_foe_down", .16f), ("g1_brute_slam", .18f),
             ("g1_courier_dash", .14f), ("g1_spore", .12f),
             ("g1_boss_growl", .35f), ("g1_boss_oil", .24f),
+            ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f), ("g1_fx_snarl", 1.2f),
+            ("g1_fx_morph", .4f), ("g1_fx_splat", .12f),
             ("g1_foe_hit", .10f), ("g1_water", .13f), ("g1_coin", .10f),
             ("g1_land", .12f), ("g1_walk", .14f), ("g1_run", .11f)
         };
 
         private readonly float[] readyAt = new float[Sounds.Length];
+        private readonly HashSet<SliceGame.Foe> snarled = new HashSet<SliceGame.Foe>();
+        private readonly HashSet<SliceGame.Foe> windingUp = new HashSet<SliceGame.Foe>();
         private SliceGame game;
         private string scene;
         private SliceGame.Foe[] enemies;
         private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
-        private int coins, defeated, foeHealth, boss;
+        private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
+        private bool rush;
         private ulong attacking, returning;
         private (string Item, float X, float Y, float ImpactX, float ImpactY, bool Hit) shot;
 
@@ -53,12 +60,26 @@ namespace Kommunisty.Games1
             bool inField = onRoad || g.Arena;
             bool groundedNow = inField && g.Grounded;
             bool mushroomNow = g.Mushroom;
+            bool sameAttempt = continuing && attempt == g.Attempt;
+            bool liveFrame = sameAttempt && elapsed > 0 && !g.PanelOpen && !g.Lost;
+            if (!sameAttempt || !road || !onRoad)
+            {
+                snarled.Clear();
+                windingUp.Clear();
+            }
             var foes = g.Enemies;
             // Arriving can change Id without replacing the road's enemies or pickup state.
             bool sameRoad = sameGame && road && !g.Arena && ReferenceEquals(enemies, foes)
                 && !(lost && !g.Lost);
             // Victory can advance the scene and reset its timers in the same tick.
             int cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
+            if (liveFrame && onRoad && g.RushActive && !rush)
+                cues |= Bit(Cue.Howl);
+            if (sameAttempt && !g.PanelOpen && mushroomNow && !mushroom)
+                cues |= Bit(Cue.Morph);
+            // The final scatter can share a frame with arrival, which resets Time.
+            if (g.Scattered > scattered && (liveFrame && road && onRoad || sameRoad && !onRoad))
+                cues |= Bit(Cue.Splat);
             bool inTrial = id == "02.09" || id == "03.04";
             var currentShot = (Item: g.ShotItem, X: g.ShotX, Y: g.ShotY,
                 ImpactX: g.ImpactX, ImpactY: g.ImpactY, Hit: g.HitTarget);
@@ -141,6 +162,24 @@ namespace Kommunisty.Games1
                 {
                     var foe = foes[i];
                     healthNow += foe.Health;
+                    if (onRoad)
+                    {
+                        // Wave spawns can replace the array while existing enemies keep their state.
+                        if (foe.Health > 0 && foe.Style == SliceGame.Foe.Spitter && foe.Windup > 0)
+                        {
+                            if (windingUp.Add(foe) && liveFrame)
+                                cues |= Bit(Cue.Hiss);
+                        }
+                        else
+                            windingUp.Remove(foe);
+
+                        if (foe.Health > 0 && (foe.Style == SliceGame.Foe.Brute || foe.PackLeader
+                            || foe.TacticRole is SliceGame.TacticRank.Elite or SliceGame.TacticRank.Ring
+                                or SliceGame.TacticRank.Wave or SliceGame.TacticRank.Mark)
+                            && Math.Abs(foe.World - g.WorldX) <= 360 && Math.Abs(foe.Rise - g.Height) <= 160
+                            && !foe.Dormant && !g.Hidden(foe) && snarled.Add(foe) && liveFrame)
+                            cues |= Bit(Cue.Snarl);
+                    }
                     ulong bit = 1UL << i;
                     if (foe.ReturnFlash > 0)
                     {
@@ -166,9 +205,9 @@ namespace Kommunisty.Games1
             }
 
             bool foeDown = sameRoad && g.Defeated > defeated;
-            if (foeDown)
+            if (foeDown && (cues & Bit(Cue.Splat)) == 0)
                 cues |= Bit(Cue.FoeDown);
-            else if (sameRoad && healthNow < foeHealth)
+            else if (!foeDown && sameRoad && healthNow < foeHealth)
                 cues |= Bit(Cue.FoeHit);
             if (sameRoad && (onRoad || foeDown) && g.Coins > coins)
                 cues |= Bit(Cue.Coin);
@@ -186,6 +225,9 @@ namespace Kommunisty.Games1
             sliding = g.Sliding;
             dashing = g.Dashing;
             mushroom = mushroomNow;
+            rush = g.RushActive;
+            attempt = g.Attempt;
+            scattered = g.Scattered;
             lost = g.Lost;
             hurt = g.Hurt;
             shotLeft = g.ShotLeft;

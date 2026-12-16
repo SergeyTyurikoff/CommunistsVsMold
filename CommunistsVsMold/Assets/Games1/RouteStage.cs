@@ -46,9 +46,9 @@ namespace Kommunisty.Games1
                 float guideX=start+355+run*1.48f;
                 float foot=603-10*Math.Abs((float)Math.Sin(run*.025f));
                 if(guideX-g.CameraX<1400)
-                    Art("officer",guideX-g.CameraX,foot,230,170,13,598,712,true);
+                    Art("officer",guideX-g.CameraX,foot,230*g.FigureScale,170,13,598,712,true);
                 else if(left<620&&g.Id!="01.05")
-                    Art("officer",target+451,607,230,767,10,1295,714);
+                    Art("officer",target+451,607,230*g.FigureScale,767,10,1295,714);
             }
             if(g.Chapter==4){
                 if(g.Id=="04.03"&&target<840)Carriage(target+620);

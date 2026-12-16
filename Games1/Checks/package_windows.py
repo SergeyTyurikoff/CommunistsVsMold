@@ -33,6 +33,7 @@ def package(build, archive, clean):
         raise ValueError("Unexpected player root contents")
     files["ПРОЧТИ.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Windows.txt"
     files["Аудио.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-39.md"
+    files["Озвучение.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-40.md"
     hashes = {name: digest(file) for name, file in files.items()}
     with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=2) as z:
         for name, file in files.items():

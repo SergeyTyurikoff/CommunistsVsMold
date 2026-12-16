@@ -51,6 +51,7 @@ namespace Kommunisty.Games1
                     var actor=marks.FindLast(m=>m.art==(speaker=="ВОЕННЫЙ"||speaker=="ПЛЕСНЕВЫЙ ВОЕННЫЙ"?"officer":
                         speaker=="РОТШИЛЬД"?"stationcast":"_"));
                     if(actor!=null){x=actor.x+actor.w*.5f;y=actor.y-9;}
+                    else if(castStart>=0){x=CastX(x);y=CastY(y);}
                 }
                 headX=Math.Max(38,Math.Min(1242,x));headY=Math.Max(201,y);
                 return;

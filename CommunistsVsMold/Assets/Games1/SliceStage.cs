@@ -10,7 +10,8 @@ namespace Kommunisty.Games1
         public float x,y,w,h;
         public int l,t,r,b,size;
         public bool flip;
-        internal bool balloon, literalText;
+        internal bool balloon, literalText, fixedSize;
+        internal string spokenText;
         public float blendLeft,angle;
         public float[] polygon; // Triangle fan in local pixels; the first point is the anchor.
     }
@@ -32,12 +33,13 @@ namespace Kommunisty.Games1
             if(game.ShotLeft>0)stage.Shot(game);
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.ProjectField(game);
-            if(motion&&!game.TwinScene){stage.Lens(game);stage.KickCamera(game);}
+            stage.FrameCast(game);
+            if(motion&&!game.TwinScene)stage.KickCamera(game);
             if(motion&&!game.Lost&&!game.PanelOpen){
                 if(game.OnRoad&&game.SprayLeft>0)
                     stage.BloodPrint(SliceGame.SprayDuration-game.SprayLeft,game.SprayX,game.SprayY,game.SpraySeed);
                 else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=.09f&&game.Time<1.23f)
-                    stage.BloodPrint(game.Time-.09f,907,482,17);
+                    stage.BloodPrint(game.Time-.09f,stage.CastX(907),stage.CastY(482),17);
             }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
@@ -82,6 +84,7 @@ namespace Kommunisty.Games1
             Box(282,105,8,90,Red);
             Box(295,109,688,28,null,who,17,Gold);
             Box(295,136,688,51,null,line,21);
+            if(who!="ТЯГА И ПОГРУЗКА")marks[marks.Count-1].spokenText=line;
         }
         string speech;
         bool hasHead, speakerBanner;
@@ -180,6 +183,7 @@ namespace Kommunisty.Games1
             else Cutout(x,y+h-6,w,tail+1,"FFF0CA",baseX-14,0,baseX+13,0,point+(baseX>point?7:-7),tail-2);
             for(int i=first;i<marks.Count;i++)marks[i].balloon=true;
             Box(x+12,y,w-24,h,null,line,23,Black);
+            marks[marks.Count-1].spokenText=speech;
         }
 
         void Button(int x,int w,string caption,string key,string color=Red)
@@ -269,6 +273,7 @@ namespace Kommunisty.Games1
             if(!g.FieldAction){Box(0,626,1280,94,Black);Box(0,622,1280,4,Gold);
                 Box(0,20,105,44,Red,id,22);}
             if(g.OnRoad){Route(g);return;}
+            if(!g.Arena && !g.Flow.Done)castStart=marks.Count;
             if(g.Chapter==3){Exhibition(g);return;}
             if(g.Chapter>=6){LineStory(g);return;}
             if(g.Chapter==5){RoofStory(g);return;}
@@ -284,7 +289,7 @@ namespace Kommunisty.Games1
                 Talk("ПОБЕДА","Вы выиграли. Можете скачать другую игру.");
                 Button(465,350,"Вернуться в Мавзолей","restart");return;
             }
-            if(id=="01.03"){SandwichChoice();return;}
+            if(id=="01.03"){castEnd=marks.Count;SandwichChoice();return;}
             if(id=="02.09"){
                 if(g.Flow.FoundSecret)Button(30,242,"E    /    В чайную","secret","584131");
                 Button(295,228,"Q    /    Смена","switch","584131");
