@@ -72,6 +72,11 @@ internal static class ArcadeChecks
         Check(old.Music=="g1_metal_run1"&&old.Archive==null,"station music before call");
         old.Advance(.24f,0,null,null,0,0,false);
         Check(old.Archive=="g1_archive_comrades","station call");
+        Check(GameSession.MixAudio(null,null,null,false,false,false,null)==null,"silent frame");
+        Check(GameSession.MixAudio("g1_turn","g1_turn","g1_water,g1_coin",true,true,false,null)
+            =="g1_turn,g1_water,g1_coin","duplicate pickup cues");
+        Check(GameSession.MixAudio("g1_coda",null,"g1_run,g1_fx_pulse,g1_foe_hit",true,false,true,"g1_fx_train")
+            =="g1_coda,g1_fx_pulse,g1_water,g1_fx_bell","danger and progression before incidental effects");
         Check(old.ScoreGain==.56f&&old.EffectGain("g1_coin",true)<old.EffectGain("g1_coin",false)&&old.EffectGain("g1_caution",true)==1,"speech mix");
         old.Pause();
         Check(old.Archive=="g1_archive_comrades"&&old.AudioPaused&&old.Music==null,"hold voice in pause");

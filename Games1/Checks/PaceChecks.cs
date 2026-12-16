@@ -100,6 +100,11 @@ namespace Kommunisty.Games1
                 visited.Add(id);
                 if(session.Archive!=null)archive.Add(id+"/"+session.Archive);
                 if(session.Music!=null)scores.Add(session.Music);
+                if(session.Audio!=null){
+                    var heard=session.Audio.Split(',');
+                    if(heard.Length>4||new HashSet<string>(heard).Count!=heard.Length)
+                        throw new Exception($"Invalid mix {id} {session.Audio}");
+                }
                 if(session.Audio!=null)foreach(var fx in session.Audio.Split(','))
                     if(fx.StartsWith("g1_fx_"))effects.Add(fx.Substring(6));
                 if(!g.OnRoad&&!g.Arena && ticks%Math.Max(1,fps/8)==0){
@@ -190,8 +195,8 @@ namespace Kommunisty.Games1
                 ticks++;local++;
             }
             visited.Add(g.Id);
-            if(!voices.IsSupersetOf(new[]{"01","02","05","21","27","35","38","39","41","51","57"}) ||
-               !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train"}))
+            if(!voices.IsSupersetOf(new[]{"01","02","05","21","27","35","38","39","41","51","57","59","60","61","62","63","64","65","66","67","68","69","70"}) ||
+               !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train","shatter","bell","whistle","gasp","relief","laugh"}))
                 throw new Exception("Missing dialogue or sound effects: "+string.Join(",",voices)+" / "+string.Join(",",effects));
             Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));
             if(!archive.SetEquals(new[]{"02.03/g1_archive_question","04.01/g1_archive_comrades",

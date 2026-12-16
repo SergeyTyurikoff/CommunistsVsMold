@@ -214,6 +214,7 @@ namespace Kommunisty.Games1
             float before=g.Time;
             int beat=g.Beat;
             int level=g.Level, previous=g.Defeated,orderBefore=g.OrderMask;
+            int counters=g.CounterHits;
             bool dead=g.Lost,arena=g.Arena;
             var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret,tea=g.TeaTaken;
             bool track=CanAim&&pointer&&!g.Mushroom&&x>=0&&x<1280&&y>=76&&y<622;
@@ -243,21 +244,52 @@ namespace Kommunisty.Games1
             g.MovingBackwards=axis*g.Facing<0;
             if(g.Id!=id||road!=g.OnRoad||done!=g.Flow.Done||secret!=g.Flow.FoundSecret||tea!=g.TeaTaken)Save();
             string cue=g.SoundCue;
-            Audio=sounds.Sample(g);
-            if(cue!=null&&cue!=lastCue)Audio=cue;
-            if(tea!=g.TeaTaken&&g.TeaTaken)Audio="g1_water,g1_coin";
-            if(!InMatch&&g.OrderMask!=orderBefore)Audio="g1_coin";
-            if(g.Level>level)Audio=string.IsNullOrEmpty(Audio)?"g1_coin":Audio+",g1_coin";
+            string sampled=sounds.Sample(g);
+            bool tookTea=!tea&&g.TeaTaken;
+            bool progressed=!InMatch&&g.OrderMask!=orderBefore;
             string signal=g.TakeStinger();
-            if(signal!=null)Audio=string.IsNullOrEmpty(Audio)?signal:signal+","+Audio;
-            if(!g.Lost && !g.PanelOpen && !g.Flow.Done && !panel && !dead && g.Id==id && beat==g.Beat && road==g.OnRoad && g.Time>before){
-                string foley=StageSound(g,before);
-                if(foley!=null)Audio=string.IsNullOrEmpty(Audio)?foley:Audio+","+foley;
-            }
-            if(g.Flow.Campaign.Blackout)Audio=null;
+            string foley=null;
+            if(!g.Lost && !g.PanelOpen && !g.Flow.Done && !panel && !dead && g.Id==id && beat==g.Beat && road==g.OnRoad && g.Time>before)
+                foley=StageSound(g,before);
+            if(g.CounterHits>counters&&id=="11.06")foley="g1_fx_effort";
+            if(!g.Flow.Campaign.Blackout)
+                Audio=MixAudio(signal,cue!=lastCue?cue:null,sampled,tookTea,progressed,g.Level>level,foley);
             SyncArchive();
             lastCue=cue;
         }
+        internal static string MixAudio(string signal,string cue,string sampled,bool tookTea,bool progressed,bool levelUp,string foley){
+            if(signal==null&&cue==null&&sampled==null&&!tookTea&&!progressed&&!levelUp&&foley==null)return null;
+
+            const int limit=4;
+            var mix=new List<string>(limit);
+            void Add(string sound){
+                if(mix.Count<limit&&!string.IsNullOrEmpty(sound)&&!mix.Contains(sound))
+                    mix.Add(sound);
+            }
+            void AddCues(string[] cues,bool urgentOnly){
+                if(cues==null)return;
+                foreach(string sound in cues)
+                    if(!urgentOnly||UrgentCue(sound))Add(sound);
+            }
+
+            var sceneCues=cue?.Split(',');
+            var sampledCues=sampled?.Split(',');
+            Add(signal);
+            AddCues(sceneCues,true);
+            AddCues(sampledCues,true);
+            AddCues(sceneCues,false);
+            if(tookTea)Add("g1_water");
+            if(levelUp)Add("g1_fx_bell");
+            if(tookTea||progressed)Add("g1_coin");
+            AddCues(sampledCues,false);
+            Add(foley);
+            return mix.Count==0?null:string.Join(",",mix);
+        }
+        static bool UrgentCue(string cue)=>cue switch{
+            "g1_fx_pulse" or "g1_caution" or "g1_turn" or "g1_fx_hiss" or "g1_fx_howl" or "g1_fx_snarl" or
+            "g1_boss_growl" or "g1_boss_oil" or "g1_player_hit" or "g1_player_down" or "g1_boss_victory"=>true,
+            _=>false
+        };
         static string StageSound(SliceGame g,float before){
             bool Cross(float at)=>before<at&&g.Time>=at;
             if(g.OnRoad){
@@ -267,6 +299,11 @@ namespace Kommunisty.Games1
             return g.Id switch{
                 "01.02" when g.Beat==0 && (Cross(.14f)||Cross(1.14f))=>"g1_fx_clock",
                 "01.06" when g.Beat==0&&Cross(.07f)=>"g1_fx_brakes",
+                "01.06" when g.Beat==1&&Cross(.08f)=>"g1_fx_shatter",
+                "04.07" when g.Beat==2&&Cross(2.15f)=>"g1_fx_whistle",
+                "10.01" when Cross(.28f)=>"g1_fx_laugh",
+                "10.09" when Cross(1.48f)=>"g1_fx_relief",
+                "10.10" when Cross(1.85f)=>"g1_fx_gasp",
                 "01.11" when g.Beat==0&&Cross(.10f)=>"g1_fx_splat",
                 "02.04" when Cross(.15f)=>"g1_fx_snore",
                 "02.06" or "02.07" when g.Beat==0&&Cross(.16f)=>"g1_fx_paper",

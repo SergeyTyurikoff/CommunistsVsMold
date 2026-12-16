@@ -8,22 +8,23 @@ namespace Kommunisty.Games1
         // Earlier entries take priority when a frame has more than three cues.
         private enum Cue
         {
-            Victory, PlayerDown, Pistol, Mosin, Obrez, PlayerHit,
+            Victory, PlayerDown, Pulse, Hiss, Howl, Pistol, Mosin, Obrez, PlayerHit,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
-            Growl, Oil, Hiss, Howl, Snarl, Morph, Splat,
+            Growl, Oil, Snarl, Morph, Splat,
             FoeHit, Water, Coin, Land, Walk, Run
         }
 
         private static readonly (string Name, float Interval)[] Sounds =
         {
             ("g1_boss_victory", .5f), ("g1_player_down", .5f),
+            ("g1_fx_pulse", 4.5f), ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f),
             ("g1_pistol", .12f), ("g1_mosin", .18f), ("g1_obrez", .15f),
             ("g1_player_hit", .2f),
             ("g1_jump", .13f), ("g1_slide", .2f), ("g1_dash", .15f),
             ("g1_foe_down", .16f), ("g1_brute_slam", .18f),
             ("g1_courier_dash", .14f), ("g1_spore", .12f),
             ("g1_boss_growl", .35f), ("g1_boss_oil", .24f),
-            ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f), ("g1_fx_snarl", 1.2f),
+            ("g1_fx_snarl", 1.2f),
             ("g1_fx_morph", .4f), ("g1_fx_splat", .12f),
             ("g1_foe_hit", .10f), ("g1_water", .13f), ("g1_coin", .10f),
             ("g1_land", .12f), ("g1_walk", .14f), ("g1_run", .11f)
@@ -38,7 +39,10 @@ namespace Kommunisty.Games1
         private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
         private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
-        private bool rush;
+        private bool rush, critical;
+        private float reactionDelay;
+        private int reaction;
+        private static readonly string[] Reactions = { "g1_fx_hurt", "g1_fx_grunt", "g1_fx_yell" };
         private ulong attacking, returning;
         private (string Item, float X, float Y, float ImpactX, float ImpactY, bool Hit) shot;
 
@@ -55,6 +59,7 @@ namespace Kommunisty.Games1
                 Array.Clear(readyAt, 0, readyAt.Length);
             }
             clock += elapsed;
+            reactionDelay = continuing ? Math.Max(0, reactionDelay - elapsed) : 0;
 
             bool onRoad = g.OnRoad;
             bool inField = onRoad || g.Arena;
@@ -73,6 +78,13 @@ namespace Kommunisty.Games1
                 && !(lost && !g.Lost);
             // Victory can advance the scene and reset its timers in the same tick.
             int cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
+            // Hysteresis prevents repeated alarms from small heals near the threshold.
+            if (!sameGame || lost || attempt != g.Attempt || g.Life >= .32f * g.MaxLife) critical = false;
+            if (liveFrame && inField && !critical && g.Life <= .23f * g.MaxLife)
+            {
+                critical = true;
+                cues |= Bit(Cue.Pulse);
+            }
             if (liveFrame && onRoad && g.RushActive && !rush)
                 cues |= Bit(Cue.Howl);
             if (sameAttempt && !g.PanelOpen && mushroomNow && !mushroom)
@@ -243,7 +255,15 @@ namespace Kommunisty.Games1
             boss = g.Boss;
             oil = g.OilFlight;
 
-            return cues == 0 ? null : SelectCues(cues);
+            var sample = cues == 0 ? null : SelectCues(cues);
+            if (foeDown && liveFrame && g.Chapter >= 2 && g.Chapter <= 10 && g.Chapter != 9
+                && !g.Arena && reactionDelay <= 0 && sample != null && sample.Contains("g1_foe_down"))
+            {
+                reactionDelay = 2.15f;
+                sample = sample.Replace("g1_foe_down", Reactions[reaction]);
+                reaction = (reaction + 1) % Reactions.Length;
+            }
+            return sample;
         }
 
         private static int Bit(Cue cue) => 1 << (int)cue;

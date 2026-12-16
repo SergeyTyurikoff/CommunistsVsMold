@@ -84,7 +84,7 @@ namespace Kommunisty.Games1
             Box(282,105,8,90,Red);
             Box(295,109,688,28,null,who,17,Gold);
             Box(295,136,688,51,null,line,21);
-            if(who!="ТЯГА И ПОГРУЗКА")marks[marks.Count-1].spokenText=line;
+            marks[marks.Count-1].spokenText=line;
         }
         string speech;
         bool hasHead, speakerBanner;

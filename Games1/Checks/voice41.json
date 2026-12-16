@@ -1,0 +1,93 @@
+[
+  {
+    "file": "00.wav",
+    "title": "Lenin - About Natural Tax",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4807-o-prodovolstvennom-naloge-ili-prodnaloge.html",
+    "sourceSha256": "8bf83c63ec97bdaed4226b5713a57df08525cd70a53958be1968af02be203f53",
+    "seconds": 140.088
+  },
+  {
+    "file": "01.wav",
+    "title": "Lenin - About Transport",
+    "source": "https://commons.wikimedia.org/wiki/File:Lenin_-_About_Transport.ogg",
+    "sourceSha256": "abdb5d79bea1ba161306e21e513425156b4ef5bb84718edfe4f2f8151b0edcca",
+    "seconds": 114.476
+  },
+  {
+    "file": "02.wav",
+    "title": "Lenin - About work discipline",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4804-o-trudovoj-distsipline.html",
+    "sourceSha256": "e37155ab23614a1484263d85d786525929c43c5ef1556be18cb79c842d67ad45",
+    "seconds": 120.96
+  },
+  {
+    "file": "04.wav",
+    "title": "Lenin - An Appeal to the Red Army",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4797-obrashchenie-k-krasnoj-armii.html",
+    "sourceSha256": "b4c84072aa6575bb0f5af1bff8d27c6c4319c1f8ff1693a439d9ad71514d0ea5",
+    "seconds": 271.992
+  },
+  {
+    "file": "05.wav",
+    "title": "Lenin - Anti-Jewish Pogroms",
+    "source": "https://www.marxists.org/romana/audio/speeches/antisem.htm",
+    "sourceSha256": "8a7411f733545be36e910e6c1a3ce7a31838392d3c23dfc56c5eda3c3b8de822",
+    "seconds": 140.669
+  },
+  {
+    "file": "06.wav",
+    "title": "Lenin - Communication With Bela Kun",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4799-soobshchenie-o-peregovorakh-po-radio-s-bela-kun.html",
+    "sourceSha256": "03ddf92839312a51391b057322afacdbb71d8742e31da1816dd473f91a6e909c",
+    "seconds": 162.528
+  },
+  {
+    "file": "08.wav",
+    "title": "Lenin - Consumer and trade cooperation",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4806-o-potrebitelskoj-i-promyslovoj-kooperatsii.html",
+    "sourceSha256": "2dbbe70da6202cdf445bc61b5e5c9c58365d539d90318f0c06feff150a432665",
+    "seconds": 134.688
+  },
+  {
+    "file": "09.wav",
+    "title": "Lenin - How The Working People Can Be Saved From The Oppression Of The Landowners And Capitalists For Ever",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4802-kak-navsegda-spasti-trudyashchikhsya-ot-gneta-pomeshchikov-i-kapitalistov.html",
+    "sourceSha256": "8588b825de7ca9f2e194981b776d423f021de1090efacc7a04f11587e6a6ba58",
+    "seconds": 127.2
+  },
+  {
+    "file": "10.wav",
+    "title": "Lenin - In Memory Of Sverdlov",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4798-pamyati-predsedatelya-vserossijskogo-tsentralnogo-ispolnitelnogo-komiteta-tovarishcha-yakova-mikhajlovicha-sverdlova.html",
+    "sourceSha256": "8f2ef82eb6393828103c6719791ab0912a159eca352f13039a7e08dd2181694c",
+    "seconds": 85.368
+  },
+  {
+    "file": "11.wav",
+    "title": "Lenin - Non-party men and Soviet Power",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4805-bespartijnye-i-sovetskaya-vlast.html",
+    "sourceSha256": "72f9da2ce1be5ad38e6fc997f8e60316313ba3b13c12f6b97ed2d704e39c02c9",
+    "seconds": 120.24
+  },
+  {
+    "file": "12.wav",
+    "title": "Lenin - The Middle Peasants",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4800-o-krestyanakh-serednyakakh.html",
+    "sourceSha256": "578f6502b22f4660fca51756d3b6151e0bcd56ba4f948d50e7907f37b27a7fd9",
+    "seconds": 192.984
+  },
+  {
+    "file": "13.wav",
+    "title": "Lenin - The Third, Communist International",
+    "source": "https://leninism.su/works/130-lenin-grammofonnye-zapisi-rechej-1919-1921/4796-iii-kommunisticheskij-internatsional.html",
+    "sourceSha256": "87f11daad0d6c7ed4eac822063cd095c30dcbc8c5114f0f611e45a3bb5f88e2b",
+    "seconds": 178.92
+  },
+  {
+    "file": "14.wav",
+    "title": "Lenin - What Is Soviet Power",
+    "source": "https://commons.wikimedia.org/wiki/File:Lenin_-_What_Is_Soviet_Power.ogg",
+    "sourceSha256": "8ca12df02439fbf0d71d11f9ff3cb46afbbb5b8c976c9c325c47f69c924be177",
+    "seconds": 151.626
+  }
+]
