@@ -275,6 +275,7 @@ namespace Kommunisty.Games1
         void Battle(SliceGame g)
         {
             Carriage(1065);
+            RailArena(g);
             foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;

@@ -146,7 +146,7 @@ namespace Kommunisty.Games1
         void HurtPlayer(int amount,bool canSlide)
         {
             if(hitDelay>0||Lost||Evaded(canSlide))return;
-            wounds++;if(amount>=12)HeavyContact();
+            DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
             Life=Math.Max(0,Life-Incoming(amount));
@@ -375,7 +375,7 @@ namespace Kommunisty.Games1
             bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
-            e.Health=Math.Max(0,e.Health-(rival?ReplyDamage(hit):hit));
+            e.Health=Math.Max(0,e.Health-(rival?ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138):hit));
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;

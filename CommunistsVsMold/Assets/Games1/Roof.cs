@@ -103,7 +103,7 @@ namespace Kommunisty.Games1
             }
             if((Ramming||EnginePhase==3&&t>=3.6f&&t<4.8f)&&Math.Abs(EngineWorld-next)<96){
                 if(Height<99)HurtPlayer(11,false);
-                else DodgeReply();
+                else {DodgeReply();TakeStar();}
             }
             return next;
         }
@@ -119,7 +119,7 @@ namespace Kommunisty.Games1
         }
         void DentEngine(int n){
             EngineFlash=.14f;
-            EngineHP=Math.Max(0,EngineHP-ReplyDamage(n));
+            EngineHP=Math.Max(0,EngineHP-ReplyDamage(n,EngineHP,EngineCapacity,EngineWorld,528));
             if(EngineHP==0){EndShowdown();AwardRelic(1);Defeated++;Reward(8);EarnVictory();}
         }
     }

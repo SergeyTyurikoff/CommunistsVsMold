@@ -119,7 +119,7 @@ namespace Kommunisty.Games1
             if(hit){
                 int power=Flow.Selected=="pistol"?1:2;
                 power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
-                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power));
+                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+BossX,395));
                 if(Ammo>0)Ammo--;
                 if(Shield){
                     ClearOil();
@@ -167,7 +167,7 @@ namespace Kommunisty.Games1
                 TurboTime=0;
                 Flow.Signal("battle");
                 int replies=CounterHits;
-                Settle();
+                Settle(keepScore:true);
                 CounterHits=replies;
                 if(Id=="04.07"){StationFinish=.48f;EndShowdown();}
                 return;
@@ -239,7 +239,7 @@ namespace Kommunisty.Games1
         {
             if(Mushroom||hitDelay>0)return;
             if(Dashing){DodgeReply();return;}
-            wounds++;Life=Math.Max(0,Life-Incoming(damage));
+            DropStyle();wounds++;Life=Math.Max(0,Life-Incoming(damage));
             hitDelay=1;
             if(Lost)Running=false;
         }

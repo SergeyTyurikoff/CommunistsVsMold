@@ -126,7 +126,7 @@ namespace Kommunisty.Games1
         List<StageMark> Hints(List<StageMark> list){
             if(Screen!=null||Bindings==Defaults)return list;
             foreach(var m in list){
-                if(string.IsNullOrEmpty(m.text)||m.balloon)continue;
+                if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
                 var words=m.text.Split(' ');
                 bool changed=false;
                 for(int i=0;i<words.Length;i++){

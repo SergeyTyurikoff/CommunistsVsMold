@@ -83,8 +83,9 @@ namespace Kommunisty.Games1
             "04.01"=>3380,"04.02"=>7360,"04.03"=>StationEnd,"05.01"=>RoofSchool,"05.02"=>RoofPatrol,"05.03"=>RoofEnd,_=>Chapter>=9?LastDestination(Id):LineDestination(Id)
         };
 
-        void Settle()
+        void Settle(bool keepScore=false)
         {
+            if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;

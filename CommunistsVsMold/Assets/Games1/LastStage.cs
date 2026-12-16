@@ -66,6 +66,7 @@ namespace Kommunisty.Games1
                 if(g.OnRoad)TwinFight(g);else LastStory(g);
                 return;
             }
+            if(g.LiveScore)StreetArena(g);
             BeginField(g);
             if(g.Chapter==11)RoadDust(g);
             if(g.Chapter==12)Quarry(g);
@@ -157,11 +158,17 @@ namespace Kommunisty.Games1
                     Stroke(px,py,px+dir*(12+19*release),py-(king?6:11),2+3*release,king?Gold:"85D5BD");
                 }
             }
+            // Hold the feet on the floor when pursuit stops. Settle the recoil on a damped spring.
             float stride=(float)Math.Sin(e.Travel*.046f);
-            float bodyX=x+dir*((king?-26:-16)*warning+(king?32:21)*release-18*recoil);
-            float bodyFoot=foot-(king?2:5)*Math.Abs(stride)-6*release-5*recoil;
-            float height=(king?342:311)-(king?25:14)*warning+9*release-13*recoil;
+            float step=Unit((Math.Abs(e.World-g.WorldX)-(king?446:397))/20)*(1-recoil);
+            float kick=recoil*recoil*(float)Math.Cos((1-recoil)*8.5f);
+            float load=PrintFightEase(warning);
+            float bodyX=x+dir*((king?-19:-12)*load+(king?28:17)*release-15*kick);
+            float bodyFoot=foot-step*(king?3:6)*Math.Abs(stride)-5*release;
+            float height=(king?342:311)-(king?12:9)*load+4*release-5*kick;
+            ContactShadow(x,king?203:185);
             NorthActor(king?2:4,bodyX,bodyFoot,height,flip);
+            TiltPrint(dir*(4.4f*release-2.8f*load-2.6f*kick+step*stride*1.1f),.5f,.98f);
         }
         void LastBar(SliceGame.Foe e){
             string name=e.Kind==LastKind.King?"ЯЩЕРОГОЛОВЫЙ":e.Kind==LastKind.Chief?"ГОПНИК":"МЕДУЗА-ГОРГОНА";

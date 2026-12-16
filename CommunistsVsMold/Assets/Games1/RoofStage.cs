@@ -13,6 +13,7 @@ namespace Kommunisty.Games1
                 Art("rail",left+640-overlap*.5f,720,720,width:1280+overlap);
                 if(i!=start)marks[marks.Count-1].blendLeft=overlap;
             }
+            if(g.EngineAlive)RailArena(g);
             BeginField(g);
             RoofDeck(g);
             foreach(var roof in g.ActiveCanopies)

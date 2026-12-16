@@ -83,7 +83,8 @@ namespace Kommunisty.Games1
         void AwardRelic(int i){
             if(Exhibition||Relic(i))return;
             run.relics|=1<<i;
-            prize=Relics[i]+"   /   "+RelicEffects[i];
+            PayStyle();
+            prize=Relics[i]+"   /   "+RelicEffects[i]+(StyleCoins>0?"   +"+StyleCoins+" мон.":"");
             prizeTime=3;
         }
         internal bool Rescue(){

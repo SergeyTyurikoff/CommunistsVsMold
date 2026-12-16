@@ -37,7 +37,8 @@ namespace Kommunisty.Games1
             Riposte=1.25f;
             SoundMark("g1_reply");
         }
-        int ReplyDamage(int power){
+        int ReplyDamage(int power,int before,int capacity,float x,float y){
+            StyleHit(power+(CounterReady?4:0),before,capacity,x,y);
             if(!CounterReady)return power;
             Riposte=0;RiposteHit=.33f;CounterHits++;
             Tremor=.12f;
@@ -50,6 +51,8 @@ namespace Kommunisty.Games1
             string sound=Stinger;Stinger=null;return sound;
         }
         void EndShowdown(){
+            if(sealedScore)return;
+            sealedScore=true;
             Closing=FinishTime;Riposte=0;
             SoundMark("g1_coda");
         }
@@ -58,7 +61,8 @@ namespace Kommunisty.Games1
             Riposte=Math.Max(0,Riposte-dt);RiposteHit=Math.Max(0,RiposteHit-dt);
             cueDelay=Math.Max(0,cueDelay-dt);
             WhistleCard=Math.Max(0,WhistleCard-dt);
-            if(!RivalActive||Duel||Closing>0)return;
+            if(!LiveScore)return;
+            StyleTick(dt);
             int beat=RivalPhase;
             if(beat>lastBeat&&beat<=3){
                 SoundMark(lastBeat==0?"g1_fanfare":"g1_turn");
@@ -66,7 +70,7 @@ namespace Kommunisty.Games1
                     Tremor=.12f;
                     if(EngineAlive)WhistleCard=1.25f;
                 }
-                lastBeat=beat;
+                lastBeat=beat;PhaseAge=0;phaseReplies=0;
             }
             bool warning=Arena?(WaveWarning>0||OilFlight>0):
                 EngineAlive?CycleTime>1.55f&&CycleTime<2.35f:

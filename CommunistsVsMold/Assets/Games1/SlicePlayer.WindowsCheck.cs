@@ -240,6 +240,8 @@ namespace Kommunisty.Games1
                 yield return Hold(.5f);
                 yield return Press(Key.F);
                 yield return Hold(.2f, "bout");
+                Check(Game.StyleRank=="D"&&Session.Draw().Any(m=>m.literalText&&m.text==Game.StyleRank),
+                    "grade independent of D to L remap");
                 yield return Hold(.8f);
                 yield return Button(GamepadButton.Start);
                 Check(Session.Screen == "matchPause", "pause bout");
@@ -265,6 +267,8 @@ namespace Kommunisty.Games1
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 Check(Session.Screen=="score"&&Session.RoundWon&&phase==3&&Game.CounterHits>0,"three phases, counter and win");
+                Check(Game.StarTaken&&Game.StyleCoins==0&&Game.LongestChain>=3,"risk star, chain, no payout");
+                Debug.Log($"G1WIN style={Game.StyleRank} points={Game.StylePoints} peak={Game.LongestChain}");
                 yield return Hold(.75f,"verdict");
                 Debug.Log("G1WIN duelEnd="+frame+" time="+Session.RoundMs+" replies="+Game.CounterHits);
                 yield return Click("bill");

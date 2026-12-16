@@ -119,6 +119,7 @@ namespace Kommunisty.Games1
                 Ram=.62f;flash=.27f;
                 foreach(var e in Enemies){
                     if(e.Health<=0||Math.Abs(e.World-WorldX)>598)continue;
+                    if(e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
                     Damage(e,4);
                 }
                 return true;
@@ -243,8 +244,12 @@ namespace Kommunisty.Games1
                     p.y=600;p.dy=-215;p.bounces--;
                 }
                 bool near=Math.Abs(p.x-next)<(p.kind==3?77:49);
-                if(near&&RivalActive&&p.y>614-Height&&p.y<=612&&Height>40)DodgeReply();
+                if(near&&RivalActive&&p.y>614-Height&&p.y<=612&&Height>40){
+                    DodgeReply();
+                    if(Id=="09.02"&&p.kind==0)TakeStar();
+                }
                 if(near&&p.y>=426-Height&&p.y<=614-Height){
+                    if(Id=="10.08"&&Sliding&&(p.kind==2||p.kind==3))TakeStar();
                     if(Id=="11.06"&&Ram>.26f)DodgeReply();
                     else if(Ram<=0||Id=="11.06")HurtPlayer(p.kind==3?10:7,p.kind==2||p.kind==3);
                     Hazards.RemoveAt(i);

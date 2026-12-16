@@ -10,7 +10,7 @@ namespace Kommunisty.Games1
         public float x,y,w,h;
         public int l,t,r,b,size;
         public bool flip;
-        internal bool balloon;
+        internal bool balloon, literalText;
         public float blendLeft,angle;
         public float[] polygon; // Convex outline in local pixel coordinates, clockwise from the top left.
     }
@@ -52,14 +52,15 @@ namespace Kommunisty.Games1
             if(!game.PanelOpen&&!game.Lost){
                 stage.DrawIncursion(game);
                 stage.DrawShow(game);
+                stage.StylePrint(game,motion);
                 stage.DrawShowdown(game);
                 stage.MovePrint(game);
             }
             stage.BagOverlay(game);
             return stage.marks;
         }
-        void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null)
-            =>marks.Add(new StageMark{x=x,y=y,w=w,h=h,paper=paper,text=text,size=size,ink=ink,action=key});
+        void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null,bool literal=false)
+            =>marks.Add(new StageMark{x=x,y=y,w=w,h=h,paper=paper,text=text,size=size,ink=ink,action=key,literalText=literal});
         void Art(string art,float cx,float foot,float height,int l=0,int t=0,int r=0,int b=0,bool flip=false,float width=0){
             float w=width>0?width:height*(r-l)/(b-t);
             marks.Add(new StageMark{art=art,l=l,t=t,r=r,b=b,x=cx-w/2,y=foot-height,w=w,h=height,flip=flip});

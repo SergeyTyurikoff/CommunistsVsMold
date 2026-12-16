@@ -77,17 +77,22 @@ namespace Kommunisty.Games1
                         current ? BillIvory : BillInk);
                 }
 
-                BillTime(466, 343, 240, 218, "ВРЕМЯ БОЯ", s.RoundMs);
-                BillTime(716, 343, 240, 218, "ВРЕМЯ СЕРИИ", s.TotalMs);
-                BillTime(966, 343, 240, 218, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД СЕРИИ",
+                BillTime(466, 343, 240, 164, "ВРЕМЯ БОЯ", s.RoundMs);
+                BillTime(716, 343, 240, 164, "ВРЕМЯ СЕРИИ", s.TotalMs);
+                BillTime(966, 343, 240, 164, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД СЕРИИ",
                     s.BestMs(recordIndex), s.NewBest);
             }
             else
             {
-                BillTime(466, 280, 365, 281, "ВРЕМЯ БОЯ", s.RoundMs);
-                BillTime(841, 280, 365, 281, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД БОЯ",
+                BillTime(466, 280, 365, 227, "ВРЕМЯ БОЯ", s.RoundMs);
+                BillTime(841, 280, 365, 227, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД БОЯ",
                     s.BestMs(recordIndex), s.NewBest);
             }
+
+            var g=s.Game;
+            Box(466,515,90,46,BillRed,"РАНГ  "+g.StyleRank,18,BillIvory);
+            Box(556,515,650,46,BillTeal,g.StylePoints+" очк.    /    Серия ×"+g.LongestChain+
+                "    /    Контрудары "+g.CounterHits+"    /    "+(g.StarTaken?"Звезда +15":"Без звезды"),18,BillIvory);
 
             BillButton(s, BillLeft, following ? 368 : 566, s.Series ? "Начать серию заново" : "Повторить бой",
                 "replay", !following);

@@ -14,6 +14,7 @@ internal static class RouteChecks
         RematchChecks.Run(data);
         OrderChecks.Run(data);
         RushChecks.Run(data);
+        SliceGame.StyleChecks(data);
         foreach (var run in new[] { (30,"drink"), (60,"medkit"), (15,"ammo") })
         {
             Session(data,run.Item1);
@@ -416,7 +417,9 @@ internal static class RouteChecks
         Check(phases.BossPhase==2,"phase two");
         for(int j=0;j<240&&!(phases.PairedOil&&phases.OilFlight>0);j++)phases.Tick(1f/60,0);
         Check(phases.PairedOil&&phases.OilFlight>0&&phases.SecondOilX!=phases.WarningX,"paired markers");
+        Check(phases.HitChain>0||phases.LongestChain>0,"score begins on hits");
         Check(phases.Input("retry")&&!phases.PairedOil&&phases.BossPhase==1,"reset phase");
+        Check(phases.StylePoints==0&&phases.LongestChain==0&&!phases.StarTaken,"fresh rating after retry");
         Press("jump");
         while(g.X<604)Frame(1);
         Wait(.2f);
@@ -455,6 +458,7 @@ internal static class RouteChecks
         }
         for(int i=0;i<fps*2&&g.Arena;i++)Frame(1);
         Check(g.Id=="04.07"&&g.Flow.Campaign.Items.Count(x=>x=="tablet")==1,"reward");
+        Check(g.Relic(0)&&g.LongestChain>0&&g.StylePoints>=20&&g.StyleCoins>=0,"station keeps result");
         // Migrate the original completed 04.07 save, including its checksum and inventory.
         string[] old=g.Checkpoint().Split('|');
         old[2]=(int.Parse(old[2])|2).ToString();

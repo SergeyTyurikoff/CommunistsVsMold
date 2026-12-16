@@ -86,7 +86,7 @@ namespace Kommunisty.Games1
             int par=Arena?18:(int)((goal-origin)/295)+5+(int)RushTotal;
             int kills=Arena?4:Math.Max(0,Wins-startWins);
             if(kills==0&&Enemies.Length==0&&Id!="05.03")return;
-            Report=Id+"   /   "+Grade(kills,wounds,Stomps+PerfectCount,seconds,par)+
+            Report=Id+"   /   "+(Arena||sealedScore?"Стиль "+StyleRank:Grade(kills,wounds,Stomps+PerfectCount,seconds,par))+
                 "     "+seconds+" с   ·   Ранений "+wounds+"   ·   Трюков "+(Stomps+PerfectCount);
             reportTime=2.25f;
         }
@@ -118,7 +118,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(g.Debrief!=null&&(g.OnRoad||g.Cinematic)&&g.Chapter!=11){
-                Box(374,151,532,35,Black,g.Debrief,17,Gold);
+                Box(374,151,532,35,Black,g.Debrief,17,Gold,literal:true);
                 Box(374,151,6,35,Red);
             }
             if(g.prizeTime>0&&g.prize!=null)

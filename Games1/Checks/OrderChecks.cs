@@ -356,7 +356,7 @@ internal static class OrderChecks
                     Check(g, g.AimFire(target.World - g.CameraX, target.Foot - 90), "shoot the king");
                     if (target.Health == 0)
                     {
-                        Check(g, g.Coins - coins == target.Paid + (missed ? 0 : SliceGame.OrderCoins(g.Chapter)),
+                        Check(g, g.Coins - coins == target.Paid + g.StyleCoins + (missed ? 0 : SliceGame.OrderCoins(g.Chapter)),
                             "king victory payout");
                         break;
                     }
@@ -374,7 +374,7 @@ internal static class OrderChecks
         Press(g, "retry");
         State(g, 0);
         king = Target();
-        Check(g, king != null && g.Coins == openingCoins, "retry restores king and rolls back victory coins");
+        Check(g, king != null && g.Coins == openingCoins && g.StyleCoins == 0 && !g.Relic(2) && g.StylePoints == 0, "retry restores king and rolls back victory coins");
         Fight(king, missed: false);
     }
 

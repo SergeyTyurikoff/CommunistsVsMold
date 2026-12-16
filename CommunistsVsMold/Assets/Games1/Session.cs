@@ -46,7 +46,7 @@ namespace Kommunisty.Games1
             }else if(chapter>=2)next.Input(action);
             if(chapter>=5&&next.Id!=chapter.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".01")return;
             if(next.Id=="01.01")next.EnterFromMenu();
-            Game=next;Game.Difficulty=Difficulty;
+            Game=next;Game.Difficulty=Difficulty;CutLeft=0;
             Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
             sounds.Sample(next);
             if(action=="plus")Achievements|=512;
@@ -159,6 +159,8 @@ namespace Kommunisty.Games1
                     return;
                 }
         }
+        internal float CutLeft {get;private set;}
+        internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
         public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer){
             Audio=null;
@@ -195,6 +197,12 @@ namespace Kommunisty.Games1
                 else if(key==null&&click!=null&&click!="aim")g.Input(click);
             }else if(panel&&key==null&&click!=null)g.Input(click);
             g.Tick(dt,axis);
+            if(!InMatch&&!panel&&!g.PanelOpen){
+                if(dt>0&&dt<1)CutLeft=Math.Max(0,CutLeft-dt);
+                bool boundary=(road||arena)!=(g.OnRoad||g.Arena)||SliceGame.ChapterOf(id)!=g.Chapter;
+                if(boundary&&g.Closing==0&&!g.TwinScene&&!g.Flow.Done&&!g.Lost&&Camera)
+                    CutLeft=CutDuration;
+            }
             if(InMatch){MatchStep(dt);if(Screen!=null)return;}
             else Tally(previous,dead,arena);
             g.MovingBackwards=axis*g.Facing<0;
@@ -232,6 +240,8 @@ namespace Kommunisty.Games1
                         }
                     }
                     if(s.InMatch)page.MatchWatch(s);
+                    else if(s.Camera&&s.CutLeft>0&&!s.Game.PanelOpen&&!s.Game.TwinScene&&!s.Game.Lost&&!s.Game.Flow.Done)
+                        page.PressCut(s.Game.Chapter,1-s.CutLeft/GameSession.CutDuration,s.Game.OnRoad||s.Game.Arena);
                     page.PadCursor(s);
                     return page.marks;
                 }
