@@ -60,7 +60,7 @@ namespace Kommunisty.Games1
                 learned?"Турбо    "+(int)(100*g.Charge)+" %":"Турбо    /    закрыто",mold?Leaf:"236356");
 
             Divider(387);
-            Box(403,626,160,24,null,"ИНВЕНТАРЬ",16,Ivory);
+            Box(403,626,160,24,null,"ЗАПАСЫ",15,"D6BC93");
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
@@ -70,7 +70,7 @@ namespace Kommunisty.Games1
 
             if(g.Chapter==7&&!g.BagAvailable)Box(403,653,296,58,Black,"БАГАЖ ИЗЪЯТ",18,Gold);
             Divider(710);
-            Box(725,626,293,24,null,"СПОСОБНОСТИ",16,Ivory);
+            Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
             Slot(725,0,"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
             Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
@@ -89,7 +89,7 @@ namespace Kommunisty.Games1
                 "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
                 "special"=>g.AutoMold?"Крокодил":"Достоинство","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
             };
-            Box(1046,627,220,24,null,mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",16,accent);
+            Box(1046,627,220,24,null,mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";
@@ -131,13 +131,13 @@ namespace Kommunisty.Games1
         void Slot(int x,int index,string keycap,string action,bool ready,bool active=false,int count=-1)
         {
             // Consume unavailable clicks as well, so they cannot fall through to the scene.
-            string border=active?(index==3?Lime:Gold):ready?Brass:DarkBrass;
+            string border=active?(index==3?Lime:Gold):ready?"655340":"362E25";
             Box(x,650,65,64,border,key:ready?action:"panel");
-            HudIcon(index,x+32.5f,712,60);
-            if(!ready&&!active)Box(x+2,652,61,60,"120F0BAB");
-            int keyWidth=keycap.Length==1?21:keycap.Length<=5?43:65;
-            Box(x,694,keyWidth,20,active?border:"382A1C",keycap,15,active?Black:Cream);
-            if(count>=0)Box(x+43,650,22,21,count>0?Red:Black,count.ToString(),16);
+            Box(x+1,651,63,62,"211D19");
+            HudIcon(index,x+32.5f,694,42);
+            if(!ready&&!active)Box(x+1,651,63,44,"120F0BA8");
+            Box(x+1,695,63,18,active?border:ready?"3D3125":"29241F",keycap,14,active?Black:ready?Cream:"AF9F8C");
+            if(count>0)Box(x+44,650,21,21,Black,count.ToString(),16,Gold);
         }
     }
 }

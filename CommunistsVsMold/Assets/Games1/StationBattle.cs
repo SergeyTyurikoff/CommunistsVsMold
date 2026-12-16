@@ -104,6 +104,7 @@ namespace Kommunisty.Games1
                 Flow.RestoreSelection(startItem);
             }
             Settle();
+            ResetSpoils();
             ResetArena();
             WorldX=StationEnd;
             Charge=1;
@@ -239,7 +240,7 @@ namespace Kommunisty.Games1
         {
             if(Mushroom||hitDelay>0)return;
             if(Dashing){DodgeReply();return;}
-            DropStyle();wounds++;Life=Math.Max(0,Life-Incoming(damage));
+            DropStyle();BreakChain();wounds++;Life=Math.Max(0,Life-Incoming(damage));
             hitDelay=1;
             if(Lost)Running=false;
         }

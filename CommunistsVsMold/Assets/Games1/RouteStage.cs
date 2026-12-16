@@ -153,7 +153,7 @@ namespace Kommunisty.Games1
                     PrintBurst(fall,e.Knock,e.Foot,(int)e.World);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
-                    if(!g.RoadRam)Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
+                    if(!g.RoadRam&&g.Chain<2&&e.Paid>0)Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
                     continue;
                 }
                 if(e.Stagger>0)MoldFlecks(g,e,x);

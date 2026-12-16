@@ -108,7 +108,7 @@ namespace Kommunisty.Games1
             }
         }
         // Match FightPhase at both health boundaries, including odd maximums.
-        static int LastBossPhase(SliceGame.Foe e)=>e.Health*3<=e.MaxHealth?3:e.Health*3<=2*e.MaxHealth?2:1;
+        static int LastBossPhase(SliceGame.Foe e)=>e.LockedPhase!=0?e.LockedPhase:e.Health*3<=e.MaxHealth?3:e.Health*3<=2*e.MaxHealth?2:1;
         float LastWarning(SliceGame.Foe e,float lead)
             =>e.Active&&e.Health>0&&e.Cooldown>0?Unit(1-e.Cooldown/lead):0;
         float LastRelease(SliceGame.Foe e,float period,float duration)
@@ -134,7 +134,7 @@ namespace Kommunisty.Games1
                         Stroke(px-dir*34,foot-17,px+dir*38*warning,foot-19,3,Gold);
                     }
                     for(int i=0;i<(phase==1?5:phase==2?4:0);i++){
-                        float px=g.X+(phase==1?(i-2)*138:93+i*95);
+                        float px=e.DropX(i,phase)-g.CameraX;
                         Stroke(px-17,foot-7,px-6,foot-7,3,Gold);
                         Stroke(px+6,foot-7,px+17,foot-7,3,Gold);
                         Stroke(px-5,foot-27+10*warning,px,foot-21+10*warning,2,Cream);
@@ -144,7 +144,7 @@ namespace Kommunisty.Games1
                     int count=phase==1?2:phase==2?4:3;
                     for(int i=0;i<count;i++){
                         float px=x+dir*(64+18*warning+(phase==2?4:15)*i);
-                        float py=phase==1?493+12*i:phase==2?477-17*i:522-20*i;
+                        float py=phase==1?e.SeedLane+12*i:phase==2?477-17*i:522-20*i;
                         Stroke(px,py,px+dir*(8+9*warning),py+(phase==2?-i:phase==3?7:0),4,"173730");
                         Stroke(px,py-2,px+dir*(4+7*warning),py-2+(phase==3?4:0),2,"85D5BD");
                     }

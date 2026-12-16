@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
         public bool flip;
         internal bool balloon, literalText;
         public float blendLeft,angle;
-        public float[] polygon; // Convex outline in local pixel coordinates, clockwise from the top left.
+        public float[] polygon; // Triangle fan in local pixels; the first point is the anchor.
     }
 
     public sealed partial class SliceStage
@@ -33,6 +33,12 @@ namespace Kommunisty.Games1
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.ProjectField(game);
             if(motion&&!game.TwinScene){stage.Lens(game);stage.KickCamera(game);}
+            if(motion&&!game.Lost&&!game.PanelOpen){
+                if(game.OnRoad&&game.SprayLeft>0)
+                    stage.BloodPrint(SliceGame.SprayDuration-game.SprayLeft,game.SprayX,game.SprayY,game.SpraySeed);
+                else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=.09f&&game.Time<1.23f)
+                    stage.BloodPrint(game.Time-.09f,907,482,17);
+            }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
             var health=stage.DrawPlayerHealth(game);

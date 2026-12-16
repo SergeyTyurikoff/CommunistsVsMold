@@ -11,6 +11,40 @@ namespace Kommunisty.Games1
                 if(!ok)throw new Exception("19-21: "+label);
             }
 
+            var road=new SliceGame(data);
+            road.Input("chapter4");road.Input("next");road.Input("next");
+            for(int i=1;i<=10;i++){
+                var victim=new Foe(490+i*24,0);
+                road.Damage(victim,9);
+                int paid=road.Coins;
+                road.Damage(victim,9);
+                Expect(road.Coins==paid&&road.Chain==i,"one payout per defeat");
+                Expect(road.ChainPrize==3*(i/5),"series tiers");
+                if(i<3)Expect(road.SprayLeft==0,"no continuous spatter");
+                if(i==3){
+                    road.Tick(.18f,0);
+                    Expect(road.SprayLeft>0&&road.Splatter==0,"victory effect independent of player wounds");
+                    bool Stain(StageMark m)=>m.paper?.StartsWith("700810")==true&&m.polygon!=null;
+                    Expect(SliceStage.Compose(road).Any(Stain)&&!SliceStage.Compose(road,false).Any(Stain),"camera switch");
+                }
+            }
+            Expect(road.SprayLeft<SprayDuration,"no restart during mass defeat");
+            road.Tick(.25f,0);
+            Expect(road.Input("retry")&&road.Chain==0&&road.SprayLeft==0&&road.PrizeLeft==0,"retry clears effects");
+            foreach(int bout in new[]{3,4,5}){
+                var test=new SliceGame(data);
+                test.EnterBout(bout);
+                var enemy=test.Enemies.Single();
+                enemy.Cooldown=.55f;
+                test.Tick(.02f,0);
+                Expect(enemy.LockedPhase==1,"windup intent");
+                enemy.Health=enemy.MaxHealth/4;
+                test.Tick(.22f,0);
+                Expect(enemy.LockedPhase==1,"do not switch mid warning");
+                test.Tick(.24f,0);test.Tick(.11f,0);
+                Expect(enemy.Volley==1&&enemy.LockedPhase==0,"release one volley");
+                Expect(test.Hazards.Any(h=>h.kind==(bout==3?1:bout==4?3:4)),"committed first phase pattern");
+            }
             var s=new GameSession(data);
             void Key(string key)=>s.Advance(.02f,0,key,null,0,0,false);
             Key("chapter4");Key("next");Key("next");

@@ -45,6 +45,8 @@ namespace Kommunisty.Games1
 
         internal int Chain { get; private set; }
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
+        internal int ChainPrize {get;private set;}
+        internal float PrizeLeft {get;private set;}
         internal float ComboPulse {get;private set;}
         float AttackInterval => ComboBoost ? 1f/1.16f : 1f;
         internal float ComboX, ComboY;
@@ -62,6 +64,8 @@ namespace Kommunisty.Games1
 
         void BreakChain()
         {
+            ChainPrize=0;
+            PrizeLeft=ComboPulse=0;
             Chain = 0;
             chainTime = 0;
         }
@@ -92,7 +96,10 @@ namespace Kommunisty.Games1
             Chain++;
             if (Chain >= 2) Reward(1);
             if (!ComboBoost || Chain%5!=0) return;
-            // A fifth consecutive victory provides breathing room, never a free kill.
+            // A milestone is paid once through the same deduplicated defeat path.
+            ChainPrize=Math.Min(9,3*(Chain/5));
+            Reward(ChainPrize);
+            PrizeLeft=1.35f;
             ComboPulse=.34f; ComboX=WorldX; ComboY=Height;
             foreach(var other in Enemies){
                 if(!other.Reinforcement || other.PackLeader || other.Health<=0 ||
@@ -106,6 +113,7 @@ namespace Kommunisty.Games1
 
         void SpoilsStep(float next, float dt)
         {
+            PrizeLeft=Math.Max(0,PrizeLeft-dt);
             ComboPulse=Math.Max(0,ComboPulse-dt);
             if (Chain > 0)
             {
@@ -183,7 +191,7 @@ namespace Kommunisty.Games1
             if(g.ComboBoost){
                 Box(423, 105, 212, 43, Black);
                 Box(426,108,58,33,Red,"×"+g.Chain,22,Cream);
-                Box(485,108,145,33,null,g.ComboPulse>0?"УДАРНАЯ ВОЛНА":"ТЕМП  +16%",16,Gold);
+                Box(485,108,145,33,null,g.PrizeLeft>0?"СЕРИЯ   +"+g.ChainPrize+" МОН.":"ТЕМП  +16%",16,Gold);
                 Box(426,142,206*g.ChainFraction,4,Gold);
                 return;
             }

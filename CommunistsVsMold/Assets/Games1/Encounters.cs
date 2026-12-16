@@ -34,6 +34,22 @@ namespace Kommunisty.Games1
         public int[] Water { get; private set; }=Array.Empty<int>();
         public float WaterFlash { get; private set; }
         public float Splatter { get; private set; }
+        internal const float SprayDuration=1.14f;
+        internal float SprayLeft {get;private set;}
+        internal float SprayX, SprayY;
+        internal int SpraySeed;
+        float sprayDelay;
+        int sprayAt;
+
+        void VictorySpray(Foe e){
+            if(!OnRoad||Lost||Training||Duel||!Visible(e)||Defeated<sprayAt||sprayDelay>0)return;
+            SpraySeed=Chapter*47+Defeated*13+(int)e.World;
+            SprayX=e.World-CameraX;
+            SprayY=(e.Top+e.Foot)*.5f+CameraLift;
+            SprayLeft=SprayDuration;
+            sprayDelay=2.65f;
+            sprayAt=Defeated+4+Math.Abs(SpraySeed%4);
+        }
         public float ImpactY { get; private set; }
         public static readonly int[] RushPoints={10600,11400,12100};
         public bool MustClear => Id=="02.03" && Defeated<ClearGoal;
@@ -43,6 +59,8 @@ namespace Kommunisty.Games1
         void PrepareEncounters()
         {
             Defeated=0; Splatter=WaterFlash=0;
+            SprayLeft=sprayDelay=0;
+            sprayAt=3+(Chapter%2);
             int[] positions=Id switch {
                 "06.01"=>new[]{735,1210,1560,1880,2260,2640,2980,3290,3700,4120},
                 "07.03"=>new[]{640,1120,1460,2050,2610,3030}, "08.01"=>new[]{690,790,925,1360},
@@ -112,6 +130,8 @@ namespace Kommunisty.Games1
         {
             WaterFlash=Math.Max(0,WaterFlash-dt);
             Splatter=Math.Max(0,Splatter-dt);
+            SprayLeft=Math.Max(0,SprayLeft-dt);
+            sprayDelay=Math.Max(0,sprayDelay-dt);
             for(int i=0;i<Water.Length;i++){
                 if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135)continue;
                 Life=Math.Min(MaxLife,Life+22+(HasCard(Clinic)?6:0));
@@ -393,7 +413,7 @@ namespace Kommunisty.Games1
             if(e.Kind==LastKind.Medusa)AwardRelic(4);
             if(RushActive)fallen++;
             Defeated++; PayVictory(e);DropSpoils(e);VictoryOrder(e);
-            if((Defeated+Chapter)%3==0)Splatter=.38f;
+            VictorySpray(e);
         }
     }
 }

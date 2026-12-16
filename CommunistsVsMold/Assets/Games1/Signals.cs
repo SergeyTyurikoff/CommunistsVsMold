@@ -5,8 +5,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceStage
     {
         const float SignalWidth=1280, SignalHeight=720, SignalGround=612;
-        const float TailSpeed=611, FallingRadius=49, GroundHitTop=426;
-        const float MedusaSpeed=405, MedusaLift=153, MedusaGravity=473;
+        const float TailSpeed=611, FallingRadius=49;
         const float PassengerRadius=52, PassengerFlight=1.26f, PassengerHitHeight=114;
         const float PassengerLaunchOffset=71, PassengerStartRise=128, PassengerArc=4*226;
         const float RamWarningStart=1.53f, RamStart=2.4f, RamRadius=96, RamHeight=99;
@@ -40,24 +39,27 @@ namespace Kommunisty.Games1
                             SignalArrow(x+direction*travel,SignalGround-25,direction,11,TailSignal);
                     }
                 }else if(kind==LastKind.Chief){
-                    SignalLaunch(x,493,direction,progress,SeedSignal);
+                    SignalLaunch(x,e.LockedPhase==3?522:e.SeedLane,direction,progress,SeedSignal);
                 }else{
-                    // The spit starts up and left before falling, independent of facing.
+                    int phase=LastBossPhase(e);
+                    float launch=g.WorldX+SliceGame.CartOrbit(phase,g.Time+e.Cooldown);
+                    var arc=SliceGame.CartAttack(phase,launch);
                     for(int i=1;i<=3;i++){
                         float time=.10f*i;
-                        float y=388-MedusaLift*time+.5f*MedusaGravity*time*time;
-                        SignalDiamond(x-MedusaSpeed*time,y,2+3*progress,MedusaSignal);
+                        float y=arc.y+arc.dy*time+.5f*arc.gravity*time*time;
+                        SignalDiamond(arc.x-g.CameraX+arc.dx*time,y,2+3*progress,MedusaSignal);
                     }
                 }
             }
 
+            float groundHitTop=612-221*g.FigureScale-8;
             const float edgeLead=.65f, dropLead=.62f;
             float leftTime=edgeLead,rightTime=edgeLead,leftY=0,rightY=0;
             foreach(var p in g.Hazards){
                 float x=p.x-g.CameraX;
-                if(kind==LastKind.King&&p.kind==1&&p.y<GroundHitTop&&p.dy>=0){
+                if(kind==LastKind.King&&p.kind==1&&p.y<groundHitTop&&p.dy>=0){
                     // Use the committed drop columns and the first grounded hit height.
-                    float distance=GroundHitTop-p.y;
+                    float distance=groundHitTop-p.y;
                     float remaining=2*distance/(p.dy+(float)Math.Sqrt(p.dy*p.dy+2*p.gravity*distance));
                     if(remaining<=dropLead)
                         SignalZone(x-FallingRadius,x+FallingRadius,1-remaining/dropLead,DropSignal);

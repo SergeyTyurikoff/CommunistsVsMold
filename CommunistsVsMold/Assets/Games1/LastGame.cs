@@ -10,6 +10,13 @@ namespace Kommunisty.Games1
         {
             internal LastKind Kind;
             internal float AttackPeriod;
+            internal int LockedPhase, Volley;
+            internal float DropOrigin;
+            internal bool Alternate=>(Volley&1)!=0;
+            internal float DropX(int i,int phase)=>DropOrigin+(phase==1
+                ? (i-2)*(Alternate?176:138)+(Alternate?82:0)
+                : (Alternate?-1:1)*(93+i*95));
+            internal float SeedLane=>Alternate?526:493;
             internal bool NoReward;
         }
         // Every pair is also the save point on entry and the exact boundary on exit.
@@ -183,6 +190,12 @@ namespace Kommunisty.Games1
                 return true;
             }
             float approach=0;
+            // Once telegraphed, the attack survives a phase change unchanged.
+            if((e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa)&&
+                e.Cooldown<=.74f&&e.LockedPhase==0){
+                e.LockedPhase=FightPhase(e.Health,e.MaxHealth);
+                e.DropOrigin=player;
+            }
             switch(e.Kind){
                 case LastKind.Dumpling:
                     e.Rise=Math.Abs((float)Math.Sin(Time*(e.MaxHealth==2?3.5:5.2)+e.MaxHealth))*(e.MaxHealth==2?90:182);
@@ -196,13 +209,13 @@ namespace Kommunisty.Games1
                     if(e.Cooldown<=0){
                         e.Cooldown=e.AttackPeriod=3.45f-.26f*arenaMode;
                         HazardAt(0,e.World,584,e.Direction*611);
-                        int phase=FightPhase(e.Health,e.MaxHealth);
+                        int phase=e.LockedPhase;
                         if(phase==3){
-                            HazardAt(0,e.World-e.Direction*166,584,e.Direction*570);
+                            HazardAt(0,e.World-e.Direction*(e.Alternate?286:166),584,e.Direction*570);
                         }else if(phase==2){
-                            for(int i=0;i<4;i++)HazardAt(1,player+93+i*95,92-i*64,0,0,550);
+                            for(int i=0;i<4;i++)HazardAt(1,e.DropX(i,phase),92-i*64,0,0,550);
                         }else{
-                            for(int i=-2;i<=2;i++)HazardAt(1,player+i*138,52-45*Math.Abs(i),0,0,550);
+                            for(int i=0;i<5;i++)HazardAt(1,e.DropX(i,phase),52-45*Math.Abs(i-2),0,0,550);
                         }
                     }
                     break;
@@ -211,31 +224,33 @@ namespace Kommunisty.Games1
                     approach=d>(big?397:288)?105:0;
                     if(e.Cooldown<=0){
                         seedSound=.15f;e.Cooldown=big?2.97f-.29f*arenaMode:2.08f;
-                        int phase=big?FightPhase(e.Health,e.MaxHealth):1;
+                        int phase=big?e.LockedPhase:1;
                         if(phase==3){
                             for(int j=0;j<3;j++)
-                                HazardAt(2,e.World-e.Direction*j*66,522-j*31,e.Direction*(420+35*arenaMode),35,490,1);
+                                HazardAt(2,e.World-e.Direction*j*(e.Alternate?106:66),522-j*31,e.Direction*(420+35*arenaMode),35,490,1);
                         }else{
-                            HazardAt(big?3:2,e.World,493,e.Direction*(big?380+arenaMode*50:451));
+                            HazardAt(big?3:2,e.World,big?e.SeedLane:493,e.Direction*(big?380+arenaMode*50:451));
                             if(phase==2){
-                                for(int j=0;j<4;j++)HazardAt(2,e.World,475-j*20,e.Direction*(330+36*j),-76*j,330);
+                                for(int j=0;j<4;j++)HazardAt(2,e.World,475-j*20,e.Direction*(330+36*j),-(e.Alternate?45:76)*j,330);
                             }else if(big){
-                                for(int j=1;j<=6;j++)HazardAt(2,e.World-j*61*e.Direction,451+j*16,e.Direction*380);
+                                for(int j=1;j<=6;j++)HazardAt(2,e.World-j*(e.Alternate?45:61)*e.Direction,451+j*16,e.Direction*380);
                             }
                         }
                     }
                     break;
                 case LastKind.Medusa:
-                    int medusaPhase=FightPhase(e.Health,e.MaxHealth);
+                    int medusaPhase=e.LockedPhase!=0?e.LockedPhase:FightPhase(e.Health,e.MaxHealth);
                     e.World=player+CartOrbit(medusaPhase,Time);
                     if(e.Cooldown<=0){
                         var arc=CartAttack(medusaPhase,e.World);
                         HazardAt(medusaPhase==3?CartSkid:4,arc.x,arc.y,arc.dx,arc.dy,arc.gravity);
                         e.Cooldown=e.AttackPeriod=1.99f-.18f*arenaMode;
+                        e.LockedPhase=0;e.Volley++;
                     }
                     if(e.World-player<357&&Height<90&&Ram<=.26f)HurtPlayer(6,false);
                     return true;
             }
+            if(e.LockedPhase!=0&&e.Cooldown>.74f){e.LockedPhase=0;e.Volley++;}
             if(d>56&&e.Stagger==0){e.World+=e.Direction*approach*dt;e.Travel+=approach*dt;}
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
             return true;

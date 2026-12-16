@@ -349,7 +349,7 @@ namespace Kommunisty.Games1
                 Check(Session.Screen == null && Game.Checkpoint() == checkpoint, "campaign restored");
                 yield return Hold(.45f);
                 Debug.Log("G1WIN chase=" + frame);
-                bool rose = false, kicked = false, riding = false, combo = false;
+                bool rose = false, kicked = false, riding = false, combo = false, stained = false;
                 for (int tick = 0; tick < 223; tick++)
                 {
                     bool jump = tick == 26 || tick == 34 || tick == 134 || tick == 142;
@@ -367,6 +367,12 @@ namespace Kommunisty.Games1
                     kicked |= Game.AirKick > 0;
                     riding |= Game.Grounded && Game.Height == 205;
                     combo |= Game.ComboBoost;
+                    if(!stained&&Game.SprayLeft>.68f&&Game.SprayLeft<.94f&&tick!=44&&tick!=89&&tick!=57&&tick!=100&&tick!=148&&tick!=190){
+                        stained=true;
+                        yield return new WaitForEndOfFrame();
+                        File.WriteAllBytes(Path.Combine(folder,"spray.png"),pixels.EncodeToPNG());
+                        Debug.Log($"G1WIN spray={frame} chain={Game.Chain} defeats={Game.Defeated}");
+                    }
                     if (tick == 44 || tick == 89 || tick == 57 || tick == 100 || tick == 148 || tick == 190)
                     {
                         yield return new WaitForEndOfFrame();
