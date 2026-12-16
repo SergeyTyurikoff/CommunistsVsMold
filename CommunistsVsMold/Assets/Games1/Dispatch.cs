@@ -90,6 +90,14 @@ namespace Kommunisty.Games1
         public string VoiceFor(List<StageMark> frame){
             if(Game.Lost||Game.Flow.Done||Game.Flow.Campaign.Blackout)return null;
             if(Archive!=null && (Game.Id!="04.07"||Game.Beat==0))return Archive;
+            if(Game.ShowPhase>=1&&Game.ShowPhase<=3){
+                // Keep one take through the phase even after the title card has cleared.
+                string role=Game.FightShow switch{
+                    ShowFight.Station=>"station",ShowFight.Chief=>"chief",
+                    ShowFight.King=>"king",ShowFight.Medusa=>"medusa",_=>null
+                };
+                if(role!=null)return "g1_bark_"+role+Game.ShowPhase;
+            }
             for(int i=frame.Count-1;i>=0;i--){
                 var line=frame[i].spokenText;
                 if(line==null)continue;
@@ -174,6 +182,9 @@ namespace Kommunisty.Games1
         public float ScoreGain => Metal ? .56f : .40f;
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
+            "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .23f : .52f,
+            "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
+            "g1_fx_pile" => speaking ? .18f : .46f,
             "g1_fx_pulse" => speaking ? .44f : .89f,
             "g1_fx_grunt" or "g1_fx_hurt" or "g1_fx_yell" or "g1_fx_effort" => speaking ? .12f : .46f,
             "g1_fx_shatter" or "g1_fx_whistle" or "g1_fx_bell" => speaking ? .18f : .46f,
@@ -201,9 +212,11 @@ namespace Kommunisty.Games1
             return choices[padIndex];
         }
 
+        bool blockHeldFire;
         // Standard gamepad layout. Each host maps its physical device to the same button order.
         public void Frame(float dt,int axis,string key,string click,float x,float y,bool pointer,
-            int buttons,float lx,float ly,float rx,float ry)
+            int buttons,float lx,float ly,float rx,float ry,
+            bool runHeld=false,bool fireHeld=false,bool mouseHeld=false)
         {
             if(lx<-.45f)buttons|=1<<14;
             if(lx>.45f)buttons|=1<<15;
@@ -214,6 +227,18 @@ namespace Kommunisty.Games1
             bool stick=rx*rx+ry*ry>.12f;
             bool Press(int n)=>(edge&(1<<n))!=0;
             bool Held(int n)=>(buttons&(1<<n))!=0;
+            bool trigger=fireHeld||mouseHeld||Held(7)||Held(2);
+            if(!trigger)blockHeldFire=false;
+            else if(!CanAim||key=="pause"||key=="close"||key=="bag"||key=="store")blockHeldFire=true;
+            bool sprint=CanAim&&(runHeld||Held(5))&&Game.Chapter!=11;
+            if(!sprint||axis!=0)Game.TravelDirection=axis;
+            else if(Game.TravelDirection==0)Game.TravelDirection=Game.Facing;
+            Game.SprintHeld=sprint;
+            Game.Streaming=CanAim&&Game.Automatic&&trigger&&!blockHeldFire;
+            if(Game.Streaming&&click==null&&key!="fire"){
+                if(mouseHeld&&pointer)click="aim";
+                else if(fireHeld){click="fire";pointer=false;}
+            }
             if(Screen==null&&Game.PanelOpen&&!Game.StreetOpen&&!Game.CellarOpen&&
                 (key=="up"||key=="down"||key=="left"||key=="right"||key=="next")){
                 padActive=true;
@@ -223,7 +248,10 @@ namespace Kommunisty.Games1
             }
             if(key!=null||click!=null||axis!=0)padActive=false;
             else if(stick||buttons!=0)padActive=true;
-            if(!padActive){Advance(dt,axis,key,click,x,y,pointer);return;}
+            if(!padActive){
+                if(sprint&&axis==0)axis=Game.TravelDirection;
+                Advance(dt,axis,key,click,x,y,pointer);return;
+            }
             var g=Game;
             int move=(Held(15)?1:0)-(Held(14)?1:0);
             string direction=Press(12)?"up":Press(13)?"down":Press(14)?"left":Press(15)?"right":null;
@@ -262,7 +290,11 @@ namespace Kommunisty.Games1
                 else if(cancel||Press(13))cmd="slide";
                 else if(confirm)cmd=g.OnRoad||g.Arena?"jump":"next";
                 else if(Press(2)&&(g.Id=="02.09"||g.WhiteMarch))cmd="secret";
-                if(cmd!="secret"&&(Held(7)||Held(2)&&g.Id!="02.09"&&!g.WhiteMarch)&&cmd!="pause")click=stick?"aim":"fire";
+                if(!blockHeldFire&&cmd!="secret"&&(Held(7)||Held(2)&&g.Id!="02.09"&&!g.WhiteMarch)&&cmd!="pause")click=stick?"aim":"fire";
+                if(sprint){
+                    if(move!=0)g.TravelDirection=move;
+                    else move=g.TravelDirection;
+                }
                 Advance(dt,move,cmd,click,x,y,stick);
                 return;
             }

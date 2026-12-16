@@ -68,7 +68,7 @@ namespace Kommunisty.Games1
                     RibbonCaption(334, 49, 658, 20, detail, 16, 13, result ? Cream : Gold, result ? Red : null);
             }
 
-            if (g.DoubleEnabled)
+            if (g.HasAirJump)
             {
                 Box(1014, 16, 60, 52, "362D25");
                 RibbonArrow(1024, Cream, false);

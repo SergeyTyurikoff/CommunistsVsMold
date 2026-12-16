@@ -62,9 +62,10 @@ namespace Kommunisty.Games1
             SprayLeft=sprayDelay=0;
             sprayAt=3+(Chapter%2);
             int[] positions=Id switch {
-                "06.01"=>new[]{735,1210,1560,1880,2260,2640,2980,3290,3700,4120},
-                "07.03"=>new[]{640,1120,1460,2050,2610,3030}, "08.01"=>new[]{690,790,925,1360},
-                "08.02"=>new[]{2510,2660,2800}, "08.03"=>new[]{4410,4560,4710,5540,5720,5880},
+                "06.01"=>new[]{735,1210,1560,1880,2260,2640,2980,3290,3700,4120,
+                    4580,4780,5030,5480,5810,6080,6290,6780,7120,7430,7900,8140,8380,8860,9230,9490,9870},
+                "07.03"=>new[]{640,1120,1460,2050,2610,3030,3660,4020,4160,4590,5010,5210,5630,6090,6370,6740,7160,7370}, "08.01"=>new[]{690,790,925,1360},
+                "08.02"=>new[]{2510,2660,2800}, "08.03"=>new[]{4410,4560,4710,5540,5720,5880,6870,7050,7220,8450,8640,8820},
                 "05.02"=>new[]{2330,2620,3210,3730,4190},
                 "05.03"=>new[]{5130,5480,5910,6220,6590},
                 "02.02"=>new[]{1420},
@@ -85,6 +86,9 @@ namespace Kommunisty.Games1
                 int x=positions[i];
                 int style=(Id,x) switch{
                     ("05.02",3730)=>Foe.Courier, ("05.03",6220)=>Foe.Spitter, ("05.03",_)=>2,
+                    ("06.01",4580 or 6080 or 7900 or 9230) or ("07.03",4020 or 6090 or 7160)=>Foe.Courier,
+                    ("06.01",5480 or 7430 or 9490)=>Foe.Spitter,
+                    ("06.01",6290 or 9870) or ("07.03",5010 or 7370)=>Foe.Brute,
                     ("02.02",_)=>Foe.Courier,
                     ("02.03",5100 or 7700)=>Foe.Spitter,
                     ("02.03",5540 or 6090 or 7140 or 8170 or 9320)=>Foe.Courier,
@@ -108,8 +112,8 @@ namespace Kommunisty.Games1
                         if(roof.Center==x)enemy.Rise=roof.Height;
             }
             Water=Id switch{
-                "06.01"=>new[]{960,2090,3110,4020},"07.03"=>new[]{875,1770,2450,3210},
-                "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},"08.03"=>new[]{4210,5200,6250},
+                "06.01"=>new[]{960,2090,3110,4020,5150,6520,7670,8580,9760},"07.03"=>new[]{875,1770,2450,3210,4420,5410,6640,7630},
+                "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},"08.03"=>new[]{4210,5200,6250,7580,9330},
                 "05.01"=>new[]{610,1850}, "05.02"=>new[]{2900,4480}, "05.03"=>new[]{5080,6170,7030},
                 "02.02"=>new[]{780,1660,3120},
                 "02.03"=>new[]{4680,5650,7420,8740,9660},
@@ -397,7 +401,7 @@ namespace Kommunisty.Games1
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
-            int hit=power==0?RoadPower:power;
+            int hit=(power==0?RoadPower:power)+(ArmedMold?1:0);
             bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;

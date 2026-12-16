@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
         internal bool CanSlide => !Mushroom && (!Flash||RivalActive) && Grounded && !Sliding && Height==0;
         internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
-        internal bool CanSwitch => Chapter<11&&!Mushroom && !Switching && !Flash && Flow.Campaign.Items.Contains("pistol");
+        internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic) && Flow.Campaign.Items.Contains("pistol");
 
         // Resolve keyboard digits here so the introduction and the scripted shop keep their choices.
         private string NumberAction(int digit) => Id=="03.05" ? (digit==1?"drink":"medkit")
@@ -89,15 +89,15 @@ namespace Kommunisty.Games1
                 "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
                 "special"=>g.AutoMold?"Крокодил":"Достоинство","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
             };
-            Box(1046,627,220,24,null,mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
+            Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   +1":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";
             if(companion)Art("inspector",1068,683,29,430,0,767,310);
-            Box(companion?1085:1055,655,companion?174:205,29,null,mold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +1":""),companion?17:19);
-            string detail=g.Chapter==12?"Безвозвратно":mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
+            Box(companion?1085:1055,655,companion?174:205,29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +1":""),companion?17:19);
+            string detail=g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
-                    "maxim"=>"Q    /    Очередь","gas"=>"Q    /    Облако","conductor"=>"Q    /    Порыв",
+                    "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"Q    /    Порыв",
                     "special"=>"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
                     "obrez"=>g.CanSwitch?"Q    /    Веер":"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })

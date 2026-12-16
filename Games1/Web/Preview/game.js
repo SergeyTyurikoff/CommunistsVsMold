@@ -151,12 +151,16 @@ function hit({x,y}){
  }
 }
 let aim={x:0,y:0},tracking=false,moved=false;
-canvas.onpointerleave=()=>tracking=false;
+let mouseHeld=false;
+canvas.onpointerleave=()=>{tracking=mouseHeld=false};
+canvas.onpointercancel=()=>{mouseHeld=false};
+addEventListener('pointerup',e=>{if(e.button===0)mouseHeld=false});
 canvas.onpointerdown=e=>{
  canvas.focus({preventScroll:true});
  if(e.button!==0||pending.mouse)return;
  aim=point(e);tracking=!!state?.canAim;
  pending.mouse=hit(aim)||(state?.canAim?'aim':null);
+ mouseHeld=pending.mouse==='aim';
 };
 canvas.onpointermove=e=>{
  if(!pending.mouse)aim=point(e);
@@ -186,7 +190,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>held.delete(e.code));
 function take(){const k=[pending.key,pending.mouse];pending.key=pending.mouse=null;pending.rank=99;return k}
 function releaseInput(){
- held.clear();take();last=0;tracking=moved=false;neutral=true;
+ held.clear();mouseHeld=false;take();last=0;tracking=moved=false;neutral=true;
  if(state&&!state.menu)pending.key='pause';
 }
 function suspend(){
@@ -217,7 +221,8 @@ function update(now){
    const down=c=>c==='!'?held.has('ShiftLeft')||held.has('ShiftRight'):held.has('Key'+c);
    const axis=Number(down(state?.keys[1])||held.has('ArrowRight'))-Number(down(state?.keys[0])||held.has('ArrowLeft'));
    const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
-   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,state?.menu?moved:tracking,...pad(),moved));
+   state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,state?.menu?moved:tracking,...pad(),moved,down(state?.keys[4]),down(state?.keys[5]),mouseHeld));
+   if(!state.canAim)mouseHeld=false;
    keyboardLegend(state.keys);
    moved=false;
    if(state.save)unsaved=state.save;

@@ -9,6 +9,46 @@ internal static class ArcadeChecks
     internal static void Run(CampaignData data)
     {
         void Check(bool ok,string label){ if(!ok)throw new Exception("arcade: "+label); }
+        void Controls(int chapter,bool mouse){
+            var session=new GameSession(data);
+            void Tick(string key=null,bool run=false,bool fire=false,float x=820)=>
+                session.Frame(1f/60,0,key,null,x,273,true,0,0,0,0,0,run,fire&&!mouse,fire&&mouse);
+            Tick("chapters");Tick("chapter"+chapter);
+            var hero=session.Game;
+            for(int i=0;i<12&&!hero.OnRoad;i++)Tick("next");
+            Check(hero.OnRoad,"control entry "+chapter+" "+hero.Id+" "+session.Screen);
+            if(chapter==2){
+                for(int i=0;i<170&&hero.Id!="02.02";i++)Tick(run:true);
+                foreach(int x in new[]{844,42}){
+                    Tick(x:x);
+                    var arm=SliceStage.Compose(hero,false).Single(m=>m.art=="arms");
+                    float scale=arm.w/(arm.r-arm.l);
+                    float px=(arm.flip?arm.r-132:132-arm.l)*scale,py=104*scale;
+                    double a=arm.angle*Math.PI/180;
+                    Check(arm.flip==(x<hero.X)&&Math.Abs(arm.x+px*Math.Cos(a)-py*Math.Sin(a)-hero.X)<1&&
+                        Math.Abs(arm.y+px*Math.Sin(a)+py*Math.Cos(a)-(612-hero.Height-166*hero.FigureScale+hero.CameraLift))<1,"printed shoulder");
+                }
+                Tick("jump");
+                for(int i=0;i<10;i++)Tick();
+                Check(hero.CanKick,"second jump available");
+                Tick("jump");
+                Check(hero.AirKick>0&&!hero.CanKick&&!hero.Input("jump"),"no third jump");
+                return;
+            }
+            Check(hero.Automatic,"Maxim equipped");
+            float start=hero.WorldX;
+            int emitted=0;
+            for(int i=0;i<86;i++){
+                float previous=hero.ShotLeft;
+                Tick(i==0?"dash":null,true,true);
+                if(hero.ShotLeft>previous)emitted++;
+            }
+            Check(emitted>=10&&hero.WorldX>start+660,"continuous fire and sprint");
+            float end=hero.WorldX;
+            for(int i=0;i<25;i++)Tick();
+            Check(hero.ShotLeft==0&&hero.WorldX==end,"release both");
+        }
+        Controls(2,false);Controls(6,false);Controls(6,true);
         var s=new GameSession(data);
         void Key(string key)=>s.Advance(.02f,0,key,null,0,0,false);
         Key("settings");Key("difficulty");

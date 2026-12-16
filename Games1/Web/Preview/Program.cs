@@ -11,9 +11,9 @@ public class Program {
  }
  [JSInvokable] public static void StartGame(string content,string stored) =>
     session=new GameSession(JsonSerializer.Deserialize<CampaignData>(content,Opt),stored);
- [JSInvokable] public static string Frame(double seconds,int axis,string key,string click,float x,float y,bool pointer,int buttons,float lx,float ly,float rx,float ry,bool moved) {
+ [JSInvokable] public static string Frame(double seconds,int axis,string key,string click,float x,float y,bool pointer,int buttons,float lx,float ly,float rx,float ry,bool moved,bool runHeld,bool fireHeld,bool mouseHeld) {
     if(moved)session.MouseMoved();
-    session.Frame((float)seconds,axis,key,click,x,y,pointer,buttons,lx,ly,rx,ry);
+    session.Frame((float)seconds,axis,key,click,x,y,pointer,buttons,lx,ly,rx,ry,runHeld,fireHeld,mouseHeld);
     var game=session.Game;
     var frame=session.Draw();
     return JsonSerializer.Serialize(new{ id=game.Id,music=session.Music,gain=session.ScoreGain,archive=session.VoiceFor(frame),paused=session.AudioPaused,sound=session.Audio,

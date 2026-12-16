@@ -73,6 +73,13 @@ namespace Kommunisty.Games1
             bool tea=(flags & CheckpointTea)!=0;
             bool foundSecret = (flags & CheckpointSecret) != 0;
             int chapter=ChapterOf(scene);
+            // Old saves store the exact boundary, never an arbitrary mid-level position.
+            if(chapter>=6&&chapter<=8){
+                int boundary=LineStart(scene);
+                if((boundary==WagonExit&&position==4650)||(boundary==SquareBags&&position==3550)||
+                   (boundary==SquareExit&&position==5100)||(boundary==HollandExit&&position==6890))
+                    position=boundary;
+            }
             if ((tea&&!foundSecret) || chapter<1||chapter>12||
                 (chapter==5 && (position!=RoofStart(scene) || road && scene!="05.01" && scene!="05.02" && scene!="05.03" || done&&road)) ||
                 (chapter>=6&&chapter<=8 && (position!=LineStart(scene)||road&&done)) ||

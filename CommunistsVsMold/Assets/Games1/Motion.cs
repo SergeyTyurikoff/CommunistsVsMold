@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
         internal int BossPose => OilFlight>.72f?3:nextOil<.22f?2:nextOil<.49f?1:0;
         internal void Point(bool enabled,float x,float y){
             Tracking=enabled; CursorX=x;CursorY=y-CameraLift;
-            if(enabled&&!Sliding&&!Mushroom&&!Dashing)Facing=x<X?-1:1;
+            if(enabled&&!Sliding&&(!Mushroom||ArmedMold)&&!Dashing)Facing=x<X?-1:1;
         }
     }
 
@@ -34,6 +34,34 @@ namespace Kommunisty.Games1
             float offset=(256-shoulder)*.45f;
             // Keep the pivot on the shoulder seam even on the widest stride.
             Art("torso",g.X+(flip?-offset:offset),617,230,u,v,u+512,v+512,flip);
+            Sleeve(g,flip,446);
+        }
+        // Fist locations measured on each existing print, in local pixels from the feet.
+        static readonly (int dx,int up)[] fists={
+            (84,145),(53,118),(79,175),(71,179),(72,173),(69,167),(66,144),(87,176)
+        };
+        void HeldPrint(SliceGame g,bool flip,float bottom){
+            var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
+            int side=flip?-1:1;
+            var (left,top,right,low,px,py,tip)=g.Flow.Selected switch{
+                "mosin"=>(358,1211,1004,1428,412,1345,1266),
+                "pistol"=>(446,692,790,920,525,828,741),
+                _=>(429,233,991,444,508,350,292)
+            };
+            // Only the hand and item are overprinted. The original pose supplies the sleeve.
+            const float scale=.155f;
+            float handX=g.X+dx*side,handY=bottom-up;
+            double aim=g.Tracking?Math.Atan2(g.CursorY-bottom+up*g.FigureScale,
+                Math.Max(1,(g.CursorX-g.X)*side-dx*g.FigureScale)):0;
+            double angle=side*(aim-Math.Atan2(tip-py,right-px));
+            float ax=(flip?right-px:px-left)*scale,ay=(py-top)*scale;
+            Art("arms",0,0,(low-top)*scale,left,top,right,low,flip);
+            var grip=marks[marks.Count-1];
+            grip.x=handX-(float)Math.Cos(angle)*ax+(float)Math.Sin(angle)*ay;
+            grip.y=handY-(float)Math.Sin(angle)*ax-(float)Math.Cos(angle)*ay;
+            grip.angle=(float)(angle*180/Math.PI);
+        }
+        void Sleeve(SliceGame g,bool flip,float shoulderY){
             // Register the shoulder and the forward end of each printed overlay independently.
             var (top,bottom,right,endY)=g.Flow.Selected switch{
                 "mosin"=>(1062,1512,1004,1266),
@@ -43,7 +71,7 @@ namespace Kommunisty.Games1
             float px=132,py=top+104;
             float dx=g.CursorX-g.X,dy=g.CursorY-g.LaunchY;
             float sign=flip?-1:1;
-            double angle=Math.Atan2(dy,Math.Max(1,dx*sign))-Math.Atan2(endY-py,right-px);
+            double angle=(g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
             angle*=sign;
             float scale=g.Reach/(right-px);
             float ax=(flip?right-px:px-35)*scale,ay=(py-top)*scale;
@@ -51,7 +79,7 @@ namespace Kommunisty.Games1
             Art("arms",0,0,(bottom-top)*scale,35,top,right,bottom,flip);
             var arm=marks[marks.Count-1];
             arm.x=g.X-c*ax+s*ay;
-            arm.y=446-s*ax-c*ay;
+            arm.y=shoulderY-s*ax-c*ay;
             arm.angle=(float)(angle*180/Math.PI);
         }
 
@@ -62,11 +90,16 @@ namespace Kommunisty.Games1
             new[]{15,431,851,1245,1774}, new[]{10,440,873,1305,1774}
         };
         static readonly string[] sheets={"enemywalk","enemycast","stationwalk"};
+        // Last opaque boot pixel in each cell. Anchor the ink, not the transparent padding.
+        static readonly int[,] boots={
+            {432,425,432,435},{431,429,429,430},{429,426,428,424},
+            {434,434,434,434},{433,431,432,430},{429,429,429,427}
+        };
         void Cell(int row,int frame,float x,float foot,float h,bool flip){
             var bounds=edges[row];
             int top=row%2==0?0:441;
             int bottom=top==0?440:887;
-            Art(sheets[row/2],x,foot+3,h,bounds[frame],top,bounds[frame+1],bottom,flip);
+            Art(sheets[row/2],x,foot+h*(bottom-top-boots[row,frame])/(bottom-top),h,bounds[frame],top,bounds[frame+1],bottom,flip);
         }
         void EnemyFrame(SliceGame.Foe e,float x,bool flip,float h){
             int row=e.Style switch{2=>5,SliceGame.Foe.Spitter=>2,SliceGame.Foe.Brute=>3,_=>e.Style};

@@ -217,7 +217,7 @@ namespace Kommunisty.Games1
             int counters=g.CounterHits;
             bool dead=g.Lost,arena=g.Arena;
             var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret,tea=g.TeaTaken;
-            bool track=CanAim&&pointer&&!g.Mushroom&&x>=0&&x<1280&&y>=76&&y<622;
+            bool track=CanAim&&pointer&&(!g.Mushroom||g.ArmedMold)&&x>=0&&x<1280&&y>=76&&y<622;
             g.Point(track,x,y);
             bool used=!string.IsNullOrEmpty(key)&&g.Input(key);
             if(id==g.Id&&!panel&&!g.PanelOpen){

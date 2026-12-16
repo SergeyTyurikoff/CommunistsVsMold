@@ -120,7 +120,7 @@ namespace Kommunisty.Games1
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
                 int power=Flow.Selected=="pistol"?1:2;
-                power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
+                power+=(ArmedMold?1:0)+PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
                 Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+BossX,395));
                 if(Ammo>0)Ammo--;
                 if(Shield){
@@ -128,7 +128,7 @@ namespace Kommunisty.Games1
                     nextOil=.2f;
                 }
             }
-            attackWait=Flow.Selected=="pistol"?(Mastered?.21f:.3f):Flow.Selected=="mosin"?.58f:.47f;
+            attackWait=(Flow.Selected=="pistol"?(Mastered?.21f:.3f):Flow.Selected=="mosin"?.58f:.47f)*(ArmedMold?.85f:1f);
             flash=ShotHold;
             return true;
         }
@@ -156,11 +156,13 @@ namespace Kommunisty.Games1
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
-            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?660:RunSpeed);
+            float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?660:RunSpeed*RunFactor);
             float old=X;
             float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
             float next=CameraX+pos;
+            float priorVelocity=velocity;
             PlatformStep(next,dt);
+            FollowHeight(dt,priorVelocity,next);
             WorldX=next;
             if(Mushroom&&pos>=875&&Height<145){
                 AwardRelic(0);FileReport();

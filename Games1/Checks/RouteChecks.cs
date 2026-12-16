@@ -459,10 +459,11 @@ internal static class RouteChecks
         Check(g.BossPhase==3&&(g.WaveWarning>0||g.WaveX>0),"wave warning");
         float beforeTurbo=g.Life;
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
-        Press("turbo");Check(!g.Input("fire")&&g.Mushroom,"turbo");CheckMold(!g.Grounded);
+        Press("turbo");CheckMold(!g.Grounded);
+        Wait(.26f);Check(g.Input("fire")&&g.Mushroom&&g.Shield,"turbo shot respects shield");
         Wait(.1f);Check(g.Arena&&g.Life<beforeTurbo,"must dash, turbo costs life");
         if(supply=="ammo"){
-            Wait(2.42f);
+            Wait(2.16f);
             Press("jump");for(int i=0;i<fps*.55f;i++)Frame(-1);
             Check(g.Arena&&!g.Mushroom&&!g.Input("turbo"),"cooldown");
             for(int i=0;i<fps*4.2;i++){
@@ -561,6 +562,20 @@ internal static class RouteChecks
             if(g.Id=="10.12")Check(!g.LockedFace,"brief return");
             if(!g.OnRoad){Frame();Next();continue;}
             string road=g.Id;
+            if(road=="12.06"){
+                var twin=g.Enemies.Single();
+                var frame=SliceStage.Compose(g,false);
+                Check(frame.Any(m=>m.text==$"{twin.Health} / {twin.MaxHealth}")&&
+                      frame.Any(m=>m.text==$"{(int)Math.Ceiling(g.Life)} / {g.MaxLife}"),"both duel meters");
+                var items=new HashSet<string>();
+                string original=g.Flow.Selected;
+                for(int i=0;i<6;i++){
+                    Check(g.ArmedMold&&g.Input("switch"),"mold switch");
+                    items.Add(g.Flow.Selected);
+                    Wait(.16f);
+                }
+                Check(items.SetEquals(new[]{"obrez","pistol","mosin","maxim","conductor","gas"})&&g.Flow.Selected==original,"full mold gear");
+            }
             if(road=="10.08"||road=="11.06"||road=="12.06"){
                 Press("fire");Frame(1);Press("retry");
                 Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");

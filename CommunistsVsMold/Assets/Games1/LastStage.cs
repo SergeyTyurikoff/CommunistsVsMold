@@ -82,7 +82,7 @@ namespace Kommunisty.Games1
                 if(g.Chapter>=11){
                     if(g.Chapter==11)CartRace(g);
                     else{
-                        Fungus(g);
+                        Fungus(g);LineFight(g);
                         Box(105,20,300,44,Black,LastPlace(g),17);
                         Box(440,20,400,44,Black,g.LastObjective,20,Gold);
                     }
@@ -522,10 +522,23 @@ namespace Kommunisty.Games1
                 if(e.Stagger>0)Burst(other,463-e.Rise,38);
             }else Art("poses",other,613,124,44,15,432,499,true,182);
             if(e.Health<=0){MoldAt(g.X,612,238);return;}
-            if(g.Swing>.06f){
-                Art("moldswing",g.X+46,612-g.Height,232,1341,8,1773,376);
-                Stroke(g.X+34,434-g.Height,g.X+218,524-g.Height,9,"A2C865BE");
-            }else Fungus(g);
+            Fungus(g);
+            LineFight(g);
+            // Equal, anonymous meters leave the identity of the two figures unresolved.
+            void Meter(float x,int value,int max,string color,bool right){
+                Box(x,24,454,33,Black);
+                float width=444*Unit(value/(float)max);
+                Box(x+5,29,444,23,"503934");
+                if(width>0)Box(x+5+(right?444-width:0),29,width,23,color);
+                Box(x+5,29,444,23,null,$"{value} / {max}",17,Cream);
+            }
+            Meter(98,(int)Math.Ceiling(g.Life),g.MaxLife,"45602C",false);
+            Meter(728,e.Health,e.MaxHealth,Red,true);
+            string item=g.Flow.Selected switch{
+                "mosin"=>"Винтовка","maxim"=>"Максим","pistol"=>"Пистолет",
+                "gas"=>"Газомёт","conductor"=>"Бортпроводница",_=>"Обрез"
+            };
+            Box(493,652,294,39,Black,"Q    /    "+item+"   +1",18,Lime,"switch");
             if(g.Hurt>0)Box(0,0,1280,720,"81232422");
         }
     }

@@ -16,8 +16,10 @@ namespace Kommunisty.Games1
         // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
         internal bool FieldAction=>OnRoad&&!TwinScene&&Chapter<11;
         internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
-        internal bool AirReady=>DoubleEnabled&&!airUsed;
-        internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>.055f;
+        // The tutorial and arena allow a second jump without unlocking rush events.
+        internal bool HasAirJump=>(OnRoad&&Chapter!=11&&Id!="03.12")||Arena;
+        internal bool AirReady=>HasAirJump&&!airUsed;
+        internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>0;
         internal const float StreetScale=.57f;
         internal float FigureScale=>FieldAction?StreetScale:1;
         public float CameraLift {get;private set;}

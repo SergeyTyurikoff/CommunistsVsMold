@@ -117,7 +117,7 @@ namespace Kommunisty.Games1
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
-                    Add(LastKind.Double,760,60+12*arenaMode);pack[0].NoReward=true;
+                    Add(LastKind.Double,760,100+18*arenaMode);pack[0].NoReward=true;
                     Array.Fill(pastX,origin);Array.Clear(pastH,0,pastH.Length);
                     Array.Clear(pastTime,0,pastTime.Length);Array.Clear(pastSwing,0,pastSwing.Length);
                     break;
@@ -136,12 +136,7 @@ namespace Kommunisty.Games1
                 }
                 return true;
             }
-            if(!Duel)return false;
-            Swing=.38f;flash=.41f;
-            var twin=Enemies[0];
-            if(twin.Health>0&&Math.Abs(twin.World-WorldX)<340&&Math.Abs(twin.Rise-Height)<146)
-                Damage(twin,3);
-            return true;
+            return false;
         }
         // Both the preview marks and the launch sample the same phase data.
         internal static float CartOrbit(int phase,float time){
@@ -156,7 +151,7 @@ namespace Kommunisty.Games1
         }
         void Mirror(Foe e,float player,float dt){
             // Sample by simulation time so the lag doesn't depend on display frame rate.
-            pastX[echoHead]=player;pastH[echoHead]=Height;pastSwing[echoHead]=Swing;pastTime[echoHead]=Time;
+            pastX[echoHead]=player;pastH[echoHead]=Height;pastSwing[echoHead]=Math.Max(Swing,ShotLeft>0?.36f:0);pastTime[echoHead]=Time;
             int k=echoHead;
             int phase=FightPhase(e.Health,e.MaxHealth);
             float delay=.085f+.69f*e.Health/e.MaxHealth;
@@ -171,7 +166,11 @@ namespace Kommunisty.Games1
             float rise=phase==3&&mirrorFlash>.09f?Math.Min(pastH[k],72):pastH[k];
             float riseStep=780*dt;
             echoHeight=e.Rise=phase==3?e.Rise+Math.Max(-riseStep,Math.Min(riseStep,rise-e.Rise)):rise;
-            if(mirrorFlash>.19f&&Math.Abs(e.World-player)<298&&Math.Abs(e.Rise-Height)<88)HurtPlayer(6,false);
+            // A sustained echo is one counterattack per beat, independent of the player's fire rate.
+            if(e.Cooldown<=0&&mirrorFlash>.19f&&Math.Abs(e.World-player)<298&&Math.Abs(e.Rise-Height)<88){
+                HurtPlayer(5,false);
+                e.Cooldown=1.17f;
+            }
         }
 
         bool LastEnemy(Foe e,float player,float dt){

@@ -304,6 +304,21 @@ namespace Kommunisty.Games1
                 if(!g.Running)Art("moldrest",g.X+(left?12:-12),bottom,236,1050,5,1550,865,left);
                 else MoldStride(g.X,bottom,left,(int)(g.Stride/60));
             }
+            if(g.ArmedMold&&(!g.Duel||g.Enemies[0].Health>0)){
+                int direction=g.Facing;
+                float bob=g.Running&&g.Grounded?4*(float)Math.Sin(g.Stride/20):0;
+                switch(g.Flow.Selected){
+                    case "maxim":
+                        // Use the prop cut from the same print as the train pickup.
+                        Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);
+                        break;
+                    case "conductor":Inspector(g.X+direction*(g.Gust>0?161:126),208,!left);
+                        marks[marks.Count-1].y-=g.Height;break;
+                    case "gas":Art("bellows",g.X+direction*68,bottom-58+bob,110,flip:left,width:118);break;
+                    case "mosin":case "obrez":case "pistol":
+                        HeldPrint(g,left,bottom);break;
+                }
+            }
             ScaleArt(start,g.X,bottom,g.FigureScale);
             for(int i=0;i<10;i++){
                 float phase=(g.Time*.85f+i*.17f)%1;

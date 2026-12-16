@@ -92,6 +92,8 @@ namespace Kommunisty.Games1
             var archive=new HashSet<string>();
             var scores=new HashSet<string>();
             var voices=new HashSet<string>();
+            var barks=new HashSet<string>();
+            var emptyFrame=new List<StageMark>();
             var effects=new HashSet<string>();
             int ticks=0,local=0;
             string segment=null;
@@ -107,6 +109,10 @@ namespace Kommunisty.Games1
                 }
                 if(session.Audio!=null)foreach(var fx in session.Audio.Split(','))
                     if(fx.StartsWith("g1_fx_"))effects.Add(fx.Substring(6));
+                if(g.ShowPhase>0){
+                    string bark=session.VoiceFor(emptyFrame);
+                    if(bark!=null&&bark.StartsWith("g1_bark_"))barks.Add(bark.Substring(8));
+                }
                 if(!g.OnRoad&&!g.Arena && ticks%Math.Max(1,fps/8)==0){
                     var frame=session.Draw();
                     var line=session.VoiceFor(frame);
@@ -195,6 +201,10 @@ namespace Kommunisty.Games1
                 ticks++;local++;
             }
             visited.Add(g.Id);
+            foreach(string role in new[]{"station","king","chief","medusa"})
+                for(int phase=1;phase<=3;phase++)
+                    if(!barks.Contains(role+phase))throw new Exception("Missing boss line "+role+phase);
+            Console.WriteLine("Barks "+string.Join(",",barks));
             if(!voices.IsSupersetOf(new[]{"01","02","05","21","27","35","38","39","41","51","57","59","60","61","62","63","64","65","66","67","68","69","70"}) ||
                !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train","shatter","bell","whistle","gasp","relief","laugh"}))
                 throw new Exception("Missing dialogue or sound effects: "+string.Join(",",voices)+" / "+string.Join(",",effects));

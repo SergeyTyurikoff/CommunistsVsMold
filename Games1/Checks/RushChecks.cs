@@ -18,7 +18,7 @@ internal static class RushChecks
         var deck=g.ActiveCanopies.Single(p=>p.Home==1119);
         Check(deck.Sweep>0&&g.FirstSceneryX==1440,"station fixtures");
         Check(g.CanRam&&g.Input("turbo")&&g.RoadRam&&!g.Input("turbo"),"station ram activates once");
-        Check(!g.Input("fire")&&g.DoubleEnabled,"ram movement and firing lock");
+        Check(g.Input("fire")&&g.DoubleEnabled&&g.ArmedMold,"armed ram and movement");
         var restored=new SliceGame(data);
         Check(restored.RestoreCheckpoint(g.Checkpoint())&&restored.CanRam&&!restored.Mushroom,"no spent or active ram in save");
         Walk(1630);

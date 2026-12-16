@@ -16,7 +16,7 @@ namespace Kommunisty.Games1
         internal int binding=-1,tab,folio=1;
         string returnTo;
         internal static readonly string[] Commands={"left","right","jump","slide","dash","fire","secret","switch","turbo","retry","bag","store","stats","journal","mutation","deal"};
-        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок","Атака","Действие","Смена предмета","Способность","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Мутация","Взять премию"};
+        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок / бег","Атака","Действие","Смена предмета","Способность","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Мутация","Взять премию"};
         static readonly string[] SlotKeys={"slot1","slot2","slot3","close"};
         static readonly string[] EndKeys={"plus","home","close"};
         static readonly string[] KeyChoices=Buttons("bind",16,"defaults","close");

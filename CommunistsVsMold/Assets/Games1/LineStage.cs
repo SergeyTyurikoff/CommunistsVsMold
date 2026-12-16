@@ -38,8 +38,11 @@ namespace Kommunisty.Games1
 
         void Porter(float x,float foot,float time,int dir){
             Art("maxim",x,foot,224,flip:dir<0,width:336);
-            Wheels(x-dir*46,foot-96,time*5,dir,18);
-            Wheels(x+dir*50,foot-100,time*5,dir,18);
+            // The print already includes both wheels. Keep extra spokes in the full-size story shot only.
+            if(time>=0){
+                Wheels(x-dir*46,foot-96,time*5,dir,18);
+                Wheels(x+dir*50,foot-100,time*5,dir,18);
+            }
         }
 
         void LuggageCart(float x,float time){
@@ -101,7 +104,7 @@ namespace Kommunisty.Games1
             float x=g.X,bob=g.Running?Math.Abs((float)Math.Sin(g.Time*11))*7:0;
             if(g.Chapter==7){Mosaic(g,x,612-bob,true);return true;}
             switch(g.Flow.Selected){
-                case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,g.Time,d);break;
+                case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,-1,d);break;
                 case "conductor":
                     Pose(x,0,d<0);
                     Inspector(x+d*(g.Gust>0?146:104),209,d>0);break;

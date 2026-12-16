@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         // Earlier entries take priority when a frame has more than three cues.
         private enum Cue
         {
-            Victory, PlayerDown, Pulse, Hiss, Howl, Pistol, Mosin, Obrez, PlayerHit,
+            Victory, PlayerDown, Pulse, Hiss, Howl, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
             Growl, Oil, Snarl, Morph, Splat,
             FoeHit, Water, Coin, Land, Walk, Run
@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
         {
             ("g1_boss_victory", .5f), ("g1_player_down", .5f),
             ("g1_fx_pulse", 4.5f), ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f),
+            ("g1_fx_roll0", .048f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
             ("g1_pistol", .12f), ("g1_mosin", .18f), ("g1_obrez", .15f),
             ("g1_player_hit", .2f),
             ("g1_jump", .13f), ("g1_slide", .2f), ("g1_dash", .15f),
@@ -37,10 +38,13 @@ namespace Kommunisty.Games1
         private string scene;
         private SliceGame.Foe[] enemies;
         private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
+        private float airKick;
         private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
         private bool rush, critical;
-        private float reactionDelay;
+        private float reactionDelay, chainWindow;
+        private int rollIndex, lastWave, impacts;
+        private bool crowdRight;
         private int reaction;
         private static readonly string[] Reactions = { "g1_fx_hurt", "g1_fx_grunt", "g1_fx_yell" };
         private ulong attacking, returning;
@@ -55,7 +59,8 @@ namespace Kommunisty.Games1
             float elapsed = continuing ? g.Time - time : g.Time;
             if (!continuing)
             {
-                clock = stepDistance = 0;
+                clock = stepDistance = chainWindow = 0;
+                impacts = lastWave = 0;
                 Array.Clear(readyAt, 0, readyAt.Length);
             }
             clock += elapsed;
@@ -92,6 +97,18 @@ namespace Kommunisty.Games1
             // The final scatter can share a frame with arrival, which resets Time.
             if (g.Scattered > scattered && (liveFrame && road && onRoad || sameRoad && !onRoad))
                 cues |= Bit(Cue.Splat);
+            chainWindow = Math.Max(0, chainWindow - elapsed);
+            if (liveFrame && onRoad && g.Defeated > defeated)
+            {
+                if (chainWindow <= 0) impacts = 0;
+                impacts += g.Defeated - defeated;
+                chainWindow = .54f;
+                if (impacts >= 2)
+                {
+                    cues |= Bit(Cue.Pile);
+                    impacts = 0;
+                }
+            }
             bool inTrial = id == "02.09" || id == "03.04";
             var currentShot = (Item: g.ShotItem, X: g.ShotX, Y: g.ShotY,
                 ImpactX: g.ImpactX, ImpactY: g.ImpactY, Hit: g.HitTarget);
@@ -102,6 +119,7 @@ namespace Kommunisty.Games1
                 {
                     switch (g.ShotItem)
                     {
+                        case "maxim": cues |= Bit(Cue.Roll); break;
                         case "pistol": cues |= Bit(Cue.Pistol); break;
                         case "mosin": cues |= Bit(Cue.Mosin); break;
                         case "obrez": cues |= Bit(Cue.Obrez); break;
@@ -120,14 +138,14 @@ namespace Kommunisty.Games1
                     cues |= Bit(Cue.Slide);
                 float travel = continuing ? Math.Abs(g.WorldX - x) : 0;
                 // A dash can finish inside one Tick. Ordinary movement and arena drift are slower.
-                bool shortDash = continuing && elapsed >= .2f && !mushroomNow && !mushroom && !g.Sliding
+                bool shortDash = continuing && !g.SprintHeld && elapsed >= .2f && !mushroomNow && !mushroom && !g.Sliding
                     && !sliding && travel > 420 * elapsed + 1;
                 if ((g.Dashing || shortDash) && (!continuing || !dashing))
                     cues |= Bit(Cue.Dash);
 
                 if (continuing && field && !g.Lost)
                 {
-                    if (grounded && !groundedNow && g.Height > height + .5f)
+                    if (g.AirKick > airKick || grounded && !groundedNow && g.Height > height + .5f)
                         cues |= Bit(Cue.Jump);
                     else if (!grounded && groundedNow)
                         cues |= Bit(Cue.Land);
@@ -166,14 +184,19 @@ namespace Kommunisty.Games1
                 stepping = false;
 
             ulong attacksNow = 0, returnsNow = 0;
-            int healthNow = 0;
+            int healthNow = 0, left = 0, right = 0;
             if (onRoad || sameRoad)
             {
-                // Each route has at most eleven enemies. Keep their attack edges in two masks.
+                // One bit per enemy. Masks accommodate up to 64 simultaneous slots.
                 for (int i = 0; i < foes.Length; i++)
                 {
                     var foe = foes[i];
                     healthNow += foe.Health;
+                    if (foe.Health > 0 && !foe.Dormant && !g.Hidden(foe) && Math.Abs(foe.World - g.WorldX) < 805)
+                    {
+                        if (foe.World < g.WorldX) left++;
+                        else right++;
+                    }
                     if (onRoad)
                     {
                         // Wave spawns can replace the array while existing enemies keep their state.
@@ -216,6 +239,14 @@ namespace Kommunisty.Games1
                 }
             }
 
+            int crowd = left + right;
+            if (liveFrame && onRoad && (g.RushActive && !rush || crowd >= 4 && lastWave < 4))
+            {
+                crowdRight = right > left;
+                cues |= Bit(Cue.Swarm);
+            }
+            lastWave = crowd;
+            airKick = g.AirKick;
             bool foeDown = sameRoad && g.Defeated > defeated;
             if (foeDown && (cues & Bit(Cue.Splat)) == 0)
                 cues |= Bit(Cue.FoeDown);
@@ -276,6 +307,8 @@ namespace Kommunisty.Games1
                 if ((cues & (1 << i)) == 0 || clock < readyAt[i])
                     continue;
                 var sound = Sounds[i];
+                if (i == (int)Cue.Roll && (rollIndex++ & 1) != 0) sound.Name = "g1_fx_roll1";
+                if (i == (int)Cue.Swarm && crowdRight) sound.Name = "g1_fx_swarmR";
                 readyAt[i] = clock + sound.Interval;
                 if (first == null)
                     first = sound.Name;

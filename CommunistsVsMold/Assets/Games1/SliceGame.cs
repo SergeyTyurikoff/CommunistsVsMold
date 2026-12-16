@@ -37,6 +37,13 @@ namespace Kommunisty.Games1
         internal float CartLanding {get;private set;}
         internal float CartSpeed {get;private set;}
         float jumpBuffer;
+        internal bool SprintHeld;
+        internal int TravelDirection;
+        internal float RunFactor=>SprintHeld?1.52f:1f;
+        int DashDirection=>SprintHeld&&TravelDirection!=0?TravelDirection:Facing;
+        internal bool ArmedMold=>OnRoad&&Chapter==12||RoadRam||Arena&&Mushroom;
+        internal bool CanUseGear=>Chapter!=11&&(!Mushroom||ArmedMold);
+        internal bool Automatic=>OnRoad&&CanUseGear&&Flow.Selected=="maxim";
         int falls;
         int RetryFloor=>Exhibition||Difficulty==2||falls<2?0:Difficulty==0?80:60;
         void Learn(string action){
@@ -242,9 +249,9 @@ namespace Kommunisty.Games1
             if(key=="turbo"&&Chapter>=6)return LineSkill();
             if(key=="turbo"&&Chapter==5)return Bounce();
             if(Arena && key=="turbo")return Transform();
-            if(key=="switch" && Chapter<11 && (Id!="02.06"||Beat>0) && !Mushroom && Id!="03.11" && Id!="03.14"
-                && change<=0 && flash<=0 && Flow.Cycle()){
-                change=.12f;return true;
+            if(key=="switch" && CanUseGear && (Id!="02.06"||Beat>0) && Id!="03.11" && Id!="03.14"
+                && change<=0 && (flash<=0||Automatic) && Flow.Cycle()){
+                burst=0;change=.12f;return true;
             }
             if(key=="next"&&!Active){
                 if(change>0 || flash>0 || (Id=="01.11"&&Beat==1&&Time<.75f) ||
@@ -264,9 +271,10 @@ namespace Kommunisty.Games1
                 if(Id=="01.11"&&Beat==0)Emit(400,905,true);
                 return true;
             }
-            if(key=="fire"&&dash<=0&&!Mushroom&&!Flash&&!Switching&&!Sliding){
+            if(key=="fire"&&dash<=0&&(!Mushroom||ArmedMold)&&!Flash&&!Switching&&!Sliding){
                 if(!OnRoad&&!Arena&&Id!="02.09"&&Id!="03.04")return false;
-                if(OnRoad&&Chapter>=11)return LastAction();
+                if(OnRoad&&Chapter==11)return LastAction();
+                if(Duel&&Enemies[0].Health<=0)return false;
                 if(Flow.Selected.Length==0)return false;
                 if(aimed)Facing=aimX<X?-1:1;
                 if(Id=="03.04"&&!OnRoad){
@@ -275,6 +283,7 @@ namespace Kommunisty.Games1
                     Emit(X,927,trialHit);flash=.32f;return true;
                 }
                 if(Arena)return BattleShot();
+                if(Duel)Swing=.32f;
                 if(Chapter>=6&&OnRoad&&LineAction())return true;
                 if(OnRoad)RoadShot();
                 else Emit(X,X+Facing*1190,false);
@@ -333,7 +342,7 @@ namespace Kommunisty.Games1
             float travel=Math.Abs(WorldX-previous-passiveTravel);
             Running=!Lost && Id==scene && (OnRoad||Arena) && travel>.01f;
             if(!Running||Sliding)Stride=0;
-            else if(Grounded)Stride=(Stride+travel)%(Mushroom?480f:320f);
+            else if(Grounded)Stride=(Stride+travel)%(Mushroom||ArmedMold?480f:320f);
         }
         void Step(float dt,int axis)
         {
@@ -360,7 +369,7 @@ namespace Kommunisty.Games1
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
-            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:Math.Min(698,RunSpeed*(DoubleEnabled?1.14f:1)));
+            float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?690:Math.Min(698,RunSpeed*RunFactor*(DoubleEnabled?1.14f:1)));
             if(Chapter==11){
                 dx=axis<0?154:axis>0?483:305;Facing=1;
                 CartSpeed=(dx-154)/329;

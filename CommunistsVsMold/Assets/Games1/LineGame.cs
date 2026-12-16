@@ -4,8 +4,8 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal const int WagonExit=4650, SquareBags=3550, SquareExit=5100,
-            Arch=2050, Formation=3960, HollandExit=6890, Luggage=4220;
+        internal const int WagonExit=10360, SquareBags=7880, SquareExit=10080,
+            Arch=2050, Formation=3960, HollandExit=9920, Luggage=9200;
         internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
         static int LineStart(string id)=>id switch{
             "06.01" or "07.01" or "07.02" or "07.03" or "08.01"=>220,
@@ -31,11 +31,12 @@ namespace Kommunisty.Games1
             change=.12f;return true;
         }
         internal float InspectorCycle=>Time%3.25f;
-        internal bool Cover=>Math.Abs(WorldX-Luggage)<=115&&Height<22;
+        public bool Cover=>Math.Abs(WorldX-Luggage)<=115&&Height<22;
         internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
         internal bool Baggage=>OnRoad&&Id=="07.06";
         internal bool AutoMold=>OnRoad&&Id=="07.03"&&Croc>0;
         internal bool CanSnap=>OnRoad&&Id=="07.03"&&FirstHit&&Croc<=0&&Charge>=1;
+        internal bool Streaming;
         int burst;
         float burstGap;
         bool burstAimed;
@@ -64,7 +65,7 @@ namespace Kommunisty.Games1
             if(Id=="07.03")Charge=0;
             for(int i=0;i<Enemies.Length;i++){
                 var e=Enemies[i];
-                if(Id=="06.01"&&(i==1||i==4||i==7)){e.Ceiling=true;e.Rise=310;}
+                if(Id=="06.01"&&(i==1||i==4||i==7||i==12||i==17||i==22)){e.Ceiling=true;e.Rise=310;}
                 if(WhiteMarch){e.Walker=true;e.Rising=-1;}
             }
         }
@@ -92,9 +93,9 @@ namespace Kommunisty.Games1
         bool LineAction(){
             switch(Flow.Selected){
                 case "maxim":
-                    burst=Mastered?3:2;burstGap=.092f*AttackInterval;
+                    burst=Streaming?0:Mastered?3:2;burstGap=.092f*AttackInterval;
                     burstAimed=aimed;burstAimX=aimX;burstAimY=aimY;
-                    RoadShot();flash=.375f*AttackInterval;return true;
+                    RoadShot();flash=Streaming?burstGap:.375f*AttackInterval;return true;
                 case "special":
                     Swing=.38f;flash=.34f*AttackInterval;
                     bool hit=false;
@@ -112,7 +113,7 @@ namespace Kommunisty.Games1
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||e.Dormant||d< -65||d>850)continue;
                         UsedGust=true;
-                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
+                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Double)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
                         Damage(e,Id=="08.01"?9:2+PowerBonus);
                     }
                     return true;
@@ -153,7 +154,7 @@ namespace Kommunisty.Games1
         float LineStep(float next,float dt){
             Gust=Math.Max(0,Gust-dt);Mist=Math.Max(0,Mist-dt);Swing=Math.Max(0,Swing-dt);
             Reversal=Math.Max(0,Reversal-dt);Recoil=Math.Max(0,Recoil-dt);
-            if(burst>0&&(burstGap-=dt)<=0){
+            if(burst>0&&Flow.Selected=="maxim"&&(burstGap-=dt)<=0){
                 burst--;burstGap=.092f*AttackInterval;
                 aimed=burstAimed;aimX=burstAimX;aimY=burstAimY;
                 RoadShot();aimed=false;flash=.18f*AttackInterval;
@@ -182,7 +183,7 @@ namespace Kommunisty.Games1
             return next;
         }
         internal string LineObjective=>Id switch{
-            "06.01"=>Flow.Selected=="maxim"?"Пробейтесь через вагоны":"Q    /    Выберите «Максим»",
+            "06.01"=>Flow.Selected=="maxim"?(WorldX<4300?"Через вагоны    /    Зажмите ЛКМ или F":WorldX<7320?"Через вагон-ресторан":"К последнему тамбуру"):"Q    /    Выберите «Максим»",
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
             "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":"Встаньте за тележкой",

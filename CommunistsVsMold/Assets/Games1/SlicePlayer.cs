@@ -61,7 +61,7 @@ namespace Kommunisty.Games1
         Vector2 cursor;
         bool tracking;
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
-        bool waitNeutral,unfocused;
+        bool waitNeutral,unfocused,holdAim;
         bool isolatedCheck=false;
         string unsaved;
         float retryAt;
@@ -69,7 +69,7 @@ namespace Kommunisty.Games1
             if(isolatedCheck)return;
             unfocused=!focus;
             if(focus)return;
-            tracking=false;waitNeutral=true;
+            tracking=false;holdAim=false;waitNeutral=true;
             session?.Pause();
             if(effects)effects.Stop();
             if(music)music.Pause();
@@ -264,12 +264,18 @@ namespace Kommunisty.Games1
 #endif
             Resize();
             Vector2 point=cursor;
-            bool click=false,fire=false;
+            bool click=false,fire=false,runHeld=false,fireHeld=false,mouseHeld=false;
 #if ENABLE_INPUT_SYSTEM
             var mouse=Mouse.current;
             if(mouse!=null){point=mouse.position.ReadValue();click=mouse.leftButton.wasPressedThisFrame;}
             fire=k!=null&&!session.Binding&&PressLetter(session.Bindings[5]);
+            fireHeld=k!=null&&!session.Binding&&HeldLetter(session.Bindings[5]);
+            runHeld=k!=null&&!session.Binding&&HeldLetter(session.Bindings[4]);
+            mouseHeld=mouse!=null&&mouse.leftButton.isPressed;
 #elif ENABLE_LEGACY_INPUT_MANAGER
+            fireHeld=!session.Binding&&HeldLetter(session.Bindings[5]);
+            runHeld=!session.Binding&&HeldLetter(session.Bindings[4]);
+            mouseHeld=Input.GetMouseButton(0);
             point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
 #endif
             bool moved=point!=cursor;
@@ -278,6 +284,8 @@ namespace Kommunisty.Games1
             cursor=point;
             var local=Local(point);
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
+            if(click)holdAim=action=="aim";
+            if(!mouseHeld||!session.CanAim)holdAim=false;
             int mask=Controller(out var left,out var right);
             if(waitNeutral){
                 waitNeutral=mask!=0||left.sqrMagnitude>.12f||right.sqrMagnitude>.12f;
@@ -285,7 +293,7 @@ namespace Kommunisty.Games1
             }
             if(moved)session.MouseMoved();
             session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,session.Screen!=null?moved:tracking,
-                mask,left.x,-left.y,right.x,-right.y);
+                mask,left.x,-left.y,right.x,-right.y,runHeld,fireHeld,holdAim);
             game=session.Game;
             renderFrame=session.Draw();
             SyncMusic(renderFrame);

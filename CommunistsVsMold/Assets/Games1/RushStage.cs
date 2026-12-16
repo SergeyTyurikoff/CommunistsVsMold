@@ -85,14 +85,15 @@ namespace Kommunisty.Games1
             if(scale==1)return;
             for(int i=start;i<marks.Count;i++){
                 var m=marks[i];
-                if(m.art==null||m.h<60)continue;
+                // Short arm overlays use the same local shoulder pivot as the torso.
+                if(m.art==null||(m.h<60&&m.art!="arms"))continue;
                 m.x=x+(m.x-x)*scale;m.y=foot+(m.y-foot)*scale;
                 m.w*=scale;m.h*=scale;
             }
         }
 
         void FlightInk(SliceGame g){
-            if(!g.DoubleEnabled)return;
+            if(!g.HasAirJump)return;
             float foot=612-g.Height;
             if(g.AirKick>0||g.Touchdown>0){
                 bool air=g.AirKick>0;

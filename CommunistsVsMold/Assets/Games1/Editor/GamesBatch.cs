@@ -443,7 +443,7 @@ public static class GamesBatch
         Require(g.Id=="06.01"&&!g.Flow.Done,"enter carriage");
         for(int i=0;i<22000&&!g.Flow.Done&&!g.Lost;i++){
             if(!g.OnRoad){yield return null;continue;}
-            bool cover=g.Id=="07.06"&&g.WorldX>=4180&&g.WorldX<=4260&&!g.Stamp;
+            bool cover=g.Id=="07.06"&&g.Cover&&!g.Stamp;
             if(cover){yield return null;continue;}
             if((g.Id=="08.02"||g.Id=="08.03")&&g.NeedFog!=(g.Flow.Selected=="gas")&&!g.Flash&&!g.Switching)yield return K(Key.D,Key.E);
             else if(i%4==0&&g.WorldX<g.Goal-125)yield return K(Key.D,Key.F);
