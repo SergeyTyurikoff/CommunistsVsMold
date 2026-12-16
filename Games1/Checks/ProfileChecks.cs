@@ -71,7 +71,9 @@ internal static class ProfileChecks
         var d=dusk.Game;
         for(int i=0;i<16;i++)d.Tick(.1f,0);
         float before=d.Life;int money=d.Coins;
-        Check(d.Tempted&&d.Input("deal")&&!d.Input("deal")&&d.Coins==money+6&&d.Life==before-3&&d.Deals==1,"false premium");
+        Check(d.Tempted&&d.Contract.Contains("60"),"false premium offer");
+        dusk.Frame(0,0,null,null,0,0,false,1<<12,0,0,0,0);
+        Check(!d.Input("deal")&&d.Coins==money+6&&d.Life==before-3&&d.Deals==1&&d.Contract.Contains("выдано 6"),"pad false premium");
         Check(d.Input("retry")&&d.Deals==0&&d.Coins==money,"premium rollback");
         Check(d.Input("mutation"),"second mutation");
         for(int i=0;i<65;i++)d.Tick(.1f,0);

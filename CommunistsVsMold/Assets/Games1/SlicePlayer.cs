@@ -61,7 +61,32 @@ namespace Kommunisty.Games1
         Vector2 cursor;
         bool tracking;
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
-        void OnApplicationFocus(bool focus){if(!focus)session?.Pause();}
+        bool waitNeutral,unfocused;
+        bool isolatedCheck=false;
+        string unsaved;
+        float retryAt;
+        void OnApplicationFocus(bool focus){
+            if(isolatedCheck)return;
+            unfocused=!focus;
+            if(focus)return;
+            tracking=false;waitNeutral=true;
+            session?.Pause();
+            if(effects)effects.Stop();
+            if(music)music.Pause();
+            FlushSave(true);
+        }
+        void OnApplicationQuit()=>FlushSave(true);
+        void FlushSave(bool force=false){
+            if(unsaved==null||!force&&Time.unscaledTime<retryAt)return;
+            try{
+                PlayerPrefs.SetString(saveKey,unsaved);
+                PlayerPrefs.Save();
+                unsaved=null;retryAt=0;
+            }catch(PlayerPrefsException){
+                if(retryAt==0)Debug.LogWarning("Games1: не удалось записать профиль.");
+                retryAt=Time.unscaledTime+2;
+            }
+        }
         Camera sceneCamera;
         RectTransform stage;
         Font font;
@@ -137,6 +162,7 @@ namespace Kommunisty.Games1
             Resize();
         }
         void Update(){
+            if(unfocused)return;
             if(game==null)return;
             int axis=0;string key=null;
 #if ENABLE_INPUT_SYSTEM
@@ -225,6 +251,10 @@ namespace Kommunisty.Games1
             var local=Local(point);
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
             int mask=Controller(out var left,out var right);
+            if(waitNeutral){
+                waitNeutral=mask!=0||left.sqrMagnitude>.12f||right.sqrMagnitude>.12f;
+                mask=0;left=right=Vector2.zero;
+            }
             if(moved)session.MouseMoved();
             session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,session.Screen!=null?moved:tracking,
                 mask,left.x,-left.y,right.x,-right.y);
@@ -234,7 +264,8 @@ namespace Kommunisty.Games1
 #if UNITY_EDITOR
             if(UnityEditor.SessionState.GetBool("G1.Batch",false))save=null;
 #endif
-            if(save!=null){PlayerPrefs.SetString(saveKey,save);PlayerPrefs.Save();}
+            if(save!=null)unsaved=save;
+            FlushSave();
             effects.volume=session.Volume*.01f;
             if(session.Audio!=null&&session.Volume>0)foreach(string cue in session.Audio.Split(',')){
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
@@ -292,6 +323,10 @@ namespace Kommunisty.Games1
             if (game == null) return;
             usedImages = usedLabels = 0;
             foreach (var m in session.Draw()) Draw(m);
+            if(unsaved!=null){
+                Draw(new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,
+                    text="Прогресс не записан. Повторяем сохранение…"});
+            }
             for (int i=usedImages;i<images.Count;i++) images[i].enabled=false;
             for (int i=usedLabels;i<labels.Count;i++) labels[i].enabled=false;
         }

@@ -80,7 +80,7 @@ namespace Kommunisty.Games1
         float contractTime;
         internal bool Tempted=>!Exhibition&&OnRoad&&Life>3&&Coins<=CoinLimit-6&&Chapter>=6&&Chapter<=10&&Infection>=.5f&&
             !WhiteMarch&&!dealTaken&&Time>1.3f&&Time<6.5f;
-        internal string Contract=>contractTime>0?"Списано 3 ОЗ   /   +6 монет":Tempted?"H   /   Приказ № 0   ·   Получить 60 монет":null;
+        internal string Contract=>contractTime>0?"Из 60 выдано 6   /   −3 ОЗ":Tempted?"H   /   Приказ № 0   ·   Получить 60 монет":null;
         void ResetPulse(){Mutation=Rest=contractTime=0;dealTaken=false;}
         void PolicyTick(float dt){
             Rest=Math.Max(0,Rest-dt);Mutation=Math.Max(0,Mutation-dt);contractTime=Math.Max(0,contractTime-dt);

@@ -135,6 +135,14 @@ namespace Kommunisty.Games1
                 Damage(twin,3);
             return true;
         }
+        // Both the preview marks and the launch sample the same phase data.
+        internal static float CartOrbit(int phase,float time){
+            float orbit=(float)Math.Cos(time*2.7f);
+            return phase==1?492+162*orbit:phase==2?477+116*orbit:465+84*orbit;
+        }
+        internal static (float x,float y,float dx,float dy,float gravity) CartAttack(int phase,float world)
+            =>phase==3?(world-54,587f,-615f,0f,0f):
+              phase==2?(world-42,402f,-515f,-205f,610f):(world,388f,-405f,-153f,473f);
         void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0){
             Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces});
         }
@@ -218,12 +226,10 @@ namespace Kommunisty.Games1
                     break;
                 case LastKind.Medusa:
                     int medusaPhase=FightPhase(e.Health,e.MaxHealth);
-                    float orbit=(float)Math.Cos(Time*2.7f);
-                    e.World=player+(medusaPhase==1?492+162*orbit:medusaPhase==2?477+116*orbit:465+84*orbit);
+                    e.World=player+CartOrbit(medusaPhase,Time);
                     if(e.Cooldown<=0){
-                        if(medusaPhase==3)HazardAt(CartSkid,e.World-54,587,-615);
-                        else if(medusaPhase==2)HazardAt(4,e.World-42,402,-515,-205,610);
-                        else HazardAt(4,e.World,388,-405,-153,473);
+                        var arc=CartAttack(medusaPhase,e.World);
+                        HazardAt(medusaPhase==3?CartSkid:4,arc.x,arc.y,arc.dx,arc.dy,arc.gravity);
                         e.Cooldown=e.AttackPeriod=1.99f-.18f*arenaMode;
                     }
                     if(e.World-player<357&&Height<90&&Ram<=.26f)HurtPlayer(6,false);

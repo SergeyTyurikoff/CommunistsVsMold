@@ -1,6 +1,6 @@
-# Run the two phases against the same built Windows player. Use a fresh profile every time.
+# Check the short ending first, then save at 4:3 and resume the same isolated slot at 16:9.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Player)
+param([Parameter(Mandatory)][string]$Player, [switch]$FullHD)
 
 $ErrorActionPreference = 'Stop'
 $exe = (Get-Item -LiteralPath $Player).FullName
@@ -9,16 +9,25 @@ $logs = Join-Path $env:TEMP "Games1-$id"
 New-Item -ItemType Directory -Path $logs | Out-Null
 Write-Output "Logs: $logs"
 
-foreach ($phase in 'save', 'resume') {
+foreach ($phase in 'wide', 'save', 'resume') {
+    $width, $height = switch ($phase) {
+        'wide' { 1680, 720 }
+        'save' { 1024, 768 }
+        'resume' { if ($FullHD) { 1920, 1080 } else { 1280, 720 } }
+    }
     $log = Join-Path $logs "$phase.log"
-    $arguments = "-screen-width 1280 -screen-height 720 -screen-fullscreen 0 -popupwindow -logFile ""$log"" -games1-check $id $phase"
+    $arguments = "-screen-width $width -screen-height $height -screen-fullscreen 0 -popupwindow -logFile ""$log"" -games1-check $id $phase"
     $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -ArgumentList $arguments -PassThru
-    if (-not $process.WaitForExit(180000)) {
+    $timeout = if ($phase -eq "resume" -and $FullHD) { 480000 } else { 180000 }
+    if (-not $process.WaitForExit($timeout)) {
         $process.Kill()
         throw "$phase timed out, see $log"
     }
     $lines = Get-Content -LiteralPath $log -Encoding UTF8
     $lines | Where-Object { $_ -like 'G1WIN *' }
+    if ($FullHD -and $phase -eq "resume" -and $lines -notcontains "G1WIN size 1920x1080") {
+        throw "Requested 1920x1080 was not available, see $log"
+    }
     if ($process.ExitCode -ne 0 -or $lines -notcontains 'G1WIN PASS' -or
         ($lines -match 'Exception:|Assertion failed')) {
         throw "$phase failed (exit $($process.ExitCode)), see $log"

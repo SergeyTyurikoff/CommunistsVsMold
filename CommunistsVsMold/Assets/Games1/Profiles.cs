@@ -125,9 +125,21 @@ namespace Kommunisty.Games1
         }
 
         List<StageMark> Hints(List<StageMark> list){
-            if(Screen!=null||Bindings==Defaults)return list;
+            if(Screen!=null||(!padActive&&Bindings==Defaults))return list;
             foreach(var m in list){
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
+                if(padActive){
+                    if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";
+                    else if(Game.Training)m.text=m.text switch {
+                        "Держи D и иди"=>"Стик вправо",
+                        "Жми W и прыгай"=>"A  /  Прыжок",
+                        "Жми Shift и рвани"=>"RB  /  Рывок",
+                        "Жми S для спуска"=>"B  /  Спуск",
+                        "Жми S и скользи"=>"B  /  Подкат",
+                        _=>m.text
+                    };
+                    continue;
+                }
                 var words=m.text.Split(' ');
                 bool changed=false;
                 for(int i=0;i<words.Length;i++){

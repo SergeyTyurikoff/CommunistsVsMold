@@ -223,6 +223,10 @@ namespace Kommunisty.Games1
                     case 4:LastMedusaShot(p,x,y);break;
                     case SliceGame.CartSkid:
                         // DrawShow supplies the leading skid mark.
+                        if(g.Id=="11.06"){
+                            MedusaSkidWake(p,x,y);
+                            break;
+                        }
                         float spread=Unit(p.age*4);
                         Stroke(x+18,y+10,x+52+60*spread,y+13,4-2*spread,"54342FA6");
                         for(int i=0;i<3;i++){
@@ -258,17 +262,81 @@ namespace Kommunisty.Games1
             }
         }
 
-        void LastMedusaShot(SliceGame.Hazard p,float x,float y){
-            for(int i=2;i>=1;i--){
-                float t=Math.Min(p.age,i*.055f);
-                if(t<=0)continue;
-                float px=x-p.dx*t,py=y-p.dy*t+.5f*p.gravity*t*t;
-                Stroke(px-8,py-4,px+9,py+5,8-i*2,"C945787A");
+        const float MedusaHighArcSpeed=-515f;
+        const string MedusaArcInk="F19EB7", MedusaHighArcInk="F1C06F", MedusaSkidInk="C2D9A5";
+
+        static float MedusaPathY(float y,float dy,float gravity,float t)
+            =>y+(dy+.5f*gravity*t)*t;
+
+        void MedusaWarning(SliceGame g,SliceGame.Foe e,int phase,float warning){
+            // LastEnemy follows the player at launch. Forecast the orbit at release
+            // from the player's current world position and project with this frame's camera.
+            float world=g.WorldX+SliceGame.CartOrbit(phase,g.Time+e.Cooldown);
+            var (x,y,dx,dy,gravity)=SliceGame.CartAttack(phase,world);
+            x-=g.CameraX;
+            // LastStep only tests for hits up to y=614 even with the cart on the road.
+            float end=phase==3?3.2f:((float)Math.Sqrt(dy*dy+2*gravity*(614-y))-dy)/gravity;
+            string ink=phase==1?MedusaArcInk:phase==2?MedusaHighArcInk:MedusaSkidInk;
+            float pitch=phase==3?.105f:.14f;
+            for(float t=0;t<end;t+=pitch){
+                float px=x+dx*t;
+                if(px< -12)break;
+                float next=Math.Min(end,t+pitch*(.35f+.34f*warning));
+                float qx=x+dx*next;
+                if(qx>1292||px-qx<2)continue;
+                float py=MedusaPathY(y,dy,gravity,t),qy=MedusaPathY(y,dy,gravity,next);
+                Stroke(px,py,qx,qy,4+2*warning,"43283B");
+                Stroke(px,py-1,qx,qy-1,1.5f+warning,ink);
+                if(phase==2)Stroke(px-4,py+4,qx,qy+4,2,ink);
+                if(phase==3)Stroke(qx+4,qy-8,qx,qy,2+warning,ink);
             }
-            float tilt=16-Unit(.5f+p.dy/650)*32;
-            Stroke(x-24,y-tilt,x+25,y+tilt,17,"732853");
-            Stroke(x-25,y-tilt-2,x+19,y+tilt-2,10,"EC87AE");
-            Stroke(x-17,y-tilt-4,x-2,y-3,3,Cream);
+        }
+
+        void MedusaSplinters(float x,float y,float age,float spread,string ink){
+            float edge=1-age;
+            for(int i=0;i<7;i++){
+                float fan=(i-3)/3f;
+                float px=x+spread*fan*(.23f+age);
+                float py=y+spread*(.1f+i%3*.15f-age*(.4f+i%2*.55f));
+                float length=(5+i%3*3)*edge;
+                Stroke(px,py,px+fan*length,py-length,1+3*edge,"43283B");
+                if(edge>.23f)Stroke(px+1,py-1,px+1+fan*length*.62f,py-1-length*.62f,1.5f,ink);
+            }
+        }
+
+        void LastMedusaShot(SliceGame.Hazard p,float x,float y){
+            bool high=p.dx==MedusaHighArcSpeed;
+            string ink=high?MedusaHighArcInk:MedusaArcInk;
+            if(p.age<.23f)
+                MedusaSplinters(x-p.dx*p.age,high?402:388,p.age/.23f,26,ink);
+            for(int i=1;i<=5;i++){
+                float t=i*.035f;
+                if(t>p.age)break;
+                float px=x-p.dx*t,py=MedusaPathY(y,p.dy,p.gravity,-t);
+                float chip=10-i;
+                float lift=i*(high?-3f:2f);
+                Stroke(px-3,py+lift,px+chip,py+lift-3,5-i*.65f,"732853AC");
+                if(i<=3)Stroke(px,py+lift-1,px+chip*.65f,py+lift-3,2,ink);
+            }
+            float tilt=Unit(.5f+p.dy/650)*32-16;
+            Stroke(x-22,y+tilt,x+20,y-tilt,high?18:14,"43283B");
+            Stroke(x-20,y+tilt-1,x+13,y-tilt-1,high?8:6,ink);
+            Stroke(x-13,y+tilt-3,x-3,y+tilt*.3f-3,2,Cream);
+            if(high)Stroke(x-3,y+tilt*.3f+6,x+15,y-tilt+5,2,ink);
+        }
+
+        void MedusaSkidWake(SliceGame.Hazard p,float x,float y){
+            if(p.age<.23f)
+                MedusaSplinters(x-p.dx*p.age,y,p.age/.23f,26,MedusaSkidInk);
+            for(int i=1;i<=5;i++){
+                float t=i*.044f;
+                if(t>p.age)break;
+                float px=x-p.dx*t;
+                if(px>1300)break;
+                float py=y+8-i%2*4;
+                Stroke(px-7,py,px+16-i,py+3,5-i*.65f,"54342FA6");
+                Stroke(px,py-2,px+13-i*2,py-6-i*2,3-i*.36f,MedusaSkidInk);
+            }
         }
         const int CartWheelRadius=31;
         const float CartWheelInset=31f, CartAxleLift=46f;
@@ -349,41 +417,25 @@ namespace Kommunisty.Games1
             Art("caravan",x,foot,155,l,683,l+625,1248);
             Wheels(x-CartWheelInset,foot-CartAxleLift,distance/CartWheelRadius,1,CartWheelRadius);
         }
-        void MedusaCart(SliceGame g,SliceGame.Foe e,float x){
-            int phase=LastBossPhase(e);
-            float warning=LastWarning(e,phase==3?.62f:.53f);
+        void MedusaCart(SliceGame.Foe e,float x,float warning){
             float release=LastRelease(e,e.AttackPeriod,.23f);
             float recoil=Unit(e.Stagger/.15f);
+            float load=PrintFightEase(warning);
+            float kick=recoil*recoil*(float)Math.Cos((1-recoil)*8.5f);
             float roll=e.World*.024f;
-            float foot=550+4*(float)Math.Sin(roll*1.7f)+9*warning-8*release+5*recoil;
-            float cartX=x-17*release+19*recoil;
+            float foot=550+4*(float)Math.Sin(roll*1.7f)+8*load-9*release+9*kick;
+            float cartX=x+12*load-21*release+29*kick;
             float axle=cartX-CartWheelInset;
             Stroke(axle-26,538,axle+24,540,5,"384638B8");
             if(release>0||recoil>0)
                 Stroke(axle+7,538,axle+55+35*recoil,541,3,"88996BC4");
             Chariot(cartX,foot,true,roll,e.World,false);
-            if(warning>0){
-                if(phase==3){
-                    for(int i=0;i<3;i++){
-                        float px=cartX-44-22*i;
-                        Stroke(px,589,px-13-10*warning,589+4*i,3,i==0?Cream:"CF719D");
-                    }
-                }else{
-                    float px=cartX-(phase==1?90:121);
-                    float py=foot-(phase==1?160:175);
-                    float spread=17-10*warning;
-                    Stroke(px+10,py-spread,px-5,py,4,"732853");
-                    Stroke(px-5,py,px+10,py+spread,4,"EC87AE");
-                    if(phase==2)Stroke(px-11,py-5,px-22,py-12,3,Gold);
+            if(recoil>0){
+                if(recoil>.48f){
+                    Stroke(cartX-72,foot-122,cartX-38,foot-136,6*recoil,Cream);
+                    Stroke(cartX-65,foot-102,cartX-24,foot-127,4*recoil,Gold);
                 }
-            }
-            if(release>0||recoil>0){
-                float scatter=1-Math.Max(release,recoil);
-                for(int i=0;i<4;i++){
-                    float px=cartX-31+i*15+scatter*(12+i*7);
-                    float py=foot-12-i*4-18*scatter;
-                    Stroke(px,py,px+9+7*recoil,py-7,3,recoil>0?Cream:Gold);
-                }
+                MedusaSplinters(cartX-52,foot-116,1-recoil,75,Cream);
             }
         }
         void CartRace(SliceGame g){
@@ -395,12 +447,19 @@ namespace Kommunisty.Games1
                 Stroke(px-28,570,px+17,551,6,Gold);
             }
             foreach(var e in g.Enemies){
-                if(e.Health<=0||!g.Visible(e))continue;
                 float ex=e.World-g.CameraX;
                 if(e.Kind==LastKind.Medusa){
-                    MedusaCart(g,e,ex);
-                    LastBar(e);
-                }else NorthActor(3,ex,612,168);
+                    if(e.Health>0){
+                        int phase=LastBossPhase(e);
+                        float warning=LastWarning(e,phase==3?.74f:.69f);
+                        if(warning>0)MedusaWarning(g,e,phase,warning);
+                        if(!g.Visible(e))continue;
+                        MedusaCart(e,ex,warning);
+                        LastBar(e);
+                    }else if(e.Fall>0&&g.Visible(e)){
+                        MedusaSplinters(ex,509,1-Unit(e.Fall/.82f),118,Cream);
+                    }
+                }else if(e.Health>0&&g.Visible(e))NorthActor(3,ex,612,168);
             }
             LastEffects(g);
             float foot=612-g.Height;

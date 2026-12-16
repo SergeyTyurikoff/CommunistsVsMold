@@ -4,8 +4,23 @@ const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.
 const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',Digit5:'chapter5',Digit6:'chapter6',Digit7:'chapter7',Digit8:'chapter8',Digit9:'chapter9',Digit0:'chapter10',Minus:'chapter11',Equal:'chapter12',Enter:'next',Space:'jump',Escape:'close',};
 let state,last=0;
 const cues={},storageKey='games1.story.v1';
-let stored=null;
-try{stored=localStorage.getItem(storageKey)}catch{console.warn('Хранилище сохранений недоступно')}
+let stored=null,unsaved=null,nextWrite=0,readFailed=false;
+const warning=document.createElement('div');
+warning.setAttribute('role','status');
+warning.style.cssText='position:absolute;bottom:15%;left:50%;transform:translateX(-50%);background:#8c241b;color:#fff4d8;padding:6px 12px;text-align:center;pointer-events:none';
+warning.hidden=true;
+screenBox.append(warning);
+function storageWarning(message){warning.textContent=message;warning.hidden=!message}
+try{stored=localStorage.getItem(storageKey)}catch{
+ readFailed=true;
+ storageWarning('Сохранения недоступны. Игра идёт без записи.');
+}
+function flush(now){
+ if(readFailed||unsaved===null||now<nextWrite)return;
+ try{localStorage.setItem(storageKey,unsaved);unsaved=null;storageWarning('')}
+ catch{nextWrite=now+2000;storageWarning('Прогресс не записан. Повторяем сохранение…')}
+}
+addEventListener('pagehide',()=>{nextWrite=0;flush(performance.now())});
 let score,playing;
 function music(frame){
  if(!frame.music||!frame.volume){if(score&&!score.paused)score.pause();return}
@@ -18,15 +33,29 @@ function music(frame){
   current.play().catch(()=>{}).finally(()=>{current.pending=false});
  }
 }
+let focused=true,neutral=false,padIndex=-1;
 function pad(){
- let input;
- try{input=Array.from(navigator.getGamepads?.()||[]).find(p=>p&&p.mapping==='standard')}catch{}
- if(!input)return [0,0,0,0,0];
+ const idle=[0,0,0,0,0];
+ if(!focused||document.activeElement!==canvas)return idle;
+ let all=[];
+ try{all=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.mapping==='standard')}catch{}
+ const active=p=>p.buttons.some(b=>b.pressed)||p.axes.some(v=>Math.abs(v)>.34);
+ const engaged=all.filter(active);
+ if(neutral){neutral=engaged.length>0;return idle}
+ const input=engaged.find(p=>p.index===padIndex)||engaged[0];
+ if(!input)return idle;
+ padIndex=input.index;
  let mask=0;
  for(let i=0;i<16;i++)if(input.buttons[i]?.pressed)mask|=1<<i;
  return [mask,...[0,1,2,3].map(i=>input.axes[i]||0)];
 }
+let lastVolume=-1;
 function play(state){
+ if(!focused)return;
+ if(state.volume!==lastVolume){
+  lastVolume=state.volume||0;
+  for(const clip of Object.values(cues))clip.volume=lastVolume/100;
+ }
  music(state);
  if(!state.volume||!state.sound)return;
  for(const name of state.sound.split(',')){
@@ -116,6 +145,7 @@ canvas.onpointermove=e=>{
  canvas.style.cursor=action==='panel'?'default':action?'pointer':state?.canAim?'crosshair':'default';
 };
 addEventListener('keydown',e=>{
+ if(!focused||document.activeElement!==canvas)return;
  if((state?.menu||state?.panel)&&e.code.startsWith('Arrow')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
   e.preventDefault();pending.key=e.code.slice(5).toLowerCase();pending.rank=0;return
  }
@@ -135,8 +165,22 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>held.delete(e.code));
 function take(){const k=[pending.key,pending.mouse];pending.key=pending.mouse=null;pending.rank=99;return k}
-function reset(){score?.pause();held.clear();take();last=0;tracking=false;if(!state?.menu)pending.key='pause'}
-addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
+function releaseInput(){
+ held.clear();take();last=0;tracking=moved=false;neutral=true;
+ if(state&&!state.menu)pending.key='pause';
+}
+function suspend(){
+ focused=false;score?.pause();
+ for(const clip of Object.values(cues))clip.pause();
+ releaseInput();
+}
+canvas.addEventListener('blur',releaseInput);
+addEventListener('blur',suspend);
+addEventListener('focus',()=>{focused=!document.hidden;last=0});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)suspend();
+ else focused=document.hasFocus();
+});
 const legends=[...document.querySelectorAll('footer b')];
 const original=legends.map(el=>el.textContent);
 let lastKeys;
@@ -149,16 +193,15 @@ function keyboardLegend(keys){
 }
 function update(now){
  try{
-  if(!document.hidden){
+  if(!document.hidden&&focused){
    const down=c=>c==='!'?held.has('ShiftLeft')||held.has('ShiftRight'):held.has('Key'+c);
    const axis=Number(down(state?.keys[1])||held.has('ArrowRight'))-Number(down(state?.keys[0])||held.has('ArrowLeft'));
    const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
    state=JSON.parse(DotNet.invokeMethod('Games1Browser','Frame',dt,axis,...take(),aim.x,aim.y,state?.menu?moved:tracking,...pad(),moved));
    keyboardLegend(state.keys);
    moved=false;
-   if(state.save){
-    try{localStorage.setItem(storageKey,state.save)}catch{console.warn('Прогресс не сохранён')}
-   }
+   if(state.save)unsaved=state.save;
+   flush(now);
    play(state);
    ctx.fillStyle='#171411';ctx.fillRect(0,0,1280,720);
    state.draw.forEach(render);canvas.dataset.scene=state.id;

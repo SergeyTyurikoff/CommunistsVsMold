@@ -111,6 +111,7 @@ namespace Kommunisty.Games1
                 }
                 if(Press(9))cmd="pause";
                 else if(Press(2)&&g.StreetHere!=null&&g.StreetNearby(g.StreetHere)!=SliceGame.StreetSpot.None)cmd="secret";
+                else if(Press(12)&&g.Tempted)cmd="deal";
                 else if(Press(11))cmd="mutation";
                 else if(Press(8))cmd="stats";
                 else if(Press(4))cmd="bag";

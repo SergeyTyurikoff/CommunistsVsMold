@@ -18,13 +18,14 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide");
             }
+            isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
-            StartCoroutine(new WindowsCheck(this).Run(args[i + 2] == "save", id));
+            StartCoroutine(new WindowsCheck(this).Run(args[i + 2], id));
         }
 
         sealed class WindowsCheck
@@ -255,8 +256,20 @@ namespace Kommunisty.Games1
                 yield return Press(Key.Escape);
                 yield return Hold(1.2f,"chapterPause");
                 yield return Button(GamepadButton.South);
+                int seenPhases=0;
                 for(int tick=0;tick<24*85&&Session.Screen==null;tick++){
                     if(Game.Lost)break;
+                    if(Game.Id=="11.06"&&Game.OnRoad){
+                        var e=Game.Enemies.FirstOrDefault(b=>b.Kind==LastKind.Medusa&&b.Health>0);
+                        if(e!=null&&e.Cooldown>.06f&&e.Cooldown<.52f){
+                            int phaseId=e.Health*3<=e.MaxHealth?3:e.Health*3<=2*e.MaxHealth?2:1;
+                            if((seenPhases&(1<<phaseId))==0){
+                                seenPhases|=1<<phaseId;
+                                Debug.Log($"G1WIN medusa phase {phaseId} frame {frame}");
+                                File.WriteAllBytes(Path.Combine(folder,$"medusa{phaseId}.png"),pixels.EncodeToPNG());
+                            }
+                        }
+                    }
                     bool jump=Game.Id=="11.01"&&Game.OnRoad&&Game.Stones.Any(x=>x-Game.WorldX>135&&x-Game.WorldX<170);
                     var keys=Game.OnRoad ? (jump?new KeyboardState(Key.L,Key.W):
                         tick%2==0?new KeyboardState(Key.L,Key.F):new KeyboardState(Key.L)) :
@@ -392,7 +405,21 @@ namespace Kommunisty.Games1
                 PlayerPrefs.Save();
             }
 
-            public IEnumerator Run(bool first, Guid id)
+            IEnumerator Wide()
+            {
+                Check(!Session.Saved && Profile=="","fresh wide");
+                yield return Click("chapters");
+                yield return Click("mode");
+                yield return Click("chapter1");
+                for(int beat=0;beat<12&&Game.Id!="01.03";beat++)yield return Press(Key.Enter);
+                Check(Session.InPractice&&Game.Id=="01.03","wide intro choice");
+                yield return Click("sleep");
+                Check(Session.SleepRoute&&Session.Screen==null,"sleep ending");
+                yield return Press(Key.Enter);
+                Check(Session.Screen=="chapterResult"&&Profile=="","sleep report without save");
+            }
+
+            public IEnumerator Run(string phase, Guid id)
             {
                 Application.runInBackground = true;
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -402,7 +429,10 @@ namespace Kommunisty.Games1
                 InputSystem.onAfterUpdate += Current;
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
-                yield return first ? Save() : Resume(id);
+                Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
+                if(phase=="wide")yield return Wide();
+                else if(phase=="save")yield return Save();
+                else yield return Resume(id);
                 InputSystem.onAfterUpdate -= Current;
                 Debug.Log("G1WIN PASS");
                 Application.Quit(0);

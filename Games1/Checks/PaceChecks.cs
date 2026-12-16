@@ -7,7 +7,7 @@ using Kommunisty.Games1;
 
 namespace Kommunisty.Games1
 {
-    // Test assembly only. Keep the two sources of procedural variation identical across samples.
+    // Test assembly only. Fixed baseline for --pace, explicit variations for --journey.
     public sealed partial class SliceGame
     {
         internal static void PracticeChecks(CampaignData data){
@@ -54,9 +54,9 @@ namespace Kommunisty.Games1
             Console.WriteLine("PASS 25-30: tutorial, jump buffer, timer, three retry floors and cameo cue sequence");
         }
 
-        internal void PaceSeed(bool reset){
-            if(reset)rushAttempts=251;
-            if(Training)run.seed=251;
+        internal void PaceSeed(bool reset,int seed){
+            if(reset)rushAttempts=seed;
+            if(Training)run.seed=seed;
         }
     }
 
@@ -68,7 +68,14 @@ namespace Kommunisty.Games1
             internal float low=100;
         }
 
-        internal static void Run(CampaignData data,int fps,int difficulty,string supply){
+        internal static void Run(CampaignData data,int fps,int difficulty,string supply,int seed=0){
+            if(seed<0||seed>65535)throw new ArgumentOutOfRangeException(nameof(seed));
+            bool travel=seed!=0;
+            int roll=travel?seed:251;
+            var random=new Random(roll);
+            var restores=new HashSet<string>();
+            var retried=new HashSet<string>();
+            int missed=0,stops=0;
             var session=new GameSession(data);
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
@@ -79,7 +86,7 @@ namespace Kommunisty.Games1
             }
             Step("new");
             var g=session.Game;
-            g.PaceSeed(true);
+            g.PaceSeed(true,roll);
             var splits=Enumerable.Range(0,12).Select(_=>new Split()).ToArray();
             var visited=new HashSet<string>();
             int ticks=0,local=0;
@@ -90,7 +97,7 @@ namespace Kommunisty.Games1
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
                 if(id!=segment){local=0;segment=id;}
-                if(local>fps*95||g.Attempt>4||session.Screen!=null)
+                if(local>fps*95||g.Attempt>9||session.Screen!=null)
                     throw new Exception($"Stalled in {id} x={g.WorldX} hp={g.Life} road={g.OnRoad} skill={g.Flow.Pending} item={g.Flow.Selected} tries={g.Attempt} screen={session.Screen}");
                 string action=null,click=null;
                 float x=0,y=0;
@@ -104,7 +111,7 @@ namespace Kommunisty.Games1
                     action=g.Shield?"turbo":DuelChecks.Oil(g)?"jump":"fire";
                 }else if(g.OnRoad){
                     if(g.Training){
-                        g.PaceSeed(false);
+                        g.PaceSeed(false,roll);
                         if(local==fps/2)action="jump";
                         if(local==fps*2)action="dash";
                         if(local==fps*3)action="slide";
@@ -125,7 +132,40 @@ namespace Kommunisty.Games1
                     }
                 }
                 float life=g.Life;
-                session.Advance(1f/fps,axis,action,click,x,y,click=="aim");
+                if(travel){
+                    // Pause on the road, leave the slot and restore the actual host save once per boundary.
+                    var snapshot=session.TakeSave();
+                    string boundary=id+(g.OnRoad?"/road":"/scene");
+                    if(snapshot!=null&&restores.Add(boundary)){
+                        session=new GameSession(data,snapshot);
+                        if(session.SavedScene!=id||session.Difficulty!=difficulty)
+                            throw new Exception($"Unreadable profile {boundary} {session.SavedScene}");
+                        if(g.OnRoad){
+                            Step("slots");Step("slot3");
+                            if(session.Saved)throw new Exception("Leaked into slot 3");
+                            Step("slots");Step("slot1");
+                            session=new GameSession(data,session.TakeSave());
+                        }
+                        Step("continue");
+                        g=session.Game;
+                        if(session.Screen!=null||g.Id!=id||g.OnRoad!=boundary.EndsWith("/road"))
+                            throw new Exception($"Wrong checkpoint {boundary} {g.Id}");
+                        local=0;continue;
+                    }
+                    if(g.OnRoad&&!g.Lost&&local==fps){
+                        Step("pause");float at=g.WorldX,hp=g.Life;
+                        session.Frame(.2f,1,"jump",null,0,0,false,0,0,0,0,0);
+                        if(g.WorldX!=at||g.Life!=hp||session.Screen!="pause")throw new Exception("Pause leaked "+id);
+                        Step("resume");stops++;
+                    }
+                    if(g.OnRoad&&!g.Lost&&local==fps*2&&
+                        (id=="02.03"||id=="04.01"||id=="08.01"||id=="11.01")&&retried.Add(id)){
+                        Step("retry");local=0;continue;
+                    }
+                    if(click=="aim"&&random.Next(5)==0){y=110;missed++;}
+                    if(g.OnRoad&&!g.Training&&local%fps<fps/12&&g.Chapter!=11)axis=-1;
+                    session.Frame(1f/fps,axis,action,click,x,y,click=="aim",0,0,0,0,0);
+                }else session.Advance(1f/fps,axis,action,click,x,y,click=="aim");
                 if(g.Life>life&&g.OnRoad&&action!="retry")row.gains++;
                 if(field)row.road++;else row.dialogue++;
                 row.low=Math.Min(row.low,g.Life);
@@ -133,6 +173,13 @@ namespace Kommunisty.Games1
             }
             visited.Add(g.Id);
             if(!session.AtEnding||visited.Count!=102||!g.Flow.Campaign.Blackout)throw new Exception($"incomplete {g.Id} {visited.Count}");
+            if(travel){
+                var end=new GameSession(data,session.TakeSave());
+                end.Advance(0,0,"continue",null,0,0,false);
+                if(!end.AtEnding||restores.Count<100||stops<12||missed==0||retried.Count!=4)throw new Exception(
+                    $"Journey incomplete end={end.AtEnding} restored={restores.Count} pauses={stops} misses={missed} manual={retried.Count}");
+                Console.WriteLine($"PASS journey seed {seed}: {restores.Count} reloads, {stops} pauses, {missed} off-target inputs, {retried.Count} manual retries, end restored");
+            }
             string S(int frames)=>(frames/(double)fps).ToString("F1",CultureInfo.InvariantCulture);
             Console.WriteLine("chapter,field_s,story_s,total_s,min_hp,retries,life_gains");
             for(int i=0;i<12;i++){
