@@ -227,6 +227,35 @@ namespace Kommunisty.Games1
                 yield return Click("home");
                 string before = Profile;
                 yield return Hold(.5f);
+                int firstFrame=frame;
+                yield return Click("chapters");
+                Check(Session.PracticeMode&&Session.RoutePage==4,"safe mode");
+                yield return Hold(1.5f,"route");
+                yield return Button(GamepadButton.DpadRight);
+                yield return Hold(.8f,"eighth");
+                yield return Click("chapter11");
+                Check(Session.InPractice&&Game.Chapter==11,"single chapter");
+                yield return Hold(.45f);
+                yield return Press(Key.Escape);
+                yield return Hold(1.2f,"chapterPause");
+                yield return Button(GamepadButton.South);
+                for(int tick=0;tick<24*85&&Session.Screen==null;tick++){
+                    if(Game.Lost)break;
+                    var keys=Game.OnRoad ? (tick%2==0?new KeyboardState(Key.L,Key.F):new KeyboardState(Key.L)) :
+                        tick%14==0 ? new KeyboardState(Key.Enter) : new KeyboardState();
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                Check(Session.Screen=="chapterResult"&&Game.Id=="11.07","chapter complete");
+                yield return Hold(1.8f,"chapterResult");
+                yield return Click("route");
+                yield return Hold(1.1f,"return");
+                yield return Press(Key.Escape);
+                Check(!Session.InPractice&&Session.Screen=="home"&&Profile==before&&Game.WorldX==paused,
+                    "chapter profile and world intact");
+                Debug.Log($"G1WIN chapter clip {firstFrame} {frame}");
                 yield return Click("bill");
                 yield return Hold(1.3f, "bill");
                 yield return Button(GamepadButton.South);

@@ -11,6 +11,7 @@ namespace Kommunisty.Games1
 
         private int trainingStep;
         private bool completed;
+        internal string LastPracticeScene { get; set; }
 
         public SliceFlow(CampaignData data)
         {
@@ -41,7 +42,7 @@ namespace Kommunisty.Games1
             if (Done || Pending.Length != 0)
                 return false;
 
-            if (Scene == Finale)
+            if (Scene == Finale || Scene == LastPracticeScene)
             {
                 completed = true;
                 return true;

@@ -29,23 +29,28 @@ namespace Kommunisty.Games1
             RestoreProfile(saved);
         }
         void Save(){
-            if(InMatch)return;
+            if(InMatch||InPractice)return;
             var value=Game.Checkpoint();
             if(string.IsNullOrEmpty(value))return;
             checkpoint=value;SavedScene=Game.Id;Store();
         }
-        void Begin(string action){
+        SliceGame CreateGame(string action){
             var next=new SliceGame(data){Difficulty=Difficulty};
             int chapter=Array.IndexOf(Chapters,action)+1;
             if(action=="continue"){
-                if(!Saved||!next.RestoreCheckpoint(checkpoint))return;
+                if(!Saved||!next.RestoreCheckpoint(checkpoint))return null;
             }else if(action=="plus"){
                 var end=new SliceGame(data);
-                if(!Finished||!end.RestoreCheckpoint(checkpoint)||!end.Flow.Done)return;
+                if(!Finished||!end.RestoreCheckpoint(checkpoint)||!end.Flow.Done)return null;
                 next.Inherit(end);
             }else if(chapter>=2)next.Input(action);
-            if(chapter>=5&&next.Id!=chapter.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".01")return;
+            if(chapter>=5&&next.Id!=chapter.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".01")return null;
             if(next.Id=="01.01")next.EnterFromMenu();
+            return next;
+        }
+        void Begin(string action){
+            var next=CreateGame(action);
+            if(next==null)return;
             Game=next;Game.Difficulty=Difficulty;CutLeft=0;
             Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
             sounds.Sample(next);
@@ -60,7 +65,7 @@ namespace Kommunisty.Games1
         const int ChapterRows=4;
         static readonly string[] Chapters={
             "chapter1","chapter2","chapter3","chapter4","chapter5","chapter6","chapter7","chapter8",
-            "chapter9","chapter10","chapter11","chapter12","close"
+            "chapter9","chapter10","chapter11","chapter12","mode","close"
         };
         static readonly string[] Settings={"quieter","louder","camera","difficulty","keys","close"};
         static readonly string[] Confirm={"fresh","close"};
@@ -69,6 +74,7 @@ namespace Kommunisty.Games1
         internal bool ChangingChapter => requested!=null;
         internal string SavedScene {get;private set;}
         string[] Choices => Screen switch{
+            "chapterPause"=>RunPause,"chapterResult"=>RunResults,
             "bill"=>BillOptions,"ready"=>ReadyOptions,"matchPause"=>MatchPause,
             "score"=>Series&&RoundWon&&Bout<5?SeriesScores:Scores,
             "slots"=>SlotKeys,"journal"=>Pages,"keys"=>KeyChoices,"epilogue"=>EndKeys,
@@ -81,7 +87,7 @@ namespace Kommunisty.Games1
             });
         }
         public void Pause(){
-            if(Screen==null&&!AtEnding)Show(InMatch?"matchPause":"pause","resume");
+            if(Screen==null&&!AtEnding)Show(InMatch?"matchPause":InPractice?"chapterPause":"pause","resume");
             Audio=null;
         }
         void Navigate(string direction){
@@ -99,7 +105,8 @@ namespace Kommunisty.Games1
                 }
             }else if(Screen=="chapters"&&horizontal){
                 int target=index+(direction=="right"?ChapterRows:-ChapterRows);
-                if(index>=0&&index<choices.Length-1&&target>=0&&target<choices.Length-1)index=target;
+                if(index>=12)index=index==12?13:12;
+                else if(index>=0&&target>=0&&target<12)index=target;
                 else return;
             }else if(Screen=="settings"&&index<2){
                 if(horizontal){
@@ -111,17 +118,19 @@ namespace Kommunisty.Games1
                 int step=direction=="left"||direction=="up"?-1:1;
                 index=(index+step+choices.Length)%choices.Length;
             }
-            focus=choices[index];
+            SetFocus(choices[index]);
         }
         void Menu(string k){
             if(string.IsNullOrEmpty(k))return;
             if(Binding){TakeBinding(k);return;}
             if(k=="up"||k=="down"||k=="left"||k=="right"){Navigate(k);return;}
             if(k=="next")k=Selection;
+            if(InPractice&&Screen!="journal"){RunMenu(k);return;}
             if(BoutMenu(k)||ExtraMenu(k))return;
+            if(Screen=="chapters"&&k=="mode"){PracticeMode=!PracticeMode;focus="mode";return;}
             if(k=="close"){
                 if(Screen=="confirm"){
-                    if(ChangingChapter)Show("chapters",requested);
+                    if(ChangingChapter){PracticeMode=Saved;Show("chapters",requested);}
                     else Show("home");
                     requested=null;
                 }else if(Screen=="pause")Show(null);
@@ -129,8 +138,13 @@ namespace Kommunisty.Games1
                 return;
             }
             int chapterIndex=Array.IndexOf(Chapters,k);
+            if(Screen=="chapters"&&chapterIndex>=0&&chapterIndex<12){
+                RoutePage=chapterIndex+1;
+                if(PracticeMode){StartRun();return;}
+            }
+            if(chapterIndex>=12)return;
             if(chapterIndex>=2){
-                if(Screen=="home")back="home";
+                if(Screen=="home"){OpenRoute();RoutePage=chapterIndex+1;}
                 else if(Screen!="chapters")return;
             }else if(Array.IndexOf(Choices,k)<0)return;
             if(k=="new"||chapterIndex>=0){
@@ -141,7 +155,8 @@ namespace Kommunisty.Games1
             switch(k){
                 case "resume":Show(null);break;
                 case "home":Show("home");break;
-                case "settings":case "chapters":case "records":back=Screen;Show(k);break;
+                case "chapters":OpenRoute();break;
+                case "settings":case "records":back=Screen;Show(k);break;
                 case "quieter":case "louder":
                     focus=k;
                     Volume=Math.Max(0,Math.Min(100,Volume+(k=="louder"?10:-10)));Store();break;
@@ -155,7 +170,7 @@ namespace Kommunisty.Games1
         void Hover(float x,float y){
             foreach(var m in Draw())
                 if(m.action!=null&&x>=m.x&&x<m.x+m.w&&y>=m.y&&y<m.y+m.h){
-                    focus=m.action;
+                    SetFocus(m.action);
                     return;
                 }
         }
@@ -170,6 +185,15 @@ namespace Kommunisty.Games1
                 Menu(click??key);return;
             }
             var g=Game;
+            if(InPractice){
+                if(g.Flow.Done){
+                    if(key=="next"||key=="restart"||key=="close"||key=="pause"||click=="restart"||click=="pause")
+                        FinishRun();
+                    return;
+                }
+                if(IsJump(key))key=null;
+                if(IsJump(click))click=null;
+            }
             if(InMatch&&g.WonBout&&g.Closing>0&&!g.Lost){
                 g.RollPrint(dt);
                 if(g.Closing<=0)MatchStep(0);
@@ -204,6 +228,10 @@ namespace Kommunisty.Games1
                     CutLeft=CutDuration;
             }
             if(InMatch){MatchStep(dt);if(Screen!=null)return;}
+            else if(InPractice){
+                RunStep(dt,previous,dead,panel);
+                if(Screen!=null)return;
+            }
             else Tally(previous,dead,arena);
             g.MovingBackwards=axis*g.Facing<0;
             if(g.Id!=id||road!=g.OnRoad||done!=g.Flow.Done||secret!=g.Flow.FoundSecret||tea!=g.TeaTaken)Save();
@@ -226,6 +254,8 @@ namespace Kommunisty.Games1
         internal static List<StageMark> SessionView(GameSession s){
             if(s.AtEnding&&s.Screen==null)return Compose(s.Game,s.Camera);
             var page=new SliceStage();
+            if(s.Screen=="chapters"){page.RoutePrint(s);return page.marks;}
+            if(s.Screen=="chapterPause"||s.Screen=="chapterResult"){page.RunPrint(s);return page.marks;}
             if(s.Screen=="bill"||s.InMatch&&s.Screen!=null){
                 page.BoutOverlay(s);return page.marks;
             }
@@ -242,6 +272,7 @@ namespace Kommunisty.Games1
                     if(s.InMatch)page.MatchWatch(s);
                     else if(s.Camera&&s.CutLeft>0&&!s.Game.PanelOpen&&!s.Game.TwinScene&&!s.Game.Lost&&!s.Game.Flow.Done)
                         page.PressCut(s.Game.Chapter,1-s.CutLeft/GameSession.CutDuration,s.Game.OnRoad||s.Game.Arena);
+                    if(s.InPractice)page.RunOverlay(s);
                     page.PadCursor(s);
                     return page.marks;
                 }
@@ -283,30 +314,14 @@ namespace Kommunisty.Games1
                 return;
             }
             Box(0,0,1280,720,"100D0AB8");
-            float width=s.Screen=="chapters"?1088:586;
+            float width=586;
             float left=(1280-width)/2;
             Box(left,104,width,512,Gold);
             Box(left+4,108,width-8,504,Black);
-            string title=s.Screen switch{"chapters"=>"ГЛАВЫ   /   I — XII","settings"=>"НАСТРОЙКИ","confirm"=>s.ChangingChapter?"СМЕНИТЬ ГЛАВУ?":"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
+            string title=s.Screen switch{"settings"=>"НАСТРОЙКИ","confirm"=>s.ChangingChapter?"СМЕНИТЬ ГЛАВУ?":"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
             Box(left+4,108,width-8,77,Red,title,32);
             void Row(int n,string label,string key)=>Tab(395,213+n*72,490,label,key);
             switch(s.Screen){
-                case "chapters":
-                    Tab(112,205,348,"I    Мавзолей","chapter1");
-                    Tab(112,274,348,"II    Красная площадь","chapter2");
-                    Tab(112,343,348,"III    Гриб будущего","chapter3");
-                    Tab(112,412,348,"IV    Московский вокзал","chapter4");
-                    Tab(466,205,348,"V    Крыша едет","chapter5");
-                    Tab(466,274,348,"VI    Предъявите билет","chapter6");
-                    Tab(466,343,348,"VII    Достоинство","chapter7");
-                    Tab(466,412,348,"VIII    Атака мертвецов","chapter8");
-                    Tab(820,205,348,"IX    Русы, ящеры, пельмени","chapter9");
-                    Tab(820,274,348,"X    Прибавочная стоимость есть?","chapter10","А если найду?");
-                    Tab(820,343,348,"XI    Вперёд, в светлое будущее!","chapter11");
-                    Tab(820,412,348,"XII    Окно Овертона","chapter12");
-                    Tab(395,509,490,"Esc    /    Назад","close");
-                    if(s.Saved)Box(370,573,540,27,null,"Текущая контрольная точка   /   "+s.SavedScene,17,Gold);
-                    return;
                 case "confirm":
                     Box(370,238,540,56,null,"Сохранение "+s.SavedScene+" будет заменено.",20);
                     Row(2,s.ChangingChapter?"Перейти к главе":"Начать новую игру","fresh");break;

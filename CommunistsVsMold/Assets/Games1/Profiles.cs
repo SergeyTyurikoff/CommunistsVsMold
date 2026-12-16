@@ -70,6 +70,7 @@ namespace Kommunisty.Games1
             Slot=slot;checkpoint=slots[slot];SavedScene=Labels[slot];
         }
         void Store(){
+            if(InPractice)return;
             slots[Slot]=checkpoint;Labels[Slot]=SavedScene;
             string Pack(int i)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(slots[i]??""));
             pending=$"G5|{Volume}|{(Camera?1:0)}|{Slot}|{Difficulty}|{Record}|{Bindings}|{Pack(0)}|{Pack(1)}|{Pack(2)}|"+string.Join(",",classic)+"~"+string.Join(",",best);
