@@ -63,6 +63,7 @@ namespace Kommunisty.Games1
             }
             if(g.Id=="02.03"&&target<1140)Art("squarecast",target+680,612,411,68,642,532,1230);
             Street(g);
+            DrawBreakables(g);
             Crates(g);
             Encounters(g,ref hint);
             Spoils(g);
@@ -142,6 +143,7 @@ namespace Kommunisty.Games1
                     EnemyFrame(e,x,left,squat?154:e.Style==2?231:e.Style==1?204:217);
                 }
                 ScaleArt(start,x,e.Foot,e.Scale);
+                EnemyActing(g,e,start,x,left);
                 if(e.Health>0)HitInk(e,x);
                 if(fallingIn){
                     for(int i=start;i<marks.Count;i++)marks[i].y-=g.ArrivalOffset(e);

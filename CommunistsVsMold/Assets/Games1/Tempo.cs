@@ -35,6 +35,12 @@ namespace Kommunisty.Games1
         }
         float rushStart,spawnClock;
         int spawnIndex,fallen;
+        int formations;
+        internal int RushCap => 5 + Difficulty + (Chapter>=6?1:0);
+        internal float CrossWarning {get;private set;}
+        internal int Formations => formations;
+        internal bool LateSurge => RushActive && RushLeft<=RushTotal*.38f;
+        internal float PackSpeed => (1 + Difficulty*.075f + (Chapter>=6?.09f:0)) * (LateSurge?1.13f:1);
         internal int ClearGoal {get;private set;}
         internal int RushQuota=>Difficulty==0?4:Difficulty==1?6:8;
         internal int RushKills=>fallen;
@@ -43,7 +49,7 @@ namespace Kommunisty.Games1
         void ResetTempo(){
             airUsed=false;CameraLift=airTime=AirKick=Touchdown=0;
             RushTotal=RushLeft=RushResult=spawnClock=rushStart=0;
-            spawnIndex=fallen=RushBonus=0;
+            formations=spawnIndex=fallen=RushBonus=0;CrossWarning=0;TrolleyCount=0;
         }
         void LaunchJump(){
             if(!Grounded){
@@ -51,8 +57,8 @@ namespace Kommunisty.Games1
             }else velocity=Mushroom?960:705;
             Touchdown=airTime=0;
         }
-        void FollowHeight(float dt,float oldVelocity){
-            if(Grounded){
+        void FollowHeight(float dt,float oldVelocity,float next){
+            if(GroundedAt(next)){
                 if(airTime>.13f&&oldVelocity< -210)Touchdown=.16f;
                 airUsed=false;airTime=0;
             }else airTime+=dt;
@@ -69,6 +75,7 @@ namespace Kommunisty.Games1
         void PrepareCrowd(){
             ClearGoal=Enemies.Length;
             if(!FieldAction||Exhibition)return;
+            SetTrolleys();
             foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Chief?.88f:e.Crew?1:FigureScale;
             if(!DoubleEnabled)return;
             // No waves in tutorials, single duels or scripted puzzle encounters.
@@ -135,12 +142,33 @@ namespace Kommunisty.Games1
                 return;
             }
             spawnClock-=dt;
-            if(spawnClock>0||RushLeft<.8f||RushAlive>=6)return;
-            spawnClock=Difficulty==0?1.18f:Difficulty==1?.88f:.68f;
-            // Finite reinforcements, staggered between front, rear and an upper entrance.
-            int role=spawnIndex++%5;
+            // Reserve room for a pincer and show its direction before the simultaneous entry.
+            int capacity=RushCap-RushAlive;
+            if(CrossWarning>0){
+                CrossWarning=Math.Max(0,CrossWarning-dt);
+                if(CrossWarning>0)return;
+                formations++;
+                JoinWave(next,2,true);
+                JoinWave(next,formations%2==1?3:1,true);
+                if(capacity>=3 && Difficulty==2)JoinWave(next,0,true);
+                spawnClock=.7f;
+                return;
+            }
+            float elapsed=RushTotal-RushLeft;
+            if(formations<(Difficulty==0?1:2) && elapsed>=RushTotal*(formations==0?.17f:.55f)
+                && RushLeft>1.8f && next-origin>=315 && capacity>=2){
+                CrossWarning=Difficulty==0?.88f:.64f;
+                return;
+            }
+            if(spawnClock>0||RushLeft<.8f||capacity<1)return;
+            spawnClock=(Difficulty==0?1.15f:Difficulty==1?.82f:.65f)*(LateSurge?.69f:1)*(Chapter>=6?.9f:1);
+            JoinWave(next,spawnIndex%5,false);
+        }
+
+        void JoinWave(float next,int role,bool group){
+            ++spawnIndex;
             bool behind=role==2&&next-origin>=315;
-            float x=behind?next-337:next+723+role*31;
+            float x=behind?next-315:next+(group?415:723)+role*31;
             bool leader=spawnIndex==5;
             int style=leader?Foe.Brute:role switch{1=>Foe.Spitter,2 or 4=>0,_=>Foe.Courier};
             var e=AddFighter(Math.Max(origin,Math.Min(goal-30,x)),style,true);
@@ -149,14 +177,14 @@ namespace Kommunisty.Games1
             }
             e.Active=true;e.Direction=behind?1:-1;
             e.Cooldown=.24f;
-            if(role==1||role==3){
+            if(!leader && (role==1||role==3)){
                 foreach(var roof in ActiveCanopies){
                     if(roof.Center-next<445||roof.Center-next>880||roof.Height<105||roof.Height>305)continue;
                     e.World=roof.Center;e.Rise=roof.Height;break;
                 }
             }
             // Jump in from beyond the viewport rather than appearing on the player.
-            e.Hop=HopDuration;e.HopFromX=next+(behind?-435:1010);
+            e.Hop=HopDuration;e.HopFromX=next+(behind?-435:group&&role==0?1140:1010);
             e.HopFromY=e.Rise+78;e.HopToX=e.World;e.HopToY=e.Rise;
             e.World=e.HopFromX;e.Rise=e.HopFromY;
             var expanded=Enemies;

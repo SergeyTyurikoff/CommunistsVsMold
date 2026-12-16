@@ -114,7 +114,7 @@ namespace Kommunisty.Games1
             if(Chapter>=6)BeginLine();
             if(Chapter>=9)BeginLast();
             PrepareTactics();
-            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();
+            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();ResetBreakables();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
         void Arrive()
@@ -263,6 +263,7 @@ namespace Kommunisty.Games1
             // A new segment starts at its exact checkpoint, even on a long frame.
             string scene=Id;
             float previous=WorldX;
+            passiveTravel=0;
             bool wasRoad=OnRoad;
             while(dt>0&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
@@ -271,7 +272,7 @@ namespace Kommunisty.Games1
             }
             // The final physics substep can be a rounding remainder with zero displacement.
             // Measure the whole rendered tick so the stride also works at 15 and 30 fps.
-            float travel=Math.Abs(WorldX-previous);
+            float travel=Math.Abs(WorldX-previous-passiveTravel);
             Running=!Lost && Id==scene && (OnRoad||Arena) && travel>.01f;
             if(!Running||Sliding)Stride=0;
             else if(Grounded)Stride=(Stride+travel)%(Mushroom?480f:320f);
@@ -305,9 +306,11 @@ namespace Kommunisty.Games1
             if(Chapter>=6)next=LineStep(next,dt);
             if(Chapter>=9)next=LastStep(next,dt);
             float lastVy=velocity;
-            PlatformStep(next,dt);
-            FollowHeight(dt,lastVy);
+            MoveTrolleys();
+            next=PlatformStep(next,dt);
+            FollowHeight(dt,lastVy,next);
             CrowdStep(next,dt);
+            StepBreakables(next,dt);
             if(Training&&next>=origin+32)Flow.Signal("move");
             EncounterStep(dt,next);
             if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;

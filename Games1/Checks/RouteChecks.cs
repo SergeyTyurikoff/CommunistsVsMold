@@ -169,7 +169,7 @@ internal static class RouteChecks
         var visited = new HashSet<string>();
         var platformRoutes = new HashSet<string>();
         var rushes = new HashSet<string>();
-        int platforms=0;
+        int platforms=0, moving=0, debris=0;
         var spoken = new HashSet<string>();
         var art = new HashSet<string>();
         var distances = new float[13];
@@ -208,6 +208,8 @@ internal static class RouteChecks
                 var roofs=g.ActiveCanopies;
                 Check(roofs.Length>=2,"missing platforms");
                 platforms+=roofs.Length;
+                moving+=roofs.Count(r=>r.Sweep>0);
+                if(g.RushTotal>0)debris+=g.StreetScenery.Count;
                 Check(g.Arena||roofs.All(r=>r.Right<g.Goal),"platform obstructs exit");
             }
             var frame=SliceStage.Compose(g);
@@ -564,7 +566,8 @@ internal static class RouteChecks
         if(auto)Check(new[]{"01.02","01.05","01.07","01.08","01.10","02.01","02.06","02.08",
             "03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
         Check(!spoken.Contains("02.09"),"silent Ibrahim cameo");
-        Console.WriteLine($"{fps} fps: {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
+        Check(moving>=20&&debris>=8,"moving surfaces and props");
+        Console.WriteLine($"{fps} fps: {moving} moving, {debris} breakables, {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
         Check(visited.Count==103,"missing scenes "+visited.Count);
         Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
         Press("restart");Check(g.WorldX==220&&g.Supply==""&&!g.Flow.FoundSecret&&g.Flow.Campaign.Items.Count==0,"reset");

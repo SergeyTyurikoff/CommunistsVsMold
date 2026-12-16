@@ -253,27 +253,36 @@ namespace Kommunisty.Games1
                 Check(Session.Screen == null && Game.Checkpoint() == checkpoint, "campaign restored");
                 yield return Hold(.45f);
                 Debug.Log("G1WIN chase=" + frame);
-                bool rose = false, kicked = false;
-                for (int tick = 0; tick < 160; tick++)
+                bool rose = false, kicked = false, riding = false, combo = false;
+                for (int tick = 0; tick < 223; tick++)
                 {
-                    bool jump = tick == 6 || tick == 14 || tick == 32 || tick == 39 || tick == 65 || tick == 72;
-                    bool forward = tick < 70 || tick >= 108;
+                    bool jump = tick == 26 || tick == 34 || tick == 134 || tick == 142;
+                    bool forward = tick < 49 || (tick >= 71 && tick < 122) || tick >= 160;
                     var state = new KeyboardState();
                     if (forward) state.Set(Key.L, true);
                     if (jump) state.Set(Key.W, true);
-                    if (tick >= 47 && tick % 9 == 0) state.Set(Key.F, true);
+                    if (tick == 70) state.Set(Key.S, true);
+                    if (Game.WorldX >= 1292 && Game.WorldX < 1390 && Game.Grounded && Game.CanDash)
+                        state.Set(Key.LeftShift, true);
+                    if (tick == 54 || (tick >= 99 && tick % 8 == 3)) state.Set(Key.F, true);
                     InputSystem.QueueStateEvent(keyboard, state);
                     yield return null;
                     rose |= Game.CameraLift > 38;
                     kicked |= Game.AirKick > 0;
-                    if (tick == 47 || tick == 86)
+                    riding |= Game.Grounded && Game.Height == 205;
+                    combo |= Game.ComboBoost;
+                    if (tick == 44 || tick == 89 || tick == 57 || tick == 100 || tick == 148 || tick == 190)
                     {
                         yield return new WaitForEndOfFrame();
-                        File.WriteAllBytes(Path.Combine(folder, tick == 47 ? "high.png" : "rush.png"), pixels.EncodeToPNG());
+                        string tag = tick switch { 44 => "high", 57 => "ride", 89 => "rush", 100 => "dash",
+                            148 => "cross", _ => "combo" };
+                        File.WriteAllBytes(Path.Combine(folder, tag + ".png"), pixels.EncodeToPNG());
                     }
                 }
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 Check(rose && kicked && Game.RushActive && !Game.Lost, "air jump, camera and rush");
+                Debug.Log($"G1WIN ride={riding} breaks={Game.BrokenScenery} combo={combo} pincer={Game.Formations}");
+                Check(riding && Game.BrokenScenery>0 && Game.Formations>0, "moving deck, dash and pincer");
                 yield return Hold(.3f);
                 player.StopCoroutine(recording);
                 Debug.Log("G1WIN frames=" + frame);

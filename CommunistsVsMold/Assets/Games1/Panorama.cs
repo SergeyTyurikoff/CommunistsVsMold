@@ -108,6 +108,7 @@ namespace Kommunisty.Games1
             Box(x + 2, y, width - 4, 3, rim);
 
             Ledge(g.Chapter,center,y,width);
+            if(canopy.Sweep>0)DrawTrolley(g,canopy,y);
             if (!canopy.CoinTaken)
             {
                 Box(center - 5, y - 37, 10, 21, "56381F");
@@ -137,15 +138,23 @@ namespace Kommunisty.Games1
     {
         internal sealed class Canopy
         {
-            internal readonly float Center, Left, Right, Height;
+            internal readonly float Home, Half, Height;
+            internal float Center { get; private set; }
+            internal float Left => Center - Half;
+            internal float Right => Center + Half;
+            internal float Sweep, Delta;
+            internal void Move(float time){
+                float old=Center;
+                Center=Home+Sweep*(float)Math.Sin(time*1.72);
+                Delta=Center-old;
+            }
             internal bool CoinTaken;
             internal float Feedback;
 
             internal Canopy(float center, float width, float height)
             {
-                Center = center;
-                Left = center - width / 2f;
-                Right = center + width / 2f;
+                Home = Center = center;
+                Half = width / 2f;
                 Height = height;
             }
 
@@ -162,16 +171,14 @@ namespace Kommunisty.Games1
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
         internal Canopy[] ActiveCanopies => Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
 
-        public bool Grounded
+        public bool Grounded => GroundedAt(WorldX);
+        bool GroundedAt(float at)
         {
-            get
-            {
-                if (velocity != 0) return false;
-                if (Height == 0) return true;
-                foreach (var canopy in ActiveCanopies)
-                    if (Height == canopy.Height && canopy.Contains(WorldX)) return true;
-                return false;
-            }
+            if (velocity != 0) return false;
+            if (Height == 0) return true;
+            foreach (var canopy in ActiveCanopies)
+                if (Height == canopy.Height && canopy.Contains(at)) return true;
+            return false;
         }
 
         private void ResetPlatforms()
@@ -224,7 +231,7 @@ namespace Kommunisty.Games1
         private static float RoadHeightAt(float height, float speed, float time) =>
             height + speed * time - (RoadGravity / 2f) * time * time;
 
-        private void PlatformStep(float next, float dt)
+        private float PlatformStep(float next, float dt)
         {
             float endHeight = RoadHeightAt(Height, velocity, dt);
             float endVelocity = velocity - RoadGravity * dt;
@@ -248,42 +255,53 @@ namespace Kommunisty.Games1
                 if (contactTime > landingTime) continue;
 
                 float contactX = WorldX + (next - WorldX) * (contactTime / dt);
-                if (!canopy.Contains(contactX)) continue;
+                // Test against the moving edge at the instant the soles cross it.
+                if (!canopy.Contains(contactX + canopy.Delta * (1f - contactTime/dt))) continue;
                 roof = canopy;
                 landingTime = contactTime;
                 landingX = contactX;
             }
 
-            CollectAirborneCanopyCoins(canopies, landingX, landingTime);
+            CollectAirborneCanopyCoins(canopies, landingX, landingTime, dt);
             if (roof != null)
             {
+                float carry = roof.Delta * (1f - landingTime / dt);
+                next += carry;
+                landingX += carry;
+                passiveTravel += carry;
                 float edgeX = Math.Max(roof.Left, Math.Min(next, roof.Right));
                 if (roof.CrossesCoin(landingX, edgeX)) CollectCanopyCoin(roof);
 
                 // Resume gravity at the edge. Gaps exceed the travel of one physics step.
-                float fallTime = edgeX == next ? 0f : dt * (next - edgeX) / (next - WorldX);
+                float fallTime = edgeX == next ? 0f : (dt - landingTime) * (next - edgeX) / (next - landingX);
+                // Only carry until the foot leaves the platform.
+                passiveTravel -= roof.Delta * fallTime / dt;
+                next -= roof.Delta * fallTime / dt;
                 endHeight = RoadHeightAt(roof.Height, 0f, fallTime);
                 endVelocity = -RoadGravity * fallTime;
             }
 
             Height = Math.Max(0f, endHeight);
             velocity = Height > 0 ? endVelocity : 0f;
+            return next;
         }
 
-        private void CollectAirborneCanopyCoins(Canopy[] canopies, float endX, float duration)
+        private void CollectAirborneCanopyCoins(Canopy[] canopies, float endX, float duration, float dt)
         {
-            float travel = endX - WorldX;
             foreach (var canopy in canopies)
             {
-                if (canopy.CoinTaken || !canopy.CrossesCoin(WorldX, endX)) continue;
+                float relativeStart = WorldX + canopy.Delta;
+                float relativeEnd = endX + canopy.Delta * (1 - duration/dt);
+                float travel = relativeEnd - relativeStart;
+                if (canopy.CoinTaken || !canopy.CrossesCoin(relativeStart, relativeEnd)) continue;
 
                 // Sample the ends and the apex while the player is within the coin's horizontal reach.
                 float enter = 0f;
                 float exit = duration;
                 if (travel != 0f)
                 {
-                    float a = (canopy.Center - CanopyCoinRadius - WorldX) / travel;
-                    float b = (canopy.Center + CanopyCoinRadius - WorldX) / travel;
+                    float a = (canopy.Center - CanopyCoinRadius - relativeStart) / travel;
+                    float b = (canopy.Center + CanopyCoinRadius - relativeStart) / travel;
                     enter = duration * Math.Max(0f, Math.Min(a, b));
                     exit = duration * Math.Min(1f, Math.Max(a, b));
                 }

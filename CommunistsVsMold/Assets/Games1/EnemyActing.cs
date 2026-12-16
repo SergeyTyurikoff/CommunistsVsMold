@@ -1,0 +1,88 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceStage
+    {
+        void EnemyActing(SliceGame g, SliceGame.Foe e, int start, float x, bool flip)
+        {
+            if (e.Health <= 0 || e.Crew || e.Ceiling || e.Walker || e.Kind != LastKind.Plain || marks.Count <= start)
+                return;
+
+            // Both foe draw paths emit the body after their warning marks.
+            var body = marks[marks.Count - 1];
+            if (body.art == null || body.w <= 0f || body.h <= 0f)
+                return;
+
+            float direction = flip ? 1f : -1f;
+            float distance = g.WorldX - e.World;
+            float stride = (float)Math.Sin(e.Travel * Math.PI / (e.Style == SliceGame.Foe.Courier ? 46f : 34f));
+            float lean;
+            float size = 1f;
+            if (e.Hop > 0f)
+            {
+                float phase = 1f - Unit(e.Hop / .49f);
+                lean = 22f * (phase - .5f) * (float)Math.Sin(phase * Math.PI);
+            }
+            else if (e.Windup > 0f)
+            {
+                float duration = e.Style switch { SliceGame.Foe.Brute => .73f, SliceGame.Foe.Spitter => .64f, _ => .33f };
+                float charge = 1f - Unit(e.Windup / duration);
+                lean = -2f - 6f * charge * charge;
+            }
+            else if (e.Slam > 0f || e.Sprint > 0f)
+            {
+                lean = e.Slam > 0f ? 10f * Unit(e.Slam / .29f) : 8f + 2f * stride;
+            }
+            else if (e.Style == SliceGame.Foe.Spitter && !e.Returning && e.OrbTime > 2.08f)
+            {
+                lean = 7f * Unit((e.OrbTime - 2.08f) / .12f);
+            }
+            else
+            {
+                float stop = e.Style switch { SliceGame.Foe.Brute => 93f, SliceGame.Foe.Spitter => distance > 0f ? 190f : 605f, _ => 53f };
+                float pace = e.Active && !e.Braced && !e.Dormant && e.Rise <= 0f && e.Stagger <= 0f
+                    ? Unit((Math.Abs(distance) - stop) / 32f) : 0f;
+                float breath = (float)Math.Sin(g.Time * 3.2f + e.World * .013f);
+                lean = 1.4f * breath * (1f - pace) + (4f + 2.5f * stride) * pace;
+                size += .01f * breath * (1f - pace) + .018f * stride * pace;
+            }
+
+            float hit = Unit(e.HitPulse / .14f);
+            float recoil = distance > 0f ? -1f : 1f;
+            float angle = direction * lean * (1f - hit) + recoil * 9f * hit;
+            double radians = angle * Math.PI / 180.0;
+            float sine = (float)Math.Sin(radians), cosine = (float)Math.Cos(radians);
+
+            // Preserve the registered foot, including the atlas cell's original lift.
+            float footX = body.x + body.w * .5f, footY = body.y + body.h;
+            body.w *= size;
+            body.h *= size;
+            body.x = footX - cosine * body.w * .5f + sine * body.h;
+            body.y = footY - sine * body.w * .5f - cosine * body.h;
+            body.angle = angle;
+
+            if (e.Stagger > .16f)
+            {
+                // Three spinning flecks distinguish a stun from ordinary recoil.
+                for (int i=0; i<3; i++)
+                {
+                    double orbit=g.Time*11+i*2.0944;
+                    float px=x+29*(float)Math.Cos(orbit);
+                    float py=e.Top+10+7*(float)Math.Sin(orbit);
+                    Cutout(px-6,py-6,12,12,Black,6,0,12,6,6,12,0,6);
+                    Cutout(px-4,py-4,8,8,Gold,4,0,8,4,4,8,0,4);
+                }
+            }
+
+            if (hit <= 0f || e.Windup > 0f || e.Slam > 0f)
+                return;
+
+            float inkX = x + recoil * (body.w * .43f + (1f - hit) * 16f * e.Scale);
+            float inkY = footY - body.h * .48f;
+            float ink = hit * e.Scale;
+            Stroke(inkX, inkY, inkX + recoil * 26f * ink, inkY - 11f * ink, 5f * ink, Red);
+            Stroke(inkX, inkY + 9f * e.Scale, inkX + recoil * 17f * ink, inkY + 5f * e.Scale, 3f * ink, Gold);
+        }
+    }
+}

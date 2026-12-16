@@ -288,6 +288,7 @@ namespace Kommunisty.Games1
             }
             if(distance>stop){
                 float speed=fast?333:distance>640||d>357?286:heavy?90:shooter?156:109+e.Style*24;
+                if(e.Wave)speed*=PackSpeed;
                 e.World+=e.Direction*speed*dt;
                 e.Travel+=speed*dt;
             }
@@ -335,7 +336,7 @@ namespace Kommunisty.Games1
         }
         // One damage event per victim, even where two outer rays overlap.
         public int RoadPower => PowerBonus+(Flow.Selected=="mosin"?(Mastered?3:2):1);
-        public float ShotHold => Flow.Selected=="pistol"?(Mastered?.09f:.125f):Flow.Selected=="mosin"?.31f:.205f;
+        public float ShotHold => (Flow.Selected=="pistol"?(Mastered?.09f:.125f):Flow.Selected=="mosin"?.31f:.205f)*AttackInterval;
         public const float Spread=.14f;
 
         void RoadShot()

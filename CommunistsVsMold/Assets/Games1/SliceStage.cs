@@ -42,6 +42,7 @@ namespace Kommunisty.Games1
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
+            if(game.OnRoad||game.Arena)stage.ChainBadge(game);
             if(game.Cinematic&&!game.TwinScene)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             if(game.Lost)stage.LossPrint(game,game.Attempt);
             if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;

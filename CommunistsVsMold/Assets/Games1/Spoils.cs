@@ -9,12 +9,16 @@ namespace Kommunisty.Games1
 
         internal readonly struct SpoilsDrop
         {
-            internal readonly float World, Height;
+            readonly float anchor;
+            readonly Canopy support;
+            internal float World => anchor + (support?.Center ?? 0);
+            internal readonly float Height;
             internal readonly SpoilsKind Kind;
 
-            internal SpoilsDrop(float world, float height, SpoilsKind kind)
+            internal SpoilsDrop(float world, float height, SpoilsKind kind, Canopy deck)
             {
-                World = world;
+                support = deck;
+                anchor = world - (deck?.Center ?? 0);
                 Height = height;
                 Kind = kind;
             }
@@ -26,6 +30,10 @@ namespace Kommunisty.Games1
         private float chainTime;
 
         internal int Chain { get; private set; }
+        internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
+        internal float ComboPulse {get;private set;}
+        float AttackInterval => ComboBoost ? 1f/1.16f : 1f;
+        internal float ComboX, ComboY;
         internal int DropCount => spoilsDrops.Count;
         internal float ChainFraction => chainTime / ChainWindow;
         internal IReadOnlyList<SpoilsDrop> SpoilsDrops => spoilsDrops;
@@ -33,6 +41,7 @@ namespace Kommunisty.Games1
         void ResetSpoils()
         {
             spoilsDrops.Clear();
+            ComboPulse=0;
             spoilsDefeated.Clear();
             BreakChain();
         }
@@ -49,9 +58,10 @@ namespace Kommunisty.Games1
                 return;
 
             float height = 0;
+            Canopy deck = null;
             foreach (var roof in ActiveCanopies)
                 if (roof.Height > height && roof.Height <= e.Rise && roof.Contains(e.World))
-                    height = roof.Height;
+                    { height = roof.Height; deck = roof; }
 
             var kind = e.Style switch
             {
@@ -59,19 +69,30 @@ namespace Kommunisty.Games1
                 Foe.Brute or 1 => SpoilsKind.Medkit,
                 _ => SpoilsKind.Coin
             };
-            spoilsDrops.Add(new SpoilsDrop(e.World, height, kind));
+            spoilsDrops.Add(new SpoilsDrop(e.World, height, kind, deck));
 
             if (Lost)
                 return;
 
             chainTime = ChainWindow;
             Chain++;
-            if (Chain >= 2)
-                Reward(1);
+            if (Chain >= 2) Reward(1);
+            if (!ComboBoost || Chain%5!=0) return;
+            // A fifth consecutive victory provides breathing room, never a free kill.
+            ComboPulse=.34f; ComboX=WorldX; ComboY=Height;
+            foreach(var other in Enemies){
+                if(!other.Reinforcement || other.PackLeader || other.Health<=0 ||
+                   Math.Abs(other.World-WorldX)>390 || Math.Abs(other.Rise-Height)>180)continue;
+                other.Stagger=Math.Max(other.Stagger,.63f);
+                other.Windup=other.Sprint=0;
+                other.Cooldown=Math.Max(other.Cooldown,.52f);
+                other.HitPulse=.14f;
+            }
         }
 
         void SpoilsStep(float next, float dt)
         {
+            ComboPulse=Math.Max(0,ComboPulse-dt);
             if (Chain > 0)
             {
                 chainTime -= dt;
@@ -126,9 +147,27 @@ namespace Kommunisty.Games1
                 }
             }
 
-            if (g.Chain < 2 || g.Lost)
-                return;
+            if(g.ComboPulse>0){
+                float phase=1-g.ComboPulse/.34f;
+                for(int d=-1;d<=1;d+=2){
+                    for(int i=0;i<7;i++){
+                        float px=g.ComboX-g.CameraX+d*(36+phase*350-4*i);
+                        float py=603-g.ComboY-i*34;
+                        Stroke(px,py,px-23*d,py-16,6*(1-phase)+1,i%2==0?Gold:Cream);
+                    }
+                }
+            }
+        }
 
+        void ChainBadge(SliceGame g){
+            if (g.Chain < 2 || g.Lost || g.PanelOpen) return;
+            if(g.ComboBoost){
+                Box(423, 105, 212, 43, Black);
+                Box(426,108,58,33,Red,"×"+g.Chain,22,Cream);
+                Box(485,108,145,33,null,g.ComboPulse>0?"УДАРНАЯ ВОЛНА":"ТЕМП  +16%",16,Gold);
+                Box(426,142,206*g.ChainFraction,4,Gold);
+                return;
+            }
             Box(470, 113, 108, 34, Black);
             Box(474, 140, 100, 4, DarkBrass);
             Box(474, 140, 100 * g.ChainFraction, 4, Gold);

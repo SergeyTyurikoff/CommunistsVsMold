@@ -74,7 +74,7 @@ namespace Kommunisty.Games1
                 return WalkChase(e, stop, dt);
             }
 
-            if (e.ChaseGoal != target || e.ChaseFrom != support || (!e.ChaseHasHop && Time >= e.ChaseRetry))
+            if (e.ChaseGoal != target || e.ChaseFrom != support || Time >= e.ChaseRetry)
             {
                 e.ChaseGoal = target;
                 e.ChaseFrom = support;
@@ -92,6 +92,9 @@ namespace Kommunisty.Games1
             var hop = e.ChasePlan;
             if (WalkChase(e, hop.Start, dt)) return true;
             if (e.HopWait > 0) return true;
+            if (hop.Height>0 && !Array.Exists(roofs, r=>r.Height==hop.Height && r.Contains(hop.End))){
+                e.ChaseHasHop=false; e.ChaseRetry=0; return true;
+            }
             if (e.Style == Foe.Spitter && hop.Height > 0 && target != null && Time < e.ChaseNextRangedHop)
                 return support == null;
             return StartChaseHop(e, hop);

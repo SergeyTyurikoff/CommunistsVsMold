@@ -30,8 +30,21 @@ namespace Kommunisty.Games1
             string secretKey = secret && !g.PanelOpen ? "secret" : null;
             if (g.RushActive)
             {
+                if(g.CrossWarning>0){
+                    for(int sign=-1;sign<=1;sign+=2){
+                        float edge=sign<0?0:1280;
+                        for(int i=0;i<2;i++){
+                            float x=edge-sign*(15+18*i+8*(float)Math.Sin(16*g.CrossWarning));
+                            Stroke(x,351,x+sign*16,332,10,Black);
+                            Stroke(x,351,x+sign*16,370,10,Black);
+                            Stroke(x,351,x+sign*16,332,5,Gold);
+                            Stroke(x,351,x+sign*16,370,5,Gold);
+                        }
+                    }
+                }
                 Box(334, 15, 658, 54, Red);
-                Box(342, 19, 258, 37, null, "ЗОМБИ-РАШ", 29, Cream);
+                Box(342, 19, 258, 37, null, g.CrossWarning>0?"С ДВУХ СТОРОН!":g.LateSurge?"НАТИСК!":"ЗОМБИ-РАШ",
+                    g.CrossWarning>0?24:29, g.CrossWarning>0?Gold:Cream);
                 double seconds = g.RushLeft > 0 && !float.IsInfinity(g.RushLeft) ? Math.Ceiling(g.RushLeft) : 0;
                 RibbonCaption(604, 20, 124, 34, seconds.ToString("0") + " с", 25, 16, Black, Gold);
                 RibbonCaption(732, 20, secret ? 148 : 252, 34, g.RushKills >= g.RushQuota ? "ПРЕМИЯ  +" + (4 + g.Difficulty * 2) : "До премии   " + (g.RushQuota - g.RushKills),

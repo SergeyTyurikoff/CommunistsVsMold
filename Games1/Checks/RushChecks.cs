@@ -7,8 +7,50 @@ internal static class RushChecks
     static void Check(bool test, string label){
         if(!test)throw new Exception("Tempo: "+label);
     }
+    static void Ride(CampaignData data,int fps){
+        var g=new SliceGame(data);
+        g.Input("chapter4");g.Input("next");g.Input("next");
+        void Step(int axis=0)=>g.Tick(1f/fps,axis);
+        void Walk(float x){
+            for(int i=0;i<fps*6&&g.WorldX<x;i++)Step(1);
+            Check(g.WorldX>=x,"walk to "+x);
+        }
+        var deck=g.ActiveCanopies.Single(p=>p.Home==1119);
+        Check(deck.Sweep>0&&g.FirstSceneryX==1440,"station fixtures");
+        Walk(668);
+        Check(g.Input("jump"),"jump up");
+        for(int i=0;i<fps/3;i++)Step(1);
+        Check(g.Input("jump"),"air jump up");
+        Walk(1080);
+        for(int i=0;i<fps&&!g.Grounded;i++)Step();
+        Check(g.Grounded&&g.Height==deck.Height,$"trolley landing {g.WorldX} {g.Height} {deck.Center}");
+        float offset=g.WorldX-deck.Center;
+        Check(g.Input("bag"),"stop");
+        float still=deck.Center;
+        Step();Check(g.Input("close")&&deck.Center==still,"platform paused");
+        var rider=g.Enemies[0]=new SliceGame.Foe((int)deck.Center,0){Rise=deck.Height,Stagger=10,Scale=.72f};
+        float relative=rider.World-deck.Center;
+        for(int i=0;i<fps*4;i++){
+            Step();
+            Check(!g.Running&&g.Grounded&&Math.Abs(g.WorldX-deck.Center-offset)<.05f,"ride without walking");
+            Check(Math.Abs(rider.World-deck.Center-relative)<.05f,"enemy follows deck");
+        }
+        Check(g.Input("slide"),"drop from moving deck");
+        for(int i=0;i<fps;i++)Step();
+        Check(g.Grounded&&g.Height==0,"reached ground");
+        Check(g.Input("retry")&&g.ActiveCanopies.Single(p=>p.Home==1119).Center==1119,"restore phase");
+        Walk(1320);
+        var foe=g.Enemies[0]=new SliceGame.Foe(1460,0){Health=3};
+        Check(g.Input("dash"),"dash");
+        for(int i=0;i<fps*.17f;i++)Step(1);
+        Check(g.BrokenScenery==1&&foe.Stagger>.25f&&foe.Health==3,"dash stun");
+        Check(g.Input("retry")&&g.BrokenScenery==0&&g.Chain==0&&!g.ComboBoost,"rebuild scenery");
+        Console.WriteLine($"PASS {fps} fps ride, drop, dash and stun");
+    }
+
     public static void Run(CampaignData data){
         foreach(int fps in new[]{15,30,60}){
+            Ride(data,fps);
             var g=new SliceGame(data);
             void Wait(int ticks,int axis=0){for(int i=0;i<ticks;i++)g.Tick(1f/fps,axis);}
             g.Input("chapter4");g.Input("next");g.Input("next");
@@ -43,7 +85,7 @@ internal static class RushChecks
             Check(runner.Rise==0&&g.Height==0,"pursuit descends");
             Check(g.Input("retry"),"retry stair");
             Wait(fps*3/2,1);
-            bool bonus=false,leader=false;
+            bool bonus=false,leader=false,warning=false,boost=false,pulse=false;
             int rushKills=0;
             for(int i=0;i<fps*14&&!g.Lost;i++){
                 if(g.CanHit&&!g.Flash){
@@ -51,10 +93,15 @@ internal static class RushChecks
                     g.AimFire(e.World-g.CameraX,e.Foot-90*e.Scale+g.CameraLift);
                 }
                 g.Tick(1f/fps,0);
+                Check(g.RushAlive<=g.RushCap,"reinforcements capped");
+                warning|=g.CrossWarning>0;
+                boost|=g.ComboBoost;
+                pulse|=g.ComboPulse>0;
                 leader|=g.Enemies.Any(e=>e.PackLeader&&e.MaxHealth>3);
                 if(g.RushResult>0){bonus=g.RushBonus>0; rushKills=g.RushKills;}
             }
             Check(!g.Lost&&!g.RushActive&&leader&&bonus&&rushKills>=g.RushQuota,"wave payout "+rushKills);
+            Check(warning&&g.Formations==2&&pulse&&boost,"pincer and combo "+g.Formations);
             Console.WriteLine($"PASS {fps} fps, rush kills {rushKills}, life {g.Life:F0}");
         }
         foreach(int difficulty in new[]{0,1,2}){

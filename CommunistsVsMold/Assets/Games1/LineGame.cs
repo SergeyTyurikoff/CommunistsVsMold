@@ -92,11 +92,11 @@ namespace Kommunisty.Games1
         bool LineAction(){
             switch(Flow.Selected){
                 case "maxim":
-                    burst=Mastered?3:2;burstGap=.092f;
+                    burst=Mastered?3:2;burstGap=.092f*AttackInterval;
                     burstAimed=aimed;burstAimX=aimX;burstAimY=aimY;
-                    RoadShot();flash=.375f;return true;
+                    RoadShot();flash=.375f*AttackInterval;return true;
                 case "special":
-                    Swing=.38f;flash=.34f;
+                    Swing=.38f;flash=.34f*AttackInterval;
                     bool hit=false;
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
@@ -107,7 +107,7 @@ namespace Kommunisty.Games1
                     if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
                     return true;
                 case "conductor":
-                    Gust=.72f;flash=.68f;
+                    Gust=.72f;flash=.68f*AttackInterval;
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||e.Dormant||d< -65||d>850)continue;
@@ -118,7 +118,7 @@ namespace Kommunisty.Games1
                     return true;
                 case "gas":
                     int awakened=0;
-                    Mist=1.28f;flash=.55f;FogX=WorldX+315*Facing;
+                    Mist=1.28f;flash=.55f*AttackInterval;FogX=WorldX+315*Facing;
                     foreach(var e in Enemies){
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
                         if(e.Walker){
@@ -154,9 +154,9 @@ namespace Kommunisty.Games1
             Gust=Math.Max(0,Gust-dt);Mist=Math.Max(0,Mist-dt);Swing=Math.Max(0,Swing-dt);
             Reversal=Math.Max(0,Reversal-dt);Recoil=Math.Max(0,Recoil-dt);
             if(burst>0&&(burstGap-=dt)<=0){
-                burst--;burstGap=.092f;
+                burst--;burstGap=.092f*AttackInterval;
                 aimed=burstAimed;aimX=burstAimX;aimY=burstAimY;
-                RoadShot();aimed=false;flash=.18f;
+                RoadShot();aimed=false;flash=.18f*AttackInterval;
             }
             if(Id=="07.03"){
                 Croc=Math.Max(0,Croc-dt);

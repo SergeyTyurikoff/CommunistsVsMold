@@ -94,7 +94,11 @@ namespace Kommunisty.Games1
                 case "10.01":case "10.02":case "10.03":
                     for(int i=0;i<5;i++)Add(LastKind.Hood,437+201*i,3);
                     break;
-                case "10.08":Add(LastKind.Chief,747,22);break;
+                case "10.08":
+                    Add(LastKind.Chief,747,22+Difficulty*2);
+                    // Leave a full warning but let the first volley reach a stationary player.
+                    pack[0].Cooldown=.82f-.115f*Difficulty;
+                    break;
                 case "11.01":case "11.03":
                     for(int i=0;i<4;i++)Add(LastKind.Hood,591+428*i,3);
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
@@ -178,8 +182,8 @@ namespace Kommunisty.Games1
                     bool big=e.Kind==LastKind.Chief;
                     approach=d>(big?397:288)?105:0;
                     if(e.Cooldown<=0){
-                        seedSound=.15f;e.Cooldown=big?2.77f:2.08f;
-                        HazardAt(big?3:2,e.World,493,e.Direction*(big?340:451));
+                        seedSound=.15f;e.Cooldown=big?2.52f-.28f*Difficulty:2.08f;
+                        HazardAt(big?3:2,e.World,493,e.Direction*(big?380+Difficulty*50:451));
                         if(big)for(int j=1;j<=6;j++)HazardAt(2,e.World-j*61*e.Direction,451+j*16,e.Direction*380);
                     }
                     break;
