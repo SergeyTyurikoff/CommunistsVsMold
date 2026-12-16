@@ -343,7 +343,7 @@ internal static class RouteChecks
         Walk();
         Next();Next();Next();Walk();
         Until("01.08");Next();Walk();
-        Until("02.02");Wait(101);Check(g.Lost&&!g.ContactLoss,"thirst");Press("retry");
+        Until("02.02");float entering=g.Life;Wait(8);Check(g.Life==entering,"time to read training");Wait(106);Check(g.Lost&&!g.ContactLoss,"thirst");Press("retry");
         Walk();Wait(22);Check(g.Lost&&g.ContactLoss,"contact");Press("retry");Walk();
         Until("02.08");Next();Walk();
         if(supply!="ammo")Press("secret");

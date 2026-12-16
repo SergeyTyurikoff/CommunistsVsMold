@@ -29,6 +29,18 @@ namespace Kommunisty.Games1
         public bool IbrahimVisible => Id=="02.09" && (Flow.FoundSecret || Time%4<1.6f);
         public bool Training => Id=="02.02";
         public const int Kettle=3750;
+        internal int LessonMask=>Flow.LessonMask;
+        internal int LessonStep=>Flow.LessonStep;
+        internal bool OnDeck=>Height>0&&Grounded;
+        internal float LessonPulse {get;private set;}
+        internal float CartLanding {get;private set;}
+        internal float CartSpeed {get;private set;}
+        float jumpBuffer;
+        int falls;
+        int RetryFloor=>Exhibition||Difficulty==2||falls<2?0:Difficulty==0?80:60;
+        void Learn(string action){
+            if(Training&&Flow.Signal(action))LessonPulse=1;
+        }
         public string Supply { get; private set; }="";
         public int Ammo { get; private set; }
         public float Charge { get; private set; }
@@ -55,7 +67,7 @@ namespace Kommunisty.Games1
         public float BeatDuration => Id switch {
             "12.05" when Beat==3||Beat==4=>6.65f,
             "12.07" when Beat==1=>1.35f,"12.07" when Beat==0=>4.8f,
-            "09.04"=>3.95f,"09.05" when Beat==0=>2.16f,
+            "09.04"=>5.94f,"09.05" when Beat==0=>2.16f,
             "11.07"=>3.25f,
             _ when Chapter>=9=>3.6f,
             "06.01" or "06.02" or "07.01" or "08.01"=>3.45f,
@@ -87,6 +99,7 @@ namespace Kommunisty.Games1
         {
             if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
+            falls=0;CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -142,10 +155,16 @@ namespace Kommunisty.Games1
             }
         }
         internal int Attempt {get;private set;}=1;
+        // Local to the current road. Relief cannot be banked by manual restarts.
+        void ApplyRelief(int losses){
+            falls=losses;
+            Life=Math.Max(Life,Math.Min(MaxLife,RetryFloor));
+        }
         bool Retry()
         {
-            if(Arena){Attempt++;BeginBattle(true);return true;}
-            if(!OnRoad)return false;
+            if(!OnRoad&&!Arena)return false;
+            int losses=falls+(Lost?1:0);
+            if(Arena){Attempt++;BeginBattle(true);ApplyRelief(losses);return true;}
             int nextAttempt=Attempt+1;
             WorldX=origin;RestoreBag();
             if(Chapter>=6)Flow.RestoreSelection(lineSelection);
@@ -153,6 +172,7 @@ namespace Kommunisty.Games1
             ContactLoss=TimedOut=false;
             if(Training)Flow.RetryTraining();
             StartRoad();Attempt=nextAttempt;
+            ApplyRelief(losses);
             return true;
         }
 
@@ -241,21 +261,30 @@ namespace Kommunisty.Games1
                 return true;
             }
             if(!OnRoad&&!Arena)return false;
-            if(key=="jump"&&CanJump){
-                LaunchJump();
-                if(Training)Flow.Signal(key);
-                return true;
+            if(key=="jump"){
+                if(CanJump){
+                    jumpBuffer=0;
+                    LaunchJump();
+                    Learn(key);
+                    return true;
+                }
+                // A short early press during descent survives until landing, never an extra air jump.
+                if(OnRoad&&!Grounded&&velocity<0&&!Sliding&&Chapter<11&&!Mushroom){
+                    jumpBuffer=.105f;
+                    return true;
+                }
+                return false;
             }
             if(Flash&&!RivalActive)return false;
             if(key=="slide"&&CanDrop){
                 // Start below the support so PlatformStep can continue the fall.
-                Height-=.01f;
+                jumpBuffer=0;Height-=.01f;
                 velocity=-1f;
                 return true;
             }
             if(Mushroom)return false;
-            if(key=="dash"&&CanDash){Burst();if(Training)Flow.Signal(key);return true;}
-            if(key=="slide"&&CanSlide){slide=.35f;dodgeWindow=.108f;if(Training)Flow.Signal(key);return true;}
+            if(key=="dash"&&CanDash){Burst();Learn(key);return true;}
+            if(key=="slide"&&CanSlide){slide=.35f;dodgeWindow=.108f;Learn(key);return true;}
             return false;
         }
         internal void EnterFromMenu(){
@@ -298,7 +327,8 @@ namespace Kommunisty.Games1
             if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);
             if(!OnRoad)return;
             StreetTick(dt);PolicyTick(dt);OrderFlash=Math.Max(0,OrderFlash-dt);
-            if(Flow.Campaign.ThirstActive)Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
+            if(LessonPulse>0)LessonPulse=Math.Max(0,LessonPulse-dt/.4f);
+            if(Flow.Campaign.ThirstActive&&(!Training||Time>12))Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
             if(Id=="03.12"){
                 TurboTime=Math.Max(0,TurboTime-dt);
                 Life=Math.Max(0,Life-dt*4);
@@ -310,7 +340,11 @@ namespace Kommunisty.Games1
                 else if(axis!=0)Facing=axis;
             }
             float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:Math.Min(698,RunSpeed*(DoubleEnabled?1.14f:1)));
-            if(Chapter==11){dx=axis<0?154:axis>0?483:305;Facing=1;}
+            if(Chapter==11){
+                dx=axis<0?154:axis>0?483:305;Facing=1;
+                CartSpeed=(dx-154)/329;
+                CartLanding=Math.Max(0,CartLanding-dt/.28f);
+            }
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
             if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             if(Chapter==5)next=RoofStep(next,dt);
@@ -321,9 +355,15 @@ namespace Kommunisty.Games1
             next=PlatformStep(next,dt);
             LandOnEnemy(prior,lastVy,next);
             FollowHeight(dt,lastVy,next);
+            if(Chapter==11&&prior>0&&lastVy<0&&Height==0)CartLanding=1;
+            if(jumpBuffer>0){
+                if(GroundedAt(next)&&!Sliding&&next<goal){
+                    LaunchJump(true);Learn("jump");jumpBuffer=0;
+                }else jumpBuffer=Math.Max(0,jumpBuffer-dt);
+            }
             CrowdStep(next,dt);
             StepBreakables(next,dt);
-            if(Training&&next>=origin+32)Flow.Signal("move");
+            if(Training&&(LessonMask&1)==0&&next>=origin+32)Learn("move");
             EncounterStep(dt,next);
             if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;
             WorldX=next;

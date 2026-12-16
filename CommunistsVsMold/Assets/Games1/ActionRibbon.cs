@@ -28,7 +28,8 @@ namespace Kommunisty.Games1
 
             bool secret = g.WhiteMarch && objective != null && objective.StartsWith("E ", StringComparison.Ordinal);
             string secretKey = secret && !g.PanelOpen ? "secret" : null;
-            if (g.RushActive)
+            if (g.Training) LessonPrint(g);
+            else if (g.RushActive)
             {
                 if(g.CrossWarning>0){
                     for(int sign=-1;sign<=1;sign+=2){

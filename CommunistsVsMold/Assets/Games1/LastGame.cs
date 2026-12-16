@@ -39,7 +39,11 @@ namespace Kommunisty.Games1
         internal string LastMusic=>Flow.Done||Id=="09.05"||Id=="09.03"&&OnRoad&&WorldX>goal-650||TwinScene?null:
             Id=="09.04"?"g1_rock":"g1_music"+Chapter;
         internal string LastSound=>Flow.Done?null:Id switch{
+            "09.04" when Time>=1.12f&&Time<1.46f=>"g1_plate_hit",
+            "09.05" when Beat==0&&Time>=.68f&&Time<1.02f=>"g1_crunch",
+            "09.05" when Beat==0&&Time>=1.05f&&Time<1.32f=>"g1_stamp",
             "10.10" or "10.11" or "10.16"=>"g1_strange",
+            _ when Chapter==11&&OnRoad&&CartLanding>.65f=>"g1_plate_hit",
             "11.04" when Time>1=>"g1_strange",
             "12.07" when Beat==0&&Time>.65f=>"g1_breath",
             "12.03" when OnRoad&&WorldX<goal-155&&Time%.88f<.23f=>"g1_pulse",

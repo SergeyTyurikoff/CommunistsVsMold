@@ -51,7 +51,7 @@ namespace Kommunisty.Games1
         void Begin(string action){
             var next=CreateGame(action);
             if(next==null)return;
-            Game=next;Game.Difficulty=Difficulty;CutLeft=0;
+            Game=next;Game.Difficulty=Difficulty;CutLeft=0;playingSeconds=0;
             Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
             sounds.Sample(next);
             if(action=="plus")Achievements|=512;
@@ -174,6 +174,8 @@ namespace Kommunisty.Games1
                     return;
                 }
         }
+        double playingSeconds;
+        internal string PlayingTime=>ClockText(Math.Max(1,(int)Math.Min(int.MaxValue,playingSeconds*1000)));
         internal float CutLeft {get;private set;}
         internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
@@ -214,12 +216,15 @@ namespace Kommunisty.Games1
             var id=g.Id;bool road=g.OnRoad, done=g.Flow.Done, panel=g.PanelOpen,secret=g.Flow.FoundSecret,tea=g.TeaTaken;
             bool track=CanAim&&pointer&&!g.Mushroom&&x>=0&&x<1280&&y>=76&&y<622;
             g.Point(track,x,y);
-            if(!string.IsNullOrEmpty(key))g.Input(key);
+            bool used=!string.IsNullOrEmpty(key)&&g.Input(key);
             if(id==g.Id&&!panel&&!g.PanelOpen){
                 if(click=="aim"&&track)g.AimFire(x,y);
                 else if(click=="fire")g.Input("fire");
-                else if(key==null&&click!=null&&click!="aim")g.Input(click);
-            }else if(panel&&key==null&&click!=null)g.Input(click);
+                else if(!used&&click!=null&&click!="aim")g.Input(click);
+            }else if(panel&&g.PanelOpen&&!used&&click!=null)g.Input(click);
+            if(!InMatch&&!InPractice&&!panel&&!g.PanelOpen&&!dead&&!done&&dt>0&&dt<1)
+                playingSeconds+=dt;
+            if(done&&!g.Flow.Done)playingSeconds=0;
             g.Tick(dt,axis);
             if(!InMatch&&!panel&&!g.PanelOpen){
                 if(dt>0&&dt<1)CutLeft=Math.Max(0,CutLeft-dt);
@@ -338,6 +343,7 @@ namespace Kommunisty.Games1
                     Row(3,"Главное меню","home");break;
             }
             Row(4,"Esc    /    Назад","close");
+            if(s.Screen=="pause")Box(380,566,520,34,null,"Время за этот сеанс    "+s.PlayingTime,18,Gold);
         }
     }
 }

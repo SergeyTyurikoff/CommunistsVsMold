@@ -77,8 +77,8 @@ namespace Kommunisty.Games1
             RushGift=0;giftTriggered=Payday=false;RushSeed=0;RushElite=null;EliteOpening=0;
             firstIncursionUsed=secondIncursionUsed=eliteOpened=false;
         }
-        void LaunchJump(){
-            if(!Grounded){
+        void LaunchJump(bool landed=false){
+            if(!landed&&!Grounded){
                 airUsed=true;AirKick=.32f;velocity=718;
             }else velocity=Mushroom?960:705;
             Touchdown=airTime=0;

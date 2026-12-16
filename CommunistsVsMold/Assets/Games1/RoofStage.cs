@@ -157,8 +157,15 @@ namespace Kommunisty.Games1
             }
             int warningStart=marks.Count;
             Box(436,77,408,52,Black);
-            string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":horn?"ТАРАН!     W   /   ПРЫГАЙ":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
+            string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":horn?"ТАРАН!     W   /   ПРЫГАЙ":
+                returnRam?"ОБРАТНЫЙ ХОД!    W   /   ПРЫГАЙ":
+                ramming&&g.EnginePhase==3?"ВЕРНЁТСЯ!    ГОТОВЬ ПРЫЖОК":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
             Box(440,80,400,27,horn||ramming?Red:Black,warning,17,Cream);
+            if(horn||ramming&&g.EnginePhase==3&&!returnRam){
+                float fill=horn?Unit((t-EngineHornStart)/(EngineRamStart-EngineHornStart)):run;
+                Box(436,129,408,6,Black);
+                Box(436,129,408*fill,6,HazardGold);
+            }
             Box(451,109,378,11,"644536");
             float health=Unit(g.EngineHP/(float)Math.Max(1,g.EngineCapacity));
             Box(451,109,378*health,11,g.EnginePhase==3?HazardGold:Gold);

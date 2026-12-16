@@ -54,11 +54,6 @@ namespace Kommunisty.Games1
                 if(g.Id=="04.03"&&target<840)Carriage(target+620);
             }
             if(g.Training){
-                hint=g.Flow.Pending switch{
-                    "move"=>"A / D    Пройти несколько шагов","jump"=>"W    Прыгнуть",
-                    "dash"=>"SHIFT    Сделать рывок","slide"=>"S    Подкат",
-                    _=>"A / D    Добраться до кружки      W    Прыгнуть"
-                };
                 if(target<1400)Art("props",target,612,80,695,634,1214,1210);
             }
             if(g.Id=="02.03"&&target<1140)Art("squarecast",target+680,612,411,68,642,532,1230);

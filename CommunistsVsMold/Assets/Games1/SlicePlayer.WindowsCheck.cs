@@ -233,6 +233,22 @@ namespace Kommunisty.Games1
                 yield return Hold(1.5f,"route");
                 yield return Button(GamepadButton.DpadRight);
                 yield return Hold(.8f,"eighth");
+                yield return Click("chapter2");
+                for(int beat=0;beat<10&&!Game.Training;beat++)yield return Press(Key.Enter);
+                Check(Game.Training&&Game.OnRoad,"lesson");
+                Debug.Log($"G1WIN lesson start {frame}");
+                yield return Hold(.8f,"lessonStart");
+                yield return Press(Key.W);
+                yield return Hold(.93f,"lessonJump");
+                yield return Press(Key.L,17);
+                yield return Press(Key.LeftShift);
+                yield return Hold(.46f,"lessonDash");
+                yield return Press(Key.S);
+                yield return Hold(.66f,"lessonWater");
+                Check(Game.LessonMask==15&&Game.LessonStep==4,"out of order lesson");
+                Debug.Log($"G1WIN lesson end {frame}");
+                yield return Press(Key.Escape);
+                yield return Click("route");
                 yield return Click("chapter11");
                 Check(Session.InPractice&&Game.Chapter==11,"single chapter");
                 yield return Hold(.45f);
@@ -241,7 +257,9 @@ namespace Kommunisty.Games1
                 yield return Button(GamepadButton.South);
                 for(int tick=0;tick<24*85&&Session.Screen==null;tick++){
                     if(Game.Lost)break;
-                    var keys=Game.OnRoad ? (tick%2==0?new KeyboardState(Key.L,Key.F):new KeyboardState(Key.L)) :
+                    bool jump=Game.Id=="11.01"&&Game.OnRoad&&Game.Stones.Any(x=>x-Game.WorldX>135&&x-Game.WorldX<170);
+                    var keys=Game.OnRoad ? (jump?new KeyboardState(Key.L,Key.W):
+                        tick%2==0?new KeyboardState(Key.L,Key.F):new KeyboardState(Key.L)) :
                         tick%14==0 ? new KeyboardState(Key.Enter) : new KeyboardState();
                     InputSystem.QueueStateEvent(keyboard,keys);
                     yield return null;

@@ -9,6 +9,11 @@ class RealCampaign {
     static int Main(string[] args) {
         if(CampaignFlowChecks.Main()!=0) return 1;
         var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
+#if LONG_LEVELS
+        if(args.Length==4&&args[0]=="--pace"){
+            PaceChecks.Run(data,int.Parse(args[1]),int.Parse(args[2]),args[3]);return 0;
+        }
+#endif
         SliceFlowChecks.Run(data);
         SliceGameChecks.Run(data,args);
         var f=new CampaignFlow(data);

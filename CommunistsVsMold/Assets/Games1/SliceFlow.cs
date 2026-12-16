@@ -9,7 +9,13 @@ namespace Kommunisty.Games1
         private const string Clear = "02.03";
         private const string Finale = "12.08";
 
-        private int trainingStep;
+        internal int LessonMask { get; private set; }
+        internal int LessonStep {
+            get {
+                for (int i=0;i<4;i++) if ((LessonMask & (1<<i))==0)return i;
+                return 4;
+            }
+        }
         private bool completed;
         internal string LastPracticeScene { get; set; }
 
@@ -27,7 +33,7 @@ namespace Kommunisty.Games1
 
         public string Pending => Scene switch
         {
-            Training => TrainingActions[trainingStep],
+            Training => TrainingActions[LessonStep],
             Clear => "clear",
             "03.04" => "target",
             "03.05" => "supply",
@@ -81,12 +87,15 @@ namespace Kommunisty.Games1
 
             switch (Scene)
             {
-                case Training when action == Pending:
-                    if (++trainingStep == TrainingActions.Length)
-                    {
-                        trainingStep = 0;
+                case Training:
+                    int index = System.Array.IndexOf(TrainingActions, action);
+                    if (index < 0 || (LessonMask & (1<<index)) != 0) return false;
+                    if (index == 4) {
+                        if (LessonStep != 4) return false;
+                        LessonMask = 0;
                         return Campaign.Advance();
                     }
+                    LessonMask |= 1<<index;
                     return true;
                 case Clear when action == Pending:
                     return Campaign.Advance();
@@ -107,7 +116,7 @@ namespace Kommunisty.Games1
         public void Restart()
         {
             Campaign.Restart();
-            trainingStep = 0;
+            LessonMask = 0;
             completed = false;
             FoundSecret = false;
             Selected = "";
@@ -119,7 +128,7 @@ namespace Kommunisty.Games1
                 return false;
 
             Campaign.JumpToScene(Training);
-            trainingStep = 0;
+            LessonMask = 0;
             return true;
         }
 
@@ -132,7 +141,7 @@ namespace Kommunisty.Games1
             if (!Campaign.JumpToScene(scene))
                 return false;
 
-            trainingStep = 0;
+            LessonMask = 0;
             completed = done && scene == Finale;
             FoundSecret = foundSecret;
             Selected = selected;
@@ -142,7 +151,7 @@ namespace Kommunisty.Games1
         internal void FinishTraining()
         {
             if(Scene!=Training)return;
-            trainingStep=0;
+            LessonMask=0;
             Advance();
         }
 

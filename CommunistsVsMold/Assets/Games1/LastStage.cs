@@ -52,7 +52,7 @@ namespace Kommunisty.Games1
             int panel=g.Chapter==9?(string.CompareOrdinal(g.Id,"09.03")<0?0:1):
                 g.Chapter==10?(string.CompareOrdinal(g.Id,"10.05")<0?2:3):g.Chapter==11?4:5;
             int[] tops={1,514,1026,1,514,1017},bottoms={511,1021,1534,507,1009,1534};
-            float pan=g.Chapter==11?g.WorldX*.195f%1278:Unit(g.WorldX/g.Length)*404;
+            float pan=g.Chapter==11?VistaWrap(g.WorldX*.195f,1280):Unit(g.WorldX/g.Length)*404;
             float offset=panel==4?pan:panel==2?(g.WorldX*.35f)%1280:pan;
             bool loop=panel==4||panel==2;
             float wide=loop?1280:1684;
@@ -68,7 +68,7 @@ namespace Kommunisty.Games1
             }
             if(g.LiveScore)StreetArena(g);
             BeginField(g);
-            if(g.Chapter==11)RoadDust(g);
+            if(g.Chapter==11)CartRoad(g);
             if(g.Chapter==12)Quarry(g);
             if(g.Id=="09.03"&&g.OnRoad&&g.WorldX>g.Goal-880){
                 float x=g.Goal-g.CameraX+250;
@@ -223,11 +223,12 @@ namespace Kommunisty.Games1
                     case 4:LastMedusaShot(p,x,y);break;
                     case SliceGame.CartSkid:
                         // DrawShow supplies the leading skid mark.
-                        for(int i=0;i<4;i++){
-                            float t=(p.age*5+i*.25f)%1;
-                            float px=x+26+82*t+i*9;
-                            float py=y+10-(22+i*5)*t*(2-t);
-                            Stroke(px,py,px+5+12*(1-t),py+3,2,i%2==0?Gold:"CF719D");
+                        float spread=Unit(p.age*4);
+                        Stroke(x+18,y+10,x+52+60*spread,y+13,4-2*spread,"54342FA6");
+                        for(int i=0;i<3;i++){
+                            float px=x+26+i*13+(31+i*15)*spread;
+                            float py=y+8-(14+i*6)*spread*(2-spread);
+                            Stroke(px,py,px+16-9*spread,py-4,2,i==0?"CF719D":"DDB379B8");
                         }
                         break;
                 }
@@ -269,18 +270,69 @@ namespace Kommunisty.Games1
             Stroke(x-25,y-tilt-2,x+19,y+tilt-2,10,"EC87AE");
             Stroke(x-17,y-tilt-4,x-2,y-3,3,Cream);
         }
-        void RoadDust(SliceGame g){
-            for(int i=0;i<13;i++){
-                float x=1280-((g.WorldX*1.52f+i*227)%1300);
-                Stroke(x,583+i%4*10,x+43,585+i%4*10,3,"6E3927AB");
+        const int CartWheelRadius=31;
+        const float CartWheelInset=31f, CartAxleLift=46f;
+        const float CartTireLine=612-CartAxleLift+CartWheelRadius;
+
+        void CartRoad(SliceGame g){
+            float speed=Unit(g.CartSpeed);
+            Box(0,535,1280,87,"583C2A47");
+            for(int lane=0;lane<2;lane++){
+                bool near=lane==1;
+                float scroll=g.CameraX*(near?1f:.73f);
+                float span=near?76+84*speed:102;
+                for(int i=0;i<5;i++){
+                    float end=VistaWrap(i*300-scroll,1500)-10;
+                    float y=(near?CartTireLine:538)+i%3*3;
+                    float start=end-span-i%2*18;
+                    if(end<=0||start>=1280)continue;
+                    Stroke(start,y,end,y+(near?3:1),near?4:2,near?"68452BC9":"73684DAB");
+                }
             }
-            if(g.OnRoad){
-                float pole=1280-g.WorldX*1.1f%1510;
-                Stroke(pole,128,pole,578,15,"301D1A");
-                Stroke(pole-51,150,pole+51,150,10,"301D1A");
+
+            float post=VistaWrap(1130-g.WorldX*.56f,1510)-104;
+            if(!g.OnRoad||post< -58||post>1310)return;
+            Cutout(post-30,480,88,49,"514332BB",0,46,19,17,51,0,83,24,88,49);
+            Stroke(post+6,492,post+9,435,7,"453329");
+            Stroke(post-6,446,post+23,444,4,"9A7954");
+        }
+
+        void CartContact(SliceGame g,float speed){
+            float x=g.X-CartWheelInset, y=CartTireLine+2;
+            float lift=Unit(g.Height/150f);
+            float reach=24-12*lift;
+            Stroke(x-reach-12,y,x+reach,y+1,6-3*lift,g.Height>12?"51352773":"482C25C9");
+            if(g.Height>0)return;
+
+            float landing=Unit(g.CartLanding);
+            if(landing>0){
+                float age=1-landing;
+                float rise=(8+52*age*landing)*landing;
+                float length=(26+44*age)*landing;
+                for(int dir=-1;dir<=1;dir+=2){
+                    float root=x+dir*(10+38*age);
+                    Stroke(root,y-2,root+dir*length,y-2-rise,1+6*landing,
+                        landing>.3f?"D9A265D9":"C08B527A");
+                }
+                return;
+            }
+
+            if(speed<=.12f)return;
+            for(int i=0;i<2;i++){
+                float t=VistaWrap(g.WorldX/105f+i*.5f,1f);
+                float px=x-13-(26+56*speed)*t;
+                float py=y-2-(3+15*speed)*t*(2-t);
+                Stroke(px,py,px-(9+24*speed)*(1-t),py-3,1+4*speed*(1-t),
+                    i==0?"D6A46AB8":"A16C459E");
             }
         }
-        void Chariot(float x,float foot,bool green,float phase,bool pull=true,bool ram=false){
+
+        void CartRamWake(float x,float foot,float speed){
+            float length=84+52*speed;
+            Cutout(x+36,foot-53,length,23,"8F4430E0",0,16,length,0,length*.77f,14,9,23);
+            Stroke(x+52,foot-34,x+27+length,foot-50,3,"F0BD76");
+        }
+        void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false){
             if(pull){
                 for(int i=0;i<2;i++){
                     float a=x+136+98*i,b=foot-11+8*(float)Math.Sin(phase+i*3.1);
@@ -295,7 +347,7 @@ namespace Kommunisty.Games1
             }
             int l=green?628:1;
             Art("caravan",x,foot,155,l,683,l+625,1248);
-            Wheels(x-31,foot-46,phase,1,31);
+            Wheels(x-CartWheelInset,foot-CartAxleLift,distance/CartWheelRadius,1,CartWheelRadius);
         }
         void MedusaCart(SliceGame g,SliceGame.Foe e,float x){
             int phase=LastBossPhase(e);
@@ -305,7 +357,11 @@ namespace Kommunisty.Games1
             float roll=e.World*.024f;
             float foot=550+4*(float)Math.Sin(roll*1.7f)+9*warning-8*release+5*recoil;
             float cartX=x-17*release+19*recoil;
-            Chariot(cartX,foot,true,roll,false);
+            float axle=cartX-CartWheelInset;
+            Stroke(axle-26,538,axle+24,540,5,"384638B8");
+            if(release>0||recoil>0)
+                Stroke(axle+7,538,axle+55+35*recoil,541,3,"88996BC4");
+            Chariot(cartX,foot,true,roll,e.World,false);
             if(warning>0){
                 if(phase==3){
                     for(int i=0;i<3;i++){
@@ -329,7 +385,6 @@ namespace Kommunisty.Games1
                     Stroke(px,py,px+9+7*recoil,py-7,3,recoil>0?Cream:Gold);
                 }
             }
-            if(x-g.X<417)Stroke(cartX-97,foot+3,cartX-149,foot+8,4,"758C35");
         }
         void CartRace(SliceGame g){
             float x=g.X;
@@ -348,7 +403,11 @@ namespace Kommunisty.Games1
                 }else NorthActor(3,ex,612,168);
             }
             LastEffects(g);
-            Chariot(x,612-g.Height,false,g.Time*11,true,g.Ram>.25f);
+            float foot=612-g.Height;
+            float speed=Unit(g.CartSpeed);
+            CartContact(g,speed);
+            if(g.Ram>.25f)CartRamWake(x,foot,speed);
+            Chariot(x,foot,false,g.Time*11,g.WorldX,true,g.Ram>.25f);
             Head(x-12,348-g.Height);
             Box(105,20,302,44,Black,LastPlace(g),17);
             Box(430,20,421,44,Black,g.LastObjective,19,Gold);

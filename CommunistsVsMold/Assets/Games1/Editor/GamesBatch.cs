@@ -306,7 +306,7 @@ public static class GamesBatch
         yield return null;yield return null;snap="intro-shot";yield return null;
         foreach(var k in Until("02.02"))yield return k;
         Time.captureFramerate=5;
-        for(int i=0;i<540&&!g.Lost;i++)yield return null;
+        for(int i=0;i<590&&!g.Lost;i++)yield return null;
         Time.captureFramerate=30;
         Require(g.Lost&&!g.ContactLoss,"thirst");snap="thirst";yield return null;
         foreach(var k in Pulse(Key.R))yield return k;

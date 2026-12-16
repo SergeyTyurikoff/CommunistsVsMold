@@ -49,6 +49,7 @@ def export(src):
             packet=('А' if chapters[0]<=2 else 'Б' if chapters[0]<=5 else 'В' if chapters[0]<=9 else 'Г')+' · '+group
             state=entry['state'].replace('; ', ' · ')
             flag='Оригинал · Искрия-обложка.jpg' if k=='iskria_cover' else 'Проба · '+art[k] if k in art else 'Запланировано'
+            if k=='shawarma_song':flag='Искрия · g1_rock.wav'
             rows.append([k,group,entry['name'],full,', '.join(ids),state,packet,flag])
             md.append('| '+' | '.join([entry['name']+' `'+k+'`',', '.join(map(str,chapters)),', '.join(ids),state,flag])+' |')
         md.append('')

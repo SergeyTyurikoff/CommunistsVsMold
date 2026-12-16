@@ -301,31 +301,28 @@ def strange(fx):
         fx.noise(delay, .43, gain, 100, filter_high, end=220, attack=.023, decay=2.6)
 
 
-def rock(fx):
-    # Original two-bar riff, with a chord still ringing when the cue cuts.
-    for start, duration, root, gain in (
-        (0, .39, 82.41, 1), (.50, .19, 82.41, .70), (.75, .41, 98.00, .90),
-        (1.25, .19, 82.41, .72), (1.50, .38, 116.54, .93),
-        (2, .38, 110.00, 1), (2.50, .19, 82.41, .70), (2.75, .42, 98.00, .89),
-        (3.25, .19, 116.54, .80), (3.50, .90, 82.41, 1),
-    ):
-        for ratio, level in ((1, .83), (1.5, .61), (2, .37)):
-            pitch = root * ratio
-            fx.tone(start, duration, gain * level, pitch, pitch * .998,
-                    color=.83, attack=.005, decay=1.3)
-    fx.mix = [math.tanh(2.6 * sample) for sample in fx.mix]
-    for start in (0, .75, 1.50, 2, 2.75, 3.50):
-        fx.tone(start, .18, .73, 128, 43, color=.25, decay=4.3)
-    for start in (.50, 1.50, 2.50, 3.50):
-        fx.noise(start, .20, .79, 360, 5400, end=1900, decay=4.1)
-        fx.tone(start, .12, .33, 210, 135, decay=4.3)
-    for step in range(16):
-        fx.noise(step * .25, .083, .26, 3700, 9950, end=5300, decay=5.1)
-    fx.noise(3.50, .72, .43, 2200, 9500, end=4200, decay=1.8)
-    # Keep the abrupt stop while smoothing the last few samples.
-    cut_frames = round(.003 * RATE)
-    for index in range(cut_frames):
-        fx.mix[-cut_frames + index] *= 1 - index / (cut_frames - 1)
+# g1_rock.wav is a supplied recording. Never replace it during a foley rebuild.
+def plate_hit(fx):
+    fx.tone(0, .22, .94, 139, 43, decay=5)
+    fx.noise(0, .115, .45, 93, 950, decay=6)
+    for f,level in [(1190,.19),(1872,.12),(2950,.075)]:
+        fx.tone(.018,.32,level,f,f*.997,attack=.001,decay=6)
+
+
+def crunch(fx):
+    for i in range(13):
+        t=i*.014+fx.random.random()*.008
+        fx.noise(t,.052,.65,670,7800,decay=6,attack=.001)
+        fx.tone(t,.034,.28,430+i*51,172,attack=.001,decay=4)
+    fx.tone(.07,.20,.63,340,104,decay=2,wobble=.17)
+
+
+def stamp(fx):
+    fx.noise(0,.086,.78,90,2400,decay=6)
+    fx.tone(0,.094,.72,249,84,decay=5)
+    fx.tone(.036,.105,.22,533,294,decay=6)
+    fx.tone(.094,.29,.26,1455,1455,decay=5)
+    fx.tone(.094,.24,.14,2340,2340,decay=6)
 
 
 EFFECTS = {
@@ -362,7 +359,9 @@ EFFECTS = {
     "g1_seed": (.075, .58, seed),
     "g1_breath": (.78, .54, breath),
     "g1_strange": (1.49, .63, strange),
-    "g1_rock": (4, .86, rock),
+    "g1_plate_hit": (.36, .86, plate_hit),
+    "g1_crunch": (.31, .76, crunch),
+    "g1_stamp": (.4, .82, stamp),
 }
 
 
