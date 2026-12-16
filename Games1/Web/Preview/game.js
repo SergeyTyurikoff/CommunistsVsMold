@@ -91,6 +91,28 @@ $('#expand').hidden=!document.fullscreenEnabled;
 $('#expand').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await screenBox.requestFullscreen();canvas.focus()};
 document.addEventListener('fullscreenchange',()=>canvas.focus());
 const progress=n=>{$('#bar span').style.width=n+'%';$('#status').textContent='Загрузка игры · '+n+'%'};
+// Equivalent to Games1Linocut in sRGB. Press each source once, never during a frame.
+const printed=new Set('action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
+function pressSheet(key,image){
+ if(!printed.has(key))return image;
+ const sheet=document.createElement('canvas'),w=sheet.width=image.naturalWidth,h=sheet.height=image.naturalHeight;
+ const surface=sheet.getContext('2d');
+ surface.drawImage(image,0,0);
+ const frame=surface.getImageData(0,0,w,h),a=frame.data,rose=key==='snapjaw';
+ for(let i=0,y=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+  if(!a[i+3])continue;
+  const r=a[i]/255,g=a[i+1]/255,b=a[i+2]/255,l=.27*r+.58*g+.15*b;
+  const k=Math.max(0,Math.min(1,(l-.06)*1.12));
+  const v=.52*k+.48*Math.round(k*9)/9-((x+2*y)%11===0&&l>.19&&l<.63?.055:0);
+  if(rose&&(l<.74||b<.47)){
+   a[i]=255*(.095+1.48*v);a[i+1]=255*(.035+.61*v);a[i+2]=255*(.075+.91*v)
+  }else{
+   a[i]=255*(.047+.953*v+.94*(r-l));a[i+1]=255*(.051+.882*v+.94*(g-l));a[i+2]=255*(.067+.698*v+.94*(b-l))
+  }
+ }
+ surface.putImageData(frame,0,0);
+ return sheet;
+}
 function render(m){
  let {x=0,y=0,w=0,h=0,art:key,l=0,t=0,r,b,paper,size,ink,text,flip,angle,blendLeft}=m;
  if(w<=0||h<=0)return;
@@ -98,7 +120,7 @@ function render(m){
  if(key){
   const a=art[key];if(!a)throw Error('Нет изображения '+key);
   if(flip&&!blendLeft){ctx.translate(w,0);ctx.scale(-1,1)}
-  if(!r){r=a.naturalWidth;b=a.naturalHeight}
+  if(!r){r=a.naturalWidth||a.width;b=a.naturalHeight||a.height}
   if(blendLeft>0){
    const cut=Math.min(w,blendLeft),ww=Math.ceil(cut),hh=Math.ceil(h);
    if(fade.width!==ww||fade.height!==hh){fade.width=ww;fade.height=hh}
@@ -242,7 +264,7 @@ function update(now){
  fetch('campaign.json').then(r=>r.text()),
  Blazor.start(),
  document.fonts.load('700 26px PT','Мавзолей'),
- Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+(key==='iskria'?'.jpg':'.png');await a.decode();progress(2+Math.floor(++n/names.length*90))}))
+ Promise.all(names.map(async key=>{const a=art[key]=new Image();a.src='art/'+key+(key==='iskria'?'.jpg':'.png');await a.decode();art[key]=pressSheet(key,a);progress(2+Math.floor(++n/names.length*90))}))
  ]);
  DotNet.invokeMethod('Games1Browser','StartGame',data,stored);progress(100);$('#loading').hidden=true;canvas.focus();requestAnimationFrame(update)
 })().catch(error);

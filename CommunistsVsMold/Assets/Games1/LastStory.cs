@@ -108,21 +108,22 @@ namespace Kommunisty.Games1
         void RaceStory(SliceGame g){
             float t=g.Time;
             if(g.Id=="11.07"){
+                float cart=stopX??270;
                 float walk=g.Beat==0?0:Unit((t+3.25f*(g.Beat-1))/5);
-                Art("caravan",278,612,155,1,683,626,1248);
+                Art("caravan",stopX??278,612,155,1,683,626,1248);
                 Worker(0,506+961*walk,611,175);
                 Worker(1,667+961*walk,611,175);
                 if(g.Beat==0){
-                    MoldAt(270,544,216);
+                    MoldAt(cart,544,216);
                     Stroke(484,543,635,541,5,Cream);
                 }else if(g.Beat==1){
-                    MoldAt(270,544,216);
-                    Stroke(282,421,375,340,6,Black);
+                    MoldAt(cart,544,216);
+                    Stroke(cart+12,421,375,340,6,Black);
                     Stroke(375,340,486,453,4,Black);
                 }else MoldStride(410+156*t,611,false,(int)(t*8)%8);
                 return;
             }
-            float x=g.Id=="11.01"?146:244;
+            float x=stopX??(g.Id=="11.01"?146:244);
             Chariot(x,612,false,t*9,t*279,true,g.Id=="11.03");
             Head(x-12,341);
             switch(g.Id){
@@ -164,22 +165,23 @@ namespace Kommunisty.Games1
             float t=g.Time;
             if(g.Id=="12.07"&&g.Beat==1){
                 float f=Unit(t/1.35f);
-                // Both silhouettes accelerate into the cut. Only dust crosses the gap.
                 f=f*(.58f+.42f*f);
+                float start=stopX??244,opposite=stopX.HasValue?start+410:1036;
+                float hero=start+(640-42-start)*f,other=opposite+(640+42-opposite)*f;
                 for(int sign=-1;sign<=1;sign+=2){
-                    float cx=640+sign*(396-354*f);
+                    float cx=sign<0?hero:other;
                     ContactShadow(cx,128);
                     for(int i=0;i<5;i++){
                         float trail=(t*2.7f+i*.2f)%1;
                         Stroke(cx+sign*(58+trail*106),598-i*5,cx+sign*(93+trail*106),597-i*6,3,i%2==0?Cream:Brass);
                     }
                 }
-                MoldStride(244+354*f,612,false,(int)(t*11)%8);
+                MoldStride(hero,612,false,(int)(t*11)%8);
                 int frame=(int)(t*10)%6,u=frame%3*512,v=frame/3*512;
-                Art("run",1036-354*f,612,237,u,v,u+512,v+512,true);
+                Art("run",other,612,237,u,v,u+512,v+512,true);
                 return;
             }
-            MoldAt(267,612,241);
+            MoldAt(stopX??267,612,stopX.HasValue?238:241);
             if(!g.TwinScene){
                 Head(277,371);
                 if(g.Id=="12.02")Talk("ЛЕНИН","Это што, что-то про жрачку?");
@@ -187,8 +189,9 @@ namespace Kommunisty.Games1
             }
             if(g.Id=="12.07"){
                 float f=Unit((t-.97f)/1.44f);
-                Art("poses",955,612,104+120*f,44,15,432,499,true,217-36*f);
-                if(t>2.38f){Head(940,380);Talk("ЛЕНИН","Ты не можешь победить меня.");}
+                float other=stopX.HasValue?stopX.Value+410:955;
+                Art("poses",other,613-f,124+100*f,44,15,432,499,true,182-f);
+                if(t>2.38f){Head(other-15,380);Talk("ЛЕНИН","Ты не можешь победить меня.");}
                 return;
             }
             Pose(998,0,true);

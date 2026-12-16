@@ -27,6 +27,16 @@ namespace Kommunisty.Games1
             Art("inspector",x,612,h,flip:right,width:h*2/3);
         }
 
+        void ClubPrint(SliceGame g,float x,float y){
+            int d=g.Facing;
+            float t=Unit(1-g.Gust/.72f);
+            float tilt=t<.18f?22-54*t/.18f:t<.42f?-32+155*(t-.18f)/.24f:
+                22+101*(float)Math.Pow((1-t)/.58f,2);
+            Art("inspector",0,0,236,flip:d>0,width:157);
+            Anchor(.49f,.88f,x,y,d*tilt);
+            if(t>.31f&&t<.53f&&g.ClubContact)Burst(x+d*192,y-8,34,d<0);
+        }
+
         void Wheels(float x,float y,float phase,float dir,float radius){
             for(int i=0;i<5;i++){
                 double a=i*Math.PI/5+phase*dir;
@@ -37,6 +47,7 @@ namespace Kommunisty.Games1
         }
 
         void Porter(float x,float foot,float time,int dir){
+            if(time>=0)x=LockedX(x);
             Art("maxim",x,foot,224,flip:dir<0,width:336);
             // The print already includes both wheels. Keep extra spokes in the full-size story shot only.
             if(time>=0){
@@ -65,6 +76,7 @@ namespace Kommunisty.Games1
         // A stepped silhouette keeps the censorship mosaic attached to the figure.
         void Mosaic(SliceGame g,float x,float foot,bool armed){
             int d=g.Facing;
+            if(g.Chapter==7)x=LockedX(x);
             float walk=g.Running?(float)Math.Sin(13*g.Time):0;
             float y=foot-174;
             Art("poses",x+d*8,y+7,53,253,9,341,98,d<0);
@@ -90,7 +102,9 @@ namespace Kommunisty.Games1
             }
             float swing=(float)Math.Sin(g.Swing/.38f*Math.PI);
             if(g.AutoMold){
-                Art("snapjaw",x+d*(120+88*swing),y+138,129,flip:d<0,width:258);
+                float reach=192+43*swing;
+                Art("snapjaw",0,0,reach*.50f,flip:d<0,width:reach);
+                Anchor(.04f,.68f,x+d*16,y+85,d*(6-42*swing));
             }else{
                 for(int i=0;i<11;i++){
                     float cx=x+d*(29+i*13),cy=y+74-i*(3+11*swing);
@@ -104,10 +118,10 @@ namespace Kommunisty.Games1
             float x=g.X,bob=g.Running?Math.Abs((float)Math.Sin(g.Time*11))*7:0;
             if(g.Chapter==7){Mosaic(g,x,612-bob,true);return true;}
             switch(g.Flow.Selected){
-                case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,-1,d);break;
+                case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,-1,d);Tip(.966f,.284f);break;
                 case "conductor":
                     Pose(x,0,d<0);
-                    Inspector(x+d*(g.Gust>0?146:104),209,d>0);break;
+                    ClubPrint(g,x+d*43,521);break;
                 case "gas":
                     Pose(x,0,d<0);Art("bellows",x+68*d,552-bob,110,flip:d<0,width:118);break;
                 default:return false;
@@ -142,7 +156,6 @@ namespace Kommunisty.Games1
                 Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
                 if(g.Recoil>0||g.Reversal>.5f)WindLines(guard-61,362,-1,g.Time);
             }
-            if(g.Gust>0)WindLines(g.X+g.Facing*164,381-g.Height,g.Facing,g.Time);
             if(g.Mist>0){
                 float center=g.FogX-g.CameraX,spread=Unit((1.33f-g.Mist)*3);
                 for(int i=0;i<26;i++){

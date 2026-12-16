@@ -81,12 +81,12 @@ namespace Kommunisty.Games1
             Stroke(965,(tip+tail)*.5f,957,tip,3,Gold);
         }
 
-        void ScaleArt(int start,float x,float foot,float scale){
+        void ScaleArt(int start,float x,float foot,float scale,bool whole=false){
             if(scale==1)return;
             for(int i=start;i<marks.Count;i++){
                 var m=marks[i];
                 // Short arm overlays use the same local shoulder pivot as the torso.
-                if(m.art==null||(m.h<60&&m.art!="arms"))continue;
+                if(!whole&&(m.art==null||(m.h<60&&m.art!="arms")))continue;
                 m.x=x+(m.x-x)*scale;m.y=foot+(m.y-foot)*scale;
                 m.w*=scale;m.h*=scale;
             }

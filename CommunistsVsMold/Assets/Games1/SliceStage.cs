@@ -10,7 +10,8 @@ namespace Kommunisty.Games1
         public float x,y,w,h;
         public int l,t,r,b,size;
         public bool flip;
-        internal bool balloon, literalText, fixedSize;
+        internal bool balloon, literalText, fixedSize, sceneryPrint;
+        internal StageMark Copy()=> (StageMark)MemberwiseClone();
         internal string spokenText;
         public float blendLeft,angle;
         public float[] polygon; // Triangle fan in local pixels; the first point is the anchor.
@@ -20,6 +21,34 @@ namespace Kommunisty.Games1
     {
         const string Black="211D19", Red="AD3023", Cream="F6E7C4", Gold="E5AC4A";
         readonly List<StageMark> marks=new List<StageMark>();
+        int worldEnd;
+        bool holding,playerGroup;
+        float? stopX;
+        float stopLift;
+        internal static SliceStage Hold(SliceGame game){
+            var stage=new SliceStage{holding=true,stopLift=game.CameraLift};
+            stage.stopX=game.X;
+            stage.Paint(game);
+            if(stage.worldEnd<=0)return null;
+            for(int i=0;i<stage.worldEnd;i++)stage.marks[i].sceneryPrint=true;
+            stage.marks.RemoveRange(stage.worldEnd,stage.marks.Count-stage.worldEnd);
+            if(stage.roadStart>=0)
+                for(int i=stage.roadStart;i<stage.marks.Count;i++)stage.marks[i].y+=game.CameraLift;
+            return stage;
+        }
+        // Keep world-space prints, platforms and light. Only the script and controls are new.
+        void RestoreWorld(SliceGame g){
+            var frame=g.HeldWorld;
+            if(g.OnRoad||g.Arena||frame==null||g.Flow.Done)return;
+            marks.Clear();roadStart=-1;
+            stopX=frame.stopX;stopLift=frame.stopLift;
+            foreach(var m in frame.marks)marks.Add(m.Copy());
+        }
+        float LockedX(float fallback){
+            if(!stopX.HasValue||castStart<0)return fallback;
+            return castAnchor+(stopX.Value-castAnchor)/SliceGame.StreetScale;
+        }
+
         public static List<StageMark> Compose(SliceGame game,bool motion=true){
             var stage=new SliceStage();
             if(game.Flow.Campaign.Blackout){
@@ -28,6 +57,7 @@ namespace Kommunisty.Games1
                 return stage.marks;
             }
             if(game.CellarOpen){stage.Cellar(game);return stage.marks;}
+            stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
             stage.HazardSignals(game);
             if(game.ShotLeft>0)stage.Shot(game);
@@ -189,6 +219,7 @@ namespace Kommunisty.Games1
         void Button(int x,int w,string caption,string key,string color=Red)
             =>Box(x,646,w,52,color,caption,20,Cream,key);
         void Pose(float x,int pose,bool flip=false){
+            if(!playerGroup)x=LockedX(x);
             Head(x+(flip?-22:22),388);
             switch(pose){
                 case 0:Art("poses",x,612,224,44,15,432,499,flip);break;
@@ -201,20 +232,22 @@ namespace Kommunisty.Games1
         }
         void Player(SliceGame g){
             int start=marks.Count;
-            PlayerPose(g);
-            for(int i=start;i<marks.Count;i++)marks[i].y-=g.Height;
-            ScaleArt(start,g.X,612-g.Height,g.FigureScale);
+            playerGroup=true;PlayerPose(g);playerGroup=false;
+            float shift=LockedX(g.X)-g.X;
+            for(int i=start;i<marks.Count;i++){
+                marks[i].y-=g.Height;
+                marks[i].x+=shift;
+            }
+            ScaleArt(start,g.X,612-g.Height,g.FigureScale,g.Chapter==7);
             FlightInk(g);
             var body=marks[start];
-            Head(g.X+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
+            Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
         }
         void PlayerPose(SliceGame g){
             if(g.Chapter>=6&&LinePose(g))return;
             float x=g.X;bool f=g.Facing<0;
             if(g.Switching){Pose(x,3,f);return;}
-            if(g.Tracking&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
-            if(g.Flash&&g.Flow.Selected=="mosin"){Art("poses",x,612,224,38,528,492,1019,f);return;}
-            if(g.Flash){Pose(x,g.Flow.Selected=="pistol"?5:4,f);return;}
+            if((g.Tracking||g.Flash||g.ShotLeft>0)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
             if(g.Sliding){Art("action",x,612,146,30,189,598,569,f);return;}
             if(!g.Grounded){Art("action",x,612,188,672,66,1095,493,f);return;}
             if(!g.Running){
@@ -270,6 +303,7 @@ namespace Kommunisty.Games1
             }
             if(g.Chapter>=9){LastView(g);return;}
             if(g.Chapter>=6)LineView(g);else if(g.Chapter==5)RoofView(g);else Panorama(g);
+            RestoreWorld(g);
             if(!g.FieldAction){Box(0,626,1280,94,Black);Box(0,622,1280,4,Gold);
                 Box(0,20,105,44,Red,id,22);}
             if(g.OnRoad){Route(g);return;}
@@ -357,7 +391,7 @@ namespace Kommunisty.Games1
                 Peek(929,490,g.Time);
                 Player(g);return;
             }
-            Art("squarecast",1040,597,411,68,642,532,1230);
+            if(!stopX.HasValue)Art("squarecast",1040,597,411,68,642,532,1230);
             Art("squarecast",750,609,182,605,800,1236,1148);
             Player(g);
             if(id=="02.04")Talk("ИЗ-ЗА КИОСКА","Хр-р-р…");

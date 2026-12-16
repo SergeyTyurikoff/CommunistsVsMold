@@ -20,7 +20,9 @@ namespace Kommunisty.Games1
         void Shot(SliceGame g)
         {
             float p=1-g.ShotLeft/SliceGame.ShotDuration;
-            float x=g.ShotX,y=g.ShotY;
+            if(g.OnRoad&&(g.Flow.Selected!=g.ShotItem||g.Facing!=g.ShotDir||muzzle==null))return;
+            var (x,y)=muzzle!=null?Socket(muzzle,tipU,tipV):(g.ShotX,g.ShotY);
+            if(g.Id=="01.11"&&stopX.HasValue)x+=LockedX(400)-400;
             float end=x+(g.ImpactX-x)*Unit(.37f+p*3.2f);
             float start=x+(end-x)*Unit(p*1.35f-.35f);
             float endY=y+(g.ImpactY-y)*Unit(.37f+p*3.2f);
@@ -274,9 +276,10 @@ namespace Kommunisty.Games1
 
         void Battle(SliceGame g)
         {
-            Carriage(1065);
             RailArena(g);
             foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
+            worldEnd=marks.Count;
+            Carriage(1065);
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;
                 float x=g.SlickX[i],floor=614-g.SlickHeight[i],span=g.SlickRadius[i];

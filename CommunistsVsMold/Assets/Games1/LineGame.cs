@@ -22,7 +22,7 @@ namespace Kommunisty.Games1
         string lineSelection;
         internal float Gust, Mist, Swing, Reversal, GateLift, Croc, Recoil, FogX;
         public bool Stamp {get;private set;}
-        internal bool UsedGust, UsedFog, FirstHit;
+        internal bool UsedGust, UsedFog, FirstHit, ClubContact;
         string beforeGas;
         internal bool QuickFog(){
             if(!OnRoad||!WhiteMarch||Lost||Switching||Flash||!CanSwitch)return false;
@@ -109,12 +109,12 @@ namespace Kommunisty.Games1
                     if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
                     return true;
                 case "conductor":
-                    Gust=.72f;flash=.68f*AttackInterval;
-                    SmashAt(WorldX+Facing*250,553-Height,270,Facing);
+                    ClubContact=false;Gust=.72f;flash=.68f*AttackInterval;
+                    SmashAt(WorldX+Facing*117*FigureScale,528-Height,153*FigureScale,Facing);
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
-                        if(e.Health<=0||e.Dormant||d< -65||d>850)continue;
-                        UsedGust=true;
+                        if(e.Health<=0||e.Dormant||d< -30||d>272*FigureScale+50||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
+                        ClubContact=UsedGust=true;
                         if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Double)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
                         Damage(e,Id=="08.01"?9:2+PowerBonus);
                     }
@@ -190,7 +190,7 @@ namespace Kommunisty.Games1
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
             "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":"Встаньте за тележкой",
-            "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Освободите проход!":"Q    /    Бортпроводница",
+            "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Ударьте бортпроводницей!":"Q    /    Бортпроводница",
             _ when GateLift>0=>"Шлагбаум открыт",
             _ when NeedFog=>Flow.Selected=="gas"?"ЛКМ или F    /    Выпустите облако":"E    /    Выберите газомёт",
             _ when Flow.Selected=="gas"=>"E    /    Смените снаряжение",

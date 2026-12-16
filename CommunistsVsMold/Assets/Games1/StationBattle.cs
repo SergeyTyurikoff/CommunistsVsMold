@@ -94,6 +94,7 @@ namespace Kommunisty.Games1
 
         void BeginBattle(bool retry)
         {
+            HeldWorld=null;
             if(!retry){
                 Attempt=1;
                 Life=Math.Max(65,Life);checkpointLife=Life; SaveBag();
@@ -165,6 +166,7 @@ namespace Kommunisty.Games1
             FollowHeight(dt,priorVelocity,next);
             WorldX=next;
             if(Mushroom&&pos>=875&&Height<145){
+                HeldWorld=SliceStage.Hold(this);
                 AwardRelic(0);FileReport();
                 Boss=0;
                 ClearOil();

@@ -122,7 +122,7 @@ namespace Kommunisty.Games1
                 const float y = SliceGame.CrateFloor;
                 if (item.Broken)
                 {
-                    if (item.BreakLeft > 0f) DrawStreetBreak(x, y, item);
+                    if (!holding && item.BreakLeft > 0f) DrawStreetBreak(x, y, item);
                     continue;
                 }
 

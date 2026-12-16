@@ -62,6 +62,8 @@ namespace Kommunisty.Games1
                 Art(panel<3?"north":"depths",cx,height,height,1,tops[panel],1023,bottoms[panel],false,wide);
             }
             if(g.TwinScene){
+                worldEnd=marks.Count;
+                RestoreWorld(g);
                 Box(0,0,1280,720,"131A1B33");
                 if(g.OnRoad)TwinFight(g);else LastStory(g);
                 return;
@@ -76,6 +78,8 @@ namespace Kommunisty.Games1
                 Box(x-123,153,246,48,Cream,"ИСКРИЯ",28,Red);
                 Art("iskria",x,448,246,width:246);
             }
+            if(g.Chapter>=11&&holding){DrawFixtures(g);worldEnd=marks.Count;return;}
+            RestoreWorld(g);
             if(!g.FieldAction){Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
                 Box(0,20,105,44,Red,g.Id,22);}
             if(g.OnRoad){

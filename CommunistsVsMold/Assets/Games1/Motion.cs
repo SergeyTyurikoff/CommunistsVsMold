@@ -20,6 +20,23 @@ namespace Kommunisty.Games1
     {
         static readonly int[] poseCycle={1,4,2,5,3,4,5,2};
         static readonly int[] shoulders={227,267,237,251,264,251};
+        // Register against the actual printed rectangle, after reflection, stride and jump.
+        StageMark muzzle;
+        float tipU,tipV;
+        void Tip(float u,float v){
+            muzzle=marks[marks.Count-1];tipU=u;tipV=v;
+        }
+        static (float x,float y) Socket(StageMark m,float u,float v){
+            float dx=(m.flip?1-u:u)*m.w,dy=v*m.h;
+            double a=m.angle*Math.PI/180;
+            float c=(float)Math.Cos(a),s=(float)Math.Sin(a);
+            return (m.x+c*dx-s*dy,m.y+s*dx+c*dy);
+        }
+        void Anchor(float u,float v,float x,float y,float tilt){
+            var m=marks[marks.Count-1];m.angle=tilt;
+            var pivot=Socket(m,u,v);
+            m.x+=x-pivot.x;m.y+=y-pivot.y;
+        }
         void PointerPose(SliceGame g){
             bool flip=g.Facing<0;
             int frame=0;
@@ -51,8 +68,10 @@ namespace Kommunisty.Games1
             // Only the hand and item are overprinted. The original pose supplies the sleeve.
             const float scale=.155f;
             float handX=g.X+dx*side,handY=bottom-up;
-            double aim=g.Tracking?Math.Atan2(g.CursorY-bottom+up*g.FigureScale,
-                Math.Max(1,(g.CursorX-g.X)*side-dx*g.FigureScale)):0;
+            bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
+            float tx=shooting?g.ImpactX:g.CursorX,ty=shooting?g.ImpactY:g.CursorY;
+            double aim=shooting||g.Tracking?Math.Atan2(ty-bottom+up*g.FigureScale,
+                Math.Max(1,(tx-g.X)*side-dx*g.FigureScale)):0;
             double angle=side*(aim-Math.Atan2(tip-py,right-px));
             float ax=(flip?right-px:px-left)*scale,ay=(py-top)*scale;
             Art("arms",0,0,(low-top)*scale,left,top,right,low,flip);
@@ -60,6 +79,7 @@ namespace Kommunisty.Games1
             grip.x=handX-(float)Math.Cos(angle)*ax+(float)Math.Sin(angle)*ay;
             grip.y=handY-(float)Math.Sin(angle)*ax-(float)Math.Cos(angle)*ay;
             grip.angle=(float)(angle*180/Math.PI);
+            Tip(1,(tip-top)/(float)(low-top));
         }
         void Sleeve(SliceGame g,bool flip,float shoulderY){
             // Register the shoulder and the forward end of each printed overlay independently.
@@ -69,9 +89,10 @@ namespace Kommunisty.Games1
                 _=>(100,452,991,292)
             };
             float px=132,py=top+104;
-            float dx=g.CursorX-g.X,dy=g.CursorY-g.LaunchY;
+            bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
+            float dx=(shooting?g.ImpactX:g.CursorX)-g.X,dy=(shooting?g.ImpactY:g.CursorY)-g.LaunchY;
             float sign=flip?-1:1;
-            double angle=(g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
+            double angle=(shooting||g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
             angle*=sign;
             float scale=g.Reach/(right-px);
             float ax=(flip?right-px:px-35)*scale,ay=(py-top)*scale;
@@ -81,6 +102,7 @@ namespace Kommunisty.Games1
             arm.x=g.X-c*ax+s*ay;
             arm.y=shoulderY-s*ax-c*ay;
             arm.angle=(float)(angle*180/Math.PI);
+            Tip(1,(endY-top)/(float)(bottom-top));
         }
 
         // Hand-cut cells, measured from the ink rather than an assumed uniform grid.
@@ -137,14 +159,14 @@ namespace Kommunisty.Games1
         int castStart=-1,castEnd=-1;
         float castAnchor=640;
         float CastX(float x)=>castAnchor+(x-castAnchor)*SliceGame.StreetScale;
-        float CastY(float y)=>612+(y-612)*SliceGame.StreetScale;
-        void FrameCast(SliceGame g){
-            if(castStart<0)return;
-            castAnchor=g.Id switch{
+        float CastY(float y)=>612+(y-612)*SliceGame.StreetScale+stopLift;
+        static float AnchorFor(SliceGame g)=>g.Id switch{
                 "01.01" or "01.02" or "01.03" or "01.05" or "04.01"=>220,
                 "04.03"=>340,
                 _=>640
             };
+        void FrameCast(SliceGame g){
+            if(castStart<0)return;
             if(hasHead){headX=CastX(headX);headY=CastY(headY);}
             int end=castEnd<0?marks.Count:castEnd;
             const float k=SliceGame.StreetScale;

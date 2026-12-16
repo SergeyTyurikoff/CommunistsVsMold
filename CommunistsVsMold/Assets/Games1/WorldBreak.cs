@@ -133,7 +133,7 @@ namespace Kommunisty.Games1
                 float x=p.World-g.CameraX;
                 if(x< -390||x>1670)continue;
                 if(p.Spent){
-                    if(p.Age<.85f&&bursts++<5){
+                    if(!holding&&p.Age<.85f&&bursts++<5){
                         Rupture(x,p.Floor,p.Age,(int)p.World,p.Kind==SliceGame.MaterialPrint.Water);
                         if(p.Kind<=SliceGame.MaterialPrint.Drum)FlyingPrint(p,x);
                     }

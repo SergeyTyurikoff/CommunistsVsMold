@@ -121,9 +121,11 @@ namespace Kommunisty.Games1
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
         }
+        // Presentation only. Never serialize or re-apply the departed encounter.
+        internal SliceStage HeldWorld;
         void ResetStage()
         {
-            Settle();
+            HeldWorld=null;Settle();
             Attempt=1;
             WorldX=220; Life=84; goal=0; ResetBag();ResetLine();ResetLast();
             Enemies=Array.Empty<Foe>(); Water=Array.Empty<int>(); Splatter=WaterFlash=0;
@@ -134,7 +136,7 @@ namespace Kommunisty.Games1
         }
         void StartRoad()
         {
-            Settle();
+            HeldWorld=null;Settle();
             Attempt=1;
             goal=Destination; origin=WorldX;
             if(FightShow!=ShowFight.None)Life=Math.Max(Life,Duel?84:72);
@@ -157,6 +159,7 @@ namespace Kommunisty.Games1
         }
         void Arrive()
         {
+            if(!Training)HeldWorld=SliceStage.Hold(this);
             TurboTime=0;
             FileReport();
             goal=0;
@@ -260,7 +263,7 @@ namespace Kommunisty.Games1
                     if(Destination>0){StartRoad();return true;}
                     int chapter=Chapter;
                     Flow.Next();Settle();
-                    if(Chapter!=chapter){WorldX=220;Defeated=0;
+                    if(Chapter!=chapter){HeldWorld=null;WorldX=220;Defeated=0;
                         if(Chapter==5){ResetArena();ResetRoof();Life=Math.Max(36,Life);}
                         if(Chapter>=6)BoardLine();}
                     if(Training){StartRoad();}

@@ -32,6 +32,7 @@ def package(build, archive, clean):
            for n in files):
         raise ValueError("Unexpected player root contents")
     files["ПРОЧТИ.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Windows.txt"
+    files["Звук-46.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-46.md"
     files["Бои.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-42.md"
     files["Аудио.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-39.md"
     files["Фонотека.txt"] = Path(__file__).resolve().parents[1] / "Docs" / "Audio-41.md"

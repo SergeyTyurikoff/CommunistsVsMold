@@ -97,7 +97,7 @@ namespace Kommunisty.Games1
             Box(companion?1085:1055,655,companion?174:205,29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +1":""),companion?17:19);
             string detail=g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
-                    "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"Q    /    Порыв",
+                    "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"F    /    Удар",
                     "special"=>"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
                     "obrez"=>g.CanSwitch?"Q    /    Веер":"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })

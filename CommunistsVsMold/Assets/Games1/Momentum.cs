@@ -118,8 +118,9 @@ namespace Kommunisty.Games1
                 }
             }
             if(g.Debrief!=null&&(g.OnRoad||g.Cinematic)&&g.Chapter!=11){
-                Box(374,151,532,35,Black,g.Debrief,17,Gold,literal:true);
-                Box(374,151,6,35,Red);
+                int y=g.Cinematic?67:151;
+                Box(374,y,532,35,Black,g.Debrief,17,Gold,literal:true);
+                Box(374,y,6,35,Red);
             }
             if(g.prizeTime>0&&g.prize!=null)
                 Box(395,191,490,37,Leaf,"Трофей    /    "+g.prize,17,Cream);

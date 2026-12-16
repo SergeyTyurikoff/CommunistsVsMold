@@ -39,7 +39,7 @@ namespace Kommunisty.Games1
                 "05.02"=>!g.Bounced?"T    /    Плесневый подскок":g.Echo>0?"W    /    Перепрыгните волну":"Бегите к броневагону",
                 "05.03"=>g.EngineAlive?"Остановите мини-поезд":g.EngineHP==0?"Перешагните через поезд":"Пройдите расчёт",_=>"Вперёд"
             };
-            if(g.Chapter==1){
+            if(g.Chapter==1&&g.WorldX<g.Goal){
                 // The guide sprints out of view, then reappears beyond each checkpoint.
                 float start=g.Id=="01.05"?220:g.Id=="01.06"?SliceGame.GalleryEnd:SliceGame.BoilerEnd;
                 float run=Math.Max(0,g.WorldX-start);
@@ -50,9 +50,7 @@ namespace Kommunisty.Games1
                 else if(left<620&&g.Id!="01.05")
                     Art("officer",target+451,607,230*g.FigureScale,767,10,1295,714);
             }
-            if(g.Chapter==4){
-                if(g.Id=="04.03"&&target<840)Carriage(target+620);
-            }
+
             if(g.Training){
                 if(target<1400)Art("props",target,612,80,695,634,1214,1210);
             }
@@ -61,7 +59,9 @@ namespace Kommunisty.Games1
             DrawFixtures(g);
             DrawBreakables(g);
             Crates(g);
+            if(!holding&&g.Chapter==4&&g.Id=="04.03"&&target<840)Carriage(target+620);
             Encounters(g,ref hint);
+            if(holding){worldEnd=marks.Count;return;}
             Spoils(g);
             if(g.Id=="03.04"&&target<1160)Shop(target+535);
             if(g.Id=="03.12"){
@@ -105,7 +105,8 @@ namespace Kommunisty.Games1
             }
             if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
             foreach(var e in g.Enemies){
-                if(e.ReturnFlash>0)Box(g.X-78,Math.Max(110,324-g.Height),156,33,Black,"ОТБИТО!",19,Sun);
+                if(holding&&(e.Health<=0||g.ArrivalWarning(e)))continue;
+                if(!holding&&e.ReturnFlash>0)Box(g.X-78,Math.Max(110,324-g.Height),156,33,Black,"ОТБИТО!",19,Sun);
                 if(g.Hidden(e)||!g.Visible(e)||(e.Health==0&&e.Fall<=0))continue;
                 float x=e.World-g.CameraX;
                 bool left=e.Health==0?e.Knock<0:e.Windup>0||e.Sprint>0||e.Hop>0||e.Braced?e.Direction>0:x<g.X;
@@ -144,6 +145,7 @@ namespace Kommunisty.Games1
                     EnemyFrame(e,x,left,squat?154:e.Style==2?231:e.Style==1?204:217);
                 }
                 ScaleArt(start,x,e.Foot,e.Scale);
+                if(holding)continue;
                 EnemyActing(g,e,start,x,left);
                 if(e.Health>0)HitInk(e,x);
                 if(fallingIn){
@@ -311,16 +313,21 @@ namespace Kommunisty.Games1
                 switch(g.Flow.Selected){
                     case "maxim":
                         // Use the prop cut from the same print as the train pickup.
-                        Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);
+                        Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);Tip(.966f,.24f);
                         break;
-                    case "conductor":Inspector(g.X+direction*(g.Gust>0?161:126),208,!left);
-                        marks[marks.Count-1].y-=g.Height;break;
+                    case "conductor":var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
+                        ClubPrint(g,g.X+direction*dx,bottom-up);break;
                     case "gas":Art("bellows",g.X+direction*68,bottom-58+bob,110,flip:left,width:118);break;
                     case "mosin":case "obrez":case "pistol":
                         HeldPrint(g,left,bottom);break;
                 }
             }
             ScaleArt(start,g.X,bottom,g.FigureScale);
+            if(stopX.HasValue){
+                float shift=LockedX(g.X)-g.X;
+                headX+=shift;
+                for(int i=start;i<marks.Count;i++)marks[i].x+=shift;
+            }
             for(int i=0;i<10;i++){
                 float phase=(g.Time*.85f+i*.17f)%1;
                 float x=g.X+155*g.FigureScale*(float)Math.Cos(i*4.25f+phase);

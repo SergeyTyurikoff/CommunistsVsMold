@@ -221,13 +221,24 @@ internal static class RouteChecks
                 Check(g.Arena||roofs.All(r=>r.Right<g.Goal),"platform obstructs exit");
             }
             var frame=SliceStage.Compose(g);
+            if(walking&&!g.OnRoad&&chapter==g.Chapter&&!g.Lost&&!g.Flow.Done){
+                Check(frame.Any(m=>m.sceneryPrint&&m.art!=null),"world lost at cut");
+                if(g.Id=="04.02"||g.Id=="01.07"){
+                    var actor=frame.First(m=>!m.sceneryPrint&&m.art=="poses");
+                    Check(Math.Abs(actor.x+actor.w*.5f-g.X)<1,"hero drift at cut");
+                }
+                if(g.Id=="12.07"){
+                    var rival=frame.Single(m=>m.art=="poses");
+                    Check(Math.Abs(rival.x+rival.w*.5f-g.X-410)<1,"rival teleport at cut");
+                }
+            }
             if(!g.TwinScene&&(g.OnRoad||g.Arena)&&!g.PanelOpen&&!g.Lost){
                 var hp=frame.Single(m=>m.w==76&&m.h==22&&m.text==Math.Ceiling(g.Life).ToString());
                 Check(hp.y>=70&&hp.y<500&&Math.Abs(hp.x+38-g.X)<125&&hp.action==null,"health anchor");
                 Check(!frame.Any(m=>m.balloon&&m.y<hp.y+hp.h&&m.y+m.h>hp.y&&m.x<hp.x+hp.w&&m.x+m.w>hp.x),"health vs speech");
             }
             if(frame.Any(m=>m.balloon)){
-                Check(!frame.Any(m=>m.text=="ЛЕНИН"),"duplicate narration");
+                Check(!frame.Any(m=>!m.sceneryPrint&&m.text=="ЛЕНИН"),"duplicate narration");
                 spoken.Add(g.Id);
                 foreach(var m in frame.Where(m=>m.balloon))
                     Check(m.action==null&&m.x>=0&&m.x+m.w<=1280&&m.y>69&&m.y+m.h<612,"bubble bounds");
@@ -575,6 +586,16 @@ internal static class RouteChecks
                     Wait(.16f);
                 }
                 Check(items.SetEquals(new[]{"obrez","pistol","mosin","maxim","conductor","gas"})&&g.Flow.Selected==original,"full mold gear");
+                for(int i=0;i<6&&g.Flow.Selected!="mosin";i++){Press("switch");Wait(.16f);}
+                Check(g.Flow.Selected=="mosin"&&g.Input("fire"),"duel firing");
+                var shot=SliceStage.Compose(g,false);
+                var arm=shot.Single(m=>m.art=="arms");
+                double angle=arm.angle*Math.PI/180,up=arm.h*(1266-arm.t)/(arm.b-arm.t);
+                double tipX=arm.x+arm.w*Math.Cos(angle)-up*Math.Sin(angle);
+                double tipY=arm.y+arm.w*Math.Sin(angle)+up*Math.Cos(angle);
+                Check(shot.Any(m=>m.art=="stationfx"&&Math.Abs(m.x+m.w/2-tipX)<1&&
+                    Math.Abs(m.y+m.h/2-tipY)<1),"duel muzzle off print");
+                Press("retry");
             }
             if(road=="10.08"||road=="11.06"||road=="12.06"){
                 Press("fire");Frame(1);Press("retry");
