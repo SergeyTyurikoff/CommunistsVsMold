@@ -47,11 +47,13 @@ namespace Kommunisty.Games1
             RankBar(g,accent);
             if(!g.FieldAction&&g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
                 Box(862,20,216,44,Gold,"C   /   Улучшить   +"+g.Points,18,Black,"stats");
-            float duration=g.Arena?3:6;
+            float duration=g.Arena?3:g.MoldRoad?SliceGame.RamDuration:6;
             if(g.Chapter==12)Gauge(685,1,"Плесень",Leaf);
             else if(g.Chapter>=6)Gauge(685,g.AutoMold?g.Croc/5:g.Id=="07.03"?g.Charge:1,
                 g.Id=="07.03"?(g.AutoMold?"Крокодил   "+Math.Ceiling(g.Croc)+" с":g.CanSnap?"T    /    Крокодил":g.Mastered?"Второе дыхание  ·  +2 ОЗ":"Достоинство"):g.Baggage?"Без багажа":g.WhiteMarch?"Газомёт    /    E":"Смена    /    Q",Leaf);
             else if(g.Chapter==5)Gauge(685,g.BounceKnown?1-g.BounceDelay/2.5f:0,!g.BounceKnown?"Подскок    /    скоро":g.BounceDelay>0?"Подскок    "+g.BounceDelay.ToString("0.0")+" с":"Т    /    Подскок",Leaf);
+            else if(g.Arena&&!g.Shield)Gauge(685,0,"Таран    /    финал боя","236356");
+            else if(g.CanRam)Gauge(685,1,"T    /    Грибной таран",Leaf);
             else Gauge(685,primed?1:mold?g.TurboTime/duration:g.Charge,
                 primed?"Турбо    /    готово":
                 mold?"Турбо    "+g.TurboTime.ToString("0.0")+" с":
@@ -73,7 +75,7 @@ namespace Kommunisty.Games1
             Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
             Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
-            Slot(953,3,"T","turbo",g.CanSnap||g.CanBounce||tutorial||g.CanTransform,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanTransform);
+            Slot(953,3,"T","turbo",g.CanSnap||g.CanBounce||tutorial||g.CanRam||g.CanTransform,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
             Divider(1033);
 
             if(!field){
@@ -93,7 +95,7 @@ namespace Kommunisty.Games1
             bool companion=g.Flow.Selected=="conductor";
             if(companion)Art("inspector",1068,683,29,430,0,767,310);
             Box(companion?1085:1055,655,companion?174:205,29,null,mold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +1":""),companion?17:19);
-            string detail=g.Chapter==12?"Безвозвратно":mold?(g.Arena?"К РОТшильду!":"Разогнано   "+g.Scattered+" / 3")
+            string detail=g.Chapter==12?"Безвозвратно":mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
                     "maxim"=>"Q    /    Очередь","gas"=>"Q    /    Облако","conductor"=>"Q    /    Порыв",
                     "special"=>"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",

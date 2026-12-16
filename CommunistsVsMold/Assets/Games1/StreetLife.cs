@@ -54,7 +54,7 @@ namespace Kommunisty.Games1
             new StreetBlock("03.01", 445, 950, StreetProp.Poster, 1985, 1265, true, "КОМНАТА ЗАПАСНЫХ СМЕТ",
                 "Будущее сдано вчера", "Приёмку перенесли на завтра. Вчерашних посетителей просят подождать.", "Макетчик",
                 "Это город будущего?", "Да. В масштабе расходов — один к одному.", "А где люди?", "Люди в смету не вошли."),
-            new StreetBlock("04.01", 465, 1240, StreetProp.Bench, 935, 2305, true, "КОМНАТА ЗА БУФЕРОМ",
+            new StreetBlock("04.01", 365, 1880, StreetProp.Bench, 604, 2305, true, "КОМНАТА ЗА БУФЕРОМ",
                 "Поезд ушёл по расписанию", "Расписание, оставшееся на перроне, всё отрицает.", "Весовщик",
                 "Сколько весит багаж?", "Смотря сколько в нём надежд.", "А мои надежды?", "Ваши идут ручной кладью."),
             new StreetBlock("05.01", 425, 1235, StreetProp.Crate, 1395, 1755, false, "ПАКЕТ ПОД ОБШИВКОЙ",
@@ -157,7 +157,7 @@ namespace Kommunisty.Games1
             BrokenMask |= StreetBit;StreetOrder();
             StreetBreakLeft = StreetBreakDuration;
             Reward(1);
-            StreetAnnounce("РАЗБИТО   ·   +1 МОН.");
+            if(Chapter!=4)StreetAnnounce("РАЗБИТО   ·   +1 МОН.");
         }
 
         internal StreetSpot StreetNearby(StreetBlock block)
@@ -323,7 +323,7 @@ namespace Kommunisty.Games1
                 StreetVendor(x, StreetGround, g.Chapter);
             x = block.CacheX - camera;
             if (StreetInView(x))
-                StreetHidingPlace(x, block.Room, g.StreetCached);
+                StreetHidingPlace(x, block.Room, g.StreetCached, g.Chapter==4);
         }
 
         static bool StreetInView(float x) => x >= -64 && x <= 1344;
@@ -404,7 +404,7 @@ namespace Kommunisty.Games1
         void StreetVendor(float x, float y, int chapter)
         {
             bool road = y == StreetGround;
-            float size=road?163:173;
+            float size=road?(chapter==4?116:139):173;
             if(road){
                 ContactShadow(x,64);
                 Box(x-18,y-size-36,36,29,StreetMetal,"…",22,Gold);
@@ -424,11 +424,22 @@ namespace Kommunisty.Games1
                 Art("stationcast",x,y,size,15,643,486,1250,flip:!road);
         }
 
-        void StreetHidingPlace(float x, bool room, bool taken)
+        void StreetHidingPlace(float x, bool room, bool taken, bool station)
         {
             float y = StreetGround;
             ContactShadow(x, 92);
-            if (room)
+            if (station)
+            {
+                // A left-luggage case marks the same optional room on the open platform.
+                Box(x-15,y-52,30,12,Black);
+                Box(x-9,y-48,18,6,StreetWood);
+                Box(x-36,y-43,72,43,Black);
+                Box(x-32,y-39,64,35,taken?"463830":"854F30");
+                Box(x-32,y-26,64,3,StreetWood);
+                for(int sign=-1;sign<=1;sign+=2)Box(x+sign*21-2,y-39,4,35,"CCA367");
+                Box(x-5,y-30,10,9,taken?Black:Gold);
+            }
+            else if (room)
             {
                 Box(x - 40, y - 146, 80, 146, Black);
                 Box(x - 34, y - 140, 68, 140, taken ? "332E27" : StreetMetal);
@@ -460,7 +471,7 @@ namespace Kommunisty.Games1
                 SliceGame.StreetSpot.Prop => "E   /   Разбить",
                 SliceGame.StreetSpot.News => $"E   /   Читать газету   ·   {g.StreetNewsCount}/12",
                 SliceGame.StreetSpot.Person => "E   /   Поговорить",
-                SliceGame.StreetSpot.Cache => block.Room ? "E   /   Приоткрыть дверь" : "E   /   Обыскать тайник",
+                SliceGame.StreetSpot.Cache => g.Chapter==4 ? "E   /   Проверить багаж" : block.Room ? "E   /   Приоткрыть дверь" : "E   /   Обыскать тайник",
                 _ => null
             };
             if (hint != null)
@@ -468,7 +479,7 @@ namespace Kommunisty.Games1
                 Box(440, 152, 400, 38, Black, hint, 20, Cream, "secret");
                 Box(440, 152, 4, 38, Gold);
             }
-            if (g.StreetNotice != null)
+            if (g.StreetNotice != null && (g.Chapter!=4 || hint==null&&!g.RushActive))
             {
                 int y = hint == null ? 152 : 196;
                 Box(440, y, 400, 34, Black, g.StreetNotice, 18, Gold);

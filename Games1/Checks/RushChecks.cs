@@ -17,6 +17,17 @@ internal static class RushChecks
         }
         var deck=g.ActiveCanopies.Single(p=>p.Home==1119);
         Check(deck.Sweep>0&&g.FirstSceneryX==1440,"station fixtures");
+        Check(g.CanRam&&g.Input("turbo")&&g.RoadRam&&!g.Input("turbo"),"station ram activates once");
+        Check(!g.Input("fire")&&g.DoubleEnabled,"ram movement and firing lock");
+        var restored=new SliceGame(data);
+        Check(restored.RestoreCheckpoint(g.Checkpoint())&&restored.CanRam&&!restored.Mushroom,"no spent or active ram in save");
+        Walk(1630);
+        Check(g.Scattered>0&&g.Defeated>=g.Scattered&&!g.Lost,"ram contact counts");
+        for(int i=0;i<fps;i++)Step();
+        Check(!g.Mushroom&&g.Charge<1&&!g.Input("turbo"),"ram expires before recharge");
+        Check(g.Input("retry")&&g.CanRam&&g.Scattered==0,"restore station charge");
+        Check(g.CanRam&&!g.Mushroom&&g.Enemies.All(e=>e.Health==e.MaxHealth),"no lingering contact damage");
+        deck=g.ActiveCanopies.Single(p=>p.Home==1119);
         Walk(668);
         Check(g.Input("jump"),"jump up");
         for(int i=0;i<fps/3;i++)Step(1);
@@ -104,6 +115,7 @@ internal static class RushChecks
             Check(warning&&g.Formations==2&&pulse&&boost,"pincer and combo "+g.Formations);
             Console.WriteLine($"PASS {fps} fps, rush kills {rushKills}, life {g.Life:F0}");
         }
+        var defendedMs=new int[6];
         foreach(int difficulty in new[]{0,1,2}){
             var s=new GameSession(data);
             void K(string key)=>s.Advance(.02f,0,key,null,0,0,false);
@@ -115,6 +127,7 @@ internal static class RushChecks
                 K("fight");
                 var g=s.Game;
                 DuelChecks.Play(s,ix,30);
+                if(difficulty==1)defendedMs[ix]=s.RoundMs;
                 Console.WriteLine($"Mode {difficulty}, bout {ix}, ms {s.RoundMs}, life {g.Life:F0}");
                 Check(s.Screen=="score"&&s.RoundWon,"bout "+ix);
                 if(ix<5)K("following");
@@ -135,6 +148,7 @@ internal static class RushChecks
             var session=new GameSession(data);
             foreach(string k in new[]{"bill","bout"+i,"fight"})session.Advance(.02f,0,k,null,0,0,false);
             DuelChecks.Play(session,i,30,false);
+            if(i==3||i==4)Check(!session.RoundWon||defendedMs[i]<session.RoundMs,"dodging faster than standing still in bout "+i);
             Console.WriteLine($"Old inputs, bout {i}, ms {session.RoundMs}, won {session.RoundWon}, life {session.Game.Life:F0}");
         }
     }

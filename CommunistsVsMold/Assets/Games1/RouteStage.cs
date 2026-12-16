@@ -64,9 +64,13 @@ namespace Kommunisty.Games1
             Spoils(g);
             if(g.Id=="03.04"&&target<1160)Shop(target+535);
             if(g.Id=="03.12"){
-                for(int i=g.Scattered;i<3;i++){
+                for(int i=0;i<SliceGame.RushPoints.Length;i++){
                     float x=SliceGame.RushPoints[i]-g.CameraX;
-                    if(x<1370)Art("squarecast",x,609,182,50,34,521,600);
+                    if(x< -130||x>1370)continue;
+                    float hit=g.RushHits[i];
+                    if(hit>0&&g.Time-hit>=.82f)continue;
+                    Art("squarecast",x,609,148,50,34,521,600);
+                    if(hit>0)PrintBurst(g.Time-hit,1,609,SliceGame.RushPoints[i]);
                 }
             }
             if(g.Chapter>=9)LastEffects(g);
@@ -95,7 +99,8 @@ namespace Kommunisty.Games1
                 if(point==0||x< -65||x>1340)continue;
                 ContactShadow(x,52);
                 Art("props",x,612,80,695,634,1214,1210);
-                Box(x-44,501,88,26,Black,"+22",17,Lime);
+                if(Math.Abs(x-g.X)<195&&g.Life<g.MaxLife)
+                    Box(x-26,505,52,22,Black,g.HasCard(SliceGame.Clinic)?"+28":"+22",16,Lime);
             }
             if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
             foreach(var e in g.Enemies){
@@ -148,16 +153,19 @@ namespace Kommunisty.Games1
                     PrintBurst(fall,e.Knock,e.Foot,(int)e.World);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
-                    Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
+                    if(!g.RoadRam)Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
                     continue;
                 }
                 if(e.Stagger>0)MoldFlecks(g,e,x);
                 if(e.Dormant)continue;
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
                 float bar=Math.Max(81-g.CameraLift,e.Top-30);
-                Box(x-52,bar,104,14,Black);
-                for(int j=0;j<e.MaxHealth;j++)
-                    Box(x-48+j*96/e.MaxHealth,bar+3,96/e.MaxHealth-2,8,j<e.Health?(e.Stagger>0?Cream:Red):"534237");
+                bool showBar=!g.FieldAction||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
+                if(showBar){
+                    Box(x-52,bar,104,14,Black);
+                    for(int j=0;j<e.MaxHealth;j++)
+                        Box(x-48+j*96/e.MaxHealth,bar+3,96/e.MaxHealth-2,8,j<e.Health?(e.Stagger>0?Cream:Red):"534237");
+                }
                 StrainMarks(g,e,x,bar);TacticMarks(g,e,x,bar);RankSeal(e,x,bar);
                 if(e.Style>=SliceGame.Foe.Courier){
                     string name=e.PackLeader?(e.Windup>0?"ПРЫГАЙ!":"ВОЖАК"):e.Crew?(e.Windup>0?"S    ПОДКАТ":"РАСЧЁТ"):e.Style switch{
@@ -281,6 +289,13 @@ namespace Kommunisty.Games1
         {
             float bottom=612-g.Height;
             int start=marks.Count;
+            if(g.RoadRam&&g.Running){
+                for(int i=0;i<4;i++){
+                    float y=bottom-32-i*22;
+                    Stroke(g.X-g.Facing*55,y,g.X-g.Facing*(130+(i%3)*21),y+2,4-i*.6f,i%2==0?Lime:Cream);
+                }
+                start=marks.Count;
+            }
             Head(g.X+g.Facing*22*g.FigureScale,bottom-236*g.FigureScale);
             bool left=g.Facing<0;
             if(!g.Grounded)Art("moldlenin",g.X,bottom,228,1232,12,2069,682,left);

@@ -128,8 +128,8 @@ namespace Kommunisty.Games1
             float x=g.EngineWorld-g.CameraX,t=g.CycleTime;
             bool horn=t>=EngineHornStart&&t<EngineRamStart;
             bool rollingBack=t>=EngineTurn&&t<EngineReturnEnd;
-            bool returnRam=g.EnginePhase==3&&rollingBack;
-            bool ramming=g.Ramming||returnRam;
+            bool returnRam=g.ReturnRam;
+            bool ramming=g.Ramming;
             int direction=t<EngineRamStart?(horn?-1:0):t<EngineTurn?-1:rollingBack?1:0;
             float run=Unit((t-EngineRamStart)/(EngineTurn-EngineRamStart));
             float back=Unit((t-EngineTurn)/(EngineReturnEnd-EngineTurn));
@@ -146,9 +146,9 @@ namespace Kommunisty.Games1
                 Box(x-ramRadius,614,2*ramRadius,6,HazardGold);
                 Box(x-ramRadius,598,4,16,Sun);
                 Box(x+ramRadius-4,598,4,16,Sun);
-                if(g.EnginePhase==3&&!rollingBack&&t>=EngineTurn-.28f){
+                if(g.ReturnArmed&&!rollingBack&&t>=EngineTurn-.58f){
                     float turnX=x-EngineTrack*(1-run)+ramRadius;
-                    DangerLane(turnX,turnX+82,586,1,1-(EngineTurn-t)/.28f,false);
+                    DangerLane(turnX,turnX+82,586,1,1-(EngineTurn-t)/.58f,false);
                 }
             }
             if(g.PassengerTime>=0){
@@ -159,9 +159,9 @@ namespace Kommunisty.Games1
             Box(436,77,408,52,Black);
             string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":horn?"ТАРАН!     W   /   ПРЫГАЙ":
                 returnRam?"ОБРАТНЫЙ ХОД!    W   /   ПРЫГАЙ":
-                ramming&&g.EnginePhase==3?"ВЕРНЁТСЯ!    ГОТОВЬ ПРЫЖОК":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
+                ramming&&g.ReturnArmed?"ВЕРНЁТСЯ!    ГОТОВЬ ПРЫЖОК":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
             Box(440,80,400,27,horn||ramming?Red:Black,warning,17,Cream);
-            if(horn||ramming&&g.EnginePhase==3&&!returnRam){
+            if(horn||ramming&&g.ReturnArmed&&!returnRam){
                 float fill=horn?Unit((t-EngineHornStart)/(EngineRamStart-EngineHornStart)):run;
                 Box(436,129,408,6,Black);
                 Box(436,129,408*fill,6,HazardGold);

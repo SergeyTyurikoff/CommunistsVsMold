@@ -41,7 +41,7 @@ namespace Kommunisty.Games1
             for(int i=roadStart;i<marks.Count;i++)marks[i].y+=lift;
             if(hasHead)headY+=lift;
             if(pinnedBoss!=null)LastBar(pinnedBoss);
-            if(g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
+            if(g.WaterFlash>0&&!g.RushActive)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
             if(lift>95){
                 foreach(var e in g.Enemies){
                     if(!e.Active||e.Health<=0||g.Hidden(e)||e.Top+lift<617||!g.Visible(e))continue;

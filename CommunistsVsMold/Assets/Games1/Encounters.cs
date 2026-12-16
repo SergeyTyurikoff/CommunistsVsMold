@@ -101,7 +101,7 @@ namespace Kommunisty.Games1
                 "03.04"=>new[]{6530,7740},
                 "03.07"=>new[]{8570,9620},
                 "03.13"=>new[]{13200},
-                "04.01"=>new[]{1050,2620},
+                "04.01"=>new[]{875,2620},
                 "04.02"=>new[]{4550,6510},
                 "04.03"=>new[]{8850,10950},
                 _=>Array.Empty<int>()
@@ -125,6 +125,12 @@ namespace Kommunisty.Games1
                 if(Chapter>=6&&LineEnemy(e,next,dt))continue;
                 if(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
                 if(e.Health>0&&StepArrival(e,next,dt))continue;
+                // Resolve body contact on the same tier. Arrival silhouettes are still safe.
+                if(RoadRam&&e.Health>0&&!e.Dormant&&Math.Abs(next-e.World)<e.Width+40&&
+                    612-Height>e.Top+6&&612-Height-201*FigureScale<e.Foot){
+                    Damage(e,e.Health);
+                    if(e.Health==0)Scattered++;
+                }
                 if(e.Crew&&e.Health>0){
                     // Fixed lane with a break between bursts. The warning tracks the deck.
                     e.Active|=Math.Abs(next-e.World)<795;
@@ -145,7 +151,7 @@ namespace Kommunisty.Games1
         // Each live attack belongs to a route enemy. Retrying creates fresh enemies and clears the lane.
         void HurtPlayer(int amount,bool canSlide)
         {
-            if(hitDelay>0||Lost||Evaded(canSlide))return;
+            if(hitDelay>0||Lost||RoadRam||Evaded(canSlide))return;
             DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
@@ -199,7 +205,7 @@ namespace Kommunisty.Games1
                 return;
             }
             if(Math.Abs(player-e.OrbX)>=42 || Math.Abs(612-102*FigureScale-Height-e.OrbY)>=94*FigureScale || Sliding)return;
-            if(Dashing && e.Health>0){
+            if((Dashing||RoadRam) && e.Health>0){
                 e.Returning=true;
                 e.ReturnFlash=.54f;
                 LaunchSpore(e,e.World,e.Foot-102*e.Scale,780);

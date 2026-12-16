@@ -65,6 +65,7 @@ namespace Kommunisty.Games1
         {
             internal float x,y,dx,dy,gravity,age;
             internal int kind, bounces;
+            internal bool cleared;
         }
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
@@ -254,11 +255,19 @@ namespace Kommunisty.Games1
                     p.y=600;p.dy=-215;p.bounces--;
                 }
                 bool near=Math.Abs(p.x-next)<(p.kind==3?77:49);
-                if(near&&RivalActive&&p.y>614-Height&&p.y<=612&&Height>40){
+                if(near&&!p.cleared&&RivalActive&&p.y>614-Height&&p.y<=612&&Height>40){
+                    p.cleared=true;
+                    if(p.kind==CartSkid){
+                        // Jumping a skid frees the next ram before the normal recovery.
+                        Ram=0;flash=0;
+                    }
                     DodgeReply();
                     if(Id=="09.02"&&p.kind==0)TakeStar();
                 }
-                if(near&&p.y>=426-Height&&p.y<=614-Height){
+                // Ground waves are tested at the feet. Falling hazards and seeds
+                // should not hit the empty space above the smaller field sprite.
+                float head=612-Height-(FieldAction?221*FigureScale:186);
+                if(near&&p.y>=head-(p.kind==3?24:8)&&p.y<=614-Height){
                     if(Id=="10.08"&&Sliding&&(p.kind==2||p.kind==3))TakeStar();
                     if(Id=="11.06"&&Ram>.26f)DodgeReply();
                     else if(Ram<=0||Id=="11.06")HurtPlayer(p.kind==3?10:7,p.kind==2||p.kind==3);

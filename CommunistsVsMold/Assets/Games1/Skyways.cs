@@ -4,6 +4,36 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        // Add short unadorned steps from fixed footholds only, after lift and trolley
+        // travel is known. Keep the existing coin budget and the boss approaches clear.
+        void ConnectSkyways()
+        {
+            if (roadCanopies.Length < 4 || Id=="05.02" || Id=="07.06" || RivalActive) return;
+            var decks = new System.Collections.Generic.List<Canopy>(roadCanopies);
+            float limit = Id=="05.03" ? TrackStart-240 : Id=="05.01" ? RoofSchool-400 : goal-300;
+            float left = origin + (Id=="04.01" ? 1140 : 210);
+            foreach (var step in roadCanopies)
+            {
+                if (step.Sweep>0 || step.LiftRange>0 || step.Fragile || step.Height>330) continue;
+                for (int side=1;side>=-1;side-=2)
+                {
+                    float x=step.Home+side*205, h=step.Height+110;
+                    if (x<left || x>limit) continue;
+                    bool clear=true;
+                    foreach (var deck in decks)
+                    {
+                        float dx=Math.Abs(x-deck.Home);
+                        if (dx<deck.Half+deck.Sweep+112 && h>deck.Height-92 && h<deck.Height+deck.LiftRange+92
+                            || deck.Link && dx<385) { clear=false; break; }
+                    }
+                    if (!clear) continue;
+                    decks.Add(new Canopy(x,142,h){Link=true});
+                    break;
+                }
+            }
+            roadCanopies=decks.ToArray();
+        }
+
         private Canopy[] BuildSkyways(Canopy[] existing)
         {
             if (!OnRoad || Arena)

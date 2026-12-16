@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
         {
             new[] { 540, 3420, 5160, 8310, 10800, 13320 },
             new[] { 1150, 3400, 5220, 7700, 10020, 12410, 14000 },
-            new[] { 1060, 2630, 4770, 7050, 8700, 10230 }
+            new[] { 3100, 7120, 11040 }
         };
 
         private void Atmosphere(SliceGame g)
@@ -26,7 +26,7 @@ namespace Kommunisty.Games1
 
             AtmosphereAir(chapter, g.CameraX, vistaOffset, g.Time);
             MoldInPrint(g,vistaOffset);
-            if (chapter != 2)
+            if (chapter != 2 && chapter != 4)
                 AtmosphereWalls(chapter, vistaOffset, g.Time);
             if (chapter > 1 && g.OnRoad)
                 AtmosphereRoadSigns(chapter, g.CameraX);

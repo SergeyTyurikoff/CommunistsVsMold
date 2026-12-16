@@ -170,7 +170,7 @@ internal static class RouteChecks
         var visited = new HashSet<string>();
         var platformRoutes = new HashSet<string>();
         var rushes = new HashSet<string>();
-        int platforms=0, moving=0, debris=0;
+        int platforms=0, links=0, moving=0, debris=0;
         var spoken = new HashSet<string>();
         var art = new HashSet<string>();
         var distances = new float[13];
@@ -209,6 +209,13 @@ internal static class RouteChecks
                 var roofs=g.ActiveCanopies;
                 Check(roofs.Length>=2,"missing platforms");
                 platforms+=roofs.Length;
+                foreach(var link in roofs.Where(r=>r.Link)){
+                    links++;
+                    Check(roofs.Any(r=>!r.Link&&r.Sweep==0&&r.LiftRange==0&&!r.Fragile&&
+                        Math.Abs(r.Home-link.Home)<=205&&link.Height-r.Height==110),"missing launch step");
+                    Check(roofs.All(r=>r==link||Math.Abs(r.Home-link.Home)>r.Half+r.Sweep+link.Half||
+                        link.Height>=r.HomeHeight+r.LiftRange+92||link.Height<=r.HomeHeight-92),"crossing deck paths");
+                }
                 moving+=roofs.Count(r=>r.Sweep>0);
                 if(g.RushTotal>0)debris+=g.StreetScenery.Count;
                 Check(g.Arena||roofs.All(r=>r.Right<g.Goal),"platform obstructs exit");
@@ -384,7 +391,15 @@ internal static class RouteChecks
         Check(SliceStage.Compose(g).Any(m=>m.art!=null&&m.art.StartsWith("mold")&&m.flip),"left-facing run");
         Frame();CheckMold(false);
         Press("jump");Frame(-1);CheckMold(true);
-        Wait(6.5f);Check(g.TimedOut&&g.Lost,"timeout");Press("retry");Walk();
+        Wait(6.5f);Check(g.TimedOut&&g.Lost,"timeout");Press("retry");
+        for(int i=0;i<fps&&g.WorldX<10220;i++)Frame(1);
+        Press("jump");
+        for(int i=0;i<fps&&g.WorldX<10690;i++)Frame(1);
+        Check(g.WorldX>10668&&g.Scattered==0&&g.RushHits[0]==0,"no ram when jumping over a target");
+        for(int i=0;i<fps&&g.WorldX>10595;i++)Frame(-1);
+        for(int i=0;i<fps&&!g.Grounded;i++)Frame();
+        Check(g.Scattered==1&&g.RushHits[0]>0,"contact after turning back");
+        Press("retry");Walk();
         Check(!g.Mushroom&&g.Height==0&&g.Scattered==3&&g.Life<life,"landing");
         Check(Hit(1150,680)=="next"&&SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"portrait restored");
         Next();Walk();Next();
@@ -577,7 +592,7 @@ internal static class RouteChecks
             "03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
         Check(!spoken.Contains("02.09"),"silent Ibrahim cameo");
         Check(moving>=20&&debris>=8,"moving surfaces and props");
-        Console.WriteLine($"{fps} fps: {moving} moving, {debris} breakables, {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
+        Console.WriteLine($"{fps} fps: {moving} moving, {debris} breakables, {platforms} platforms ({links} links) on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
         Check(visited.Count==103,"missing scenes "+visited.Count);
         Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
         Press("restart");Check(g.WorldX==220&&g.Supply==""&&!g.Flow.FoundSecret&&g.Flow.Campaign.Items.Count==0,"reset");

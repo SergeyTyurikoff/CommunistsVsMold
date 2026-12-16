@@ -27,12 +27,13 @@ namespace Kommunisty.Games1
             }
 
             Atmosphere(g);
+            if(g.Chapter==4)Box(0,0,1280,720,"20303959");
             BeginField(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
             // These props use world coordinates, independently of the vistas.
             int start = Math.Max(1, (int)Math.Ceiling((g.CameraX - LandmarkPhase - 200) / LandmarkSpacing));
-            for (int i = start; ; i++)
+            for (int i = start; g.Chapter!=4; i++)
             {
                 float x = i * LandmarkSpacing + LandmarkPhase - g.CameraX;
                 if (x >= Tile + 200) break;
@@ -90,7 +91,7 @@ namespace Kommunisty.Games1
                 int direction = i == 0 ? 1 : -1;
                 float post = i == 0 ? x + 23 : x + width - 23;
                 if(canopy.LiftRange>0)continue;
-                if(canopy.HomeHeight>=190){
+                if(g.Chapter==4||canopy.HomeHeight>=190){
                     Stroke(post,y+14,post+direction*23,y+37,5,frame);
                     Stroke(post+direction*23,y+37,post+direction*51,y+14,4,face);
                     continue;
@@ -115,10 +116,12 @@ namespace Kommunisty.Games1
             Box(x, y, width, 5, frame);
             Box(x + 2, y, width - 4, 3, rim);
 
-            Ledge(g.Chapter,center,y,width);
+            if(g.Chapter==4 || canopy.Link)
+                Box(x+2,y,width-4,4,"F1C06F");
+            else Ledge(g.Chapter,center,y,width);
             if(canopy.Sweep>0)DrawTrolley(g,canopy,y);
             if (canopy.Fragile) DrawFragileCanopy(canopy, center, y, width);
-            if (!canopy.CoinTaken)
+            if (!canopy.Link && !canopy.CoinTaken)
             {
                 Box(center - 5, y - 37, 10, 21, "56381F");
                 Box(center - 8, y - 34, 16, 15, "56381F");
@@ -156,7 +159,7 @@ namespace Kommunisty.Games1
             internal float Right => Center + Half;
             internal float Sweep, Delta;
             internal float LiftRange, WarningLeft, RepairLeft;
-            internal bool Fragile;
+            internal bool Fragile, Link;
             internal bool Solid => RepairLeft == 0f;
 
             internal void MoveLift(float time)
@@ -335,7 +338,7 @@ namespace Kommunisty.Games1
                 float relativeStart = WorldX + canopy.Delta;
                 float relativeEnd = endX + canopy.Delta * (1 - duration/dt);
                 float travel = relativeEnd - relativeStart;
-                if (!canopy.Solid || canopy.CoinTaken || !canopy.CrossesCoin(relativeStart, relativeEnd)) continue;
+                if (canopy.Link || !canopy.Solid || canopy.CoinTaken || !canopy.CrossesCoin(relativeStart, relativeEnd)) continue;
 
                 // Sample the ends and the apex while the player is within the coin's horizontal reach.
                 float enter = 0f;
@@ -360,7 +363,7 @@ namespace Kommunisty.Games1
 
         private void CollectCanopyCoin(Canopy canopy)
         {
-            if (canopy.CoinTaken) return;
+            if (canopy.Link || canopy.CoinTaken) return;
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
             if(Chapter==5)MarkOrder(orderProgress+1);

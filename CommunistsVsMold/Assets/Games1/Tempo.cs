@@ -15,10 +15,10 @@ namespace Kommunisty.Games1
 
         // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
         internal bool FieldAction=>OnRoad&&!TwinScene&&Chapter<11;
-        internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&!Mushroom;
+        internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
         internal bool AirReady=>DoubleEnabled&&!airUsed;
         internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>.055f;
-        internal float FigureScale=>FieldAction?.72f:1;
+        internal float FigureScale=>FieldAction?.57f:1;
         public float CameraLift {get;private set;}
         internal float AirKick, Touchdown;
         bool airUsed;
@@ -102,7 +102,8 @@ namespace Kommunisty.Games1
             ClearGoal=Enemies.Length;
             if(!FieldAction||Exhibition)return;
             SetTrolleys();
-            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Chief?.88f:e.Crew?1:FigureScale;
+            if(DoubleEnabled)ConnectSkyways();
+            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Chief?.77f:e.Crew?1:FigureScale;
             if(!DoubleEnabled)return;
             // No waves in tutorials, single duels or scripted puzzle encounters.
             int trigger=Id switch{
@@ -248,7 +249,7 @@ namespace Kommunisty.Games1
             int style=leader?Foe.Brute:role switch{1=>Foe.Spitter,2 or 4=>0,_=>Foe.Courier};
             var e=AddFighter(Math.Max(origin,Math.Min(goal-30,x)),style,true);
             if(leader){
-                e.PackLeader=true;e.MaxHealth=e.Health=4+Difficulty;e.Scale=.85f;
+                e.PackLeader=true;e.MaxHealth=e.Health=4+Difficulty;e.Scale=.72f;
                 if(RushSeed!=0)RushElite=e;
             }
             e.Active=true;e.Direction=behind?1:-1;

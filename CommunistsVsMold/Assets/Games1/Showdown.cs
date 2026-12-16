@@ -37,12 +37,15 @@ namespace Kommunisty.Games1
             Riposte=1.25f;
             SoundMark("g1_reply");
         }
+        // A slide interrupts several attacks during the long seed volley.
+        // Price the reply for the whole dodge, not for each individual seed.
+        internal int ReplyBonus=>Id=="10.08"?13:Id=="09.02"?6:4;
         int ReplyDamage(int power,int before,int capacity,float x,float y){
-            StyleHit(power+(CounterReady?4:0),before,capacity,x,y);
+            StyleHit(power+(CounterReady?ReplyBonus:0),before,capacity,x,y);
             if(!CounterReady)return power;
             Riposte=0;RiposteHit=.33f;CounterHits++;
             Tremor=.12f;
-            return power+4;
+            return power+ReplyBonus;
         }
         void SoundMark(string cue){
             if(Stinger==null||cue=="g1_coda"||cue=="g1_turn")Stinger=cue;
@@ -105,7 +108,7 @@ namespace Kommunisty.Games1
             if(g.CounterReady||g.RiposteHit>0){
                 float x=Math.Max(32,Math.Min(992,g.X-110));
                 float y=Math.Max(231,340-g.Height+g.CameraLift);
-                Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +4":"КОНТРУДАР!",18,Gold);
+                Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +"+g.ReplyBonus:"КОНТРУДАР!",18,Gold);
                 Box(x,y+33,224*(g.CounterReady?g.Riposte/1.25f:g.RiposteHit/.33f),4,Red);
             }
         }

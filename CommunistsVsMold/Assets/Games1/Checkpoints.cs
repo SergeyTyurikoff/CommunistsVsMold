@@ -16,7 +16,7 @@ namespace Kommunisty.Games1
             float position = OnRoad ? origin : Arena ? StationEnd : WorldX;
             float life = activeSegment ? checkpointLife : Life;
             int ammo = Arena ? startAmmo : Ammo;
-            float charge = Arena ? 1 : Id == "03.12" ? 0 : Charge;
+            float charge = Arena ? 1 : Id == "03.12" ? 0 : MoldRoad ? entryCharge : Charge;
             string selected = Arena ? startItem : Flow.Selected;
             int flags = (OnRoad ? CheckpointRoad : 0) | (Flow.Done ? CheckpointDone : 0)
                 | (Flow.FoundSecret ? CheckpointSecret : 0) | (TeaTaken ? CheckpointTea : 0);

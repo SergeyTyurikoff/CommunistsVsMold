@@ -219,6 +219,15 @@ namespace Kommunisty.Games1
                 Check(Session.Audio?.Contains("g1_mosin") == true && player.effects.isPlaying, "shot cue");
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return Hold(.1f, "station");
+                yield return Press(Key.T);
+                Check(Game.RoadRam,"station turbo");
+                yield return Press(Key.L, 24);
+                yield return Hold(.1f, "moldRush");
+                Check(Game.Scattered>0,"ram contact");
+                yield return Press(Key.L, 40);
+                Check(!Game.Mushroom&&Game.Charge<1,"ram cooldown");
+                yield return Press(Key.R);
+                Check(Game.CanRam&&Game.WorldX==start,"ram restored");
                 yield return Press(Key.Space);
                 yield return Press(Key.L, 23);
                 yield return Press(Key.Escape);

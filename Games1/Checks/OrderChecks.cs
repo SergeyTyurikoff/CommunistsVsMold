@@ -214,6 +214,9 @@ internal static class OrderChecks
 
         void JumpFor(SliceGame.Canopy platform, int expectedCoins)
         {
+            // A smaller courier now fits under this jump. Keep stomp payout separate
+            // from the single-collection assertion for the platform.
+            foreach (var foe in g.Enemies) foe.Stagger = 10;
             int before = g.Coins;
             Press(g, "jump");
             g.Tick(Frame, 0);

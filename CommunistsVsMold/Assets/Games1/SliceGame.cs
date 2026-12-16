@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Kommunisty.Games1
 {
@@ -45,7 +46,13 @@ namespace Kommunisty.Games1
         public int Ammo { get; private set; }
         public float Charge { get; private set; }
         public float TurboTime { get; private set; }
-        public bool Mushroom => !Lost && ((Arena && TurboTime>0) || Id=="03.12" || (Id=="03.11" && Time>=.38f));
+        public bool Mushroom => !Lost && ((Arena || OnRoad) && TurboTime>0 || Id=="03.12" || (Id=="03.11" && Time>=.38f));
+        internal const float RamDuration=2.8f;
+        internal bool MoldRoad=>OnRoad&&(Id=="03.13"||Chapter==4)&&Flow.Campaign.Skills.Contains("turbo");
+        internal bool RoadRam=>MoldRoad&&Mushroom;
+        internal bool CanRam=>MoldRoad&&Charge>=1&&!Mushroom&&!Mutant&&!Sliding&&!Dashing&&!Switching&&!Lost;
+        internal readonly float[] RushHits=new float[RushPoints.Length];
+        float entryCharge;
         public int Scattered { get; private set; }
         public bool OnRoad => goal>0;
         public bool Active => !Lost && !Flow.Done && (OnRoad || Flow.Pending.Length>0);
@@ -121,6 +128,10 @@ namespace Kommunisty.Games1
             Attempt=1;
             goal=Destination; origin=WorldX;
             if(FightShow!=ShowFight.None)Life=Math.Max(Life,Duel?84:72);
+            entryCharge=Charge;
+            TurboTime=0;
+            if(MoldRoad)Scattered=0;
+            Array.Clear(RushHits,0,RushHits.Length);
             checkpointLife=Life;
             // A full campaign rolls once at the kettle. Its first combat save fixes every later hand.
             if(Id=="02.03"&&run.seed==0)run.seed=new Random().Next(1,65536);
@@ -136,6 +147,7 @@ namespace Kommunisty.Games1
         }
         void Arrive()
         {
+            TurboTime=0;
             FileReport();
             goal=0;
             if(Chapter>=6)ResetLine();
@@ -166,6 +178,7 @@ namespace Kommunisty.Games1
             int losses=falls+(Lost?1:0);
             if(Arena){Attempt++;BeginBattle(true);ApplyRelief(losses);return true;}
             int nextAttempt=Attempt+1;
+            if(MoldRoad)Charge=entryCharge;
             WorldX=origin;RestoreBag();
             if(Chapter>=6)Flow.RestoreSelection(lineSelection);
             Life=Math.Max(checkpointLife,Id=="03.12"?35:24);
@@ -218,6 +231,10 @@ namespace Kommunisty.Games1
                 if(key!="turbo")return false;
                 Settle();
                 return Flow.Signal("turbo");
+            }
+            if(key=="turbo"&&CanRam){
+                Charge=0;Stride=0;Scattered=0;TurboTime=RamDuration;
+                return true;
             }
             if(key=="turbo"&&Chapter>=6)return LineSkill();
             if(key=="turbo"&&Chapter==5)return Bounce();
@@ -324,7 +341,8 @@ namespace Kommunisty.Games1
             ShowStep(dt);ScoreBeat(dt);
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
-            if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);
+            if(RoadRam)TurboTime=Math.Max(0,TurboTime-dt);
+            else if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);
             if(!OnRoad)return;
             StreetTick(dt);PolicyTick(dt);OrderFlash=Math.Max(0,OrderFlash-dt);
             if(LessonPulse>0)LessonPulse=Math.Max(0,LessonPulse-dt/.4f);
@@ -365,7 +383,12 @@ namespace Kommunisty.Games1
             StepBreakables(next,dt);
             if(Training&&(LessonMask&1)==0&&next>=origin+32)Learn("move");
             EncounterStep(dt,next);
-            if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;
+            if(Id=="03.12"&&Height<142){
+                for(int i=0;i<RushPoints.Length;i++){
+                    if(RushHits[i]>0||Math.Abs(next-RushPoints[i])>68)continue;
+                    RushHits[i]=Time;Scattered++;
+                }
+            }
             WorldX=next;
             if(!Lost&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }

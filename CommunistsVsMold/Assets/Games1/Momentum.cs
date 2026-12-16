@@ -59,7 +59,7 @@ namespace Kommunisty.Games1
         void LandOnEnemy(float prior,float speed,float next){
             if(!DoubleEnabled)return;
             if(GroundedAt(next))usedBurst=false;
-            if(speed>=-80||bounceWait>0||Dashing||Sliding||Height>=prior)return;
+            if(RoadRam||speed>=-80||bounceWait>0||Dashing||Sliding||Height>=prior)return;
             foreach(var e in Enemies){
                 if(e.Health<=0||e.Dormant||e.Crew||e.Kind!=LastKind.Plain||e.Ceiling||e.Walker||
                     Math.Abs(next-e.World)>e.Width*.74f||Hidden(e))continue;

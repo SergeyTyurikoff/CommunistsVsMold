@@ -160,7 +160,7 @@ namespace Kommunisty.Games1
             float next=CameraX+pos;
             PlatformStep(next,dt);
             WorldX=next;
-            if(Mushroom&&old<875&&pos>=875){
+            if(Mushroom&&pos>=875&&Height<145){
                 AwardRelic(0);FileReport();
                 Boss=0;
                 ClearOil();

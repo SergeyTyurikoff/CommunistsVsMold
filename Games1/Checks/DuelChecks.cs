@@ -18,6 +18,7 @@ internal static class DuelChecks
                 if(ix==2&&(g.CycleTime>2.96f&&g.CycleTime<3.12f||g.CycleTime>1.3f&&g.CycleTime<1.46f))move="jump";
                 if(ix==3&&g.Hazards.Any(p=>p.dx<0&&p.x>=g.WorldX&&p.x-g.WorldX<152))move="jump";
                 if(ix==4&&Seeds(g))move="slide";
+                if(ix==5&&g.Hazards.Any(p=>p.kind==SliceGame.CartSkid&&p.x>=g.WorldX&&p.x-g.WorldX<180))move="jump";
             }
             if(ix==2)s.Advance(1f/fps,0,move,"aim",g.EngineWorld-g.CameraX,542,true);
             else s.Advance(1f/fps,ix==1?1:0,move??(ix==1&&g.Shield?"turbo":"fire"),null,0,0,false);

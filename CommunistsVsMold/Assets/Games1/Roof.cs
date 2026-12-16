@@ -19,7 +19,9 @@ namespace Kommunisty.Games1
         public float EngineWorld { get; private set; }
         internal float EngineFlash;
         internal float CycleTime=>EngineTime%5.8f;
-        internal bool Ramming=>CycleTime>=2.4f&&CycleTime<3.6f;
+        internal bool ReturnArmed {get;private set;}
+        internal bool ReturnRam=>ReturnArmed&&CycleTime>=3.6f&&CycleTime<4.8f;
+        internal bool Ramming=>CycleTime>=2.4f&&CycleTime<3.6f||ReturnRam;
         bool reflected;
         float pulseX, counterX, passengerStart, passengerTarget, lastCycle;
         internal float PulseX=>pulseX-CameraX;
@@ -32,12 +34,12 @@ namespace Kommunisty.Games1
             "05.04" when Beat==1&&Time<.4f=>"g1_brute_slam",
             "05.05" when Time>=2.1f&&Time<2.45f || Time>=3.3f&&Time<3.65f=>"g1_roof_knock",
             _ when Pulse>.49f || Echo>0&&Echo<.30f=>"g1_brute_slam",
-            _ when EngineAlive&&CycleTime>=1.53f&&CycleTime<1.78f=>"g1_roof_whistle",
+            _ when EngineAlive&&(CycleTime>=1.53f&&CycleTime<1.78f||ReturnArmed&&CycleTime>=3.02f&&CycleTime<3.24f)=>"g1_roof_whistle",
             _ when EngineAlive&&PassengerTime>=0&&PassengerTime<.22f=>"g1_courier_dash",
             _=>null
         };
         void ResetRoof(){
-            Bounced=reflected=false;
+            Bounced=reflected=ReturnArmed=false;
             Echo=Pulse=BounceDelay=EngineTime=EngineFlash=PassengerRise=lastCycle=0;
             EngineHP=EngineCapacity;EngineWorld=TrackStart+770;
             PassengerX=passengerStart=passengerTarget=0;
@@ -85,7 +87,9 @@ namespace Kommunisty.Games1
             EngineTime+=dt*(EnginePhase==3?1.23f:EnginePhase==2?1.10f:1);
             EngineFlash=Math.Max(0,EngineFlash-dt);
             float t=CycleTime;
-            if(t<lastCycle){passengerStart=0;PassengerX=0;}
+            if(t<lastCycle){passengerStart=0;PassengerX=0;ReturnArmed=false;}
+            // A phase change after the warning deadline must not arm a silent return.
+            if(t<3.02f)ReturnArmed=EnginePhase==3;
             lastCycle=t;
             // Keep the entire duel visible. The engine charges and rolls back along the same rails.
             next=Math.Max(TrackStart,Math.Min(TrackStart+645,next));
@@ -101,7 +105,7 @@ namespace Kommunisty.Games1
                 if(p<1&&Math.Abs(PassengerX-next)<52&&Math.Abs(PassengerRise-Height)<114)
                     HurtPlayer(9,true);
             }
-            if((Ramming||EnginePhase==3&&t>=3.6f&&t<4.8f)&&Math.Abs(EngineWorld-next)<96){
+            if(Ramming&&Math.Abs(EngineWorld-next)<96){
                 if(Height<99)HurtPlayer(11,false);
                 else {DodgeReply();TakeStar();}
             }

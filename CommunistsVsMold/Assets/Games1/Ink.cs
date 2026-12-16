@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
                 float x=i*262+72-scroll;
                 if(x < -100 || x>1380)continue;
                 int seed=(i*17+g.Chapter*41)%37;
-                float size=spread*131-seed*1.35f;
+                float size=spread*(g.Chapter==4?64:131)-seed*1.35f;
                 if(size<12)continue;
                 float floor=583+(seed%4)*6;
                 for(int n=0;n<3;n++){
