@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
             "05.04" or "05.05"=>RoofEnd,_=>-1
         };
         internal bool BounceKnown=>OnRoad&&(Id=="05.02"||Id=="05.03");
-        internal bool CanBounce=>BounceKnown&&!Lost&&CanJump&&BounceDelay<=0;
+        internal bool CanBounce=>BounceKnown&&!Lost&&Grounded&&!Sliding&&BounceDelay<=0;
         internal float BounceDelay, Echo, Pulse, EngineTime, PassengerX, PassengerRise;
         public bool Bounced { get; private set; }
         internal int EngineHP;

@@ -1,0 +1,103 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceStage
+    {
+        int roadStart=-1;
+        string ribbonPlace, ribbonObjective, ribbonHint;
+        SliceGame.Foe pinnedBoss;
+
+        void BeginField(SliceGame g){
+            if(!g.FieldAction)return;
+            // Shift the print much less than the playable foreground. Its top stays behind the ticket.
+            foreach(var m in marks){
+                if(m.art!=null && m.h>=640)m.y+=Math.Min(61,g.CameraLift*.115f);
+                else m.y+=g.CameraLift*.29f;
+            }
+            // Two depth planes of paper scraps and drifting pollen in front of the distant print.
+            for(int i=0;i<24;i++){
+                bool near=i%3==0;
+                float x=(i*673+1500-(g.CameraX*(near?.79f:.32f)+g.Time*(near?43:16))%1500)%1500-85;
+                float y=102+i*197%399+13*(float)Math.Sin(g.Time*1.6+i)+g.CameraLift*(near?.54f:.23f);
+                if(near)Cutout(x,y,13,7,i%2==0?"963725A0":"FFE28ABC",0,5,11,0,13,2,4,7);
+                else Box(x,y,4,3,"FDE6A0C0");
+            }
+            if(g.Chapter==5){
+                for(int i=0;i<12;i++){
+                    float x=1450-(g.Time*582+g.CameraX*.51f+i*383)%1670;
+                    float y=170+i*73%340+g.CameraLift*.39f;
+                    Stroke(x,y,x-30-i*4,y+2,2,"FFF2D391");
+                }
+            }
+            // Fixed headroom hides the cropped sky at the very top of the highest leaps.
+            if(g.CameraLift>0)Box(0,0,1280,Math.Min(62,g.CameraLift*.115f+1),Black);
+            roadStart=marks.Count;
+        }
+
+        void ProjectField(SliceGame g){
+            if(roadStart<0)return;
+            float lift=g.CameraLift;
+            for(int i=roadStart;i<marks.Count;i++)marks[i].y+=lift;
+            if(hasHead)headY+=lift;
+            if(pinnedBoss!=null)LastBar(pinnedBoss);
+            if(g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
+            if(lift>95){
+                foreach(var e in g.Enemies){
+                    if(!e.Active||e.Health<=0||g.Hidden(e)||e.Top+lift<617||!g.Visible(e))continue;
+                    float x=Math.Max(136,Math.Min(1258,e.World-g.CameraX));
+                    Cutout(x-12,602,24,16,Black,0,0,24,0,12,16);
+                    Cutout(x-8,604,16,10,Gold,0,0,16,0,8,10);
+                }
+            }
+        }
+
+        void ScaleArt(int start,float x,float foot,float scale){
+            if(scale==1)return;
+            for(int i=start;i<marks.Count;i++){
+                var m=marks[i];
+                if(m.art==null||m.h<60)continue;
+                m.x=x+(m.x-x)*scale;m.y=foot+(m.y-foot)*scale;
+                m.w*=scale;m.h*=scale;
+            }
+        }
+
+        void FlightInk(SliceGame g){
+            if(!g.DoubleEnabled)return;
+            float foot=612-g.Height;
+            if(g.AirKick>0||g.Touchdown>0){
+                bool air=g.AirKick>0;
+                float t=1-(air?g.AirKick/.32f:g.Touchdown/.16f);
+                for(int sign=-1;sign<=1;sign+=2)for(int j=0;j<3;j++){
+                    float x=g.X+sign*(14+17*j+t*61);
+                    float y=foot+(air?13+39*t:-6)-j*6;
+                    Stroke(x,y,x+sign*(1-t)*28,y+(air?13:-4),3,air?Gold:Cream);
+                }
+            }else if(g.Running&&g.Grounded){
+                for(int i=0;i<4;i++){
+                    float t=(g.Stride/95f+i*.25f)%1;
+                    float x=g.X-g.Facing*(22+48*t);
+                    Box(x,foot-5-15*t,10-8*t,4,"F9E6BDB0");
+                }
+            }
+        }
+
+        void HitInk(SliceGame.Foe e,float x){
+            if(e.HitPulse<=0)return;
+            float t=1-Unit(e.HitPulse/.15f);
+            for(int j=0;j<7;j++){
+                float dx=(float)Math.Cos(j*.898f),dy=(float)Math.Sin(j*.898f);
+                float y=e.Foot-103*e.Scale;
+                float r=13+t*51;
+                Stroke(x+dx*r,y+dy*r,x+dx*(r+19*(1-t)),y+dy*(r+19*(1-t)),4,j%2==0?Cream:Gold);
+            }
+        }
+
+        void Peek(float x,float y,float t){
+            // Only a sliver of the cap is visible between glances.
+            float glance=Unit(.55f+.95f*(float)Math.Cos((t-.8f)*Math.PI*.5));
+            Art("ibrahim",x-67+61*glance,y+32,107,width:107);
+            Art("squarecast",x-67,609,259,68,642,532,1230);
+        }
+    }
+}

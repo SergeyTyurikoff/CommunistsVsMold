@@ -101,7 +101,7 @@ namespace Kommunisty.Games1
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
-            Reward((2+RareIncome+elite+(Capital?1:0))*(Mutant&&Capital?2:1));
+            Reward(((e.Reinforcement?1:2)+RareIncome+elite+(Capital?1:0))*(Mutant&&Capital?2:1));
             e.Paid=Coins-cash;
             if(Gift(1))Life=Math.Min(MaxLife,Life+2);
             EarnVictory();

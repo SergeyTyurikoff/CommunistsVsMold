@@ -11,7 +11,7 @@ namespace Kommunisty.Games1
         internal float Reach => Flow.Selected=="mosin"?143:Flow.Selected=="pistol"?88:112;
         internal int BossPose => OilFlight>.72f?3:nextOil<.22f?2:nextOil<.49f?1:0;
         internal void Point(bool enabled,float x,float y){
-            Tracking=enabled; CursorX=x;CursorY=y;
+            Tracking=enabled; CursorX=x;CursorY=y-CameraLift;
             if(enabled&&!Sliding&&!Mushroom&&!Dashing)Facing=x<X?-1:1;
         }
     }
@@ -41,7 +41,7 @@ namespace Kommunisty.Games1
                 _=>(100,452,991,292)
             };
             float px=132,py=top+104;
-            float dx=g.CursorX-g.X,dy=g.CursorY-(446-g.Height);
+            float dx=g.CursorX-g.X,dy=g.CursorY-g.LaunchY;
             float sign=flip?-1:1;
             double angle=Math.Atan2(dy,Math.Max(1,dx*sign))-Math.Atan2(endY-py,right-px);
             angle*=sign;

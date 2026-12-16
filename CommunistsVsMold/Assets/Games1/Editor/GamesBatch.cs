@@ -243,7 +243,7 @@ public static class GamesBatch
             if(g.CanHit&&!g.Flash&&!g.Sliding&&!g.Switching){
                 var foe=g.Nearest;
                 int hp=foe.Health;
-                int x=(int)(foe.World-g.CameraX), y=(int)((foe.Top+foe.Foot)/2);
+                int x=(int)(foe.World-g.CameraX), y=(int)((foe.Top+foe.Foot)/2+g.CameraLift);
                 foreach(var k in Click(x,y))yield return k;
                 Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),
                     $"aim and damage at {x},{y} hp={hp}->{foe.Health} hit={g.HitTarget} flash={g.Flash}");

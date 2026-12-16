@@ -25,8 +25,8 @@ namespace Kommunisty.Games1
             int count=(int)(bloom*15);
             for(int j=0;j<count;j++){
                 float u=j/12f;
-                float px=g.X+g.Facing*(-52+65*u+5*(float)Math.Sin(j*2.9));
-                float py=550-g.Height-u*101+(g.Running?4*(float)Math.Sin(g.Time*12):0);
+                float px=g.X+g.Facing*g.FigureScale*(-52+65*u+5*(float)Math.Sin(j*2.9));
+                float py=612-g.Height-(62+u*101)*g.FigureScale+(g.Running?4*(float)Math.Sin(g.Time*12):0);
                 float r=(g.Flicker?7:4)+j%4;
                 Box(px,py,r,r,"47643CD9");
                 Box(px+1,py+1,r*.48f,r*.48f,g.Flicker?Lime:"A7B453C9");
@@ -66,6 +66,7 @@ namespace Kommunisty.Games1
                 if(g.OnRoad)TwinFight(g);else LastStory(g);
                 return;
             }
+            BeginField(g);
             if(g.Chapter==11)RoadDust(g);
             if(g.Chapter==12)Quarry(g);
             if(g.Id=="09.03"&&g.OnRoad&&g.WorldX>g.Goal-880){
@@ -74,8 +75,8 @@ namespace Kommunisty.Games1
                 Box(x-123,153,246,48,Cream,"ИСКРИЯ",28,Red);
                 Art("iskria",x,448,246,width:246);
             }
-            Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
-            Box(0,20,105,44,Red,g.Id,22);
+            if(!g.FieldAction){Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
+                Box(0,20,105,44,Red,g.Id,22);}
             if(g.OnRoad){
                 if(g.Chapter>=11){
                     if(g.Chapter==11)CartRace(g);

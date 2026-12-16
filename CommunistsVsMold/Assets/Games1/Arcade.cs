@@ -72,7 +72,11 @@ namespace Kommunisty.Games1
             Box(580,202,123,106,null,"ИДЁТ\nПО",28,Black);
             Box(733,208,99,75,null,"ПЛАНУ",24,Black);
             Pose(289,0);
-            Art("ibrahim",843,611,205,width:211,flip:true);
+            Art("ibrahim",843,517,103,width:105,flip:true);
+            Box(704,469,293,18,"633721");
+            Box(722,487,257,129,"43271C");
+            Box(730,495,241,113,"72452C");
+            Box(704,469,293,4,Brass);
             Box(0,621,1280,99,Black);
             Box(0,621,1280,4,Gold);
             if(g.TeaTaken){

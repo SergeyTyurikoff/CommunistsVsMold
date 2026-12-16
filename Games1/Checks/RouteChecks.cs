@@ -12,6 +12,8 @@ internal static class RouteChecks
         ArcadeChecks.Run(data);
         ProfileChecks.Run(data);
         RematchChecks.Run(data);
+        OrderChecks.Run(data);
+        RushChecks.Run(data);
         foreach (var run in new[] { (30,"drink"), (60,"medkit"), (15,"ammo") })
         {
             Session(data,run.Item1);
@@ -96,8 +98,8 @@ internal static class RouteChecks
             Assert(g.AimFire(860,485)&&!g.Input("fire"),"recovery");
             Assert(g.Enemies[0].Health==(kit=="rushlong"?3:4),"front hit");
             Assert(g.Enemies[1].Health==(kit=="rushlong"?3:kit=="rushshort"?4:5),"group damage");
-            Wait(.18f);Assert(g.Flash==(kit!="rushside"),"quick pistol");
-            Wait(.12f);Assert(g.Flash==(kit=="rushlong"),"slow rifle");
+            Wait(.13f);Assert(g.Flash==(kit!="rushside"),"quick pistol");
+            Wait(.09f);Assert(g.Flash==(kit=="rushlong"),"slow rifle");
             Wait(.15f);
             g.Enemies[0]=new SliceGame.Foe(2900,0);
             g.Enemies[1]=new SliceGame.Foe(3000,0);
@@ -132,12 +134,13 @@ internal static class RouteChecks
         while(g.WorldX<535)Step(1);
         Assert(g.Input("jump"),"climb toward spitter");
         while(g.WorldX<764)Step(1);
+        for(int i=0;i<fps&&!g.Grounded;i++)Step();
         var high=g.Enemies[0];
-        Assert(g.Grounded&&g.CanDrop&&high.MarkY<510,"hero locked above floor");
+        Assert(g.Grounded&&g.CanDrop&&high.MarkY<510,$"hero locked above floor {g.Height} {g.WorldX} mark={high.MarkY}");
         float target=high.MarkY;
         Assert(g.Input("slide")&&!g.Sliding&&!g.Input("slide"),"single descent");
         Wait(.45f);Assert(g.Grounded&&g.Height==0&&high.MarkY==target,"drop avoids fixed aim");
-        Wait(2.2f);Assert(g.Life==84,"overhead spore evaded");
+        Wait(2.2f);Assert(g.Life==84,$"overhead spore evaded health={g.Life} target={target} x={g.WorldX} enemy={high.World} rush={g.RushActive} damage={g.Hurt}");
         Setup(SliceGame.Foe.Spitter,470);
         g.Enemies[0].Rise=180;
         Assert(g.AimFire(690,590)&&!g.HitTarget,"under platform miss");
@@ -165,6 +168,7 @@ internal static class RouteChecks
         var g = new SliceGame(data);
         var visited = new HashSet<string>();
         var platformRoutes = new HashSet<string>();
+        var rushes = new HashSet<string>();
         int platforms=0;
         var spoken = new HashSet<string>();
         var art = new HashSet<string>();
@@ -190,6 +194,7 @@ internal static class RouteChecks
             float x=g.WorldX;
             bool walking=g.OnRoad, arena=g.Arena;
             g.Tick(1f/fps,axis);
+            if(g.RushActive)rushes.Add(g.Id);
             if(chapter==g.Chapter&&!arena){
                 float delta=g.WorldX-x;
                 Check(Math.Abs(delta)<=761f/fps,"teleport");
@@ -264,7 +269,7 @@ internal static class RouteChecks
                     var e=g.Nearest;
                     int hp=e.Health;
                     var aim=e.World-g.CameraX;
-                    Check(g.AimFire(aim,e.Foot-99),"mouse shot");
+                    Check(g.AimFire(aim,e.Foot-99*e.Scale+g.CameraLift),"mouse shot");
                     Check(g.HitTarget&&e.Health==Math.Max(0,hp-g.RoadPower),"individual health");
                     Check(!g.Input("slide"),"slide lock");
                 }
@@ -553,9 +558,12 @@ internal static class RouteChecks
         Check(areas[5].SetEquals(new[]{"rail"})&&areas[4].SetEquals(new[]{"station","freight"})&&areas[1].SetEquals(new[]{"hall","gallery","service","colonnade"})&&
               areas[2].SetEquals(new[]{"square","gates"})&&areas[3].SetEquals(new[]{"future","tunnel"}),"missing background");
         RoundTrip();Console.WriteLine($"{fps} fps: {restored.Count} checkpoint round trips OK");
-        Check(platformRoutes.Count==33,"missing route coverage");
+        Check(platformRoutes.Count==33&&platforms>260,"missing route coverage");
+        Check(rushes.SetEquals(new[]{"02.03","03.03","04.01","04.02","05.02","06.01","09.03","10.02"}),
+              "timed rush coverage "+string.Join(",",rushes));
         if(auto)Check(new[]{"01.02","01.05","01.07","01.08","01.10","02.01","02.06","02.08",
-            "02.09","03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
+            "03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");
+        Check(!spoken.Contains("02.09"),"silent Ibrahim cameo");
         Console.WriteLine($"{fps} fps: {platforms} platforms on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
         Check(visited.Count==103,"missing scenes "+visited.Count);
         Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");

@@ -13,6 +13,7 @@ namespace Kommunisty.Games1
                 Art("rail",left+640-overlap*.5f,720,720,width:1280+overlap);
                 if(i!=start)marks[marks.Count-1].blendLeft=overlap;
             }
+            BeginField(g);
             RoofDeck(g);
             foreach(var roof in g.ActiveCanopies)
                 if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
@@ -73,11 +74,13 @@ namespace Kommunisty.Games1
                 float p=Unit(g.PassengerTime/1.26f);
                 Passenger(g.PassengerX-g.CameraX,610-g.PassengerRise,142,720*p);
             }
+            int warningStart=marks.Count;
             Box(436,77,408,52,Black);
             string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":t>=1.53f&&t<2.4f?"ТАРАН!     W   /   ПРЫГАЙ":g.Ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
             Box(440,80,400,27,t>=1.53f&&t<3.6f?Red:Black,warning,17,Cream);
             Box(451,109,378,11,"644536");
             Box(451,109,378f*g.EngineHP/SliceGame.EngineMax,11,Gold);
+            for(int i=warningStart;i<marks.Count;i++)marks[i].y-=g.CameraLift;
             if(t>=1.53f&&t<2.4f){
                 for(int i=0;i<11;i++)Stroke(x-141-75*i,609,x-120-75*i,589,6,Red);
             }

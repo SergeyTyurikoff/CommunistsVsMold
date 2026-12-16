@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        public sealed partial class Foe
+        {
+            internal bool Wave, Reinforcement, PackLeader;
+            internal float Scale=1, HitPulse;
+        }
+
+        // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
+        internal bool FieldAction=>OnRoad&&!TwinScene&&Chapter<11;
+        internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&!Mushroom;
+        internal bool AirReady=>DoubleEnabled&&!airUsed;
+        internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>.055f;
+        internal float FigureScale=>FieldAction?.72f:1;
+        public float CameraLift {get;private set;}
+        internal float AirKick, Touchdown;
+        bool airUsed;
+        float airTime;
+        internal float RushLeft {get;private set;}
+        internal float RushTotal {get;private set;}
+        internal float RushResult {get;private set;}
+        internal int RushBonus {get;private set;}
+        internal bool RushActive=>RushLeft>0;
+        internal int RushAlive {
+            get {
+                int count=0;
+                foreach(var e in Enemies)if(e.Wave&&e.Health>0)count++;
+                return count;
+            }
+        }
+        float rushStart,spawnClock;
+        int spawnIndex,fallen;
+        internal int ClearGoal {get;private set;}
+        internal int RushQuota=>Difficulty==0?4:Difficulty==1?6:8;
+        internal int RushKills=>fallen;
+        internal bool WillRush=>rushStart>0;
+
+        void ResetTempo(){
+            airUsed=false;CameraLift=airTime=AirKick=Touchdown=0;
+            RushTotal=RushLeft=RushResult=spawnClock=rushStart=0;
+            spawnIndex=fallen=RushBonus=0;
+        }
+        void LaunchJump(){
+            if(!Grounded){
+                airUsed=true;AirKick=.32f;velocity=718;
+            }else velocity=Mushroom?960:705;
+            Touchdown=airTime=0;
+        }
+        void FollowHeight(float dt,float oldVelocity){
+            if(Grounded){
+                if(airTime>.13f&&oldVelocity< -210)Touchdown=.16f;
+                airUsed=false;airTime=0;
+            }else airTime+=dt;
+            AirKick=Math.Max(0,AirKick-dt);
+            Touchdown=Math.Max(0,Touchdown-dt);
+            if(!DoubleEnabled)return;
+            // Keep the landing edge visible. Look up before reaching the next ledge.
+            float target=Math.Max(0,Height-211+Math.Max(0,velocity)*.092f);
+            CameraLift+=(target-CameraLift)*(1-(float)Math.Exp(-dt*(target>CameraLift?12f:8f)));
+            CameraLift=Math.Max(Height-291,Math.Min(Height+18,CameraLift));
+            if(CameraLift<.1f)CameraLift=0;
+        }
+
+        void PrepareCrowd(){
+            ClearGoal=Enemies.Length;
+            if(!FieldAction||Exhibition)return;
+            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Chief?.88f:e.Crew?1:FigureScale;
+            if(!DoubleEnabled)return;
+            // No waves in tutorials, single duels or scripted puzzle encounters.
+            int trigger=Id switch{
+                "02.03"=>280,"03.03"=>340,"04.01"=>565,"04.02"=>410,"05.02"=>600,
+                "06.01"=>580,"09.03"=>350,"10.02"=>290,_=>0
+            };
+            if(trigger>0){
+                rushStart=origin+trigger;
+                RushTotal=Id=="02.03"?10:12;
+            }
+            int spacing=Id switch{
+                "02.03" or "02.08" or "04.01" or "04.02" or "04.03"=>440,
+                "03.01" or "03.03" or "03.04" or "03.07" or "03.13"=>480,
+                "05.01" or "05.02" or "05.03" or "06.01"=>555,
+                "07.03" or "09.03" or "10.01" or "10.02" or "10.03"=>550,
+                _=>0
+            };
+            if(spacing==0)return;
+            var crowd=new List<Foe>(Enemies);
+            var water=new List<int>(Water);
+            int i=0;
+            float end=Id=="05.03"?TrackStart:goal;
+            for(float x=origin+(Id=="04.01"?1410:Id=="03.01"?1570:Id=="02.03"?765:525);x<end-160;x+=spacing){
+                int kind=(++i+Chapter)%5;
+                int style=kind switch{0=>Foe.Spitter,1 or 3=>Foe.Courier,2=>0,_=>1};
+                if(Chapter==7)style=kind%2==0?Foe.Courier:0;
+                bool blocked=false;
+                foreach(var other in crowd)if(Math.Abs(other.World-x)<95){blocked=true;break;}
+                if(blocked)continue;
+                var foe=AddFighter(x,style,false);
+                if(kind==0||kind==3){
+                    foreach(var roof in ActiveCanopies){
+                        if(Math.Abs(roof.Center-x)>145||roof.Height>265)continue;
+                        if(crowd.Exists(other=>Math.Abs(other.World-roof.Center)<95))continue;
+                        foe.World=roof.Center;foe.Rise=roof.Height;break;
+                    }
+                }
+                crowd.Add(foe);
+            }
+            // Extra water in long gaps. A short survival run should not require shopping first.
+            for(float x=origin+940;x<end-115;x+=1120){
+                if(!water.Exists(other=>Math.Abs(x-other)<480))water.Add((int)x);
+            }
+            Water=water.ToArray();
+            Enemies=crowd.ToArray();
+        }
+        Foe AddFighter(float x,int style,bool wave){
+            var e=new Foe((int)x,style){Pursuer=true,Reinforcement=true,Wave=wave,Scale=FigureScale};
+            if(wave)e.Health=e.MaxHealth=style==Foe.Spitter?3:2;
+            return e;
+        }
+
+        void CrowdStep(float next,float dt){
+            RushResult=Math.Max(0,RushResult-dt);
+            if(rushStart>0&&next>=rushStart){
+                rushStart=0;RushLeft=RushTotal;
+            }
+            if(!RushActive)return;
+            RushLeft=Math.Max(0,RushLeft-dt);
+            if(!RushActive){
+                RushResult=2.2f;
+                if(fallen>=RushQuota){RushBonus=4+Difficulty*2;Reward(RushBonus);}
+                return;
+            }
+            spawnClock-=dt;
+            if(spawnClock>0||RushLeft<.8f||RushAlive>=6)return;
+            spawnClock=Difficulty==0?1.18f:Difficulty==1?.88f:.68f;
+            // Finite reinforcements, staggered between front, rear and an upper entrance.
+            int role=spawnIndex++%5;
+            bool behind=role==2&&next-origin>=315;
+            float x=behind?next-337:next+723+role*31;
+            bool leader=spawnIndex==5;
+            int style=leader?Foe.Brute:role switch{1=>Foe.Spitter,2 or 4=>0,_=>Foe.Courier};
+            var e=AddFighter(Math.Max(origin,Math.Min(goal-30,x)),style,true);
+            if(leader){
+                e.PackLeader=true;e.MaxHealth=e.Health=4+Difficulty;e.Scale=.85f;
+            }
+            e.Active=true;e.Direction=behind?1:-1;
+            e.Cooldown=.24f;
+            if(role==1||role==3){
+                foreach(var roof in ActiveCanopies){
+                    if(roof.Center-next<445||roof.Center-next>880||roof.Height<105||roof.Height>305)continue;
+                    e.World=roof.Center;e.Rise=roof.Height;break;
+                }
+            }
+            // Jump in from beyond the viewport rather than appearing on the player.
+            e.Hop=HopDuration;e.HopFromX=next+(behind?-435:1010);
+            e.HopFromY=e.Rise+78;e.HopToX=e.World;e.HopToY=e.Rise;
+            e.World=e.HopFromX;e.Rise=e.HopFromY;
+            var expanded=Enemies;
+            Array.Resize(ref expanded,expanded.Length+1);
+            expanded[expanded.Length-1]=e;
+            Enemies=expanded;
+        }
+    }
+}

@@ -38,11 +38,18 @@ namespace Kommunisty.Games1
                     Box(819,142,312,80,null,"ИСКРИЯ",55,"862E1C");
                     Art("iskria",975,518,303,width:303);
                     float enter=Unit(t/1.12f);
-                    Art("shawarma",997-enter*240,593,322,width:352);
+                    float bob=54*(1-enter)+18*(float)Math.Sin(enter*Math.PI);
+                    ContactShadow(757,166*enter);
+                    Art("shawarma",757+240*(1-enter)*(1-enter),593-bob,322,width:352);
+                    if(t>1.12f&&t<1.43f){
+                        float pulse=(t-1.12f)/.31f;
+                        for(int side=-1;side<=1;side+=2)
+                            Stroke(757+side*(135+pulse*100),561,757+side*(161+pulse*119),539,5,Gold);
+                    }
                     Art("plate",737,620,148,width:296);
                     Box(370,46,540,65,Black);Box(380,49,520,36,null,"БОЛЬШАЯ ШАУРМА",22,Gold);
                     Box(380,88,520*Unit(t/2.1f),15,Red);
-                    if(t>2.12f){Head(729,279);Talk("ЛЕНИН","О, красный соус!");}
+                    if(t>2.32f){Head(300,373);Talk("ЛЕНИН","О, красный соус!");}
                     break;
                 case "09.05":
                     float f=g.Beat==0?Unit(t/.74f):1;
@@ -124,6 +131,16 @@ namespace Kommunisty.Games1
             float t=g.Time;
             if(g.Id=="12.07"&&g.Beat==1){
                 float f=Unit(t/1.35f);
+                // Both silhouettes accelerate into the cut. Only dust crosses the gap.
+                f=f*(.58f+.42f*f);
+                for(int sign=-1;sign<=1;sign+=2){
+                    float cx=640+sign*(396-354*f);
+                    ContactShadow(cx,128);
+                    for(int i=0;i<5;i++){
+                        float trail=(t*2.7f+i*.2f)%1;
+                        Stroke(cx+sign*(58+trail*106),598-i*5,cx+sign*(93+trail*106),597-i*6,3,i%2==0?Cream:Brass);
+                    }
+                }
                 MoldStride(244+354*f,612,false,(int)(t*11)%8);
                 int frame=(int)(t*10)%6,u=frame%3*512,v=frame/3*512;
                 Art("run",1036-354*f,612,237,u,v,u+512,v+512,true);

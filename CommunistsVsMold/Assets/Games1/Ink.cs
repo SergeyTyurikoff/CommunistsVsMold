@@ -45,7 +45,7 @@ namespace Kommunisty.Games1
                     "РОТШИЛЬД" => (857,232),
                     "СО СКАМЬИ" => (750,414),
                     "ИЗ-ЗА КИОСКА" => (1035,176),
-                    _ => (foe==null?650:foe.World-g.CameraX,foe==null?298:foe.Top-48)
+                    _ => (foe==null?650:foe.World-g.CameraX,foe==null?298:foe.Top+g.CameraLift-48)
                 };
                 if(speaker!="ЗАРАЖЁННЫЙ"){
                     var actor=marks.FindLast(m=>m.art==(speaker=="ВОЕННЫЙ"||speaker=="ПЛЕСНЕВЫЙ ВОЕННЫЙ"?"officer":

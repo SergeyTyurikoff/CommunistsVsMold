@@ -29,7 +29,7 @@ $folder = ($lines | Where-Object { $_ -like 'G1WIN captures=*' }).Substring(15)
 $count = [int](($lines | Where-Object { $_ -like 'G1WIN frames=*' }).Substring(13))
 $frames = @(Get-ChildItem -LiteralPath $folder -Filter '*.jpg')
 if ($count -lt 24 -or $frames.Count -ne $count) { throw 'Incomplete frame sequence' }
-foreach ($name in 'menu', 'station', 'bill', 'bout') {
+foreach ($name in 'menu', 'station', 'bill', 'bout', 'high', 'rush') {
     if ((Get-Item -LiteralPath (Join-Path $folder "$name.png")).Length -eq 0) { throw "Empty image $name" }
 }
 Write-Output "PASS $count frames at 24 fps in $folder"

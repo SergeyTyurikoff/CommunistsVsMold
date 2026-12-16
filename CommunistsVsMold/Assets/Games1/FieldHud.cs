@@ -7,9 +7,9 @@ namespace Kommunisty.Games1
     {
         internal bool TurboCue => !OnRoad && (Id=="03.10"||Id=="03.11"||Id=="03.13");
         internal bool Dashing => dash>0;
-        internal bool CanJump => Grounded && !Sliding;
+        internal bool CanJump => Grounded && !Sliding || CanKick;
         internal bool CanDash => !Mushroom && !Sliding && !Flash && dash<=0;
-        internal bool CanSlide => !Mushroom && !Flash && CanJump && Height==0;
+        internal bool CanSlide => !Mushroom && !Flash && Grounded && !Sliding && Height==0;
         internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
         internal bool CanSwitch => Chapter<11&&!Mushroom && !Switching && !Flash && Flow.Campaign.Items.Contains("pistol");
@@ -45,7 +45,7 @@ namespace Kommunisty.Games1
             if(!impact)InfectedPlate(g);
             if(g.Lost)Box(16,605,106,106,"471A1AB5");
             RankBar(g,accent);
-            if(g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
+            if(!g.FieldAction&&g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
                 Box(862,20,216,44,Gold,"C   /   Улучшить   +"+g.Points,18,Black,"stats");
             float duration=g.Arena?3:6;
             if(g.Chapter==12)Gauge(685,1,"Плесень",Leaf);
@@ -101,7 +101,7 @@ namespace Kommunisty.Games1
                 })
                 +(g.Ammo>0?"    × "+g.Ammo:"");
             Box(1055,683,205,24,null,detail,16,accent);
-            Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
+            if(!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
             if(g.Lost)Box(0,598,1280,122,"140B0938",key:"panel");
         }
 

@@ -9,7 +9,7 @@ namespace Kommunisty.Games1
 
         void LineView(SliceGame g){
             if(g.Chapter==6){
-                float shift=g.OnRoad?g.CameraX%1280:0;
+                float shift=g.OnRoad?(g.CameraX*.48f)%1280:0;
                 Art("wagon",640-shift,720,720,width:1280);
                 if(shift>0)Art("wagon",1920-shift,720,720,width:1280);
             }else{
@@ -17,6 +17,7 @@ namespace Kommunisty.Games1
                 Art(g.Chapter==7?"vosstanie":"holland",805-330*pan,720,720,width:1610);
             }
             if(!g.OnRoad)return;
+            BeginField(g);
             foreach(var roof in g.ActiveCanopies)
                 if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
         }

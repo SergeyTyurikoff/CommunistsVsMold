@@ -85,7 +85,7 @@ namespace Kommunisty.Games1
 
         void Settle()
         {
-            BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
+            ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -114,7 +114,7 @@ namespace Kommunisty.Games1
             if(Chapter>=6)BeginLine();
             if(Chapter>=9)BeginLast();
             PrepareTactics();
-            ResetSpoils();ResetCrates();ResetAmbush();
+            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
         void Arrive()
@@ -235,7 +235,7 @@ namespace Kommunisty.Games1
             }
             if(!OnRoad&&!Arena)return false;
             if(key=="jump"&&CanJump){
-                velocity=Mushroom?960:705;
+                LaunchJump();
                 if(Training)Flow.Signal(key);
                 return true;
             }
@@ -297,19 +297,22 @@ namespace Kommunisty.Games1
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
-            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:RunSpeed);
+            float dx=Sliding?Facing*500:dash>0?Facing*760:axis*(Mushroom?690:Math.Min(698,RunSpeed*(DoubleEnabled?1.14f:1)));
             if(Chapter==11){dx=axis<0?154:axis>0?483:305;Facing=1;}
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
             if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             if(Chapter==5)next=RoofStep(next,dt);
             if(Chapter>=6)next=LineStep(next,dt);
             if(Chapter>=9)next=LastStep(next,dt);
+            float lastVy=velocity;
             PlatformStep(next,dt);
+            FollowHeight(dt,lastVy);
+            CrowdStep(next,dt);
             if(Training&&next>=origin+32)Flow.Signal("move");
             EncounterStep(dt,next);
             if(Id=="03.12")while(Scattered<RushPoints.Length&&next>RushPoints[Scattered])Scattered++;
             WorldX=next;
-            if(!Lost&&!MustClear&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
+            if(!Lost&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }
     }
 }

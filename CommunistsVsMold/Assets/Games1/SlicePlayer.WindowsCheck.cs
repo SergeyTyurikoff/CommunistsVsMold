@@ -251,9 +251,46 @@ namespace Kommunisty.Games1
                 yield return Hold(.9f);
                 yield return Click("continue");
                 Check(Session.Screen == null && Game.Checkpoint() == checkpoint, "campaign restored");
-                yield return Hold(1);
+                yield return Hold(.45f);
+                Debug.Log("G1WIN chase=" + frame);
+                bool rose = false, kicked = false;
+                for (int tick = 0; tick < 160; tick++)
+                {
+                    bool jump = tick == 6 || tick == 14 || tick == 32 || tick == 39 || tick == 65 || tick == 72;
+                    bool forward = tick < 70 || tick >= 108;
+                    var state = new KeyboardState();
+                    if (forward) state.Set(Key.L, true);
+                    if (jump) state.Set(Key.W, true);
+                    if (tick >= 47 && tick % 9 == 0) state.Set(Key.F, true);
+                    InputSystem.QueueStateEvent(keyboard, state);
+                    yield return null;
+                    rose |= Game.CameraLift > 38;
+                    kicked |= Game.AirKick > 0;
+                    if (tick == 47 || tick == 86)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        File.WriteAllBytes(Path.Combine(folder, tick == 47 ? "high.png" : "rush.png"), pixels.EncodeToPNG());
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                Check(rose && kicked && Game.RushActive && !Game.Lost, "air jump, camera and rush");
+                yield return Hold(.3f);
                 player.StopCoroutine(recording);
                 Debug.Log("G1WIN frames=" + frame);
+                // Measure the live player separately from readback and JPEG encoding.
+                Time.captureFramerate = 0;
+                for (int i = 0; i < 6; i++) yield return null;
+                var deltas = new float[90];
+                double last = Time.realtimeSinceStartupAsDouble;
+                for (int i = 0; i < deltas.Length; i++)
+                {
+                    yield return null;
+                    double now = Time.realtimeSinceStartupAsDouble;
+                    deltas[i] = (float)((now - last) * 1000);
+                    last = now;
+                }
+                Array.Sort(deltas);
+                Debug.Log($"G1WIN frame ms median={deltas[45]:F1} p95={deltas[85]:F1} rush={Game.RushActive} scene={Game.Id}");
                 PlayerPrefs.DeleteKey(player.saveKey);
                 PlayerPrefs.Save();
             }

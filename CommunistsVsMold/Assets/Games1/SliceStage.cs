@@ -30,9 +30,10 @@ namespace Kommunisty.Games1
             stage.Paint(game);
             stage.HazardSignals(game);
             if(game.ShotLeft>0)stage.Shot(game);
+            if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
+            stage.ProjectField(game);
             if(motion&&!game.TwinScene)stage.Lens(game);
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
-            if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
             var health=stage.DrawPlayerHealth(game);
             stage.DialogueInk(game);
@@ -40,6 +41,7 @@ namespace Kommunisty.Games1
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
+            if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
             if(game.Cinematic&&!game.TwinScene)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             if(game.Lost)stage.LossPrint(game,game.Attempt);
             if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;
@@ -182,8 +184,10 @@ namespace Kommunisty.Games1
             int start=marks.Count;
             PlayerPose(g);
             for(int i=start;i<marks.Count;i++)marks[i].y-=g.Height;
+            ScaleArt(start,g.X,612-g.Height,g.FigureScale);
+            FlightInk(g);
             var body=marks[start];
-            Head(g.X+g.Facing*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?376-g.Height:body.y);
+            Head(g.X+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
         }
         void PlayerPose(SliceGame g){
             if(g.Chapter>=6&&LinePose(g))return;
@@ -247,8 +251,8 @@ namespace Kommunisty.Games1
             }
             if(g.Chapter>=9){LastView(g);return;}
             if(g.Chapter>=6)LineView(g);else if(g.Chapter==5)RoofView(g);else Panorama(g);
-            Box(0,626,1280,94,Black);Box(0,622,1280,4,Gold);
-            Box(0,20,105,44,Red,id,22);
+            if(!g.FieldAction){Box(0,626,1280,94,Black);Box(0,622,1280,4,Gold);
+                Box(0,20,105,44,Red,id,22);}
             if(g.OnRoad){Route(g);return;}
             if(g.Chapter==3){Exhibition(g);return;}
             if(g.Chapter>=6){LineStory(g);return;}
@@ -267,7 +271,7 @@ namespace Kommunisty.Games1
             }
             if(id=="01.03"){SandwichChoice();return;}
             if(id=="02.09"){
-                if(g.IbrahimVisible)Button(30,242,g.Flow.FoundSecret?"E    /    В чайную":"E    /    Окликнуть","secret","584131");
+                if(g.Flow.FoundSecret)Button(30,242,"E    /    В чайную","secret","584131");
                 Button(295,228,"Q    /    Смена","switch","584131");
                 Button(545,226,"F    /    Атака","fire","584131");
             }else{
@@ -283,7 +287,14 @@ namespace Kommunisty.Games1
         }
         void Hall(SliceGame g,string id,int n){
             if(id=="01.01"||id=="01.02"||id=="01.03"||id=="01.04")Art("sleep",135,555,49,81,156,1454,426);
-            if(id=="01.02"||id=="01.03")Art("officer",350,612,235,170,13,598,712);
+            if(id=="01.02"||id=="01.03"){
+                // The guard hesitates at the slab, then recoils at the first reply.
+                float step=id=="01.03"?1:n==2?Unit(g.Time/.23f):0;
+                float enter=n==0&&id=="01.02"?1-Unit(g.Time/.64f):0;
+                float x=350+65*enter*enter+53*step*(2-step);
+                ContactShadow(x,80);
+                Art("officer",x,612-8*(float)Math.Sin(step*Math.PI),235,170,13,598,712);
+            }
             switch(id){
                 case "01.01":
                     Box(351,161,578,5,Gold);
@@ -323,8 +334,7 @@ namespace Kommunisty.Games1
                 return;
             }
             if(id=="02.09"){
-                if(g.IbrahimVisible)Art("ibrahim",929,605,168,width:163);
-                if(g.Flow.FoundSecret)Talk("ЛЕНИН","Ибрагим!");
+                Peek(929,490,g.Time);
                 Player(g);return;
             }
             Art("squarecast",1040,597,411,68,642,532,1230);

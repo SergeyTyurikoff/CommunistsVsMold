@@ -43,7 +43,7 @@ namespace Kommunisty.Games1
             ShotItem=Flow.Selected;
             ShotLeft=ShotDuration;
             ShotDir=Facing;
-            ShotX=x+Facing*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
+            ShotX=x+Facing*FigureScale*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
             ShotY=LaunchY;
             ImpactX=target;
             ImpactY=ShotY;
@@ -52,13 +52,13 @@ namespace Kommunisty.Games1
                 float length=(float)Math.Sqrt(dx*dx+dy*dy);
                 if(length<.1f){dx=Facing;dy=0;length=1;}
                 float reach=Math.Min(1300f/length,Math.Abs(dy)<.01f?float.PositiveInfinity:
-                    ((dy>0?614:80)-ShotY)/dy);
+                    ((dy>0?614:80-CameraLift)-ShotY)/dy);
                 if(hit){
                     if(Math.Abs(dx)>.01f)reach=Math.Min(reach,Math.Max(0,(target-X)/dx));
-                    ImpactY=Math.Max(Arena?285:80,Math.Min(604,ShotY+dy*reach));
+                    ImpactY=Math.Max(Arena?285:80-CameraLift,Math.Min(604,ShotY+dy*reach));
                 }else{ ImpactX=X+dx*reach; ImpactY=ShotY+dy*reach; }
                 float distance=(float)Math.Sqrt((ImpactX-X)*(ImpactX-X)+(ImpactY-ShotY)*(ImpactY-ShotY));
-                float start=Tracking?Math.Min(.91f,Reach/Math.Max(1,distance)):
+                float start=Tracking?Math.Min(.91f,FigureScale*Reach/Math.Max(1,distance)):
                     Math.Min(.45f,Math.Abs(ShotX-X)/Math.Max(1,Math.Abs(ImpactX-X)));
                 ShotX=X+(ImpactX-X)*start;
                 ShotY+=(ImpactY-ShotY)*start;

@@ -27,6 +27,7 @@ namespace Kommunisty.Games1
             }
 
             Atmosphere(g);
+            BeginField(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
             // These props use world coordinates, independently of the vistas.
@@ -81,6 +82,11 @@ namespace Kommunisty.Games1
             {
                 int direction = i == 0 ? 1 : -1;
                 float post = i == 0 ? x + 23 : x + width - 23;
+                if(canopy.Height>=190){
+                    Stroke(post,y+14,post+direction*23,y+37,5,frame);
+                    Stroke(post+direction*23,y+37,post+direction*51,y+14,4,face);
+                    continue;
+                }
                 ContactShadow(post, 23);
                 Box(post - 4, y + 14, 8, RoadFloor - y - 14, frame);
                 Box(post - 3, y + 18, 2, RoadFloor - y - 22, hatch);
@@ -121,7 +127,7 @@ namespace Kommunisty.Games1
                 float rise=36*(1-roof.Feedback/SliceGame.CanopyFeedbackDuration);
                 float left=roof.Center-game.CameraX+55;
                 float top=RoadFloor-roof.Height-68-rise;
-                Box(left,top,54,27,Black,"+3",19,Gold);
+                Box(left,top,54,27,Black,roof.Height>=190?"+1":"+3",19,Gold);
                 Box(left,top,3,27,Gold);
             }
         }
@@ -212,6 +218,7 @@ namespace Kommunisty.Games1
                     new Canopy(10525, 318, 113) },
                 _ => Array.Empty<Canopy>()
             };
+            roadCanopies=BuildSkyways(roadCanopies);
         }
 
         private static float RoadHeightAt(float height, float speed, float time) =>
@@ -296,7 +303,7 @@ namespace Kommunisty.Games1
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
             if(Chapter==5)MarkOrder(orderProgress+1);
-            Reward(3);
+            Reward(canopy.Height>=190?1:3);
         }
     }
 }
