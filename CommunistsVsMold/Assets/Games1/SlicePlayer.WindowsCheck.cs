@@ -284,6 +284,20 @@ namespace Kommunisty.Games1
                 Debug.Log($"G1WIN ride={riding} breaks={Game.BrokenScenery} combo={combo} pincer={Game.Formations}");
                 Check(riding && Game.BrokenScenery>0 && Game.Formations>0, "moving deck, dash and pincer");
                 yield return Hold(.3f);
+                yield return Press(Key.C);
+                Check(Game.StatsOpen && Game.Unclaimed>0,"draft available");
+                yield return Hold(.55f, "tree");
+                yield return Click("decrees");
+                yield return Hold(1.7f, "cards");
+                int choice=0;
+                for(int i=0;i<3;i++)if(SliceGame.ForProfit(Game.Offer(i)))choice=i;
+                int idPicked=Game.Offer(choice);
+                yield return Click("pick"+choice);
+                Check(Game.HasCard(idPicked),"decree claimed");
+                yield return Hold(.8f, "accepted");
+                yield return Press(Key.Escape);
+                Check(!Game.PanelOpen,"return to rush");
+                yield return Hold(.35f);
                 player.StopCoroutine(recording);
                 Debug.Log("G1WIN frames=" + frame);
                 // Measure the live player separately from readback and JPEG encoding.

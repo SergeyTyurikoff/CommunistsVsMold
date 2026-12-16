@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         internal bool TurboCue => !OnRoad && (Id=="03.10"||Id=="03.11"||Id=="03.13");
         internal bool Dashing => dash>0;
         internal bool CanJump => Grounded && !Sliding || CanKick;
-        internal bool CanDash => !Mushroom && !Sliding && !Flash && dash<=0;
+        internal bool CanDash => !Mushroom && !Sliding && !Flash && dash<=0 && CanBurst;
         internal bool CanSlide => !Mushroom && !Flash && Grounded && !Sliding && Height==0;
         internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
@@ -40,7 +40,7 @@ namespace Kommunisty.Games1
             Box(9,598,120,120,Soot,key:"panel");
             Box(11,600,116,116,pain?"E76A49":accent);
             Box(13,602,112,112,Black);
-            int face=(mold||g.LockedFace||g.Flicker||g.AutoMold||(impact&&!pain))?887:0;
+            int face=(mold||g.Infection>=.83f||g.LockedFace||g.Flicker||g.AutoMold||(impact&&!pain))?887:0;
             Art(impact?"hudimpact":"hudfaces",69,711,106,face+3,3,face+884,884);
             if(!impact)InfectedPlate(g);
             if(g.Lost)Box(16,605,106,106,"471A1AB5");
@@ -70,7 +70,7 @@ namespace Kommunisty.Games1
             Divider(710);
             Box(725,626,293,24,null,"СПОСОБНОСТИ",16,Ivory);
             Slot(725,0,"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
-            Slot(801,1,"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
+            Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
             Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
             Slot(953,3,"T","turbo",g.CanSnap||g.CanBounce||tutorial||g.CanTransform,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanTransform);

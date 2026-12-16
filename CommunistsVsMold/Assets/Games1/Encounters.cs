@@ -114,7 +114,7 @@ namespace Kommunisty.Games1
             Splatter=Math.Max(0,Splatter-dt);
             for(int i=0;i<Water.Length;i++){
                 if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135)continue;
-                Life=Math.Min(MaxLife,Life+22);
+                Life=Math.Min(MaxLife,Life+22+(HasCard(Clinic)?6:0));
                 Water[i]=0; WaterFlash=.9f;
             }
             CrateStep(dt);
@@ -145,7 +145,8 @@ namespace Kommunisty.Games1
         // Each live attack belongs to a route enemy. Retrying creates fresh enemies and clears the lane.
         void HurtPlayer(int amount,bool canSlide)
         {
-            if(hitDelay>0||dash>0||(canSlide&&Sliding)||Lost)return;
+            if(hitDelay>0||Lost||Evaded(canSlide))return;
+            wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
             Life=Math.Max(0,Life-Incoming(amount));
@@ -368,6 +369,7 @@ namespace Kommunisty.Games1
             if(e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
             e.HitPulse=.14f;
+            if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             e.Health=Math.Max(0,e.Health-(power==0?RoadPower:power));
             if(e.Health>0)return;
@@ -375,6 +377,9 @@ namespace Kommunisty.Games1
             e.Knock=e.World>=WorldX?1:-1;
             e.Sprint=e.Windup=0;
             if(e.NoReward)return;
+            if(e.Kind==LastKind.King)AwardRelic(2);
+            if(e.Kind==LastKind.Chief)AwardRelic(3);
+            if(e.Kind==LastKind.Medusa)AwardRelic(4);
             if(RushActive)fallen++;
             Defeated++; PayVictory(e);DropSpoils(e);VictoryOrder(e);
             if((Defeated+Chapter)%3==0)Splatter=.38f;

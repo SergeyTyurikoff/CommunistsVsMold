@@ -59,7 +59,7 @@ namespace Kommunisty.Games1
         internal sealed class Hazard
         {
             internal float x,y,dx,dy,gravity,age;
-            internal int kind;
+            internal int kind, bounces;
         }
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
@@ -129,20 +129,26 @@ namespace Kommunisty.Games1
                 Damage(twin,3);
             return true;
         }
-        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0){
-            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity});
+        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0){
+            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces});
         }
         void Mirror(Foe e,float player,float dt){
             // Sample by simulation time so the lag doesn't depend on display frame rate.
             pastX[echoHead]=player;pastH[echoHead]=Height;pastSwing[echoHead]=Swing;pastTime[echoHead]=Time;
             int k=echoHead;
+            int phase=FightPhase(e.Health,e.MaxHealth);
             float delay=.085f+.69f*e.Health/e.MaxHealth;
+            if(phase==2)delay+=.11f;
             for(int i=0;i<pastX.Length-1&&pastTime[k]>Time-delay;i++)k=(k+pastX.Length-1)%pastX.Length;
             echoHead=(echoHead+1)%pastX.Length;
             float target=origin+810-(pastX[k]-origin);
+            if(phase==2&&pastSwing[k]>.09f)target=(target+player)*.5f;
             float diff=Math.Max(-540*dt,Math.Min(540*dt,target-e.World));
             e.World+=diff;e.Travel+=Math.Abs(diff);
-            echoHeight=e.Rise=pastH[k];mirrorFlash=pastSwing[k];
+            mirrorFlash=pastSwing[k];
+            float rise=phase==3&&mirrorFlash>.09f?Math.Min(pastH[k],72):pastH[k];
+            float riseStep=780*dt;
+            echoHeight=e.Rise=phase==3?e.Rise+Math.Max(-riseStep,Math.Min(riseStep,rise-e.Rise)):rise;
             if(mirrorFlash>.19f&&Math.Abs(e.World-player)<298&&Math.Abs(e.Rise-Height)<88)HurtPlayer(9,false);
         }
 
@@ -175,7 +181,14 @@ namespace Kommunisty.Games1
                     if(e.Cooldown<=0){
                         e.Cooldown=3.35f;
                         HazardAt(0,e.World,584,e.Direction*611);
-                        for(int i=-2;i<=2;i++)HazardAt(1,player+i*138,52-45*Math.Abs(i),0,0,550);
+                        int phase=FightPhase(e.Health,e.MaxHealth);
+                        if(phase==3){
+                            HazardAt(0,e.World-e.Direction*166,584,e.Direction*570);
+                        }else if(phase==2){
+                            for(int i=0;i<4;i++)HazardAt(1,player+93+i*95,92-i*64,0,0,550);
+                        }else{
+                            for(int i=-2;i<=2;i++)HazardAt(1,player+i*138,52-45*Math.Abs(i),0,0,550);
+                        }
                     }
                     break;
                 case LastKind.Hood:case LastKind.Chief:
@@ -183,14 +196,28 @@ namespace Kommunisty.Games1
                     approach=d>(big?397:288)?105:0;
                     if(e.Cooldown<=0){
                         seedSound=.15f;e.Cooldown=big?2.52f-.28f*Difficulty:2.08f;
-                        HazardAt(big?3:2,e.World,493,e.Direction*(big?380+Difficulty*50:451));
-                        if(big)for(int j=1;j<=6;j++)HazardAt(2,e.World-j*61*e.Direction,451+j*16,e.Direction*380);
+                        int phase=big?FightPhase(e.Health,e.MaxHealth):1;
+                        if(phase==3){
+                            for(int j=0;j<3;j++)
+                                HazardAt(2,e.World-e.Direction*j*66,522-j*31,e.Direction*(420+35*Difficulty),35,490,1);
+                        }else{
+                            HazardAt(big?3:2,e.World,493,e.Direction*(big?380+Difficulty*50:451));
+                            if(phase==2){
+                                for(int j=0;j<4;j++)HazardAt(2,e.World,475-j*20,e.Direction*(330+36*j),-76*j,330);
+                            }else if(big){
+                                for(int j=1;j<=6;j++)HazardAt(2,e.World-j*61*e.Direction,451+j*16,e.Direction*380);
+                            }
+                        }
                     }
                     break;
                 case LastKind.Medusa:
-                    e.World=player+492+162*(float)Math.Cos(Time*2.7f);
+                    int medusaPhase=FightPhase(e.Health,e.MaxHealth);
+                    float orbit=(float)Math.Cos(Time*2.7f);
+                    e.World=player+(medusaPhase==1?492+162*orbit:medusaPhase==2?477+116*orbit:465+84*orbit);
                     if(e.Cooldown<=0){
-                        HazardAt(4,e.World,388,-405,-153,473);
+                        if(medusaPhase==3)HazardAt(CartSkid,e.World-54,587,-615);
+                        else if(medusaPhase==2)HazardAt(4,e.World-42,402,-515,-205,610);
+                        else HazardAt(4,e.World,388,-405,-153,473);
                         e.Cooldown=1.46f;
                     }
                     if(e.World-player<357&&Height<90&&Ram<=0)HurtPlayer(7,false);
@@ -204,6 +231,9 @@ namespace Kommunisty.Games1
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
             for(int i=Hazards.Count-1;i>=0;i--){
                 var p=Hazards[i];p.age+=dt;p.x+=p.dx*dt;p.dy+=p.gravity*dt;p.y+=p.dy*dt;
+                if(p.bounces>0&&p.y>=600){
+                    p.y=600;p.dy=-215;p.bounces--;
+                }
                 if(Math.Abs(p.x-next)<(p.kind==3?77:49)&&p.y>=426-Height&&p.y<=614-Height){
                     if(Ram<=0)HurtPlayer(p.kind==3?13:7,p.kind==2);
                     Hazards.RemoveAt(i);

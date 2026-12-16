@@ -23,18 +23,21 @@ namespace Kommunisty.Games1
         }
         Growth growth, savedGrowth;
         public int Level => growth.Level;
-        public int MaxLife => growth.Health;
+        public int MaxLife => growth.Health-(HasCard(Cuts)?10:0);
         public int Points => growth.Free;
         internal int Vitality => growth.vitality;
         internal int Speed => growth.speed;
         internal int Defense => growth.defense;
         internal int LevelXP => growth.xp - FloorXP(Level);
         internal int XPNeeded => Level == LevelCap ? 0 : (Level + 2) * 10;
-        internal float RunSpeed => 370 * (1 + .05f * Speed)*RareSpeed*(Mutant?(Capital?.8f:1.2f):1);
+        internal float RunSpeed => 370 * (1 + .05f * Speed)*RareSpeed*ForgeSpeed*(Mutant?(Capital?.8f:1.2f):1);
         internal bool CanInspect => BagAvailable && !Mushroom;
         internal bool StatsOpen => supplyPanel == SupplyPanel.Stats;
 
-        void EarnVictory() => growth.xp = Math.Min(FloorXP(LevelCap), growth.xp + 10);
+        void EarnVictory(){
+            growth.xp = Math.Min(FloorXP(LevelCap), growth.xp + 10);
+            if(Level>1&&run.seed==0)run.seed=1+(int)(CheckpointChecksum(Id+"."+CycleNumber+"."+savedRun.wins)%65535);
+        }
 
         bool Raise(string key)
         {
@@ -65,21 +68,22 @@ namespace Kommunisty.Games1
     {
         void RankBar(SliceGame g, string accent)
         {
-            bool claim = g.CanInspect && g.Points > 0;
+            bool claim = g.CanInspect && (g.Points > 0||g.Unclaimed>0);
             Box(141,627,232,54,Soot,key:g.CanInspect?"stats":"panel");
             Box(141,628,70,23,claim?Gold:DarkBrass,"УР. "+g.Level,16,claim?Black:Cream);
-            Box(214,627,159,25,null,"В. И. ЛЕНИН",17,accent);
+            Box(214,627,159,25,null,g.Stains>=2?"СОБСТВЕННИК":"В. И. ЛЕНИН",17,accent);
             float progress = g.XPNeeded == 0 ? 1 : (float)g.LevelXP / g.XPNeeded;
             Box(141,654,182,26,"372D25");
             Box(141,654,182*progress,26,"206858");
             Box(141,654,182*progress,2,"8FC595");
             Box(141,654,182,26,null,g.XPNeeded==0?"МАКС. УРОВЕНЬ":"Опыт    "+g.LevelXP+" / "+g.XPNeeded,16);
-            Box(327,654,46,26,claim?Gold:DarkBrass,claim?"+"+g.Points:g.CanInspect?"C":"—",17,claim?Black:Cream);
+            Box(327,654,46,26,claim?Gold:DarkBrass,claim?"+"+Math.Max(g.Points,g.Unclaimed):g.CanInspect?"C":"—",17,claim?Black:Cream);
         }
 
         void StatsPanel(SliceGame g)
         {
             Box(0,0,1280,720,"100D098A",key:"close");
+            if(g.DraftOpen){DecreePanel(g);return;}
             Branches(g);
             Box(10,374,1260,240,Brass,key:"panel");
             Box(13,377,1254,234,Soot);
@@ -103,7 +107,7 @@ namespace Kommunisty.Games1
                 Box(x+22,539,354,44,available?SupplyRed:"594B3C",
                     full?"МАКСИМУМ":available?"+   Повысить за 1 очко":"Нужно 1 очко",18,available?Cream:Ivory,available?action:"panel");
             }
-            Stat(29,"Здоровье",g.Vitality,g.Vitality==3?"130 ОЗ":g.MaxLife+"  →  "+(g.MaxLife+10)+" ОЗ", "vitality");
+            Stat(29,"Здоровье",g.Vitality,g.Vitality==3?g.MaxLife+" ОЗ":g.MaxLife+"  →  "+(g.MaxLife+10)+" ОЗ", "vitality");
             Stat(441,"Скорость бега",g.Speed,g.Speed==3?"115%":(100+g.Speed*5)+"%  →  "+(105+g.Speed*5)+"%", "speed");
             Stat(853,"Защита",g.Defense,g.Defense==3?"Снижение урона   24%":"Снижение урона   "+(8*g.Defense)+"%  →  "+(8*g.Defense+8)+"%", "defense");
         }

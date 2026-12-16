@@ -42,7 +42,7 @@ namespace Kommunisty.Games1
             Store();
         }
 
-        public string Music => Screen==null&&!Game.Lost&&Game.Chapter>=9?Game.LastMusic:Screen!=null||Game.Lost||Game.Flow.Done||Game.Id=="06.07"||Game.Id=="06.08"||Game.Id=="06.02"||Game.Id=="05.05"||Game.Id=="05.01"&&!Game.OnRoad?null:"g1_music"+Game.Chapter;
+        public string Music => Screen==null&&!Game.Lost&&!Game.Flow.Done&&Game.FightMusic!=null?Game.FightMusic:Screen==null&&!Game.Lost&&Game.Chapter>=9?Game.LastMusic:Screen!=null||Game.Lost||Game.Flow.Done||Game.Id=="06.07"||Game.Id=="06.08"||Game.Id=="06.02"||Game.Id=="05.05"||Game.Id=="05.01"&&!Game.OnRoad?null:"g1_music"+Game.Chapter;
         int padLast,padIndex;
         bool padActive;
         public void MouseMoved()=>padActive=false;

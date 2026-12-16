@@ -12,25 +12,28 @@ namespace Kommunisty.Games1
 
         internal readonly struct MarketRare
         {
-            internal readonly int Bit, Cost;
+            internal readonly int Bit, Cost, ForgeShift;
             internal readonly string Name, Effect, Key;
 
-            internal MarketRare(int bit, int cost, string name, string effect, string key)
+            internal MarketRare(int bit, int cost, string name, string effect, string key, int forgeShift)
             {
                 Bit = bit;
                 Cost = cost;
                 Name = name;
                 Effect = effect;
                 Key = key;
+                ForgeShift = forgeShift;
             }
+
+            internal string ForgeAction(int level) => "forge" + level + Key.Substring(3);
         }
 
         private static readonly MarketRare[] marketRares =
         {
-            new MarketRare(RareHerbs, 20, "Травяной сбор", $"+{HerbHealing} ОЗ от расходников", "buyRareHerbs"),
-            new MarketRare(RareTag, 24, "Счётная бирка", $"+{TagIncome} монеты за победу", "buyRareTag"),
-            new MarketRare(RareInsoles, 26, "Лёгкие стельки", $"+{InsoleSpeedPercent}% к скорости бега", "buyRareInsoles"),
-            new MarketRare(RareCharm, 30, "Медный оберег", $"−{CharmGuardPercent}% входящего урона", "buyRareCharm")
+            new MarketRare(RareHerbs, 20, "Травяной сбор", $"+{HerbHealing} ОЗ от расходников", "buyRareHerbs", HerbsForgeShift),
+            new MarketRare(RareTag, 24, "Счётная бирка", $"+{TagIncome} монеты за победу", "buyRareTag", TagForgeShift),
+            new MarketRare(RareInsoles, 26, "Лёгкие стельки", $"+{InsoleSpeedPercent}% к скорости бега", "buyRareInsoles", InsolesForgeShift),
+            new MarketRare(RareCharm, 30, "Медный оберег", $"−{CharmGuardPercent}% входящего урона", "buyRareCharm", CharmForgeShift)
         };
 
         internal static IReadOnlyList<MarketRare> MarketRares => marketRares;
@@ -52,7 +55,11 @@ namespace Kommunisty.Games1
         };
 
         internal bool HasRare(int bit) => (RareMask & bit) != 0;
-        internal bool MerchantStocks(int bit) => (MarketStock & bit) != 0;
+        internal bool MerchantStocks(int bit) => Guest switch {
+            1 => bit==RareHerbs||bit==RareCharm,
+            2 => bit==RareInsoles||bit==RareTag,
+            _ => (MarketStock & bit) != 0
+        };
 
         internal int RareHealing => HasRare(RareHerbs) ? HerbHealing : 0;
         internal int RareIncome => HasRare(RareTag) ? TagIncome : 0;
@@ -64,6 +71,8 @@ namespace Kommunisty.Games1
         {
             if (!StoreOpen || CellarOpen)
                 return false;
+            if (BazaarInput(key))
+                return true;
 
             foreach (var rare in marketRares)
             {
@@ -133,12 +142,7 @@ namespace Kommunisty.Games1
             }
             MarketMaster(g);
 
-            Box(44, 644, 1192, 34, MarketInk);
-            Box(52, 644, 708, 34, null, shop
-                ? "Купленные печати и редкости действуют постоянно"
-                : "1  /  Кипяток     ·     2  /  Аптечка   при закрытом рюкзаке", 17, MarketIvory);
-            Box(786, 644, 442, 34, null, $"Редкости в рюкзаке   {rareCount} / {SliceGame.MarketRares.Count}",
-                17, MarketGold);
+            BazaarFooter(g, shop, rareCount);
         }
 
         private void MarketButton(int x, int y, int width, string label, string key, bool active = false)
@@ -168,6 +172,8 @@ namespace Kommunisty.Games1
                 };
             }
 
+            if(shop&&g.Guest==1)(title,place,accent)=("ТРАВНИЦА","Тайная аптека","295244");
+            if(shop&&g.Guest==2)(title,place,accent)=("ЧАСОВЩИК","Мастерская","473458");
             Box(44, 142, 272, 486, MarketInk);
             Box(48, 146, 264, 478, accent);
             Box(55, 153, 250, 464, MarketGold);
@@ -186,7 +192,8 @@ namespace Kommunisty.Games1
             Cutout(112, 248, 136, 176, MarketGold, 68, 0, 136, 62, 125, 127, 68, 176, 12, 130, 0, 63);
             Cutout(132, 266, 96, 142, MarketPaper, 48, 0, 96, 48, 88, 104, 48, 142, 9, 107, 0, 49);
 
-            if (shop)
+            if(shop&&g.Guest!=0)GuestBadge(g.Guest);
+            else if (shop)
                 MarketMerchantPortrait(g.CurrentMerchant);
             else
                 HudIcon(6, 180, 453, 196);
@@ -203,6 +210,8 @@ namespace Kommunisty.Games1
             {
                 Box(62, 505, 236, 42, null, place, 23, MarketIvory);
                 Box(62, 550, 236, 29, null, $"Глава {g.Chapter}", 18, MarketGold);
+                if(g.Guest==0)Box(62, 581, 236, 25, null, "Улучшайте купленные редкости", 15, MarketIvory);
+                else Box(65,577,230,31,MarketGold,"Вернуться в лавку",16,Black,"guest0");
             }
             else
             {
@@ -267,21 +276,6 @@ namespace Kommunisty.Games1
                 Cutout(x - 20, y + 14, 40, 40, MarketGold, 20, 0, 27, 20, 20, 40, 13, 20);
                 Cutout(x - 20, y + 14, 40, 40, MarketGold, 0, 20, 20, 13, 40, 20, 20, 27);
             }
-        }
-
-        private void MarketRareSlot(SliceGame g, int y, SliceGame.MarketRare rare)
-        {
-            string status;
-            if (g.HasRare(rare.Bit))
-                status = "Действует";
-            else if (!g.StoreOpen)
-                status = "Нет в рюкзаке";
-            else
-                status = g.MerchantStocks(rare.Bit) ? MarketShortfall(g, rare.Cost) : "В другой лавке";
-
-            MarketSlot(MarketRight, y, 76, rare.Name, rare.Effect, status ?? MarketBuyLabel(rare.Cost),
-                status == null ? rare.Key : null, MarketPine);
-            MarketRareSeal(MarketRight + 36, y + 38, rare.Bit);
         }
 
         private void MarketMaster(SliceGame g)

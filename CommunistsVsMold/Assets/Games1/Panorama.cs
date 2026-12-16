@@ -78,11 +78,19 @@ namespace Kommunisty.Games1
             float width = canopy.Right - canopy.Left;
             float center = canopy.Center - g.CameraX;
 
+            if (canopy.LiftRange > 0) DrawLift(canopy, center, y, width);
+            if (!canopy.Solid)
+            {
+                DrawCollapsedCanopy(canopy, center, y, width);
+                return;
+            }
+
             for (int i = 0; i < 2; i++)
             {
                 int direction = i == 0 ? 1 : -1;
                 float post = i == 0 ? x + 23 : x + width - 23;
-                if(canopy.Height>=190){
+                if(canopy.LiftRange>0)continue;
+                if(canopy.HomeHeight>=190){
                     Stroke(post,y+14,post+direction*23,y+37,5,frame);
                     Stroke(post+direction*23,y+37,post+direction*51,y+14,4,face);
                     continue;
@@ -109,6 +117,7 @@ namespace Kommunisty.Games1
 
             Ledge(g.Chapter,center,y,width);
             if(canopy.Sweep>0)DrawTrolley(g,canopy,y);
+            if (canopy.Fragile) DrawFragileCanopy(canopy, center, y, width);
             if (!canopy.CoinTaken)
             {
                 Box(center - 5, y - 37, 10, 21, "56381F");
@@ -128,7 +137,7 @@ namespace Kommunisty.Games1
                 float rise=36*(1-roof.Feedback/SliceGame.CanopyFeedbackDuration);
                 float left=roof.Center-game.CameraX+55;
                 float top=RoadFloor-roof.Height-68-rise;
-                Box(left,top,54,27,Black,roof.Height>=190?"+1":"+3",19,Gold);
+                Box(left,top,54,27,Black,roof.HomeHeight>=190?"+1":"+3",19,Gold);
                 Box(left,top,3,27,Gold);
             }
         }
@@ -138,11 +147,24 @@ namespace Kommunisty.Games1
     {
         internal sealed class Canopy
         {
-            internal readonly float Home, Half, Height;
+            internal readonly float Home, Half, HomeHeight;
             internal float Center { get; private set; }
+            internal float Height { get; private set; }
+            internal float PreviousHeight { get; private set; }
+            internal float LiftDelta => Height - PreviousHeight;
             internal float Left => Center - Half;
             internal float Right => Center + Half;
             internal float Sweep, Delta;
+            internal float LiftRange, WarningLeft, RepairLeft;
+            internal bool Fragile;
+            internal bool Solid => RepairLeft == 0f;
+
+            internal void MoveLift(float time)
+            {
+                PreviousHeight = Height;
+                Height = HomeHeight + LiftRange * .5f * (1f - (float)Math.Cos(time * 1.55));
+            }
+
             internal void Move(float time){
                 float old=Center;
                 Center=Home+Sweep*(float)Math.Sin(time*1.72);
@@ -155,10 +177,10 @@ namespace Kommunisty.Games1
             {
                 Home = Center = center;
                 Half = width / 2f;
-                Height = height;
+                HomeHeight = Height = PreviousHeight = height;
             }
 
-            internal bool Contains(float x) => x >= Left && x <= Right;
+            internal bool Contains(float x) => Solid && x >= Left && x <= Right;
 
             internal bool CrossesCoin(float from, float to) =>
                 Math.Min(from, to) <= Center + CanopyCoinRadius && Math.Max(from, to) >= Center - CanopyCoinRadius;
@@ -169,6 +191,7 @@ namespace Kommunisty.Games1
         private const float CanopyCoinReach = 36f;
         internal const float CanopyFeedbackDuration = .78f;
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
+        private Canopy liftDropThrough;
         internal Canopy[] ActiveCanopies => Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
 
         public bool Grounded => GroundedAt(WorldX);
@@ -183,6 +206,7 @@ namespace Kommunisty.Games1
 
         private void ResetPlatforms()
         {
+            liftDropThrough = null;
             roadCanopies = Id switch
             {
                 _ when Chapter>=9=>LastPlatforms(),
@@ -233,25 +257,42 @@ namespace Kommunisty.Games1
 
         private float PlatformStep(float next, float dt)
         {
+            var canopies = ActiveCanopies;
+            StepSpecialDecks(canopies, dt);
             float endHeight = RoadHeightAt(Height, velocity, dt);
             float endVelocity = velocity - RoadGravity * dt;
-            var canopies = ActiveCanopies;
             Canopy roof = null;
             float landingTime = dt;
             float landingX = next;
             foreach (var canopy in canopies)
             {
                 canopy.Feedback = Math.Max(0f, canopy.Feedback - dt);
-                if (endHeight > canopy.Height || endVelocity > 0f) continue;
+                if (!canopy.Solid) continue;
 
                 // Use the descending root, including a jump whose apex falls inside this step.
-                float above = Height - canopy.Height;
-                if (above < 0f && velocity <= 0f) continue;
-                float speedSquared = velocity * velocity + 2f * RoadGravity * above;
-                if (speedSquared < 0f) continue;
-                float speed = (float)Math.Sqrt(speedSquared);
-                float contactTime = velocity >= 0f ? (velocity + speed) / RoadGravity : 2f * above / (speed - velocity);
-                contactTime = Math.Min(dt, contactTime);
+                float above = Height - canopy.PreviousHeight;
+                // Input("slide") starts just under the deck. A descending lift can briefly outrun the fall.
+                if (canopy.LiftRange > 0f && velocity == -1f && Height == canopy.PreviousHeight - .01f && canopy.Contains(WorldX))
+                    liftDropThrough = canopy;
+                if (canopy == liftDropThrough)
+                {
+                    if (velocity <= 0f && above > -12f && canopy.Contains(WorldX)) continue;
+                    liftDropThrough = null;
+                }
+                float surfaceSpeed = canopy.LiftDelta / dt;
+                float contactTime = 0f;
+                bool ridingLift = canopy.LiftRange > 0f && above == 0f && velocity == 0f && canopy.Contains(WorldX);
+                if (!ridingLift)
+                {
+                    float relativeSpeed = velocity - surfaceSpeed;
+                    if (endHeight > canopy.Height || endVelocity > surfaceSpeed ||
+                        (above < 0f && relativeSpeed <= 0f)) continue;
+                    float speedSquared = relativeSpeed * relativeSpeed + 2f * RoadGravity * above;
+                    if (speedSquared < 0f) continue;
+                    float speed = (float)Math.Sqrt(speedSquared);
+                    contactTime = relativeSpeed >= 0f ? (relativeSpeed + speed) / RoadGravity : 2f * above / (speed - relativeSpeed);
+                    contactTime = Math.Min(dt, contactTime);
+                }
                 if (contactTime > landingTime) continue;
 
                 float contactX = WorldX + (next - WorldX) * (contactTime / dt);
@@ -265,6 +306,7 @@ namespace Kommunisty.Games1
             CollectAirborneCanopyCoins(canopies, landingX, landingTime, dt);
             if (roof != null)
             {
+                if (roof.Fragile && roof.WarningLeft == 0f) roof.WarningLeft = DeckWarningDuration;
                 float carry = roof.Delta * (1f - landingTime / dt);
                 next += carry;
                 landingX += carry;
@@ -277,7 +319,7 @@ namespace Kommunisty.Games1
                 // Only carry until the foot leaves the platform.
                 passiveTravel -= roof.Delta * fallTime / dt;
                 next -= roof.Delta * fallTime / dt;
-                endHeight = RoadHeightAt(roof.Height, 0f, fallTime);
+                endHeight = RoadHeightAt(roof.Height - roof.LiftDelta * fallTime / dt, 0f, fallTime);
                 endVelocity = -RoadGravity * fallTime;
             }
 
@@ -293,7 +335,7 @@ namespace Kommunisty.Games1
                 float relativeStart = WorldX + canopy.Delta;
                 float relativeEnd = endX + canopy.Delta * (1 - duration/dt);
                 float travel = relativeEnd - relativeStart;
-                if (canopy.CoinTaken || !canopy.CrossesCoin(relativeStart, relativeEnd)) continue;
+                if (!canopy.Solid || canopy.CoinTaken || !canopy.CrossesCoin(relativeStart, relativeEnd)) continue;
 
                 // Sample the ends and the apex while the player is within the coin's horizontal reach.
                 float enter = 0f;
@@ -306,11 +348,12 @@ namespace Kommunisty.Games1
                     exit = duration * Math.Min(1f, Math.Max(a, b));
                 }
 
-                float start = RoadHeightAt(Height, velocity, enter);
-                float end = RoadHeightAt(Height, velocity, exit);
-                float apex = Math.Max(enter, Math.Min(exit, velocity / RoadGravity));
-                if (Math.Min(start, end) <= canopy.Height + CanopyCoinReach &&
-                    RoadHeightAt(Height, velocity, apex) >= canopy.Height)
+                float relativeHeight = Height - canopy.PreviousHeight;
+                float relativeSpeed = velocity - canopy.LiftDelta / dt;
+                float start = RoadHeightAt(relativeHeight, relativeSpeed, enter);
+                float end = RoadHeightAt(relativeHeight, relativeSpeed, exit);
+                float apex = Math.Max(enter, Math.Min(exit, relativeSpeed / RoadGravity));
+                if (Math.Min(start, end) <= CanopyCoinReach && RoadHeightAt(relativeHeight, relativeSpeed, apex) >= 0f)
                     CollectCanopyCoin(canopy);
             }
         }
@@ -321,7 +364,7 @@ namespace Kommunisty.Games1
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
             if(Chapter==5)MarkOrder(orderProgress+1);
-            Reward(canopy.Height>=190?1:3);
+            Reward(canopy.HomeHeight>=190?1:3);
         }
     }
 }

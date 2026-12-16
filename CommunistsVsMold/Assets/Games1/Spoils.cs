@@ -7,20 +7,34 @@ namespace Kommunisty.Games1
     {
         internal enum SpoilsKind { Water, Medkit, Coin }
 
-        internal readonly struct SpoilsDrop
+        internal struct SpoilsDrop
         {
-            readonly float anchor;
-            readonly Canopy support;
+            float anchor, height, fallSpeed;
+            Canopy support;
             internal float World => anchor + (support?.Center ?? 0);
-            internal readonly float Height;
+            internal float Height => support?.Height ?? height;
             internal readonly SpoilsKind Kind;
 
-            internal SpoilsDrop(float world, float height, SpoilsKind kind, Canopy deck)
+            internal SpoilsDrop(float world, SpoilsKind kind, Canopy deck)
             {
                 support = deck;
                 anchor = world - (deck?.Center ?? 0);
-                Height = height;
+                height = fallSpeed = 0f;
                 Kind = kind;
+            }
+
+            internal void FollowDeck(Canopy[] decks, float dt)
+            {
+                if (support != null)
+                {
+                    if (support.Solid) return;
+                    anchor = World;
+                    height = Height;
+                    support = null;
+                }
+                if (height <= 0f) return;
+                support = StepDeckFall(decks, anchor, dt, ref height, ref fallSpeed);
+                if (support != null) anchor -= support.Center;
             }
         }
 
@@ -69,7 +83,7 @@ namespace Kommunisty.Games1
                 Foe.Brute or 1 => SpoilsKind.Medkit,
                 _ => SpoilsKind.Coin
             };
-            spoilsDrops.Add(new SpoilsDrop(e.World, height, kind, deck));
+            spoilsDrops.Add(new SpoilsDrop(e.World, kind, deck));
 
             if (Lost)
                 return;
@@ -100,11 +114,16 @@ namespace Kommunisty.Games1
                     BreakChain();
             }
 
+            var decks = ActiveCanopies;
             for (int i = spoilsDrops.Count - 1; i >= 0; i--)
             {
                 var drop = spoilsDrops[i];
+                drop.FollowDeck(decks, dt);
                 if (Math.Abs(next - drop.World) > 48 || Math.Abs(Height - drop.Height) > 36)
+                {
+                    spoilsDrops[i] = drop;
                     continue;
+                }
 
                 spoilsDrops.RemoveAt(i);
                 switch (drop.Kind)

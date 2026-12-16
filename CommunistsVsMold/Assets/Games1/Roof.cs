@@ -82,7 +82,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
-            EngineTime+=dt;
+            EngineTime+=dt*(EngineHP<=7?1.27f:1);
             EngineFlash=Math.Max(0,EngineFlash-dt);
             float t=CycleTime;
             if(t<lastCycle){passengerStart=0;PassengerX=0;}
@@ -117,7 +117,7 @@ namespace Kommunisty.Games1
         void DentEngine(int n){
             EngineFlash=.14f;
             EngineHP=Math.Max(0,EngineHP-n);
-            if(EngineHP==0){Defeated++;Reward(8);EarnVictory();}
+            if(EngineHP==0){AwardRelic(1);Defeated++;Reward(8);EarnVictory();}
         }
     }
 }

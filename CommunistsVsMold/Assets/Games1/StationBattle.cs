@@ -159,11 +159,13 @@ namespace Kommunisty.Games1
             PlatformStep(next,dt);
             WorldX=next;
             if(Mushroom&&old<875&&pos>=875){
+                AwardRelic(0);FileReport();
                 Boss=0;
                 ClearOil();
                 TurboTime=0;
                 Flow.Signal("battle");
                 Settle();
+                if(Id=="04.07")StationFinish=.48f;
                 return;
             }
             if(Shield)WaveStep(dt,pos);
@@ -174,11 +176,13 @@ namespace Kommunisty.Games1
         {
             nextOil-=dt;
             if(nextOil<=0){
-                WarningX=pos;
-                WarningHeight=Grounded?Height:0f;
                 PairedOil=!openingOil&&BossPhase==2;
                 openingOil=false;
-                SecondOilX=PairedOil?pos+(pos<440?172:-172):0;
+                int inward=pos<440?1:-1;
+                bool flank=PairedOil&&Boss<=6;
+                WarningX=flank?Math.Max(68,Math.Min(909,pos-68*inward)):pos;
+                WarningHeight=!flank&&Grounded?Height:0f;
+                SecondOilX=PairedOil?pos+172*inward:0;
                 OilFlight=PairedOil?PairedOilWindup:SingleOilWindup;
                 nextOil=PairedOil?2.45f:1.9f;
             }
@@ -229,7 +233,7 @@ namespace Kommunisty.Games1
         void OilHit(int damage)
         {
             if(Mushroom||hitDelay>0)return;
-            Life=Math.Max(0,Life-Incoming(damage));
+            wounds++;Life=Math.Max(0,Life-Incoming(damage));
             hitDelay=1;
             if(Lost)Running=false;
         }

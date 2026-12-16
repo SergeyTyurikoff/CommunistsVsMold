@@ -85,7 +85,7 @@ namespace Kommunisty.Games1
 
         void Settle()
         {
-            ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
+            ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -107,6 +107,8 @@ namespace Kommunisty.Games1
             Attempt=1;
             goal=Destination; origin=WorldX;
             checkpointLife=Life;
+            // A full campaign rolls once at the kettle. Its first combat save fixes every later hand.
+            if(Id=="02.03"&&run.seed==0)run.seed=new Random().Next(1,65536);
             SaveBag();
             ResetPlatforms();
             PrepareEncounters();
@@ -119,6 +121,7 @@ namespace Kommunisty.Games1
         }
         void Arrive()
         {
+            FileReport();
             goal=0;
             if(Chapter>=6)ResetLine();
             if(Chapter>=9)ResetLast();
@@ -156,6 +159,8 @@ namespace Kommunisty.Games1
             if(Exhibition&&(key=="restart"||key=="retry"||key=="next"))return false;
             if(StreetOpen)return StreetInput(key);
             if(!PanelOpen&&OnRoad&&!Lost&&!Flow.Done&&StreetInput(key))return true;
+            if(DraftInput(key))return true;
+            if(DraftOpen&&key!="close"&&key!="stats")return false;
             if(PolicyInput(key)||MarketInput(key))return true;
             if(key=="one"||key=="two")key=NumberAction(key=="one"?1:2);
             if(key=="secret"&&WhiteMarch&&!PanelOpen)return QuickFog();
@@ -247,8 +252,8 @@ namespace Kommunisty.Games1
                 return true;
             }
             if(Mushroom)return false;
-            if(key=="dash"&&CanDash){dash=HasPrint(LongDash)?.28f:.21f;if(Training)Flow.Signal(key);return true;}
-            if(key=="slide"&&CanSlide){slide=.35f;if(Training)Flow.Signal(key);return true;}
+            if(key=="dash"&&CanDash){Burst();if(Training)Flow.Signal(key);return true;}
+            if(key=="slide"&&CanSlide){slide=.35f;dodgeWindow=.108f;if(Training)Flow.Signal(key);return true;}
             return false;
         }
         internal void EnterFromMenu(){
@@ -259,7 +264,8 @@ namespace Kommunisty.Games1
         public void Tick(float dt,int axis)
         {
             if(PanelOpen||!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
-            dt=Math.Min(.25f,dt);
+            dt=CombatDelta(Math.Min(.25f,dt));
+            if(dt<=0)return;
             // A new segment starts at its exact checkpoint, even on a long frame.
             string scene=Id;
             float previous=WorldX;
@@ -268,6 +274,7 @@ namespace Kommunisty.Games1
             while(dt>0&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
                 Step(part,Math.Sign(axis));
+                if(Lost)Rescue();
                 dt-=part;
             }
             // The final physics substep can be a rounding remainder with zero displacement.
@@ -282,6 +289,8 @@ namespace Kommunisty.Games1
             if(Chapter==5)TrainOffset+=dt*41;
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
+            MoveClock(dt);
+            ShowStep(dt);
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
             if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);
@@ -305,9 +314,10 @@ namespace Kommunisty.Games1
             if(Chapter==5)next=RoofStep(next,dt);
             if(Chapter>=6)next=LineStep(next,dt);
             if(Chapter>=9)next=LastStep(next,dt);
-            float lastVy=velocity;
+            float lastVy=velocity,prior=Height;
             MoveTrolleys();
             next=PlatformStep(next,dt);
+            LandOnEnemy(prior,lastVy,next);
             FollowHeight(dt,lastVy,next);
             CrowdStep(next,dt);
             StepBreakables(next,dt);

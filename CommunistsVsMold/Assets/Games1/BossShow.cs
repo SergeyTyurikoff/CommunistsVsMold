@@ -1,0 +1,216 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    internal enum ShowFight { None, Station, King, Chief, Medusa, Mirror }
+
+    public sealed partial class SliceGame
+    {
+        internal const int CartSkid=5, ShowRoadSection=720;
+        internal ShowFight FightShow=>Id switch{
+            "04.06"=>ShowFight.Station,
+            "09.02" when OnRoad=>ShowFight.King,
+            "10.08" when OnRoad=>ShowFight.Chief,
+            "11.06" when OnRoad=>ShowFight.Medusa,
+            "12.06" when Duel=>ShowFight.Mirror,
+            _=>ShowFight.None
+        };
+        internal int ShowPhase { get; private set; }
+        internal float ShowIntro { get; private set; }
+        internal float ShowCue { get; private set; }
+        internal float ShowHit { get; private set; }
+        internal float ShowHitX { get; private set; }
+        internal float ShowHitY { get; private set; }
+        internal float StationFinish { get; private set; }
+        internal readonly float[] ShowBreakLeft=new float[3], ShowBreakX=new float[3];
+        int showHealth;
+
+        static int FightPhase(int life,int max)=>life==0?4:life*3<=max?3:life*3<=2*max?2:1;
+
+        internal void ResetShow()
+        {
+            ShowPhase=showHealth=0;
+            ShowIntro=ShowCue=ShowHit=ShowHitX=ShowHitY=StationFinish=0;
+            Array.Clear(ShowBreakLeft,0,ShowBreakLeft.Length);
+        }
+
+        internal float ShowPropX(ShowFight fight,int index)
+        {
+            if(fight==ShowFight.Station)return CameraX+811+192*index;
+            if(fight==ShowFight.Medusa)
+                return origin+ShowRoadSection*(float)Math.Floor((WorldX-origin)/ShowRoadSection)+506+195*index;
+            return origin+270+337*index;
+        }
+
+        internal void ShowStep(float dt)
+        {
+            if(PanelOpen||Lost)return;
+            var fight=FightShow;
+            if(fight==ShowFight.None){
+                StationFinish=Id=="04.07"&&Beat==0?Math.Max(0,StationFinish-dt):0;
+                return;
+            }
+            bool station=fight==ShowFight.Station;
+            if(!station&&Enemies.Length!=1)return;
+            var foe=station?null:Enemies[0];
+            int max=station?MaxBoss:foe.MaxHealth;
+            int life=station?Boss:foe.Health;
+            if(ShowPhase==0){
+                ShowPhase=1;
+                showHealth=max;
+                if(fight!=ShowFight.Mirror)ShowIntro=1.28f;
+            }
+            ShowIntro=Math.Max(0,ShowIntro-dt);
+            ShowCue=Math.Max(0,ShowCue-dt);
+            ShowHit=Math.Max(0,ShowHit-dt);
+            for(int i=0;i<ShowBreakLeft.Length;i++)ShowBreakLeft[i]=Math.Max(0,ShowBreakLeft[i]-dt);
+
+            if(life<showHealth){
+                ShowHit=life==0?.58f:.21f;
+                ShowHitX=station?CameraX+BossX:foe.World;
+                ShowHitY=station?395:fight==ShowFight.Medusa?408:foe.Foot-138;
+            }
+            showHealth=life;
+            int phase=FightPhase(life,max);
+            if(phase<=ShowPhase)return;
+            for(int i=ShowPhase-1;i<phase-1;i++){
+                ShowBreakX[i]=ShowPropX(fight,i);
+                ShowBreakLeft[i]=.82f;
+            }
+            ShowPhase=phase;
+            ShowIntro=0;
+            ShowCue=phase==4?1.1f:1.55f;
+        }
+    }
+
+    public sealed partial class SliceStage
+    {
+        internal void DrawShow(SliceGame g)
+        {
+            if(g.PanelOpen||g.Lost)return;
+            if(g.StationFinish>0&&g.Id=="04.07"&&g.Beat==0)
+                ShowFragments(SliceGame.BossX,450,1-g.StationFinish/.48f,"E8AC52",7);
+
+            var fight=g.FightShow;
+            int phase=g.ShowPhase;
+            if(fight==ShowFight.None||phase==0)return;
+            bool mirror=fight==ShowFight.Mirror;
+            string color=fight switch{
+                ShowFight.Station=>"E8AC52",ShowFight.King=>"DFAD5D",ShowFight.Chief=>"6FCDB6",
+                ShowFight.Medusa=>"CF719D",_=>"B9C9AD"
+            };
+            if(phase>=2){
+                string shade=fight switch{
+                    ShowFight.Station=>"482019",ShowFight.King=>"573323",ShowFight.Chief=>"143C36",
+                    ShowFight.Medusa=>"542741",_=>"27332D"
+                };
+                int edge=phase>=3?13:7;
+                Box(0,160,1280,348,shade+(phase>=3?"1C":"0D"));
+                Box(0,160,edge,348,shade+"B0");
+                Box(1280-edge,160,edge,348,shade+"B0");
+            }
+            for(int i=0;i<g.ShowBreakLeft.Length;i++){
+                float x=g.ShowPropX(fight,i)-g.CameraX;
+                float y=(mirror?541:269)+i*31+g.CameraLift;
+                bool broken=phase>i+1;
+                ShowScenery(fight,x,y,broken,color);
+                if(fight==ShowFight.Medusa){
+                    ShowScenery(fight,x-SliceGame.ShowRoadSection,y,broken,color);
+                    ShowScenery(fight,x+SliceGame.ShowRoadSection,y,broken,color);
+                }
+                if(g.ShowBreakLeft[i]>0)
+                    ShowFragments(g.ShowBreakX[i]-g.CameraX,y,1-g.ShowBreakLeft[i]/.82f,color,8);
+            }
+            if(fight==ShowFight.Medusa)
+                foreach(var p in g.Hazards){
+                    if(p.kind!=SliceGame.CartSkid)continue;
+                    float x=p.x-g.CameraX,y=p.y;
+                    Stroke(x-34,y+10,x+26,y-10,13,"612549");
+                    Stroke(x-27,y+4,x+21,y-12,6,color);
+                    Stroke(x+11,y+12,x+42,y+9,4,Gold);
+                }
+            if(g.ShowHit>0){
+                float duration=phase==4?.58f:.21f;
+                ShowFragments(g.ShowHitX-g.CameraX,g.ShowHitY+g.CameraLift,1-g.ShowHit/duration,color,phase==4?11:5);
+            }
+            if(mirror)return;
+            string name=fight switch{
+                ShowFight.Station=>"РОТШИЛЬД",ShowFight.King=>"ЯЩЕРОГОЛОВЫЙ",
+                ShowFight.Chief=>"ГОПНИК",_=>"МЕДУЗА-ГОРГОНА"
+            };
+            if(g.ShowIntro>0){
+                string line=fight switch{
+                    ShowFight.Station=>"Перрон оплачен. Падение тоже.",
+                    ShowFight.King=>"Площадь затихла. Слышишь хвост?",
+                    ShowFight.Chief=>"Семечки будешь? Лови.",
+                    _=>"Догони. Поговорим на повороте."
+                };
+                Box(259,193,762,105,Black);
+                Box(259,193,762,4,color);
+                Box(270,201,740,58,null,name,48,color);
+                Box(270,258,740,33,null,line,20);
+            }else if(g.ShowCue>0&&phase>1){
+                string line=(fight,phase) switch{
+                    (ShowFight.Station,2)=>"С обоих краёв залью.",
+                    (ShowFight.Station,_)=>"Мой перрон держит удар!",
+                    (ShowFight.King,2)=>"Карниз пошёл. Смотри вверх!",
+                    (ShowFight.King,3)=>"Первый вал был пробным.",
+                    (ShowFight.King,_)=>"Камень тяжелее короны.",
+                    (ShowFight.Chief,2)=>"Теперь веером!",
+                    (ShowFight.Chief,3)=>"С мостовой тоже прилетит.",
+                    (ShowFight.Chief,_)=>"Всё. Пачка пуста.",
+                    (ShowFight.Medusa,2)=>"Подрежу на повороте!",
+                    (ShowFight.Medusa,3)=>"Искры из-под колёс!",
+                    _=>"Ось не выдержала."
+                };
+                Box(440,205,400,39,Black,line,18,color);
+            }
+        }
+
+        void ShowScenery(ShowFight fight,float x,float y,bool broken,string color)
+        {
+            if(x< -60||x>1340)return;
+            if(broken){
+                Stroke(x-20,y+16,x-5,y+24,5,"382D2A");
+                Stroke(x+6,y+24,x+19,y+15,4,color);
+                return;
+            }
+            switch(fight){
+                case ShowFight.Station:
+                    Box(x-15,y-24,30,51,Ink);
+                    Box(x-9,y-17,18,28,color);
+                    Stroke(x,y-23,x,y+19,3,Ink);
+                    break;
+                case ShowFight.King:
+                    Cutout(x-23,y-13,46,41,"604534",0,10,20,0,46,9,38,33,23,41,7,30);
+                    Stroke(x-17,y-5,x+15,y-9,3,color);
+                    break;
+                case ShowFight.Chief:
+                    Box(x-25,y-15,50,33,"203631");
+                    Stroke(x-21,y+12,x+15,y-12,5,color);
+                    Stroke(x-7,y+16,x+25,y-6,3,color);
+                    break;
+                case ShowFight.Medusa:
+                    Stroke(x,y-33,x,y+28,7,"382229");
+                    Cutout(x,y-28,42,27,color,0,0,42,5,32,14,40,27,0,20);
+                    break;
+                case ShowFight.Mirror:
+                    Cutout(x-24,y-17,48,41,"39423B",0,28,12,8,35,0,48,26,34,41,9,38);
+                    Stroke(x-11,y+13,x+15,y-11,2,color);
+                    break;
+            }
+        }
+
+        void ShowFragments(float x,float y,float progress,string color,int count)
+        {
+            if(x< -140||x>1420)return;
+            for(int i=0;i<count;i++){
+                float dx=(i-(count-1)*.5f)*25;
+                float offsetY=-28-i%3*35;
+                float px=x+dx*progress,py=y+offsetY*progress+108*progress*progress;
+                float size=1+5*(1-progress);
+                Stroke(px,py,px+size*(i%2==0?2:-2),py-size,size,i%3==0?Cream:color);
+            }
+        }
+    }
+}

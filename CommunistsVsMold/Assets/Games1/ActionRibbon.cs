@@ -75,7 +75,7 @@ namespace Kommunisty.Games1
                 Box(1014, 44, 60, 19, null, "ПРЫЖОК", 12, Cream);
             }
 
-            if (g.Points > 0)
+            if (g.Points > 0 || g.Unclaimed > 0)
             {
                 bool canInspect = g.CanInspect && !g.PanelOpen;
                 RibbonButton(1080, 96, "C", "УЛУЧШИТЬ", canInspect ? Gold : "AA9273", Black,

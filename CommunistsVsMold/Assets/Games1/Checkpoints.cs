@@ -26,7 +26,7 @@ namespace Kommunisty.Games1
             string body = FormattableString.Invariant(
                 $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
             var extra=activeSegment?savedRun:run;
-            if(!extra.Empty)body=(extra.orders==0?"4":"5")+body.Substring(1)+"|"+extra.Pack();
+            if(!extra.Empty)body=(extra.Extended?"6":extra.orders==0?"4":"5")+body.Substring(1)+"|"+extra.Pack();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
 
@@ -45,7 +45,7 @@ namespace Kommunisty.Games1
 
             string[] fields = body.Split('|');
             string extra=null;
-            bool hasOrders=fields[0]=="5";
+            bool extended=fields[0]=="6",hasOrders=extended||fields[0]=="5";
             if(fields.Length==18 && (fields[0]=="4"||hasOrders)){
                 extra=fields[17];Array.Resize(ref fields,17);fields[0]=CheckpointVersion;
             }
@@ -55,11 +55,11 @@ namespace Kommunisty.Games1
             bool second=fields.Length==13 && fields[0]=="2";
             Growth stats=default;
             if ((!legacy && !second && (fields[0]!=CheckpointVersion || !ReadGrowth(fields,out stats))) ||
-                (extra!=null&&!RunLog.Read(extra,stats.Level,hasOrders,out restored)) ||
+                (extra!=null&&!RunLog.Read(extra,stats.Level,hasOrders,extended,out restored)) ||
                 (!legacy && !TryCheckpointInt(fields[12],7,out prints)) ||
                 !TryCheckpointInt(fields[2], legacy?7:15, out int flags) ||
                 !TryCheckpointFloat(fields[3], 220, 14500, out float position) ||
-                !TryCheckpointFloat(fields[4], 0, stats.Health, out float life) || life <= 0 ||
+                !TryCheckpointFloat(fields[4], 0, stats.Health-((restored.cards&(1<<Cuts))!=0?10:0), out float life) || life <= 0 ||
                 !TryCheckpointInt(fields[5], CoinLimit, out int coins) ||
                 !TryCheckpointInt(fields[6], WaterLimit, out int water) ||
                 !TryCheckpointInt(fields[7], MedkitLimit, out int medicine) ||

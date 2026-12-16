@@ -27,7 +27,7 @@ namespace Kommunisty.Games1
 
         private void ResetBag()
         {
-            run=default;growth=default;
+            run=default;growth=default;ArchiveOpen=false;ClearReport();
             Upgrades=0;CellarOpen=TeaTaken=false;
             Coins = StartingCoins;
             drinks = medkits = 0;
@@ -61,6 +61,7 @@ namespace Kommunisty.Games1
             switch (key)
             {
                 case "stats" when CanInspect:
+                    ArchiveOpen=false;
                     supplyPanel = StatsOpen ? SupplyPanel.Closed : SupplyPanel.Stats;
                     return true;
                 case "vitality": case "speed": case "defense": return Raise(key);
@@ -68,6 +69,7 @@ namespace Kommunisty.Games1
                     supplyPanel = BagOpen ? SupplyPanel.Closed : SupplyPanel.Bag;
                     return true;
                 case "store" when StoreAvailable:
+                    Guest=0;
                     supplyPanel = StoreOpen ? SupplyPanel.Closed : SupplyPanel.Store;
                     return true;
                 case "close" when PanelOpen:

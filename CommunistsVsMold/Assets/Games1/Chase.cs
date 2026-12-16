@@ -12,22 +12,65 @@ namespace Kommunisty.Games1
             internal bool ChaseHasHop;
             internal float ChaseRetry, ChaseNextRangedHop;
             internal ChaseHop ChasePlan;
+            internal Canopy DeckSupport;
+            internal bool DeckFalling;
+            internal float DeckFallSpeed;
         }
 
         internal readonly struct ChaseHop
         {
-            internal readonly float Start, End, Height;
+            internal readonly float Start, End;
+            internal readonly Canopy Landing;
+            internal float Height => Landing?.Height ?? 0f;
 
-            internal ChaseHop(float start, float end, float height)
+            internal ChaseHop(float start, float end, Canopy landing = null)
             {
                 Start = start;
                 End = end;
-                Height = height;
+                Landing = landing;
             }
         }
 
         const float ChaseRise = 170f, ChaseReach = 398f, ChaseLocal = 950f;
         const float ChaseInset = 13f, ChaseSide = 56f, ChaseArc = 372f;
+
+        static void StepDeckFoe(Foe e, Canopy[] roofs, Canopy lift, Canopy fragile, float dt)
+        {
+            if (e.Health <= 0 || e.Ceiling || e.Walker || e.Crew || e.Kind != LastKind.Plain) return;
+            if (e.Hop > 0f)
+            {
+                e.DeckSupport = null;
+                if (lift != null && e.HopToY == lift.PreviousHeight && lift.Contains(e.HopToX))
+                    e.HopToY = lift.Height;
+                return;
+            }
+
+            if (!e.DeckFalling)
+            {
+                if (lift != null && e.Rise == lift.PreviousHeight && lift.Contains(e.World))
+                {
+                    e.Rise = lift.Height;
+                    e.DeckSupport = lift;
+                    return;
+                }
+                bool onFragile = fragile != null && e.Rise == fragile.Height && Math.Abs(e.World - fragile.Center) <= fragile.Half;
+                if (onFragile && fragile.Solid)
+                {
+                    e.DeckSupport = fragile;
+                    return;
+                }
+                if (e.Rise <= 0f || (!onFragile && e.DeckSupport == null)) return;
+                e.DeckSupport = null;
+                e.DeckFalling = true;
+                e.ChaseHasHop = false;
+                e.ChaseRetry = 0f;
+            }
+
+            var landing = StepDeckFall(roofs, e.World, dt, ref e.Rise, ref e.DeckFallSpeed);
+            e.DeckFalling = landing == null && e.Rise > 0f;
+            if (e.DeckFalling) e.Stagger = Math.Max(e.Stagger, dt * 2f);
+            else if (landing == lift || landing == fragile) e.DeckSupport = landing;
+        }
 
         bool ChaseTier(Foe e, float player, float dt)
         {
@@ -52,7 +95,7 @@ namespace Kommunisty.Games1
                     target = roof;
             }
             // Keep the previous shelf while the player jumps across a gap.
-            if (target == null && velocity > 0 && e.ChaseGoal != null && Height >= e.ChaseGoal.Height &&
+            if (target == null && velocity > 0 && e.ChaseGoal != null && e.ChaseGoal.Solid && Height >= e.ChaseGoal.Height &&
                 player >= e.ChaseGoal.Left - 145f && player <= e.ChaseGoal.Right + 145f)
                 target = e.ChaseGoal;
 
@@ -90,10 +133,21 @@ namespace Kommunisty.Games1
 
             if (!e.ChaseHasHop) return false;
             var hop = e.ChasePlan;
+            if (hop.Landing != null && !hop.Landing.Solid)
+            {
+                e.ChaseHasHop = false;
+                e.ChaseRetry = 0;
+                return true;
+            }
             if (WalkChase(e, hop.Start, dt)) return true;
             if (e.HopWait > 0) return true;
-            if (hop.Height>0 && !Array.Exists(roofs, r=>r.Height==hop.Height && r.Contains(hop.End))){
-                e.ChaseHasHop=false; e.ChaseRetry=0; return true;
+            if ((hop.Landing != null && !hop.Landing.Contains(hop.End)) ||
+                (((support?.LiftRange ?? 0f) > 0f || (hop.Landing?.LiftRange ?? 0f) > 0f) &&
+                 (hop.Height - e.Rise > ChaseRise || !ChaseHopClear(roofs, e.Rise, hop))))
+            {
+                e.ChaseHasHop = false;
+                e.ChaseRetry = 0f;
+                return true;
             }
             if (e.Style == Foe.Spitter && hop.Height > 0 && target != null && Time < e.ChaseNextRangedHop)
                 return support == null;
@@ -172,7 +226,7 @@ namespace Kommunisty.Games1
             hop = default;
             cost = float.PositiveInfinity;
             float height = from?.Height ?? 0;
-            if (from == to || to.Height - height > ChaseRise) return false;
+            if (from == to || !to.Solid || (from != null && !from.Solid) || to.Height - height > ChaseRise) return false;
             float left = Math.Max(origin, to.Left);
             float right = Math.Min(goal, to.Right);
             if (left > right) return false;
@@ -198,7 +252,7 @@ namespace Kommunisty.Games1
                         float start = launch == 0 ? nearest : launch == 1 ? min : max;
                         if (launch != 0 && start == nearest) continue;
                         float score = Math.Abs(position - start) + .28f * Math.Abs(end - start);
-                        var candidate = new ChaseHop(start, end, to.Height);
+                        var candidate = new ChaseHop(start, end, to);
                         if (score >= cost || !ChaseHopClear(roofs, height, candidate)) continue;
                         cost = score;
                         hop = candidate;
@@ -220,7 +274,7 @@ namespace Kommunisty.Games1
                 {
                     float end = Math.Max(origin, Math.Min(goal, start + side * reach));
                     if (end == start) continue;
-                    var drop = new ChaseHop(start, end, 0);
+                    var drop = new ChaseHop(start, end);
                     float score = Math.Abs(start - position) + .7f * Math.Abs(end - player) + .2f * reach;
                     if (score >= cost || !ChaseHopClear(roofs, from.Height, drop)) continue;
                     cost = score;
@@ -244,12 +298,12 @@ namespace Kommunisty.Games1
                 new ChaseHop(position, position, ChaseBelow(roofs, position, from.Height));
         }
 
-        static float ChaseBelow(Canopy[] roofs, float x, float height)
+        static Canopy ChaseBelow(Canopy[] roofs, float x, float height)
         {
-            float below = 0;
+            Canopy below = null;
             foreach (var roof in roofs)
-                if (roof.Height > below && roof.Height < height && roof.Contains(x))
-                    below = roof.Height;
+                if (roof.Height < height && roof.Contains(x) && (below == null || roof.Height > below.Height))
+                    below = roof;
             return below;
         }
 
@@ -259,7 +313,7 @@ namespace Kommunisty.Games1
             float slope = ChaseArc + hop.Height - height;
             foreach (var roof in roofs)
             {
-                if (roof.Height <= hop.Height || Math.Max(hop.Start, hop.End) < roof.Left ||
+                if (!roof.Solid || roof.Height <= hop.Height || Math.Max(hop.Start, hop.End) < roof.Left ||
                     Math.Min(hop.Start, hop.End) > roof.Right) continue;
                 float discriminant = slope * slope + 4f * ChaseArc * (height - roof.Height);
                 if (discriminant <= 0) continue;

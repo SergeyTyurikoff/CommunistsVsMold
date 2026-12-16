@@ -1,0 +1,132 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal float SlowLeft, ImpactStop, Tremor, moveTime, prizeTime;
+        internal string MoveText, prize, Report;
+        internal int PerfectCount, Stomps;
+        int wounds, startWins;
+        bool usedBurst;
+        float dodgeWindow, bounceWait, reportTime;
+        internal bool CanBurst=>!DoubleEnabled||Grounded||!usedBurst;
+        internal string Debrief=>reportTime>0?Report:null;
+
+        void ClearReport(){Report=prize=null;reportTime=prizeTime=0;}
+        void ResetMoves(){
+            PerfectCount=Stomps=wounds=0;startWins=Wins;usedBurst=false;
+            SlowLeft=ImpactStop=Tremor=moveTime=dodgeWindow=bounceWait=creedSeconds=0;
+        }
+        void MarkMove(string text,float seconds){MoveText=text;moveTime=seconds;}
+        void Burst(){
+            bool air=DoubleEnabled&&!Grounded;
+            dash=HasPrint(LongDash)?.28f:.21f;
+            if(air){
+                usedBurst=true;
+                dash*=HasCard(Overtime)?1.25f:1;
+                // Check the fall, but keep gravity and one-way deck contact active.
+                velocity=Math.Max(velocity,130);
+                MarkMove("ВОЗДУШНЫЙ РЫВОК",.42f);
+            }
+            dodgeWindow=.108f;
+        }
+        bool Evaded(bool low){
+            if(dash<=0&&!(low&&Sliding))return false;
+            if(DoubleEnabled&&dodgeWindow>0&&SlowLeft<=0){
+                dodgeWindow=0;SlowLeft=.39f;PerfectCount++;
+                if(HasCard(Strike))Life=Math.Min(MaxLife,Life+4);
+                MarkMove("В ПОСЛЕДНИЙ МИГ",.75f);
+            }
+            return true;
+        }
+        void MoveClock(float dt){
+            moveTime=Math.Max(0,moveTime-dt);dodgeWindow=Math.Max(0,dodgeWindow-dt);
+            bounceWait=Math.Max(0,bounceWait-dt);Tremor=Math.Max(0,Tremor-dt);
+            if(!OnRoad&&!Arena){
+                prizeTime=Math.Max(0,prizeTime-dt);reportTime=Math.Max(0,reportTime-dt);return;
+            }
+            creedSeconds=Math.Max(0,creedSeconds-dt);prizeTime=Math.Max(0,prizeTime-dt);
+            reportTime=Math.Max(0,reportTime-dt);
+        }
+        float CombatDelta(float dt){
+            float hold=Math.Min(dt,ImpactStop);
+            ImpactStop-=hold;dt-=hold;
+            float slow=Math.Min(dt,SlowLeft);SlowLeft-=slow;
+            return dt-.62f*slow;
+        }
+        void LandOnEnemy(float prior,float speed,float next){
+            if(!DoubleEnabled)return;
+            if(GroundedAt(next))usedBurst=false;
+            if(speed>=-80||bounceWait>0||Dashing||Sliding||Height>=prior)return;
+            foreach(var e in Enemies){
+                if(e.Health<=0||e.Dormant||e.Crew||e.Kind!=LastKind.Plain||e.Ceiling||e.Walker||
+                    Math.Abs(next-e.World)>e.Width*.74f||Hidden(e))continue;
+                float crown=612-e.Top;
+                if(crown>410||prior<crown||Height>crown)continue;
+                Height=crown;velocity=560*(HasCard(Spring)?1.2f:1)*(Relic(1)?1.1f:1);
+                usedBurst=airUsed=false;bounceWait=.22f;AirKick=.23f;Stomps++;
+                Damage(e,1);
+                if(HasCard(Solidarity))Life=Math.Min(MaxLife,Life+3);
+                MarkMove("ОТСКОК",.46f);return;
+            }
+        }
+        void HeavyContact(){
+            if(!DoubleEnabled||Exhibition)return;
+            Tremor=.115f;ImpactStop=.037f;
+        }
+        internal static string Grade(int kills,int misses,int tricks,int seconds,int par){
+            int score=2+Math.Min(kills,4)+Math.Min(2,tricks)-2*misses+(seconds<=par?1:0);
+            return score>=8?"S":score>=6?"A":score>=4?"B":score>=2?"C":"D";
+        }
+        void FileReport(){
+            if(Exhibition||Training||Chapter<2||TwinScene||Id=="03.12")return;
+            int seconds=(int)Math.Ceiling(Time);
+            int par=Arena?18:(int)((goal-origin)/295)+5+(int)RushTotal;
+            int kills=Arena?4:Math.Max(0,Wins-startWins);
+            if(kills==0&&Enemies.Length==0&&Id!="05.03")return;
+            Report=Id+"   /   "+Grade(kills,wounds,Stomps+PerfectCount,seconds,par)+
+                "     "+seconds+" с   ·   Ранений "+wounds+"   ·   Трюков "+(Stomps+PerfectCount);
+            reportTime=2.25f;
+        }
+        internal string FightMusic=>Arena?"g1_fight4":EngineAlive?"g1_fight5":!OnRoad?null:
+            Id switch{"09.02"=>"g1_fight9","10.08"=>"g1_fight10","11.06"=>"g1_fight11","12.06"=>"g1_fight12",_=>null};
+    }
+    public sealed partial class SliceStage
+    {
+        void KickCamera(SliceGame g){
+            if(g.Tremor<=0||g.PanelOpen)return;
+            float t=g.Tremor/.115f, dx=5*t*(float)Math.Sin(22*t),dy=3*t*(float)Math.Sin(15*t);
+            foreach(var m in marks){
+                if(m.action!=null||m.y>=622||m.w>=1280||m.y<70&&m.art==null)continue;
+                m.x+=dx;m.y+=dy;
+            }
+            headX+=dx;headY+=dy;
+        }
+        void MovePrint(SliceGame g){
+            if(g.TwinScene||g.Lost||g.PanelOpen)return;
+            if(g.OnRoad&&g.moveTime>0){
+                float x=Math.Max(15,Math.Min(997,g.X-127));
+                Box(x,Math.Max(146,404-g.Height+g.CameraLift),254,30,Black,g.MoveText,16,Gold);
+            }
+            if(g.SlowLeft>0){
+                Box(0,74,6,548,Gold);Box(1274,74,6,548,Gold);
+                for(int side=0;side<=1;side++)for(int i=0;i<6;i++){
+                    int x=side*1280,y=126+i*88;
+                    Stroke(x,y,x+(1-2*side)*(60+i*9),y+(3-i)*16,3,"F0BE75BC");
+                }
+            }
+            if(g.Debrief!=null&&(g.OnRoad||g.Cinematic)&&g.Chapter!=11){
+                Box(374,151,532,35,Black,g.Debrief,17,Gold);
+                Box(374,151,6,35,Red);
+            }
+            if(g.prizeTime>0&&g.prize!=null)
+                Box(395,191,490,37,Leaf,"Трофей    /    "+g.prize,17,Cream);
+            if(g.EngineAlive&&g.EngineTime<1.6f){
+                Box(364,237,552,65,Black,"БРОНЕПОЕЗД",34,Gold);
+                Box(364,302,552,4,Red);
+            }else if(g.EngineAlive&&g.EngineHP<=7&&g.EngineFlash>0)
+                Box(430,170,420,39,Red,"ПОЛНЫЙ ХОД",20,Cream);
+        }
+    }
+}

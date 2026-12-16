@@ -8,20 +8,28 @@ namespace Kommunisty.Games1
         struct RunLog
         {
             internal int talents, rare, masters, papers, caches, talks, broken, cycle, wins, deals, orders;
-            internal bool Empty => (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
+            internal int cards, forge, relics, spent, seed, branch;
+            internal bool Extended=>(cards|forge|relics|spent|seed|branch)!=0;
+            internal bool Empty => !Extended && (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
             internal string Pack() => string.Join(",",talents,rare,masters,papers,caches,talks,broken,cycle,wins,deals)
-                +(orders==0?"":","+orders);
-            internal static bool Read(string text,int level,bool hasOrders,out RunLog run)
+                +(Extended?","+string.Join(",",orders,cards,forge,relics,spent,seed,branch):orders==0?"":","+orders);
+            internal static bool Read(string text,int level,bool hasOrders,bool extended,out RunLog run)
             {
                 run=default;
                 var a=text.Split(',');
-                int[] limits={63,15,127,4095,4095,4095,4095,99,999999,12,4095};
-                if(a.Length!=(hasOrders?11:10))return false;
+                int[] limits={63,15,127,4095,4095,4095,4095,99,999999,12,4095,4095,65535,31,1,65535,3};
+                if(a.Length!=(extended?17:hasOrders?11:10))return false;
                 int[] v=new int[a.Length];
                 for(int i=0;i<a.Length;i++)if(!TryCheckpointInt(a[i],limits[i],out v[i]))return false;
                 int t=v[0];
                 if((t&7)!=0&&(t&56)!=0 || (t&6)!=0&&(t&1)==0 || (t&48)!=0&&(t&8)==0 || CountBits(t)>Tokens(level))return false;
                 run=new RunLog{talents=t,rare=v[1],masters=v[2],papers=v[3],caches=v[4],talks=v[5],broken=v[6],cycle=v[7],wins=v[8],deals=v[9],orders=hasOrders?v[10]:0};
+                if(extended){
+                    if(CountBits(v[11])>=level||!ValidForge(v[12],v[1])||
+                       (v[14]!=0&&(v[11]&(1<<Reserve))==0)||!ValidPath(v[16],level,t))return false;
+                    run.cards=v[11];run.forge=v[12];run.relics=v[13];run.spent=v[14];run.seed=v[15];run.branch=v[16];
+                    if(!run.Extended)return false;
+                }
                 return true;
             }
         }
@@ -49,7 +57,7 @@ namespace Kommunisty.Games1
         internal void Inherit(SliceGame prior)
         {
             growth=prior.growth; Upgrades=prior.Upgrades;
-            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents};
+            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents,forge=prior.run.forge,cards=prior.Cards,branch=prior.run.branch,seed=prior.run.seed};
             Life=MaxLife;
             SaveBag();
         }
@@ -95,15 +103,20 @@ namespace Kommunisty.Games1
             return false;
         }
         internal float Exposure=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+
-            (Capital?.16f:Commune?-.12f:0)+Deals*.035f+(Mutant?.22f:0)));
-        internal int HealBonus=>RareHealing+(Commune?5:0);
+            (Capital?.16f:Commune?-.12f:0)+Deals*.035f+Stains*.12f+(Capital?.04f*CountBits(run.branch):0)+(Mutant?.22f:0)));
+        internal int HealBonus=>RareHealing+(Commune?5:0)+ForgeHeal+(HasCard(Clinic)?6:0)+(Relic(3)?5:0);
         void PayVictory(Foe e){
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
-            Reward(((e.Reinforcement?1:2)+RareIncome+elite+(Capital?1:0))*(Mutant&&Capital?2:1));
+            Reward(((e.Reinforcement?1:2)+RareIncome+elite+BonusCash+(Capital?1:0))*(Mutant&&Capital?2:1));
+            if(RushGift>0){
+                if(Payday)Reward(2);
+                else Life=Math.Min(MaxLife,Life+3);
+            }
             e.Paid=Coins-cash;
-            if(Gift(1))Life=Math.Min(MaxLife,Life+2);
+            if(Gift(1))Life=Math.Min(MaxLife,Life+2+(Commune&&Major(0)?2:0));
+            if(HasCard(FiveYears)&&Wins%3==0)EarnVictory();
             EarnVictory();
             if(elite>0||Plus&&run.wins%3==0)EarnVictory();
         }
@@ -129,14 +142,15 @@ namespace Kommunisty.Games1
                 Box(x+3,y+7,387,34,null,(own?"★  ":can?"+  ":"")+title[i],21,can?Black:Ivory);
                 Box(x+3,y+44,387,30,null,note[i],16,can?SupplyMuted:own?Cream:"C6B994");
             }
-            Box(26,310,1228,43,null,g.Talents==0?"Выберите один путь на всё прохождение. На уровнях 3 и 6 откроются следующие таланты.":
-                "V   /   Мутация с III главы на 6 с     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),18,Gold);
+            Box(26,310,880,43,null,g.Talents==0?"Выберите один путь на всё прохождение. На уровнях 3 и 6 откроются следующие таланты.":
+                "V   /   Мутация с III главы на 6 с     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),16,Gold);
+            Box(913,309,332,45,g.Unclaimed>0?Gold:DarkBrass,"Постановления  /  "+g.Unclaimed+"   →",19,g.Unclaimed>0?Black:Cream,"decrees");
         }
         void MandateHud(SliceGame g){
             if(!g.OnRoad||g.TwinScene||g.Lost||g.PanelOpen)return;
             if(g.Chapter>=3&&g.BagAvailable&&!g.Mushroom){
                 string text=g.Mutant?(g.Capital?"×2 доход  /  −20% бег":"Бег +20%  /  урон +25%")+"   "+Math.Ceiling(g.Mutation):
-                    g.Rest>0?"Мутация    "+Math.Ceiling(g.Rest)+" с":"V    /    Мутация";
+                    g.Rest>0?"Мутация    "+Math.Ceiling(g.Rest)+" с":g.Stains>=2?"V    /    Личная выгода":"V    /    Мутация";
                 Box(92,85,224,38,g.Mutant?Leaf:Black,text,15,g.CanMutate?Lime:Cream,g.CanMutate?"mutation":"panel");
             }
             if(g.Contract!=null)Box(850,85,405,38,Leaf,g.Contract,17,Ivory,g.Tempted?"deal":"panel");

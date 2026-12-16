@@ -11,6 +11,7 @@ public static class SliceGameChecks
     public static void Run(CampaignData data,string[] args){
 #if LONG_LEVELS
         RouteChecks.Run(data);
+        SliceGame.MomentumChecks(data);
         if(args.Length>0)throw new ArgumentException("Для старой HTML-записи укажите -p:GameRoot=../Unity/Assets/Games1");
 #else
         var g=new SliceGame(data);

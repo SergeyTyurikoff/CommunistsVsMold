@@ -5,6 +5,8 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        internal enum Incursion { None, Above, Below }
+
         public sealed partial class Foe
         {
             internal bool Wave, Reinforcement, PackLeader;
@@ -36,6 +38,28 @@ namespace Kommunisty.Games1
         float rushStart,spawnClock;
         int spawnIndex,fallen;
         int formations;
+        internal float RushGift {get;private set;}
+        internal bool Payday {get;private set;}
+        bool giftTriggered;
+        const float IncursionLead=.64f, IncursionWindow=3.6f;
+        static int rushAttempts;
+        float firstIncursionAt,secondIncursionAt;
+        Incursion firstIncursion;
+        bool firstIncursionUsed,secondIncursionUsed,eliteOpened;
+        internal uint RushSeed {get;private set;}
+        internal Foe RushElite {get;private set;}
+        internal float EliteOpening {get;private set;}
+        internal Incursion IncursionSign {
+            get {
+                if(RushSeed==0||RushLeft<.8f||CrossWarning>0)return Incursion.None;
+                float elapsed=RushTotal-RushLeft;
+                if(!firstIncursionUsed&&elapsed>=firstIncursionAt&&elapsed<firstIncursionAt+IncursionWindow)
+                    return firstIncursion;
+                if(!secondIncursionUsed&&elapsed>=secondIncursionAt&&elapsed<secondIncursionAt+IncursionWindow)
+                    return firstIncursion==Incursion.Above?Incursion.Below:Incursion.Above;
+                return Incursion.None;
+            }
+        }
         internal int RushCap => 5 + Difficulty + (Chapter>=6?1:0);
         internal float CrossWarning {get;private set;}
         internal int Formations => formations;
@@ -50,6 +74,8 @@ namespace Kommunisty.Games1
             airUsed=false;CameraLift=airTime=AirKick=Touchdown=0;
             RushTotal=RushLeft=RushResult=spawnClock=rushStart=0;
             formations=spawnIndex=fallen=RushBonus=0;CrossWarning=0;TrolleyCount=0;
+            RushGift=0;giftTriggered=Payday=false;RushSeed=0;RushElite=null;EliteOpening=0;
+            firstIncursionUsed=secondIncursionUsed=eliteOpened=false;
         }
         void LaunchJump(){
             if(!Grounded){
@@ -131,8 +157,14 @@ namespace Kommunisty.Games1
 
         void CrowdStep(float next,float dt){
             RushResult=Math.Max(0,RushResult-dt);
+            StepRushElite(dt);
+            RushGift=Math.Max(0,RushGift-dt);
+            if(RushSeed!=0&&!giftTriggered&&RushActive&&RushLeft<RushTotal*.60f){
+                giftTriggered=true;RushGift=2.2f;
+            }
             if(rushStart>0&&next>=rushStart){
                 rushStart=0;RushLeft=RushTotal;
+                if(Id!="02.03")StartIncursions();
             }
             if(!RushActive)return;
             RushLeft=Math.Max(0,RushLeft-dt);
@@ -165,6 +197,49 @@ namespace Kommunisty.Games1
             JoinWave(next,spawnIndex%5,false);
         }
 
+        void StartIncursions(){
+            uint seed=unchecked(2166136261u^(uint)System.Threading.Interlocked.Increment(ref rushAttempts));
+            foreach(char c in Id)seed=unchecked((seed^c)*16777619u);
+            seed=unchecked((seed^(uint)Difficulty)*16777619u);
+            PlanIncursions(seed==0?1u:seed);
+        }
+
+        void PlanIncursions(uint seed){
+            RushSeed=seed;
+            firstIncursion=IncursionRoll(ref seed)<.5f?Incursion.Above:Incursion.Below;
+            firstIncursionAt=.12f+.27f*IncursionRoll(ref seed);
+            secondIncursionAt=RushTotal*(.63f+.05f*IncursionRoll(ref seed));
+            Payday=IncursionRoll(ref seed)<.5f;
+        }
+
+        static float IncursionRoll(ref uint state){
+            state^=state<<13;
+            state^=state>>17;
+            state^=state<<5;
+            return (state>>8)/16777216f;
+        }
+
+        void StepRushElite(float dt){
+            if(RushElite==null||RushElite.Health<=0)return;
+            EliteOpening=Math.Max(0,EliteOpening-dt);
+            if(eliteOpened||RushElite.Health>=RushElite.MaxHealth)return;
+            eliteOpened=true;
+            EliteOpening=.75f;
+            RushElite.Cooldown=Math.Max(RushElite.Cooldown,EliteOpening);
+            RushElite.Stagger=Math.Max(RushElite.Stagger,EliteOpening);
+        }
+
+        Incursion TakeIncursion(bool group,bool behind,float rise){
+            if(group||behind)return Incursion.None;
+            var sign=IncursionSign;
+            if(sign==Incursion.None||(sign==Incursion.Below&&rise!=0))return Incursion.None;
+            bool first=sign==firstIncursion;
+            if(RushTotal-RushLeft<(first?firstIncursionAt:secondIncursionAt)+IncursionLead)return Incursion.None;
+            if(first)firstIncursionUsed=true;
+            else secondIncursionUsed=true;
+            return sign;
+        }
+
         void JoinWave(float next,int role,bool group){
             ++spawnIndex;
             bool behind=role==2&&next-origin>=315;
@@ -174,6 +249,7 @@ namespace Kommunisty.Games1
             var e=AddFighter(Math.Max(origin,Math.Min(goal-30,x)),style,true);
             if(leader){
                 e.PackLeader=true;e.MaxHealth=e.Health=4+Difficulty;e.Scale=.85f;
+                if(RushSeed!=0)RushElite=e;
             }
             e.Active=true;e.Direction=behind?1:-1;
             e.Cooldown=.24f;
@@ -184,8 +260,11 @@ namespace Kommunisty.Games1
                 }
             }
             // Jump in from beyond the viewport rather than appearing on the player.
+            var entry=TakeIncursion(group,behind,e.Rise);
             e.Hop=HopDuration;e.HopFromX=next+(behind?-435:group&&role==0?1140:1010);
-            e.HopFromY=e.Rise+78;e.HopToX=e.World;e.HopToY=e.Rise;
+            if(entry!=Incursion.None)e.HopFromX=e.World;
+            e.HopFromY=e.Rise+(entry==Incursion.Above?480:entry==Incursion.Below?-310:78);
+            e.HopToX=e.World;e.HopToY=e.Rise;
             e.World=e.HopFromX;e.Rise=e.HopFromY;
             var expanded=Enemies;
             Array.Resize(ref expanded,expanded.Length+1);

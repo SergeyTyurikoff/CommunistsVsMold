@@ -52,6 +52,35 @@ namespace Kommunisty.Games1
             }
         }
 
+        void DrawIncursion(SliceGame g){
+            if(!g.FieldAction||g.RushSeed==0)return;
+            if(g.RushGift>0){
+                Box(22,134,296,33,g.Payday?Black:Leaf,g.Payday?"АВАНС    +2 мон. за победу":"САНЧАСТЬ    +3 ОЗ за победу",16,Cream);
+                Box(22,167,296*g.RushGift/2.2f,3,Gold);
+            }
+            var elite=g.RushElite;
+            if(elite!=null&&elite.Active&&elite.Health>0&&g.Visible(elite)&&!g.Hidden(elite)){
+                float x=elite.World-g.CameraX,y=elite.Top+g.CameraLift-24;
+                string ink=g.EliteOpening>0?Cream:Gold;
+                Cutout(x-19,y,38,26,Black,0,6,19,0,38,6,33,18,19,26,5,18);
+                Cutout(x-13,y+4,26,15,ink,0,0,7,5,13,0,19,5,26,0,22,13,4,13);
+                if(g.EliteOpening>0){
+                    Stroke(x-25,y+4,x-33,y,3,ink);
+                    Stroke(x+25,y+4,x+33,y,3,ink);
+                }
+            }
+
+            var sign=g.IncursionSign;
+            if(sign==SliceGame.Incursion.None)return;
+            bool above=sign==SliceGame.Incursion.Above;
+            Box(938,128,329,37,Black);
+            Box(975,128,292,37,Black,above?"НАЛЁТ СВЕРХУ":"ПОДЗЕМНЫЙ ХОД",17);
+            float tip=above?154:138,tail=above?138:154;
+            Stroke(957,tail,957,tip,3,Gold);
+            Stroke(949,(tip+tail)*.5f,957,tip,3,Gold);
+            Stroke(965,(tip+tail)*.5f,957,tip,3,Gold);
+        }
+
         void ScaleArt(int start,float x,float foot,float scale){
             if(scale==1)return;
             for(int i=start;i<marks.Count;i++){

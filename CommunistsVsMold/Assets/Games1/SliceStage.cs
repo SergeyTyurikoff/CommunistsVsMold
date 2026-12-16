@@ -32,11 +32,12 @@ namespace Kommunisty.Games1
             if(game.ShotLeft>0)stage.Shot(game);
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.ProjectField(game);
-            if(motion&&!game.TwinScene)stage.Lens(game);
+            if(motion&&!game.TwinScene){stage.Lens(game);stage.KickCamera(game);}
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
             var health=stage.DrawPlayerHealth(game);
             stage.DialogueInk(game);
+            if(game.OnRoad&&game.Creed!=null&&stage.speech==null)stage.Talk("ЛЕНИН",game.Creed);
             stage.DrawSpeech(game,stage.speaker==null?health:null);
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
@@ -48,6 +49,11 @@ namespace Kommunisty.Games1
             if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;
             stage.MandateHud(game);
             if(game.OnRoad&&!game.Lost)stage.StreetOverlay(game);
+            if(!game.PanelOpen&&!game.Lost){
+                stage.DrawIncursion(game);
+                stage.DrawShow(game);
+                stage.MovePrint(game);
+            }
             stage.BagOverlay(game);
             return stage.marks;
         }
