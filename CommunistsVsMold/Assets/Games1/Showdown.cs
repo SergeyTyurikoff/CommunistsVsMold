@@ -1,0 +1,109 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        // Snapshot difficulty at the encounter boundary. Opening Settings must not resize a live bar.
+        int arenaMode;
+        public int StationCapacity=>66+18*arenaMode;
+        internal int EngineCapacity=>84+21*arenaMode;
+        internal int EnginePhase=>FightPhase(EngineHP,EngineCapacity);
+        internal int RivalPhase=>Arena?BossPhase:EngineAlive?EnginePhase:FightShow!=ShowFight.None?ShowPhase:0;
+        internal bool RivalActive=>Arena||EngineAlive||FightShow!=ShowFight.None;
+        internal const float FinishTime=.72f, OpeningTime=1.48f;
+        internal float WhistleCard {get;private set;}
+        internal float Closing {get;private set;}
+        internal float Riposte {get;private set;}
+        internal float RiposteHit {get;private set;}
+        internal bool CounterReady=>Riposte>0;
+        internal string Stinger {get;private set;}
+        int lastBeat;
+        float cueDelay;
+        bool warned;
+        internal int CounterHits {get;private set;}
+
+        void ClearShowdown(){
+            arenaMode=Difficulty;
+            WhistleCard=Closing=Riposte=RiposteHit=cueDelay=0;
+            lastBeat=CounterHits=0;
+            warned=false;
+            Stinger=null;
+        }
+
+        // A successful evasive move earns one strong reply. It never gates normal damage.
+        void DodgeReply(){
+            if(!RivalActive||Duel||Shield||Riposte>0||RiposteHit>.12f||Lost)return;
+            Riposte=1.25f;
+            SoundMark("g1_reply");
+        }
+        int ReplyDamage(int power){
+            if(!CounterReady)return power;
+            Riposte=0;RiposteHit=.33f;CounterHits++;
+            Tremor=.12f;
+            return power+4;
+        }
+        void SoundMark(string cue){
+            if(Stinger==null||cue=="g1_coda"||cue=="g1_turn")Stinger=cue;
+        }
+        internal string TakeStinger(){
+            string sound=Stinger;Stinger=null;return sound;
+        }
+        void EndShowdown(){
+            Closing=FinishTime;Riposte=0;
+            SoundMark("g1_coda");
+        }
+        void ScoreBeat(float dt){
+            Closing=Math.Max(0,Closing-dt);
+            Riposte=Math.Max(0,Riposte-dt);RiposteHit=Math.Max(0,RiposteHit-dt);
+            cueDelay=Math.Max(0,cueDelay-dt);
+            WhistleCard=Math.Max(0,WhistleCard-dt);
+            if(!RivalActive||Duel||Closing>0)return;
+            int beat=RivalPhase;
+            if(beat>lastBeat&&beat<=3){
+                SoundMark(lastBeat==0?"g1_fanfare":"g1_turn");
+                if(lastBeat!=0){
+                    Tremor=.12f;
+                    if(EngineAlive)WhistleCard=1.25f;
+                }
+                lastBeat=beat;
+            }
+            bool warning=Arena?(WaveWarning>0||OilFlight>0):
+                EngineAlive?CycleTime>1.55f&&CycleTime<2.35f:
+                Enemies.Length==1&&Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f;
+            if(warning&&!warned&&cueDelay<=0){
+                SoundMark("g1_caution");cueDelay=.85f;
+            }
+            warned=warning;
+        }
+
+        // Only let the finishing print run on the results frame. The stopwatch is already stopped.
+        internal void RollPrint(float dt){
+            if(dt<=0||float.IsInfinity(dt))return;
+            Closing=Math.Max(0,Closing-Math.Min(.25f,dt));
+        }
+    }
+
+    public sealed partial class SliceStage
+    {
+        void DrawShowdown(SliceGame g){
+            if(g.TwinScene||g.Lost||g.PanelOpen)return;
+            string color=g.Chapter switch{9=>"E6A93C",10=>"6FCDB6",11=>"EF9DB7",_=>Gold};
+            if(g.Closing>0){
+                PrintFinish(g,color,1-g.Closing/SliceGame.FinishTime);
+                return;
+            }
+            if(g.EngineAlive&&g.EngineTime<SliceGame.OpeningTime)
+                PrintEntrance(g,"БРОНЕПОЕЗД","Билеты проверим на ходу.",Gold,g.EngineTime/SliceGame.OpeningTime);
+            else if(g.EngineAlive&&g.WhistleCard>0)
+                PrintBeat(g,g.EnginePhase,g.EnginePhase==2?"Прибавим ходу!":"Берегись обратного хода!",Gold,1-g.WhistleCard/1.25f);
+            if(!g.RivalActive)return;
+            if(g.CounterReady||g.RiposteHit>0){
+                float x=Math.Max(32,Math.Min(992,g.X-110));
+                float y=Math.Max(231,340-g.Height+g.CameraLift);
+                Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +4":"КОНТРУДАР!",18,Gold);
+                Box(x,y+33,224*(g.CounterReady?g.Riposte/1.25f:g.RiposteHit/.33f),4,Red);
+            }
+        }
+    }
+}

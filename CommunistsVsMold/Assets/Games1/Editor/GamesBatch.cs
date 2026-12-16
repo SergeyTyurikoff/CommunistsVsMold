@@ -399,27 +399,25 @@ public static class GamesBatch
         foreach(var k in Auto("04.06"))yield return k;
         record=false;
         foreach(var k in Pulse(Key.Enter))yield return k;
-        Require(g.Arena&&g.Boss==12&&!g.Flow.Campaign.Items.Contains("tablet"),"boss gate");
+        Require(g.Arena&&g.Boss==g.StationCapacity&&!g.Flow.Campaign.Items.Contains("tablet"),"boss gate");
         Time.captureFramerate=5;
-        for(int i=0;i<95&&!g.Lost;i++)yield return null;
+        for(int i=0;i<190&&!g.Lost;i++)yield return null;
         Time.captureFramerate=30;
         Require(g.Lost,"oil loss");
         snap="oil-loss";yield return null;
         foreach(var k in Pulse(Key.R))yield return k;
-        Require(!g.Lost&&g.Boss==12&&g.SlickTime.All(t=>t==0),"arena retry");
+        Require(!g.Lost&&g.Boss==g.StationCapacity&&g.SlickTime.All(t=>t==0),"arena retry");
         record=true;
         for(int i=0;i<16;i++)yield return null;
-        for(int i=0;i<8;i++){
+        for(int i=0;i<52&&!g.Shield;i++){
+            int old=g.Boss;
             yield return K(Key.F);yield return null;
-            Require(g.HitTarget&&g.ShotLeft>0&&g.Boss==11-i,"boss hit "+i);
+            Require(g.HitTarget&&g.ShotLeft>0&&g.Boss<old,"boss hit "+i);
             if(i==1)snap="boss-shot";
-            for(int j=0;j<17;j++)yield return j>=12&&i<5?K(Key.D):null;
-            if(i==2){
-                yield return K(Key.Space);
-                for(int j=0;j<26;j++){
-                    if(j==9)snap="dodge";
-                    yield return null;
-                }
+            for(int j=0;j<17;j++){
+                if(g.OilFlight>0&&g.OilFlight<.34f&&g.Height==0)yield return K(Key.Space);
+                else yield return j>=12&&i<5?K(Key.D):null;
+                if(i==2&&j==9)snap="dodge";
             }
         }
         Require(g.Shield&&!g.Lost,"last phase");

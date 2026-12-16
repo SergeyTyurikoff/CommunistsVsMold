@@ -4,15 +4,15 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        public const int StationEnd=11580, MaxBoss=12;
+        public const int StationEnd=11580;
         public const float ShotDuration=.23f, BossX=1030;
         internal const float SingleOilWindup=.95f, PairedOilWindup=1.08f;
         internal const float SingleOilRadius=91, PairedOilRadius=64;
         internal const float WaveWindup=1.15f, WaveStart=905, WaveEnd=56, WaveHalfWidth=38, WaveHeight=42;
         public bool Arena => Id=="04.06";
         public int Boss { get; private set; }
-        public bool Shield => Arena&&Boss==4;
-        internal int BossPhase => !Arena||Boss==0?0:Shield?3:Boss<=8?2:1;
+        public bool Shield => Arena&&Boss==StationCapacity/3;
+        internal int BossPhase => !Arena||Boss==0?0:FightPhase(Boss,StationCapacity);
         public float WarningX { get; private set; }
         public float WarningHeight { get; private set; }
         public float OilFlight { get; private set; }
@@ -69,7 +69,7 @@ namespace Kommunisty.Games1
 
         void ResetArena()
         {
-            Boss=MaxBoss;
+            Boss=StationCapacity;
             attackWait=TrainOffset=0;
             ClearOil();
             openingOil=true;
@@ -95,7 +95,7 @@ namespace Kommunisty.Games1
         {
             if(!retry){
                 Attempt=1;
-                checkpointLife=Life; SaveBag();
+                Life=Math.Max(65,Life);checkpointLife=Life; SaveBag();
                 startAmmo=Ammo;
                 startItem=Flow.Selected;
             }else{
@@ -117,7 +117,9 @@ namespace Kommunisty.Games1
                 (InLine(BossX,119,276,Spread)||InLine(BossX,119,276,-Spread))));
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
-                Boss=Math.Max(4,Boss-PowerBonus-(Mastered&&Flow.Selected=="mosin"?1:0)-(Ammo>0?2:1));
+                int power=Flow.Selected=="pistol"?1:2;
+                power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
+                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power));
                 if(Ammo>0)Ammo--;
                 if(Shield){
                     ClearOil();
@@ -142,7 +144,7 @@ namespace Kommunisty.Games1
         {
             attackWait-=dt;
             if(TurboTime>0){
-                Life=Math.Max(0,Life-4*Math.Min(TurboTime,dt));
+                Life=Math.Max(Math.Min(1,Life),Life-4*Math.Min(TurboTime,dt));
                 if(Lost){Running=false;return;}
             }
             TurboTime=Math.Max(0,TurboTime-dt);
@@ -164,8 +166,10 @@ namespace Kommunisty.Games1
                 ClearOil();
                 TurboTime=0;
                 Flow.Signal("battle");
+                int replies=CounterHits;
                 Settle();
-                if(Id=="04.07")StationFinish=.48f;
+                CounterHits=replies;
+                if(Id=="04.07"){StationFinish=.48f;EndShowdown();}
                 return;
             }
             if(Shield)WaveStep(dt,pos);
@@ -179,16 +183,17 @@ namespace Kommunisty.Games1
                 PairedOil=!openingOil&&BossPhase==2;
                 openingOil=false;
                 int inward=pos<440?1:-1;
-                bool flank=PairedOil&&Boss<=6;
+                bool flank=PairedOil&&Boss*2<=StationCapacity;
                 WarningX=flank?Math.Max(68,Math.Min(909,pos-68*inward)):pos;
                 WarningHeight=!flank&&Grounded?Height:0f;
                 SecondOilX=PairedOil?pos+172*inward:0;
                 OilFlight=PairedOil?PairedOilWindup:SingleOilWindup;
-                nextOil=PairedOil?2.45f:1.9f;
+                nextOil=(PairedOil?2.45f:1.9f)+.17f*(1-arenaMode);
             }
             if(OilFlight>0){
                 OilFlight=Math.Max(0,OilFlight-dt);
                 if(OilFlight==0){
+                    if(Math.Abs(WarningX-pos)<148&&Height-WarningHeight>44)DodgeReply();
                     SpillOil(WarningX,WarningHeight);
                     if(PairedOil)SpillOil(SecondOilX,0);
                 }
@@ -197,7 +202,7 @@ namespace Kommunisty.Games1
                 SlickTime[i]=Math.Max(0,SlickTime[i]-dt);
                 float above=Height-SlickHeight[i];
                 if(SlickTime[i]>0&&above>=0&&above<32&&Math.Abs(pos-SlickX[i])<SlickRadius[i])
-                    OilHit(12);
+                    OilHit(8);
             }
         }
 
@@ -206,7 +211,7 @@ namespace Kommunisty.Games1
             SlickX[spill]=x;
             SlickHeight[spill]=height;
             SlickRadius[spill]=PairedOil?PairedOilRadius:SingleOilRadius;
-            SlickTime[spill]=PairedOil?2.35f:4.6f;
+            SlickTime[spill]=PairedOil?1.95f:2.55f;
             spill=(spill+1)%SlickTime.Length;
         }
 
@@ -233,6 +238,7 @@ namespace Kommunisty.Games1
         void OilHit(int damage)
         {
             if(Mushroom||hitDelay>0)return;
+            if(Dashing){DodgeReply();return;}
             wounds++;Life=Math.Max(0,Life-Incoming(damage));
             hitDelay=1;
             if(Lost)Running=false;

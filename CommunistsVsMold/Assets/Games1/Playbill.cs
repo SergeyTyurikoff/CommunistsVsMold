@@ -25,7 +25,8 @@ namespace Kommunisty.Games1
                 Box(x + 8, 403, cardWidth - 16, 43, selected ? BillGold : BillIvory,
                     BillNames[bout - 1], 28, BillInk);
                 Box(x + 18, 452, cardWidth - 36, 2, "AE9162");
-                Box(x + 8, 460, cardWidth - 16, 25, null, "РЕКОРД ВРЕМЕНИ", 15, BillRed);
+                string record=s.ClassicMs(bout)>0?"АРХИВ   "+GameSession.ClockText(s.ClassicMs(bout)):"РЕКОРД ВРЕМЕНИ";
+                Box(x + 8, 460, cardWidth - 16, 25, null, record, 15, BillRed);
                 Box(x + 8, 486, cardWidth - 16, 35, null, GameSession.ClockText(s.BestMs(bout)), 29, BillInk);
             }
 
@@ -36,7 +37,9 @@ namespace Kommunisty.Games1
             BillPortrait(6,72,554,46,46);
             Box(122, 552, 300, 50, null, "СЕРИЯ ИЗ 5 БОЁВ", 27, seriesInk);
             Box(428, 563, 2, 28, seriesInk);
-            Box(450, 552, 420, 50, null, "РЕКОРД СЕРИИ   " + GameSession.ClockText(s.BestMs(6)), 21, seriesInk);
+            bool archive=s.ClassicMs(6)>0;
+            Box(450, 552, 420, archive?29:50, null, "РЕКОРД СЕРИИ   " + GameSession.ClockText(s.BestMs(6)), 21, seriesInk);
+            if(archive)Box(450,580,420,21,null,"АРХИВ   "+GameSession.ClockText(s.ClassicMs(6)),15,seriesInk);
             Box(921, 552, 268, 50, null, "НАЧАТЬ СЕРИЮ  →", 22, seriesInk);
 
             Box(BillLeft, 634, 452, 60, null, "Режим не меняет кампанию", 22, BillIvory);

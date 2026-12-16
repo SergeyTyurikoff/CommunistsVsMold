@@ -52,6 +52,7 @@ namespace Kommunisty.Games1
             if(!game.PanelOpen&&!game.Lost){
                 stage.DrawIncursion(game);
                 stage.DrawShow(game);
+                stage.DrawShowdown(game);
                 stage.MovePrint(game);
             }
             stage.BagOverlay(game);

@@ -1,0 +1,129 @@
+using System;
+using System.Globalization;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceStage
+    {
+        // The caller supplies normalized progress over 1.48 seconds.
+        void PrintEntrance(SliceGame g, string name, string line, string color, float progress)
+        {
+            if (!(progress > 0f && progress < 1f)) return;
+
+            float arrive = PrintFightEase(progress / .16f);
+            float leave = PrintFightEase((progress - .78f) / .22f);
+            float opacity = arrive * (1f - leave);
+            string paper = PrintFightInk(Cream, opacity);
+            string ink = PrintFightInk(Black, opacity);
+            string dye = PrintFightInk(color, opacity);
+            const float width = 704f;
+            float x = 288f - 76f * (1f - arrive) + 54f * leave;
+            float y = 204f + 12f * (1f - arrive) - 16f * leave;
+
+            // Offset the ink impression and leave the carved marks outside the lettering.
+            Cutout(x - 19, y + 9, width + 40, 116, dye,
+                0, 33, width + 40, 0, width + 14, 97, 19, 116);
+            Cutout(x, y, width, 114, paper,
+                30, 7, width - 8, 0, width, 77, width - 25, 106, 0, 114);
+            Cutout(x + 5, y + 5, width - 10, 103, ink,
+                27, 6, width - 19, 0, width - 10, 69, width - 34, 95, 0, 103);
+            Cutout(x + 102, y + 108, 500, 18, paper, 0, 18, 500, 0, 431, 11);
+            PrintFightCuts(x - 27, y + 88, -1, 6, arrive, dye);
+            PrintFightCuts(x + width + 24, y + 42, 1, 5, arrive, paper);
+
+            if (!string.IsNullOrEmpty(name))
+                Box(x + 47, y + 8, 610, 63, null, name, PrintFightType(name, 610, 56), paper);
+            if (!string.IsNullOrEmpty(line))
+                Box(x + 47, y + 69, 610, 30, null, line, PrintFightType(line, 610, 23), paper);
+        }
+
+        // The caller supplies normalized progress over the 0.72 seconds before the scorecard.
+        void PrintFinish(SliceGame g, string color, float progress)
+        {
+            if (!(progress > 0f && progress < 1f)) return;
+
+            float strike = PrintFightEase(progress / .19f);
+            float release = PrintFightEase((progress - .19f) / .81f);
+            float opacity = strike * (1f - release);
+            string dye = PrintFightInk(color, opacity);
+            string paper = PrintFightInk(Cream, opacity);
+            float span = 132f + 190f * strike - 74f * release;
+            float left = 100f - 56f * (1f - strike) - 42f * release;
+            float right = 1280f - left - span;
+            float lower = 373f + 31f * release;
+            float upper = 285f - 31f * release;
+
+            // Two opposing cuts frame the fight and peel apart towards the sides.
+            Cutout(left, lower, span, 83, dye,
+                0, 58, span, 0, span * .76f, 32, 14, 83);
+            Cutout(right, upper, span, 83, dye,
+                0, 83, span * .24f, 51, span - 14, 0, span, 25);
+            Stroke(left + 18, lower + 61, left + span - 28, lower + 13, 3, paper);
+            Stroke(right + span - 18, upper + 22, right + 28, upper + 70, 3, paper);
+            PrintFightCuts(left + 38, lower + 45, 1, 5, strike, paper);
+            PrintFightCuts(right + span - 38, upper + 91, -1, 5, strike, paper);
+        }
+
+        // The caller supplies normalized progress over 1.25 seconds for phases two and three.
+        void PrintBeat(SliceGame g, int phase, string line, string color, float progress)
+        {
+            if (!(progress > 0f && progress < 1f) || (phase != 2 && phase != 3) ||
+                string.IsNullOrEmpty(line)) return;
+
+            bool third = phase == 3;
+            int side = third ? 1 : -1;
+            float arrive = PrintFightEase(progress / .13f);
+            float leave = PrintFightEase((progress - .77f) / .23f);
+            float opacity = arrive * (1f - leave);
+            string dye = PrintFightInk(color, opacity);
+            string paper = PrintFightInk(Cream, opacity);
+            string ink = PrintFightInk(Black, opacity);
+            const float width = 476f;
+            float x = 640f - width / 2f + side * (76f + 64f * (1f - arrive) - 47f * leave);
+            float y = (third ? 239f : 207f) + 8f * (1f - arrive) - 8f * leave;
+
+            Cutout(x - 6, y + 5, width + 12, 57, dye,
+                0, 14, width + 12, 0, width - 6, 50, 12, 57);
+            Cutout(x, y, width, 52, paper, 20, 4, width, 0, width - 20, 48, 0, 52);
+            float edge = third ? x + width + 18 : x - 18;
+            PrintFightCuts(edge, y + 31, side, third ? 6 : 4, arrive, dye);
+            if (third) Stroke(x + 198, y + 63, x + width - 17, y + 54, 2, paper);
+            Box(x + 31, y + 4, 414, 44, null, line, PrintFightType(line, 414, 23), ink);
+        }
+
+        void PrintFightCuts(float x, float y, int side, int count, float reach, string color)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float startX = x + side * i * 11;
+                float startY = y + i * 4;
+                Stroke(startX, startY, startX + side * (25 + i % 3 * 9) * reach,
+                    startY - (16 + i % 2 * 5) * reach, 2 + i % 3, color);
+            }
+        }
+
+        static float PrintFightEase(float value)
+        {
+            float t = Math.Max(0f, Math.Min(1f, value));
+            return t * t * (3f - 2f * t);
+        }
+
+        static int PrintFightType(string text, int width, int largest)
+            => Math.Max(1, Math.Min(largest, (int)(width / (.78f * text.Length))));
+
+        static string PrintFightInk(string color, float opacity)
+        {
+            if (string.IsNullOrEmpty(color)) color = Gold;
+            if (opacity >= 1f) return color;
+
+            int alpha = 255;
+            if (color.Length == 8 && int.TryParse(color.Substring(6, 2), NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture, out int suppliedAlpha))
+            {
+                alpha = suppliedAlpha;
+                color = color.Substring(0, 6);
+            }
+            return color + ((int)(alpha * opacity + .5f)).ToString("X2", CultureInfo.InvariantCulture);
+        }
+    }
+}

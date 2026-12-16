@@ -72,7 +72,7 @@ namespace Kommunisty.Games1
         void Store(){
             slots[Slot]=checkpoint;Labels[Slot]=SavedScene;
             string Pack(int i)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(slots[i]??""));
-            pending=$"G5|{Volume}|{(Camera?1:0)}|{Slot}|{Difficulty}|{Record}|{Bindings}|{Pack(0)}|{Pack(1)}|{Pack(2)}|"+string.Join(",",best);
+            pending=$"G5|{Volume}|{(Camera?1:0)}|{Slot}|{Difficulty}|{Record}|{Bindings}|{Pack(0)}|{Pack(1)}|{Pack(2)}|"+string.Join(",",classic)+"~"+string.Join(",",best);
         }
         void TakeBinding(string key){
             if(key=="close"){binding=-1;return;}

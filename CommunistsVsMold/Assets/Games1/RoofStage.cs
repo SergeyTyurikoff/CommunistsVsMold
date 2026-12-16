@@ -38,6 +38,63 @@ namespace Kommunisty.Games1
                     0,r,r*.35f,0,r*1.6f,0,r*2,r,r*1.4f,2*r,r*.5f,2*r);
             }
         }
+        const float EngineHornStart=1.53f,EngineRamStart=2.4f,EngineTurn=3.6f,EngineReturnEnd=4.8f;
+        const float EngineTrack=870,EngineCycle=5.8f;
+
+        static float EngineTravelAt(float cycle)
+            =>Unit((cycle-EngineRamStart)/(EngineTurn-EngineRamStart))
+                -Unit((cycle-EngineTurn)/(EngineReturnEnd-EngineTurn));
+
+        void EngineSteam(float x,float y,float t,float cycle,int phase)
+        {
+            int count=phase+4;
+            float distance=EngineTravelAt(cycle);
+            for(int i=count-1;i>=0;i--){
+                float p=(t*1.35f+i/7f)%1;
+                float emitted=cycle-p/1.35f;
+                if(emitted<0)emitted+=EngineCycle;
+                float wake=EngineTrack*(distance-EngineTravelAt(emitted));
+                float pressure=Unit((emitted-EngineHornStart)*9)*Unit((EngineRamStart-emitted)*9);
+                float px=x+.58f*wake+102*p*p+12*p*(float)Math.Sin(7*p+i);
+                float py=y-(86+30*pressure)*p;
+                float r=7+(20+5*pressure)*p;
+                Cutout(px-r,py-r,2*r,2*r,p<.65f?"9D6554D9":"694F5F79",
+                    0,r, r*.4f,r*.18f, r*1.5f,0, r*2,r*.76f, r*1.5f,2*r, r*.55f,r*1.77f);
+                Cutout(px-r,py-r,2*r,2*r,p<.62f?"FFF0CADF":"FBD6A277",
+                    r*.15f,r*.83f, r*.5f,r*.21f, r*1.4f,0, r*1.85f,r*.62f, r*1.15f,r*1.31f);
+                if(i%2==0&&p<.72f)Stroke(px-r*.2f,py+r*.16f,px+r*.61f,py-r*.18f,2,Cream);
+            }
+        }
+
+        void ArmoredEngine(SliceGame g,float x,int direction,float thrust,bool ramming)
+        {
+            const float floor=613,height=157;
+            float t=g.EngineTime;
+            float hit=Unit(g.EngineFlash/.14f);
+            float kick=hit*hit*(float)Math.Cos((1-hit)*9);
+            float recoilDir=g.ShotLeft>0&&g.HitTarget?g.ShotDir:-direction;
+            float roll=(float)Math.Sin(t*27);
+            float cx=x+13*kick*recoilDir;
+            float foot=floor-(1+2*thrust)*Math.Abs(roll)-6*kick;
+            EngineSteam(cx-.47f*height,foot-height-3,t,g.CycleTime,g.EnginePhase);
+            Art("minitrain",cx,foot,height,width:height*1.5f);
+            TiltPrint(thrust*direction*2.8f+roll*(.55f+thrust)+3*kick*recoilDir,.5f,.94f);
+            if(ramming)
+                for(int i=0;i<5;i++){
+                    float p=(t*3.1f+i*.2f)%1;
+                    float sx=cx-direction*(28+78*p+i*8),sy=floor-3-60*p*(1-p);
+                    Stroke(sx,sy,sx-direction*(9+14*p),sy-3,3-i%2,i%2==0?Sun:HazardRed);
+                }
+            if(hit<=0)return;
+            float impact=cx-75,impactY=530,pHit=1-hit;
+            Burst(impact,impactY,22+28*pHit,direction>0);
+            for(int i=0;i<6;i++){
+                float sx=impact+recoilDir*(12+10*i)*pHit;
+                float sy=impactY+(i-3)*27*pHit+37*pHit*pHit;
+                Stroke(sx,sy,sx+recoilDir*(10+i*2),sy+(i-3)*4,2+2*hit,i%2==0?Sun:HazardRed);
+            }
+        }
+
         void Shock(float x,float p){
             for(int side=-1;side<=1;side+=2)
                 for(int i=0;i<6;i++){
@@ -66,24 +123,46 @@ namespace Kommunisty.Games1
                 }
                 return;
             }
+            const float ramRadius=96;
             float x=g.EngineWorld-g.CameraX,t=g.CycleTime;
+            bool horn=t>=EngineHornStart&&t<EngineRamStart;
+            bool rollingBack=t>=EngineTurn&&t<EngineReturnEnd;
+            bool returnRam=g.EnginePhase==3&&rollingBack;
+            bool ramming=g.Ramming||returnRam;
+            int direction=t<EngineRamStart?(horn?-1:0):t<EngineTurn?-1:rollingBack?1:0;
+            float run=Unit((t-EngineRamStart)/(EngineTurn-EngineRamStart));
+            float back=Unit((t-EngineTurn)/(EngineReturnEnd-EngineTurn));
+            float thrust=rollingBack?Unit(back*12)*Unit((1-back)*12):Unit(run*12)*Unit((1-run)*12);
+            if(horn||ramming){
+                float dock=x+EngineTrack*EngineTravelAt(t);
+                float destination=returnRam?dock:dock-EngineTrack;
+                DangerLane(Math.Min(x,destination)-ramRadius,Math.Max(x,destination)+ramRadius,
+                    613,returnRam?1:-1,horn?(t-EngineHornStart)/(EngineRamStart-EngineHornStart):1,ramming);
+            }
             ContactShadow(x,203);
-            Engine(x,613,157,g.EngineTime);
-            if(g.EngineFlash>0)Burst(x-75,530,48);
+            ArmoredEngine(g,x,direction,thrust,ramming);
+            if(ramming){
+                Box(x-ramRadius,614,2*ramRadius,6,HazardGold);
+                Box(x-ramRadius,598,4,16,Sun);
+                Box(x+ramRadius-4,598,4,16,Sun);
+                if(g.EnginePhase==3&&!rollingBack&&t>=EngineTurn-.28f){
+                    float turnX=x-EngineTrack*(1-run)+ramRadius;
+                    DangerLane(turnX,turnX+82,586,1,1-(EngineTurn-t)/.28f,false);
+                }
+            }
             if(g.PassengerTime>=0){
                 float p=Unit(g.PassengerTime/1.26f);
                 Passenger(g.PassengerX-g.CameraX,610-g.PassengerRise,142,720*p);
             }
             int warningStart=marks.Count;
             Box(436,77,408,52,Black);
-            string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":t>=1.53f&&t<2.4f?"ТАРАН!     W   /   ПРЫГАЙ":g.Ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
-            Box(440,80,400,27,t>=1.53f&&t<3.6f?Red:Black,warning,17,Cream);
+            string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":horn?"ТАРАН!     W   /   ПРЫГАЙ":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
+            Box(440,80,400,27,horn||ramming?Red:Black,warning,17,Cream);
             Box(451,109,378,11,"644536");
-            Box(451,109,378f*g.EngineHP/SliceGame.EngineMax,11,Gold);
+            float health=Unit(g.EngineHP/(float)Math.Max(1,g.EngineCapacity));
+            Box(451,109,378*health,11,g.EnginePhase==3?HazardGold:Gold);
+            PhaseTicks(451,109,378,11);
             for(int i=warningStart;i<marks.Count;i++)marks[i].y-=g.CameraLift;
-            if(t>=1.53f&&t<2.4f){
-                for(int i=0;i<11;i++)Stroke(x-141-75*i,609,x-120-75*i,589,6,Red);
-            }
         }
         void Breach(float x,float w){
             Cutout(x-w/2,541,w,81,Ink,0,45,w*.22f,6,w*.79f,0,w,38,w*.83f,80,w*.14f,80);

@@ -36,7 +36,8 @@ namespace Kommunisty.Games1
         static readonly string[] Scores={"replay","bill"};
         static readonly string[] SeriesScores={"following","replay","bill"};
         const int TimeLimit=3600000;
-        readonly int[] best=new int[18];
+        readonly int[] best=new int[18], classic=new int[18];
+        internal int ClassicMs(int index)=>classic[Difficulty*6+index-1];
         SliceGame parked;
         double roundSeconds;
         int previousMs;
@@ -52,11 +53,17 @@ namespace Kommunisty.Games1
             FormattableString.Invariant($"{milliseconds/60000:00}:{milliseconds/1000%60:00}.{milliseconds/100%10}");
 
         void LoadTimes(string field){
+            // Pre-16 records belong to the shorter fights. Preserve them without setting an impossible target.
+            var seasons=field.Split('~');
+            ReadTimes(seasons[0],classic);
+            if(seasons.Length==2)ReadTimes(seasons[1],best);
+        }
+        static void ReadTimes(string field,int[] records){
             var times=field.Split(',');
-            if(times.Length!=best.Length)return;
+            if(times.Length!=records.Length)return;
             for(int i=0;i<times.Length;i++)
                 if(int.TryParse(times[i],NumberStyles.None,CultureInfo.InvariantCulture,out int ms)&&ms>0&&ms<=TimeLimit*(i%6==5?5:1))
-                    best[i]=ms;
+                    records[i]=ms;
         }
         void ReadyBout(int index,bool series,int bank=0){
             var next=new SliceGame(data){Difficulty=Difficulty};
@@ -78,6 +85,7 @@ namespace Kommunisty.Games1
             if(dt>0&&!float.IsInfinity(dt))roundSeconds+=Math.Min(.25f,dt);
             bool timedOut=RoundMs>=TimeLimit;
             RoundWon=!Game.Lost&&!timedOut&&Game.WonBout;
+            if(RoundWon&&Game.Closing>0)return;
             if(!RoundWon&&!Game.Lost&&!timedOut)return;
             bool next=Series&&RoundWon&&Bout<5;
             if(RoundWon&&!next){

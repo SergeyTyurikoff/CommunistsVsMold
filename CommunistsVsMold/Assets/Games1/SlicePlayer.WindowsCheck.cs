@@ -233,7 +233,7 @@ namespace Kommunisty.Games1
                 Check(Session.Screen == "ready", "bout selection");
                 yield return Button(GamepadButton.East);
                 Check(Session.Screen == "bill" && !Session.InMatch, "cancel bout");
-                yield return Click("bout1");
+                yield return Click("bout4");
                 yield return Hold(.9f);
                 yield return Press(Key.Enter);
                 Check(Session.InMatch && Session.Screen == null, "fight");
@@ -244,10 +244,33 @@ namespace Kommunisty.Games1
                 yield return Button(GamepadButton.Start);
                 Check(Session.Screen == "matchPause", "pause bout");
                 yield return Hold(.8f);
+                yield return Click("resume");
+                Check(Session.Screen==null,"resume bout");
+                Debug.Log("G1WIN duel="+frame);
+                int phase=1;
+                for(int tick=0;tick<850&&Session.Screen==null;tick++)
+                {
+                    var keys=new KeyboardState();
+                    if(tick%5==0)keys.Set(Key.F,true);
+                    if(Game.Grounded&&!Game.Sliding&&Game.Hazards.Any(p=>p.dx<0&&p.x>=Game.WorldX&&p.x-Game.WorldX<116))
+                        keys.Set(Key.S,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(Game.ShowPhase>phase&&Game.ShowPhase<=3&&Game.ShowCue<.95f)
+                    {
+                        phase=Game.ShowPhase;
+                        yield return new WaitForEndOfFrame();
+                        File.WriteAllBytes(Path.Combine(folder,"phase"+phase+".png"),pixels.EncodeToPNG());
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(Session.Screen=="score"&&Session.RoundWon&&phase==3&&Game.CounterHits>0,"three phases, counter and win");
+                yield return Hold(.75f,"verdict");
+                Debug.Log("G1WIN duelEnd="+frame+" time="+Session.RoundMs+" replies="+Game.CounterHits);
                 yield return Click("bill");
                 yield return Hold(.6f);
                 yield return Press(Key.Escape);
-                Check(Session.Screen == "home" && !Session.InMatch && before == Profile, "slots unchanged");
+                Check(Session.Screen == "home" && !Session.InMatch && before.Split('|').Take(10).SequenceEqual(Profile.Split('|').Take(10)), "slots unchanged");
                 yield return Hold(.9f);
                 yield return Click("continue");
                 Check(Session.Screen == null && Game.Checkpoint() == checkpoint, "campaign restored");

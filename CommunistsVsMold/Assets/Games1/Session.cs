@@ -35,7 +35,7 @@ namespace Kommunisty.Games1
             checkpoint=value;SavedScene=Game.Id;Store();
         }
         void Begin(string action){
-            var next=new SliceGame(data);
+            var next=new SliceGame(data){Difficulty=Difficulty};
             int chapter=Array.IndexOf(Chapters,action)+1;
             if(action=="continue"){
                 if(!Saved||!next.RestoreCheckpoint(checkpoint))return;
@@ -168,6 +168,11 @@ namespace Kommunisty.Games1
                 Menu(click??key);return;
             }
             var g=Game;
+            if(InMatch&&g.WonBout&&g.Closing>0&&!g.Lost){
+                g.RollPrint(dt);
+                if(g.Closing<=0)MatchStep(0);
+                return;
+            }
             if(InMatch&&(key=="retry"||click=="retry")){RestartBout();return;}
             if(AtEnding){
                 if(key=="journal"||key=="pause"||key=="close"||click=="journal"){Show("epilogue","home");return;}
@@ -200,6 +205,8 @@ namespace Kommunisty.Games1
             if(tea!=g.TeaTaken&&g.TeaTaken)Audio="g1_water,g1_coin";
             if(!InMatch&&g.OrderMask!=orderBefore)Audio="g1_coin";
             if(g.Level>level)Audio=string.IsNullOrEmpty(Audio)?"g1_coin":Audio+",g1_coin";
+            string signal=g.TakeStinger();
+            if(signal!=null)Audio=string.IsNullOrEmpty(Audio)?signal:signal+","+Audio;
             if(g.Flow.Campaign.Blackout)Audio=null;
             lastCue=cue;
         }

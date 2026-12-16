@@ -53,12 +53,12 @@ namespace Kommunisty.Games1
             bool station=fight==ShowFight.Station;
             if(!station&&Enemies.Length!=1)return;
             var foe=station?null:Enemies[0];
-            int max=station?MaxBoss:foe.MaxHealth;
+            int max=station?StationCapacity:foe.MaxHealth;
             int life=station?Boss:foe.Health;
             if(ShowPhase==0){
                 ShowPhase=1;
                 showHealth=max;
-                if(fight!=ShowFight.Mirror)ShowIntro=1.28f;
+                if(fight!=ShowFight.Mirror)ShowIntro=OpeningTime;
             }
             ShowIntro=Math.Max(0,ShowIntro-dt);
             ShowCue=Math.Max(0,ShowCue-dt);
@@ -79,7 +79,7 @@ namespace Kommunisty.Games1
             }
             ShowPhase=phase;
             ShowIntro=0;
-            ShowCue=phase==4?1.1f:1.55f;
+            ShowCue=phase==4?1.1f:1.25f;
         }
     }
 
@@ -145,10 +145,7 @@ namespace Kommunisty.Games1
                     ShowFight.Chief=>"Семечки будешь? Лови.",
                     _=>"Догони. Поговорим на повороте."
                 };
-                Box(259,193,762,105,Black);
-                Box(259,193,762,4,color);
-                Box(270,201,740,58,null,name,48,color);
-                Box(270,258,740,33,null,line,20);
+                PrintEntrance(g,name,line,color,1-g.ShowIntro/SliceGame.OpeningTime);
             }else if(g.ShowCue>0&&phase>1){
                 string line=(fight,phase) switch{
                     (ShowFight.Station,2)=>"С обоих краёв залью.",
@@ -163,7 +160,8 @@ namespace Kommunisty.Games1
                     (ShowFight.Medusa,3)=>"Искры из-под колёс!",
                     _=>"Ось не выдержала."
                 };
-                Box(440,205,400,39,Black,line,18,color);
+                if(phase<4)PrintBeat(g,phase,line,color,1-g.ShowCue/1.25f);
+                else if(g.Closing<=0)Box(440,205,400,39,Black,line,18,color);
             }
         }
 

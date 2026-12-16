@@ -55,11 +55,7 @@ internal static class RematchChecks
         void Fight(int ix){
             Check(s.Screen=="ready"&&s.Bout==ix,"ready "+ix);
             K("fight");g=s.Game;
-            for(int i=0;i<1200&&s.Screen==null;i++){
-                if(i%30==0)s.Draw();
-                if(ix==2)s.Advance(1f/30,0,null,"aim",g.EngineWorld-g.CameraX,542,true);
-                else s.Advance(1f/30,ix==1?1:0,ix==1&&g.Shield?"turbo":"fire",null,0,0,false);
-            }
+            DuelChecks.Play(s,ix,30);
             Check(s.Screen=="score"&&s.RoundWon,"bout "+ix+" "+g.Id+" "+g.Life+" boss="+g.Boss+" X="+g.WorldX+" hp="+g.EngineHP);
             s.Draw();
         }
@@ -73,6 +69,11 @@ internal static class RematchChecks
         Check(s.NewBest&&after.Split('|').Take(10).SequenceEqual(before.Split('|').Take(10)),"all slots and statistics");
         var restored=new GameSession(data,after);
         Check(restored.BestMs(6)>0&&restored.BestMs(3)==s.RoundMs,"record reload");
+        var seasonOne=new GameSession(data,string.Join("|",after.Split('|').Take(10))+"|"+after.Split('~').Last());
+        Check(seasonOne.ClassicMs(3)==s.RoundMs&&seasonOne.BestMs(3)==0,"earlier times are separate");
+        seasonOne.Advance(.02f,0,"settings",null,0,0,false);
+        seasonOne.Advance(.02f,0,"camera",null,0,0,false);
+        Check(new GameSession(data,seasonOne.TakeSave()).ClassicMs(3)==s.RoundMs,"archive persists");
         s=restored;
         K("settings");K("difficulty");K("close");Check(s.BestMs(3)==0,"difficulty record");
         K("continue");Check(s.Game.Id=="09.01","resume campaign");

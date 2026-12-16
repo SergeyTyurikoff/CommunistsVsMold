@@ -85,7 +85,7 @@ namespace Kommunisty.Games1
 
         void Settle()
         {
-            ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
+            ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -106,6 +106,7 @@ namespace Kommunisty.Games1
             Settle();
             Attempt=1;
             goal=Destination; origin=WorldX;
+            if(FightShow!=ShowFight.None)Life=Math.Max(Life,Duel?84:72);
             checkpointLife=Life;
             // A full campaign rolls once at the kettle. Its first combat save fixes every later hand.
             if(Id=="02.03"&&run.seed==0)run.seed=new Random().Next(1,65536);
@@ -244,7 +245,7 @@ namespace Kommunisty.Games1
                 if(Training)Flow.Signal(key);
                 return true;
             }
-            if(Flash)return false;
+            if(Flash&&!RivalActive)return false;
             if(key=="slide"&&CanDrop){
                 // Start below the support so PlatformStep can continue the fall.
                 Height-=.01f;
@@ -290,7 +291,7 @@ namespace Kommunisty.Games1
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);
-            ShowStep(dt);
+            ShowStep(dt);ScoreBeat(dt);
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
             if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);

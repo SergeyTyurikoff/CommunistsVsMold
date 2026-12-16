@@ -371,12 +371,17 @@ namespace Kommunisty.Games1
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
-            e.Health=Math.Max(0,e.Health-(power==0?RoadPower:power));
+            int hit=power==0?RoadPower:power;
+            bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
+            // Keep the starting loadout viable when fighting the two street bosses up close.
+            if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
+            e.Health=Math.Max(0,e.Health-(rival?ReplyDamage(hit):hit));
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;
             e.Sprint=e.Windup=0;
             if(e.NoReward)return;
+            if(rival)EndShowdown();
             if(e.Kind==LastKind.King)AwardRelic(2);
             if(e.Kind==LastKind.Chief)AwardRelic(3);
             if(e.Kind==LastKind.Medusa)AwardRelic(4);

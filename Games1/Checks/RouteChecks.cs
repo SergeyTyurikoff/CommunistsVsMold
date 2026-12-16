@@ -406,9 +406,12 @@ internal static class RouteChecks
         int battleCoins=g.Coins;
         var phases=new SliceGame(data);
         Check(phases.RestoreCheckpoint(g.Checkpoint())&&phases.BossPhase==1,"phase one");
-        for(int i=0;i<8&&phases.BossPhase==1;i++){
+        for(int i=0;i<20&&phases.BossPhase==1;i++){
             Check(phases.Input("fire"),"phase transition hit");
-            for(int j=0;j<39;j++)phases.Tick(1f/60,0);
+            for(int j=0;j<39;j++){
+                if(DuelChecks.Oil(phases))phases.Input("jump");
+                phases.Tick(1f/60,0);
+            }
         }
         Check(phases.BossPhase==2,"phase two");
         for(int j=0;j<240&&!(phases.PairedOil&&phases.OilFlight>0);j++)phases.Tick(1f/60,0);
@@ -423,16 +426,18 @@ internal static class RouteChecks
         Check(g.Life<beforeOil&&g.SlickHeight[0]==g.Height,"upper slick hits");
         Press("retry");
         Check(g.Coins==battleCoins&&g.SlickHeight.All(h=>h==0)&&g.ActiveCanopies.All(c=>!c.CoinTaken),"arena rollback");
-        Press("fire");Wait(16);
+        Press("fire");Wait(36);
         Check(g.Lost&&g.Boss>0,"oil death");
-        Press("retry");Check(!g.Lost&&g.Boss==12&&g.Ammo==ammo&&g.SlickTime.All(t=>t==0),"battle reset");
-        Frame(-1);Press("fire");Wait(.65f);Check(g.Boss==12,"shot away");
+        Press("retry");Check(!g.Lost&&g.Boss==g.StationCapacity&&g.Ammo==ammo&&g.SlickTime.All(t=>t==0),"battle reset");
+        Frame(-1);Press("fire");Wait(.65f);Check(g.Boss==g.StationCapacity,"shot away");
         Frame(1);
-        for(int i=0;i<8&&!g.Shield;i++){
-            Press("fire");for(int k=0;k<fps*.61f;k++)Frame(1);
-            if(i==2){Press("jump");Wait(.86f);}
+        for(int tick=0;tick<fps*32&&!g.Shield&&!g.Lost;tick++){
+            if(DuelChecks.Oil(g))g.Input("jump");
+            g.Input("fire");
+            Frame(1);
         }
-        Check(g.Shield&&!g.Lost&&g.Ammo==(ammo==0?0:2),"last phase");
+        Wait(.38f);
+        Check(g.Shield&&!g.Lost&&g.Ammo==0,$"last phase hp={g.Boss} life={g.Life} ammo={g.Ammo}");
         Check(g.BossPhase==3&&(g.WaveWarning>0||g.WaveX>0),"wave warning");
         float beforeTurbo=g.Life;
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
@@ -542,10 +547,11 @@ internal static class RouteChecks
                 Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");
             }
             for(int tick=0;tick<fps*36&&g.OnRoad&&!g.Lost;tick++){
+                if(road=="10.08"&&DuelChecks.Seeds(g))g.Input("slide");
                 if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
                 Frame(1);
             }
-            Check(!g.OnRoad&&!g.Lost,"unfinished "+road+" "+g.Flow.Selected);
+            Check(!g.OnRoad&&!g.Lost,"unfinished "+road+" "+g.Flow.Selected+" "+string.Join(",",g.Enemies.Select(e=>e.Health+"@"+e.World)));
         }
         Check(g.Id=="12.08"&&g.Flow.Done&&!g.Input("next")&&g.Flow.Campaign.Blackout,"ending");
         var endFrame=SliceStage.Compose(g);

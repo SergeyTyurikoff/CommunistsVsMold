@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         internal int Upgrades {get; private set;}
         int savedPrints;
         internal int Difficulty {get;set;}=1;
-        internal float LossScale => Difficulty==0?.65f:Difficulty==2?1.35f:1;
+        internal float LossScale => (RivalActive?arenaMode:Difficulty) switch {0=>.65f,2=>1.35f,_=>1};
         internal bool HasPrint(int print)=>(Upgrades&print)!=0;
         internal int PowerBonus=>(RedPower?1:0)+(Capital&&Major(1)&&Coins>=75?1:0)+(HasPrint(PowerPrint)?1:0)+(Gift(5)&&Coins>=30?1:0);
         int Incoming(int amount)=>Math.Max(1,(int)Math.Round(amount*Plating*RareDamageScale*LossScale*(Gift(2)?.9f:1)*(Mutant&&!Capital?1.25f:1)*(Plus?1.12f:1)*(1-.08f*Defense)*(HasPrint(GuardPrint)?.75f:1)));

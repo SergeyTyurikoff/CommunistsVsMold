@@ -5,7 +5,6 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         public const int RoofSchool=2100, RoofPatrol=4750, RoofEnd=8350;
-        internal const int EngineMax=15;
         const int TrackStart=6900;
         static int RoofStart(string scene)=>scene switch {
             "05.01"=>220,"05.02"=>RoofSchool,"05.03"=>RoofPatrol,
@@ -40,7 +39,7 @@ namespace Kommunisty.Games1
         void ResetRoof(){
             Bounced=reflected=false;
             Echo=Pulse=BounceDelay=EngineTime=EngineFlash=PassengerRise=lastCycle=0;
-            EngineHP=EngineMax;EngineWorld=TrackStart+770;
+            EngineHP=EngineCapacity;EngineWorld=TrackStart+770;
             PassengerX=passengerStart=passengerTarget=0;
         }
 
@@ -82,7 +81,8 @@ namespace Kommunisty.Games1
                 }
             }
             if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
-            EngineTime+=dt*(EngineHP<=7?1.27f:1);
+            if(EngineTime==0)Life=Math.Max(52,Life);
+            EngineTime+=dt*(EnginePhase==3?1.23f:EnginePhase==2?1.10f:1);
             EngineFlash=Math.Max(0,EngineFlash-dt);
             float t=CycleTime;
             if(t<lastCycle){passengerStart=0;PassengerX=0;}
@@ -101,7 +101,10 @@ namespace Kommunisty.Games1
                 if(p<1&&Math.Abs(PassengerX-next)<52&&Math.Abs(PassengerRise-Height)<114)
                     HurtPlayer(9,true);
             }
-            if(Ramming&&Math.Abs(EngineWorld-next)<96&&Height<99)HurtPlayer(14,false);
+            if((Ramming||EnginePhase==3&&t>=3.6f&&t<4.8f)&&Math.Abs(EngineWorld-next)<96){
+                if(Height<99)HurtPlayer(11,false);
+                else DodgeReply();
+            }
             return next;
         }
         bool EngineShot(){
@@ -116,8 +119,8 @@ namespace Kommunisty.Games1
         }
         void DentEngine(int n){
             EngineFlash=.14f;
-            EngineHP=Math.Max(0,EngineHP-n);
-            if(EngineHP==0){AwardRelic(1);Defeated++;Reward(8);EarnVictory();}
+            EngineHP=Math.Max(0,EngineHP-ReplyDamage(n));
+            if(EngineHP==0){EndShowdown();AwardRelic(1);Defeated++;Reward(8);EarnVictory();}
         }
     }
 }

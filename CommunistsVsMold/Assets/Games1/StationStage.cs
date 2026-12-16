@@ -129,41 +129,147 @@ namespace Kommunisty.Games1
             Button(956,285,"Авто    /    Enter — дальше","next");
         }
 
+        const string HazardGold="FFD45E", HazardRed="E45A30";
+
+        void TiltPrint(float angle,float pivotX,float pivotY)
+        {
+            var mark=marks[marks.Count-1];
+            float a=angle*(float)Math.PI/180;
+            float sin=(float)Math.Sin(a),cos=(float)Math.Cos(a);
+            float x=mark.w*pivotX,y=mark.h*pivotY;
+            mark.x+=x*(1-cos)+y*sin;
+            mark.y+=y*(1-cos)-x*sin;
+            mark.angle=angle;
+        }
+
+        void DangerLane(float left,float right,float floor,int direction,float progress,bool live)
+        {
+            left=Math.Max(0,left);
+            right=Math.Min(1280,right);
+            if(right<=left)return;
+            float width=right-left;
+            Box(left,floor-7,width,16,Ink);
+            Box(left,floor-5,width,3,live?HazardGold:HazardRed);
+            float fill=width*Unit(progress);
+            Box(direction<0?right-fill:left,floor+3,fill,3,HazardGold);
+            float tail=direction>0?0:22,tip=22-tail;
+            int count=Math.Min(9,(int)(width/44)+1);
+            for(int i=0;i<count;i++){
+                float x=left+(i+.5f)*width/count-11;
+                if(x<left||x+22>right)continue;
+                Cutout(x,floor-24,22,17,live?Sun:HazardGold,
+                    tail,0, tail+direction*7,0, tip,8, tail+direction*7,17, tail,17, tail+direction*13,8);
+            }
+        }
+
+        void PhaseTicks(float left,float top,float width,float height)
+        {
+            for(int i=1;i<3;i++){
+                float x=left+width*i/3;
+                Box(x-2,top,4,height,Ink);
+                Box(x-1,top,2,height,Sun);
+            }
+        }
+
+        static float OilArcY(float height,float p)=>368+(233-height)*p-540*p*(1-p);
+
         void OilArc(float x,float height,float p,bool paired,bool flip=false)
         {
-            float span=paired?SliceGame.PairedOilRadius:SliceGame.SingleOilRadius+1;
-            Box(x-span,613-height,2*span,8,paired?Ink:Red);
-            for(int i=0;i<6;i++){
-                float cut=x-span+9+i*(2*span-4)/6;
-                Stroke(cut,609-height,cut+10,596-height,paired?3:5,Gold);
+            float span=paired?SliceGame.PairedOilRadius:SliceGame.SingleOilRadius;
+            float floor=614-height;
+            Box(x-span,floor-7,2*span,14,Ink);
+            Box(x-span,floor-4,2*span,4,HazardRed);
+            Box(x-span,floor+2,2*span*p,3,HazardGold);
+            Box(x-span,floor-17,4,17,Sun);
+            Box(x+span-4,floor-17,4,17,Sun);
+            for(int i=0;i<8;i++){
+                float a=i/8f,b=a+.081f;
+                float ax=841+(x-841)*a,bx=841+(x-841)*b;
+                float ay=OilArcY(height,a),by=OilArcY(height,b);
+                Stroke(ax,ay,bx,by,7,Ink);
+                Stroke(ax,ay,bx,by,3,b<p?HazardGold:Sun);
             }
-            for(int i=0;i<5;i++){
-                float t=Unit(p-.046f*i);
-                float a=841+(x-841)*t,b=368+(233-height)*t-540*t*(1-t);
-                Art("stationfx",a,b+15,(61-i*9)*(paired?.8f:1),786,6,1100,588,flip);
+            for(int i=2;i>=0;i--){
+                float t=Unit(p-.07f*i);
+                float y=OilArcY(height,t);
+                Art("stationfx",841+(x-841)*t,y+15,(61-i*12)*(paired?.84f:1),786,6,1100,588,flip);
+                TiltPrint((float)(Math.Atan2(233-height-540*(1-2*t),Math.Abs(x-841))*180/Math.PI)*.23f,
+                    .5f,.5f);
             }
         }
 
         void OilWave(SliceGame g)
         {
-            const float floor=614, width=2*SliceGame.WaveHalfWidth;
+            const float floor=614, width=2*SliceGame.WaveHalfWidth, height=SliceGame.WaveHeight;
             if(g.WaveWarning>0){
-                float progress=1-g.WaveWarning/SliceGame.WaveWindup;
-                Box(SliceGame.WaveEnd,floor,SliceGame.WaveStart-SliceGame.WaveEnd,5,Ink);
-                for(float x=SliceGame.WaveStart-14;x>SliceGame.WaveEnd+22;x-=48){
-                    Stroke(x,floor-22,x-18,floor-11,4,Gold);
-                    Stroke(x-18,floor-11,x,floor,4,Gold);
-                }
-                float cut=(SliceGame.WaveStart-SliceGame.WaveEnd)*progress;
-                Box(SliceGame.WaveStart-cut,floor+2,cut,3,Red);
+                float p=Unit(1-g.WaveWarning/SliceGame.WaveWindup);
+                DangerLane(SliceGame.WaveEnd-SliceGame.WaveHalfWidth,SliceGame.WaveStart+SliceGame.WaveHalfWidth,
+                    floor,-1,p,false);
+                float x=SliceGame.WaveStart-SliceGame.WaveHalfWidth;
+                float lift=Math.Max(1,height*p);
+                Cutout(x,floor-lift,width,lift,"5F3024",
+                    0,lift, 15,lift*.42f, 35,0, 57,lift*.24f, width,lift);
+                Stroke(x+15,floor-lift*.58f,x+35,floor-lift,4,Sun);
             }
             if(g.WaveX<=0)return;
-            float left=g.WaveX-SliceGame.WaveHalfWidth, top=floor-SliceGame.WaveHeight;
-            Cutout(left,top,width,SliceGame.WaveHeight,Ink,
-                0,42, 12,24, 27,11, 48,0, 68,16, 76,42);
+            float left=g.WaveX-SliceGame.WaveHalfWidth,top=floor-height;
+            float surge=4*(float)Math.Sin(g.WaveX*.078f);
+            Cutout(left,top,width,height,Ink,
+                0,height, 10,20, 26+surge,5, 42+surge,0, 62,14, width,height);
+            Cutout(left,top,width,height,"753A28",
+                4,height, 21,23, 40+surge,12, 57,21, 70,height);
+            Stroke(left+10,top+20,left+26+surge,top+5,4,HazardGold);
+            Stroke(left+26+surge,top+5,left+42+surge,top,3,Sun);
+            for(int i=0;i<4;i++){
+                float x=left+12+i*13;
+                Stroke(x,floor-4,x+11+surge,top+19+i*4,2,i%2==0?HazardRed:Gold);
+            }
+            Box(left,floor,width,5,HazardGold);
+        }
+
+        void Rothschild(SliceGame g)
+        {
+            const float x=SliceGame.BossX;
+            float breath=(float)Math.Sin(g.TrainOffset*.085f);
+            float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
+            float cast=g.OilFlight>0?Unit(1-g.OilFlight/windup):0;
+            float throwWeight=g.OilFlight>0?(float)Math.Sin(Math.PI*cast):0;
+            float brace=g.WaveWarning>0?Unit(1-g.WaveWarning/SliceGame.WaveWindup):0;
+            if(g.WaveX>0)brace=Unit(1-(SliceGame.WaveStart-g.WaveX)/180);
+            float shot=Unit(g.ShotLeft/SliceGame.ShotDuration);
+            float hit=g.HitTarget?shot:0;
+            float spring=hit*hit*(float)Math.Cos((1-hit)*10);
+            float foot=610-2*breath+4*brace;
+            Cell(4,g.BossPose,x+22*spring-9*throwWeight,foot,342-8*brace,false);
+            TiltPrint(5*spring-4*throwWeight+3*brace+.6f*breath,.5f,1);
+            if(hit>0){
+                float p=1-hit;
+                for(int i=0;i<5;i++){
+                    float dx=g.ShotDir*(8+i*5),dy=(i-2)*9;
+                    float sx=g.ImpactX+dx*p,sy=g.ImpactY+dy*p+20*p*p;
+                    Stroke(sx,sy,sx+dx*.5f,sy+dy*.48f,1+2*hit,i%2==0?Sun:HazardRed);
+                }
+            }
+            if(!g.Shield)return;
+            float guard=x-108-8*brace,top=386+8*brace;
+            Cutout(guard,top,33,185,"251B21",
+                0,24, 21,0, 33,18, 30,152, 15,185, 0,151);
+            Stroke(guard+3,top+26,guard+21,top+4,4,HazardGold);
+            Stroke(guard+3,top+26,guard+3,top+150,4,HazardGold);
+            Stroke(guard+3,top+150,guard+15,top+179,4,HazardGold);
             for(int i=0;i<4;i++)
-                Stroke(left+9+i*12,floor-3,left+28+i*10,top+18+i*4,3,Gold);
-            Box(left,floor,width,5,Red);
+                Stroke(guard+8,top+54+i*25,guard+24,top+39+i*25,2,i%2==0?Sun:HazardRed);
+            if(shot<=0||g.HitTarget||g.ShotX>=guard||g.ImpactX<guard)return;
+            float contact=(guard-g.ShotX)/(g.ImpactX-g.ShotX);
+            float impactY=g.ShotY+(g.ImpactY-g.ShotY)*contact;
+            if(impactY<top+24||impactY>top+151)return;
+            float rebound=Unit((1-shot)*3.2f-.63f*contact);
+            if(rebound<=0)return;
+            for(int i=0;i<4;i++){
+                float sx=guard-(12+i*11)*rebound;
+                float sy=impactY+(i-2)*18*rebound+24*rebound*rebound;
+                Stroke(sx,sy,sx-12,sy+(i-2)*5,1+2*shot,i%2==0?Sun:HazardRed);
+            }
         }
 
         void Battle(SliceGame g)
@@ -172,11 +278,13 @@ namespace Kommunisty.Games1
             foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;
-                float x=g.SlickX[i],r=Unit(g.SlickTime[i]*2);
-                float size=64*r*g.SlickRadius[i]/SliceGame.SingleOilRadius;
-                Art("stationfx",x,620-g.SlickHeight[i],size,4,858,603,1093,(i&1)!=0);
+                float x=g.SlickX[i],floor=614-g.SlickHeight[i],span=g.SlickRadius[i];
+                float size=(.65f+.35f*Unit(g.SlickTime[i]*2))*64*span/SliceGame.SingleOilRadius;
+                Art("stationfx",x,floor+6,size,4,858,603,1093,(i&1)!=0);
+                Box(x-span,floor,2*span,5,Ink);
+                Box(x-span,floor,2*span,2,g.SlickTime[i]<.5f?Gold:HazardGold);
             }
-            Cell(4,g.BossPose,SliceGame.BossX+(g.HitTarget?g.ShotLeft*62:0),610,342,false);
+            Rothschild(g);
             if(g.OilFlight>0){
                 float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
                 float p=Unit(1-g.OilFlight/windup);
@@ -187,7 +295,7 @@ namespace Kommunisty.Games1
             if(g.Hurt>0)Box(0,0,1280,622,"CB25102B");
             if(g.Mushroom)Fungus(g);else Player(g);
             Box(422,20,498,44,Ink);
-            Box(422,20,245,44,null,"РОТШИЛЬД     "+g.Boss+" / "+SliceGame.MaxBoss,20,Sun);
+            Box(422,20,245,44,null,"РОТШИЛЬД     "+g.Boss+" / "+g.StationCapacity,20,Sun);
             Box(667,28,2,28,Red);
             string phase=g.BossPhase switch {
                 1=>"I   /   НЕФТЯНЫЕ ЗАЛПЫ",
@@ -196,7 +304,14 @@ namespace Kommunisty.Games1
             };
             Box(670,20,250,44,null,phase,17,Gold);
             Box(423,64,496,9,Black);
-            Box(423,64,496f*g.Boss/SliceGame.MaxBoss,9,Red);
+            float health=Unit(g.Boss/(float)Math.Max(1,g.StationCapacity));
+            Box(423,64,496*health,9,g.BossPhase==3?"A86837":Red);
+            if(g.BossPhase==3){
+                float shieldWidth=Math.Min(496/3f,496*health);
+                Box(423,64,shieldWidth,2,Sun);
+                for(float x=429;x+5<423+shieldWidth;x+=15)Stroke(x,71,x+5,66,2,HazardGold);
+            }
+            PhaseTicks(423,64,496,9);
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
             else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
                 g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте вал, пока восстанавливается турбо.");

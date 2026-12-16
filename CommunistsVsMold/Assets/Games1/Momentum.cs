@@ -33,6 +33,7 @@ namespace Kommunisty.Games1
         }
         bool Evaded(bool low){
             if(dash<=0&&!(low&&Sliding))return false;
+            if(RivalActive)DodgeReply();
             if(DoubleEnabled&&dodgeWindow>0&&SlowLeft<=0){
                 dodgeWindow=0;SlowLeft=.39f;PerfectCount++;
                 if(HasCard(Strike))Life=Math.Min(MaxLife,Life+4);
@@ -122,10 +123,7 @@ namespace Kommunisty.Games1
             }
             if(g.prizeTime>0&&g.prize!=null)
                 Box(395,191,490,37,Leaf,"Трофей    /    "+g.prize,17,Cream);
-            if(g.EngineAlive&&g.EngineTime<1.6f){
-                Box(364,237,552,65,Black,"БРОНЕПОЕЗД",34,Gold);
-                Box(364,302,552,4,Red);
-            }else if(g.EngineAlive&&g.EngineHP<=7&&g.EngineFlash>0)
+            if(g.EngineAlive&&g.EnginePhase==3&&g.EngineFlash>0)
                 Box(430,170,420,39,Red,"ПОЛНЫЙ ХОД",20,Cream);
         }
     }

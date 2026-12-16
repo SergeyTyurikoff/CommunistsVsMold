@@ -102,37 +102,165 @@ namespace Kommunisty.Games1
             switch(e.Kind){
                 case LastKind.Dumpling:NorthActor(0,x,e.Foot,e.MaxHealth==2?93:122,flip);break;
                 case LastKind.Lizard:NorthActor(1,x,e.Foot-hop,213,flip);break;
-                case LastKind.King:NorthActor(2,x,e.Foot,342,flip);break;
+                case LastKind.King:case LastKind.Chief:LastGroundBoss(g,e,x,flip);break;
                 case LastKind.Hood:NorthActor(3,x,e.Foot-hop,179,flip);break;
-                case LastKind.Chief:NorthActor(4,x,e.Foot,311,flip);break;
             }
+        }
+        // Match FightPhase at both health boundaries, including odd maximums.
+        static int LastBossPhase(SliceGame.Foe e)=>e.Health*3<=e.MaxHealth?3:e.Health*3<=2*e.MaxHealth?2:1;
+        float LastWarning(SliceGame.Foe e,float lead)
+            =>e.Active&&e.Health>0&&e.Cooldown>0?Unit(1-e.Cooldown/lead):0;
+        float LastRelease(SliceGame.Foe e,float period,float duration)
+            =>e.Active&&e.Health>0&&e.Cooldown<=period?Unit(1-(period-e.Cooldown)/duration):0;
+
+        void LastGroundBoss(SliceGame g,SliceGame.Foe e,float x,bool flip){
+            bool king=e.Kind==LastKind.King;
+            if(e.Health<=0){
+                NorthActor(king?2:4,x,e.Foot,king?342:311,flip);
+                return;
+            }
+            int phase=LastBossPhase(e);
+            float warning=LastWarning(e,king?.72f:.68f);
+            float release=king?LastRelease(e,e.AttackPeriod,.29f):Unit(g.seedSound/.15f);
+            float recoil=Unit(e.Stagger/.15f);
+            float dir=e.Direction;
+            float foot=e.Foot;
+            if(warning>0){
+                if(king){
+                    for(int i=0;i<(phase==3?2:1);i++){
+                        float px=x-dir*(52+62*i);
+                        Stroke(px-dir*44,foot-15,px+dir*27,foot-20,4,"5C3125CC");
+                        Stroke(px-dir*34,foot-17,px+dir*38*warning,foot-19,3,Gold);
+                    }
+                    for(int i=0;i<(phase==1?5:phase==2?4:0);i++){
+                        float px=g.X+(phase==1?(i-2)*138:93+i*95);
+                        Stroke(px-17,foot-7,px-6,foot-7,3,Gold);
+                        Stroke(px+6,foot-7,px+17,foot-7,3,Gold);
+                        Stroke(px-5,foot-27+10*warning,px,foot-21+10*warning,2,Cream);
+                        Stroke(px,foot-21+10*warning,px+5,foot-27+10*warning,2,Cream);
+                    }
+                }else{
+                    int count=phase==1?2:phase==2?4:3;
+                    for(int i=0;i<count;i++){
+                        float px=x+dir*(64+18*warning+(phase==2?4:15)*i);
+                        float py=phase==1?493+12*i:phase==2?477-17*i:522-20*i;
+                        Stroke(px,py,px+dir*(8+9*warning),py+(phase==2?-i:phase==3?7:0),4,"173730");
+                        Stroke(px,py-2,px+dir*(4+7*warning),py-2+(phase==3?4:0),2,"85D5BD");
+                    }
+                }
+            }
+            if(release>0){
+                float sweep=1-release;
+                for(int i=0;i<3;i++){
+                    float px=x+dir*(55+24*i+sweep*39);
+                    float py=king?foot-29-i*5:493-i*12;
+                    Stroke(px,py,px+dir*(12+19*release),py-(king?6:11),2+3*release,king?Gold:"85D5BD");
+                }
+            }
+            float stride=(float)Math.Sin(e.Travel*.046f);
+            float bodyX=x+dir*((king?-26:-16)*warning+(king?32:21)*release-18*recoil);
+            float bodyFoot=foot-(king?2:5)*Math.Abs(stride)-6*release-5*recoil;
+            float height=(king?342:311)-(king?25:14)*warning+9*release-13*recoil;
+            NorthActor(king?2:4,bodyX,bodyFoot,height,flip);
         }
         void LastBar(SliceGame.Foe e){
             string name=e.Kind==LastKind.King?"ЯЩЕРОГОЛОВЫЙ":e.Kind==LastKind.Chief?"ГОПНИК":"МЕДУЗА-ГОРГОНА";
             Box(425,96,430,51,Black);
             Box(432,97,414,32,null,name,19,Gold);
-            Box(432,132,415*e.Health/e.MaxHealth,9,Red);
-            if(e.Cooldown<.5f&&e.Kind!=LastKind.Medusa)
-                Box(519,150,242,34,Red,e.Kind==LastKind.King?"ХВОСТ!    /    W":"СЕМЕЧКИ!    /    W",17);
+            float health=Unit(e.Health/(float)Math.Max(1,e.MaxHealth));
+            for(int i=0;i<3;i++){
+                float x=432+139*i;
+                float fill=136*Unit(3*health-i);
+                Box(x,132,136,9,"50332D");
+                if(fill>0)Box(x,132,fill,9,e.Stagger>.09f?Cream:i==0?"BF533D":i==1?Red:"DC7453");
+            }
         }
         void LastEffects(SliceGame g){
             foreach(var p in g.Hazards){
                 float x=p.x-g.CameraX,y=p.y;
+                if(x< -220||x>1500)continue;
                 switch(p.kind){
                     case 0:
-                        for(int i=0;i<5;i++)Stroke(x+i*18,609,x+i*18+18,541+i*13,10,Gold);
+                        float dir=Math.Sign(p.dx);
+                        for(int i=0;i<4;i++){
+                            float px=x-dir*i*22;
+                            float rise=(42-i*8)*(1+.18f*(float)Math.Sin(p.age*20-i));
+                            Stroke(px-dir*16,y+22,px+dir*9,y-rise,9-i,"6E3927");
+                            Stroke(px+dir*9,y-rise,px+dir*20,y+4,6-i,i==0?Cream:Gold);
+                            Stroke(px-dir*22,y+21,px-dir*8,y+18,3,"C38957B8");
+                        }
                         break;
-                    case 1:NorthActor(0,x,y+34,68);break;
+                    case 1:
+                        float drop=Unit((y-195)/405);
+                        Box(x-10-25*drop,607,20+50*drop,5,"482C25A8");
+                        if(y< -52)break;
+                        for(int i=1;i<=3;i++){
+                            float px=x-26+i*13;
+                            Stroke(px,y-12,px,y-20-Math.Min(38,p.dy*.12f)+i*4,2,"EDD4A38C");
+                        }
+                        float landing=Unit((y-568)/43);
+                        if(landing>0){
+                            for(int i=-1;i<=1;i+=2)
+                                Stroke(x+i*23,608,x+i*(33+18*landing),608-15*landing,3,Gold);
+                        }
+                        NorthActor(0,x,y+34-13*landing,68-15*landing);
+                        break;
                     case 2:case 3:
+                        if(g.FightShow==ShowFight.Chief){
+                            LastSeed(p,x,y);
+                            break;
+                        }
                         float s=p.kind==2?1:2.6f;
                         Cutout(x-19*s,y-9*s,38*s,18*s,Black,0,8*s,26*s,0,38*s,10*s,28*s,18*s);
                         Stroke(x-13*s,y,x+12*s,y-3*s,2*s,Cream);break;
-                    case 4:
-                        Stroke(x-24,y-17,x+29,y+14,21,"732853");
-                        Stroke(x-25,y-18,x+29,y+13,14,"EC87AE");
-                        Stroke(x+20,y+23,x+35,y+3,9,"C94578");break;
+                    case 4:LastMedusaShot(p,x,y);break;
+                    case SliceGame.CartSkid:
+                        // DrawShow supplies the leading skid mark.
+                        for(int i=0;i<4;i++){
+                            float t=(p.age*5+i*.25f)%1;
+                            float px=x+26+82*t+i*9;
+                            float py=y+10-(22+i*5)*t*(2-t);
+                            Stroke(px,py,px+5+12*(1-t),py+3,2,i%2==0?Gold:"CF719D");
+                        }
+                        break;
                 }
             }
+        }
+
+        void LastSeed(SliceGame.Hazard p,float x,float y){
+            bool large=p.kind==3;
+            float radius=large?47:18;
+            float dir=Math.Sign(p.dx);
+            // End the wake at the bounce rather than extending it through the road.
+            float wake=Math.Min(.09f,p.age);
+            bool risingFromBounce=p.gravity>0&&p.bounces==0&&y>=580&&p.dy<0;
+            if(risingFromBounce)wake=Math.Min(wake,Math.Max(0,(p.dy+215)/p.gravity));
+            if(wake>0)Stroke(x,y,x-p.dx*wake,y-p.dy*wake+.5f*p.gravity*wake*wake,large?6:3,"90BBA58C");
+            float angle=(float)Math.Atan2(p.dy,Math.Abs(p.dx))+.32f*(float)Math.Sin(p.age*22);
+            float ax=radius*(float)Math.Cos(angle)*dir,ay=radius*(float)Math.Sin(angle);
+            float bx=-ay*.36f,by=ax*.36f;
+            Cutout(x-radius,y-radius,2*radius,2*radius,Black,
+                radius-ax,radius-ay,radius+bx,radius+by,
+                radius+ax,radius+ay,radius-bx,radius-by);
+            Stroke(x-ax*.68f,y-ay*.68f,x+ax*.64f-bx*.28f,y+ay*.64f-by*.28f,large?5:2,Cream);
+            if(risingFromBounce&&wake<.09f){
+                float groundX=x-p.dx*wake;
+                Stroke(groundX-9,603,groundX-14-55*wake,603-38*wake,2,Gold);
+                Stroke(groundX+9,603,groundX+14+55*wake,603-38*wake,2,Gold);
+            }
+        }
+
+        void LastMedusaShot(SliceGame.Hazard p,float x,float y){
+            for(int i=2;i>=1;i--){
+                float t=Math.Min(p.age,i*.055f);
+                if(t<=0)continue;
+                float px=x-p.dx*t,py=y-p.dy*t+.5f*p.gravity*t*t;
+                Stroke(px-8,py-4,px+9,py+5,8-i*2,"C945787A");
+            }
+            float tilt=16-Unit(.5f+p.dy/650)*32;
+            Stroke(x-24,y-tilt,x+25,y+tilt,17,"732853");
+            Stroke(x-25,y-tilt-2,x+19,y+tilt-2,10,"EC87AE");
+            Stroke(x-17,y-tilt-4,x-2,y-3,3,Cream);
         }
         void RoadDust(SliceGame g){
             for(int i=0;i<13;i++){
@@ -153,7 +281,7 @@ namespace Kommunisty.Games1
                     Worker(i,a,b,158);
                 }
             }
-            if(green)NorthActor(5,x-8,foot-72,210);
+            if(green)NorthActor(5,x-8,foot-72+3*(float)Math.Sin(phase),210);
             else MoldAt(x-16,foot-58,212);
             if(!green&&ram){
                 Stroke(x+5,foot-196,x+123,foot-267,5,Black);Stroke(x+123,foot-267,x+270,foot-208,4,Black);
@@ -161,6 +289,40 @@ namespace Kommunisty.Games1
             int l=green?628:1;
             Art("caravan",x,foot,155,l,683,l+625,1248);
             Wheels(x-31,foot-46,phase,1,31);
+        }
+        void MedusaCart(SliceGame g,SliceGame.Foe e,float x){
+            int phase=LastBossPhase(e);
+            float warning=LastWarning(e,phase==3?.62f:.53f);
+            float release=LastRelease(e,e.AttackPeriod,.23f);
+            float recoil=Unit(e.Stagger/.15f);
+            float roll=e.World*.024f;
+            float foot=550+4*(float)Math.Sin(roll*1.7f)+9*warning-8*release+5*recoil;
+            float cartX=x-17*release+19*recoil;
+            Chariot(cartX,foot,true,roll,false);
+            if(warning>0){
+                if(phase==3){
+                    for(int i=0;i<3;i++){
+                        float px=cartX-44-22*i;
+                        Stroke(px,589,px-13-10*warning,589+4*i,3,i==0?Cream:"CF719D");
+                    }
+                }else{
+                    float px=cartX-(phase==1?90:121);
+                    float py=foot-(phase==1?160:175);
+                    float spread=17-10*warning;
+                    Stroke(px+10,py-spread,px-5,py,4,"732853");
+                    Stroke(px-5,py,px+10,py+spread,4,"EC87AE");
+                    if(phase==2)Stroke(px-11,py-5,px-22,py-12,3,Gold);
+                }
+            }
+            if(release>0||recoil>0){
+                float scatter=1-Math.Max(release,recoil);
+                for(int i=0;i<4;i++){
+                    float px=cartX-31+i*15+scatter*(12+i*7);
+                    float py=foot-12-i*4-18*scatter;
+                    Stroke(px,py,px+9+7*recoil,py-7,3,recoil>0?Cream:Gold);
+                }
+            }
+            if(x-g.X<417)Stroke(cartX-97,foot+3,cartX-149,foot+8,4,"758C35");
         }
         void CartRace(SliceGame g){
             float x=g.X;
@@ -174,9 +336,8 @@ namespace Kommunisty.Games1
                 if(e.Health<=0||!g.Visible(e))continue;
                 float ex=e.World-g.CameraX;
                 if(e.Kind==LastKind.Medusa){
-                    Chariot(ex,550,true,g.Time*11,false);
+                    MedusaCart(g,e,ex);
                     LastBar(e);
-                    if(ex-x<417)Stroke(ex-90,367,ex-219,450,17,"758C35");
                 }else NorthActor(3,ex,612,168);
             }
             LastEffects(g);

@@ -114,14 +114,28 @@ internal static class RushChecks
             for(int ix=1;ix<=5;ix++){
                 K("fight");
                 var g=s.Game;
-                for(int i=0;i<1200&&s.Screen==null;i++){
-                    if(ix==2)s.Advance(1f/30,0,null,"aim",g.EngineWorld-g.CameraX,542,true);
-                    else s.Advance(1f/30,ix==1?1:0,ix==1&&g.Shield?"turbo":"fire",null,0,0,false);
-                }
+                DuelChecks.Play(s,ix,30);
                 Console.WriteLine($"Mode {difficulty}, bout {ix}, ms {s.RoundMs}, life {g.Life:F0}");
                 Check(s.Screen=="score"&&s.RoundWon,"bout "+ix);
                 if(ix<5)K("following");
             }
+        }
+        foreach(int fps in new[]{15,60}){
+            var session=new GameSession(data);
+            void Key(string k)=>session.Advance(.02f,0,k,null,0,0,false);
+            Key("bill");Key("marathon");
+            for(int i=1;i<=5;i++){
+                Key("fight");
+                DuelChecks.Play(session,i,fps);
+                Check(session.Screen=="score"&&session.RoundWon,"normal "+fps+" bout "+i);
+                if(i<5)Key("following");
+            }
+        }
+        for(int i=1;i<=5;i++){
+            var session=new GameSession(data);
+            foreach(string k in new[]{"bill","bout"+i,"fight"})session.Advance(.02f,0,k,null,0,0,false);
+            DuelChecks.Play(session,i,30,false);
+            Console.WriteLine($"Old inputs, bout {i}, ms {session.RoundMs}, won {session.RoundWon}, life {session.Game.Life:F0}");
         }
     }
 }
