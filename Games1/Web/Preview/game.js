@@ -21,17 +21,37 @@ function flush(now){
  catch{nextWrite=now+2000;storageWarning('Прогресс не записан. Повторяем сохранение…')}
 }
 addEventListener('pagehide',()=>{nextWrite=0;flush(performance.now())});
-let score,playing;
+let score,playing,voice,spoken,duck=1,lastMix=0;
+function resumeAudio(clip){
+ if(!clip||!clip.paused||clip.ended||clip.error||clip.pending||navigator.userActivation?.hasBeenActive===false)return;
+ clip.pending=true;
+ clip.play().catch(()=>{}).finally(()=>{clip.pending=false});
+}
 function music(frame){
- if(!frame.music||!frame.volume){if(score&&!score.paused)score.pause();return}
+ if(spoken!==frame.archive){
+  voice?.pause();spoken=frame.archive;
+  voice=spoken&&frame.volume?new Audio('art/'+spoken+'.wav'):null;
+ }
+ if(frame.paused||!frame.volume){
+  voice?.pause();score?.pause();
+  for(const clip of Object.values(cues))if(!clip.paused)clip.pause();
+  return;
+ }
+ if(voice){
+  voice.volume=frame.volume/100;
+  resumeAudio(voice);
+ }
+ const now=performance.now();
+ duck=voice&&!voice.paused&&!voice.ended&&!voice.error ? .18 : Math.min(1,duck+(now-lastMix)*.003);
+ lastMix=now;
+ if(!frame.music){score?.pause();return}
  if(playing!==frame.music){
-  score?.pause();playing=frame.music;score=new Audio('art/'+playing+'.wav');score.loop=true;
+  score?.pause();playing=frame.music;
+  score=new Audio('art/'+playing+(playing.startsWith('g1_metal_')?'.ogg':'.wav'));
+  score.loop=true;
  }
- score.volume=frame.volume*.004;
- if(score.paused&&!score.error&&!score.pending&&navigator.userActivation?.hasBeenActive!==false){
-  const current=score;current.pending=true;
-  current.play().catch(()=>{}).finally(()=>{current.pending=false});
- }
+ score.volume=frame.volume/100*frame.gain*duck;
+ resumeAudio(score);
 }
 let focused=true,neutral=false,padIndex=-1;
 function pad(){
@@ -57,10 +77,10 @@ function play(state){
   for(const clip of Object.values(cues))clip.volume=lastVolume/100;
  }
  music(state);
- if(!state.volume||!state.sound)return;
- for(const name of state.sound.split(',')){
+ if(state.paused||!state.volume||!state.sound)return;
+ for(const [i,name] of state.sound.split(',').entries()){
   const clip=cues[name]??=new Audio('art/'+name+'.wav');
-  clip.volume=state.volume/100;clip.currentTime=0;clip.play().catch(()=>{});
+  clip.volume=state.volume/100*state.levels[i][voice&&!voice.paused&&!voice.ended?1:0];clip.currentTime=0;clip.play().catch(()=>{});
  }
 }
 function error(err){
@@ -170,7 +190,7 @@ function releaseInput(){
  if(state&&!state.menu)pending.key='pause';
 }
 function suspend(){
- focused=false;score?.pause();
+ focused=false;score?.pause();voice?.pause();
  for(const clip of Object.values(cues))clip.pause();
  releaseInput();
 }

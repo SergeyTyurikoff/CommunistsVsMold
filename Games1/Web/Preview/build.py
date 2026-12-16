@@ -15,7 +15,7 @@ subprocess.run(["dotnet", "publish", str(here / "Games1Browser.csproj"),
 site = out / "wwwroot"
 art = site / "art"
 art.mkdir(exist_ok=True)
-for cue in (file.name for file in resources.glob("*.wav")):
+for cue in (file.name for mask in ("*.wav","g1_metal_*.ogg") for file in resources.glob(mask)):
     shutil.copyfile(resources / cue,art / cue)
 names = ["iskria"]
 shutil.copyfile(resources / "Games1Art" / "iskria.jpg", art / "iskria.jpg")

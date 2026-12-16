@@ -249,6 +249,7 @@ namespace Kommunisty.Games1
             string signal=g.TakeStinger();
             if(signal!=null)Audio=string.IsNullOrEmpty(Audio)?signal:signal+","+Audio;
             if(g.Flow.Campaign.Blackout)Audio=null;
+            SyncArchive();
             lastCue=cue;
         }
         public List<StageMark> Draw()=>Hints(SliceStage.SessionView(this));

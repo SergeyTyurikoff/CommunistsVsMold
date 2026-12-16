@@ -15,7 +15,8 @@ public class Program {
     if(moved)session.MouseMoved();
     session.Frame((float)seconds,axis,key,click,x,y,pointer,buttons,lx,ly,rx,ry);
     var game=session.Game;
-    return JsonSerializer.Serialize(new{ id=game.Id,music=session.Music,sound=session.Audio,volume=session.Volume,menu=session.Screen,
+    return JsonSerializer.Serialize(new{ id=game.Id,music=session.Music,gain=session.ScoreGain,archive=session.Archive,paused=session.AudioPaused,sound=session.Audio,
+        levels=session.Audio==null?null:Array.ConvertAll(session.Audio.Split(','),name=>new[]{session.EffectGain(name,false),session.EffectGain(name,true)}),volume=session.Volume,menu=session.Screen,
         keys=session.Bindings,binding=session.Binding,commands=GameSession.Commands,save=session.TakeSave(), done=game.Flow.Done, x=game.WorldX, beat=game.Beat, active=game.Active,
         panel=game.PanelOpen, canAim=session.CanAim, draw=session.Draw()},Opt);
  }

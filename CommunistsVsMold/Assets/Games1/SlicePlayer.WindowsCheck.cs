@@ -214,6 +214,9 @@ namespace Kommunisty.Games1
                 float start = Game.WorldX;
                 yield return Press(Key.L, 33);
                 Check(Game.WorldX > start + 10, "remapped movement");
+                Check(player.music.clip && player.music.clip.name=="g1_metal_run1" && player.music.isPlaying, "station score");
+                Check(player.voice.clip && player.voice.clip.name=="g1_archive_comrades", "station archive");
+                Debug.Log("G1WIN score="+player.music.clip.name+" voice="+player.voice.clip.name);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
                 yield return null;
                 Check(Session.Audio?.Contains("g1_mosin") == true && player.effects.isPlaying, "shot cue");

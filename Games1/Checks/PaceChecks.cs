@@ -89,11 +89,15 @@ namespace Kommunisty.Games1
             g.PaceSeed(true,roll);
             var splits=Enumerable.Range(0,12).Select(_=>new Split()).ToArray();
             var visited=new HashSet<string>();
+            var archive=new HashSet<string>();
+            var scores=new HashSet<string>();
             int ticks=0,local=0;
             string segment=null;
             while(!g.Flow.Done&&ticks<fps*1800){
                 string id=g.Id;
                 visited.Add(id);
+                if(session.Archive!=null)archive.Add(id+"/"+session.Archive);
+                if(session.Music!=null)scores.Add(session.Music);
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
                 if(id!=segment){local=0;segment=id;}
@@ -172,6 +176,11 @@ namespace Kommunisty.Games1
                 ticks++;local++;
             }
             visited.Add(g.Id);
+            if(!archive.SetEquals(new[]{"02.03/g1_archive_question","04.01/g1_archive_comrades",
+                    "04.07/g1_archive_victory","05.01/g1_archive_rail"}) ||
+               !scores.IsSupersetOf(new[]{"g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_rock","g1_fight12"}))
+                throw new Exception("Incomplete soundtrack: "+string.Join(",",archive)+" / "+string.Join(",",scores));
+            Console.WriteLine("PASS soundtrack: four archive scenes, four metal tracks, cameo and finale");
             if(!session.AtEnding||visited.Count!=102||!g.Flow.Campaign.Blackout)throw new Exception($"incomplete {g.Id} {visited.Count}");
             if(travel){
                 var end=new GameSession(data,session.TakeSave());

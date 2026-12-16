@@ -69,6 +69,14 @@ internal static class ArcadeChecks
         var old=new GameSession(data,"G1|70|0|"+payload);
         old.Advance(.02f,0,"continue",null,0,0,false);
         Check(old.Game.Id=="04.01"&&old.Game.OnRoad&&old.Game.Upgrades==0&&old.Difficulty==1,"legacy save");
+        Check(old.Music=="g1_metal_run1"&&old.Archive==null,"station music before call");
+        old.Advance(.24f,0,null,null,0,0,false);
+        Check(old.Archive=="g1_archive_comrades","station call");
+        Check(old.ScoreGain==.56f&&old.EffectGain("g1_coin",true)<old.EffectGain("g1_coin",false)&&old.EffectGain("g1_caution",true)==1,"speech mix");
+        old.Pause();
+        Check(old.Archive=="g1_archive_comrades"&&old.AudioPaused&&old.Music==null,"hold voice in pause");
+        old.Advance(.01f,0,"resume",null,0,0,false);
+        Check(!old.AudioPaused&&old.Music=="g1_metal_run1","music on resume");
         var pad=new GameSession(data);
         void Pad(int mask=0,float lx=0,float rx=0)=>pad.Frame(.025f,0,null,null,0,0,false,mask,lx,0,rx,0);
         void Tap(int button){Pad(1<<button);Pad();}
@@ -103,7 +111,7 @@ internal static class ArcadeChecks
         var roofSave=new GameSession(data,profile.TakeSave());
         roofSave.Advance(.01f,0,"continue",null,0,0,false);
         var roof=roofSave.Game;
-        Check(roof.Id=="05.02"&&roof.CanBounce&&roofSave.Music=="g1_music5","resume roof");
+        Check(roof.Id=="05.02"&&roof.CanBounce&&roofSave.Music=="g1_metal_run2","resume roof");
         int roofCash=roof.Coins;
         for(int i=0;i<800&&!roof.Lost;i++)roofSave.Advance(.05f,1,null,null,0,0,false);
         Check(roof.Lost&&roofSave.Deaths>0,"roof defeat");

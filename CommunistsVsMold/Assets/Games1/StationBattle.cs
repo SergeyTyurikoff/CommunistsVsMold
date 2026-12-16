@@ -32,7 +32,7 @@ namespace Kommunisty.Games1
         public string ShotItem { get; private set; }="";
         public int ShotDir { get; private set; }
         public bool HitTarget { get; private set; }
-        float attackWait, nextOil;
+        float attackWait, nextOil, oilDodgeGrace;
         bool openingOil;
         int spill, startAmmo;
         string startItem;
@@ -84,6 +84,7 @@ namespace Kommunisty.Games1
         {
             WarningX=WarningHeight=OilFlight=SecondOilX=WaveWarning=WaveX=nextOil=0;
             openingOil=PairedOil=false;
+            oilDodgeGrace=0;
             spill=0;
             Array.Clear(SlickX,0,SlickX.Length);
             Array.Clear(SlickTime,0,SlickTime.Length);
@@ -179,6 +180,7 @@ namespace Kommunisty.Games1
 
         void OilStep(float dt,float pos)
         {
+            oilDodgeGrace=Math.Max(0,oilDodgeGrace-dt);
             nextOil-=dt;
             if(nextOil<=0){
                 PairedOil=!openingOil&&BossPhase==2;
@@ -194,7 +196,10 @@ namespace Kommunisty.Games1
             if(OilFlight>0){
                 OilFlight=Math.Max(0,OilFlight-dt);
                 if(OilFlight==0){
-                    if(Math.Abs(WarningX-pos)<148&&Height-WarningHeight>44)DodgeReply();
+                    if(Math.Abs(WarningX-pos)<148&&Height-WarningHeight>44){
+                        DodgeReply();
+                        if(arenaMode==2&&!Grounded)oilDodgeGrace=.60f;
+                    }
                     SpillOil(WarningX,WarningHeight);
                     if(PairedOil)SpillOil(SecondOilX,0);
                 }
@@ -203,7 +208,7 @@ namespace Kommunisty.Games1
                 SlickTime[i]=Math.Max(0,SlickTime[i]-dt);
                 float above=Height-SlickHeight[i];
                 if(SlickTime[i]>0&&above>=0&&above<32&&Math.Abs(pos-SlickX[i])<SlickRadius[i])
-                    OilHit(8);
+                    OilHit(8,slick:true);
             }
         }
 
@@ -236,10 +241,15 @@ namespace Kommunisty.Games1
             if(WaveX==WaveEnd)WaveX=0;
         }
 
-        void OilHit(int damage)
+        void OilHit(int damage,bool slick=false)
         {
             if(Mushroom||hitDelay>0)return;
-            if(Dashing){DodgeReply();return;}
+            if(Dashing){
+                DodgeReply();
+                if(slick&&arenaMode==2)oilDodgeGrace=Math.Max(oilDodgeGrace,.24f);
+                return;
+            }
+            if(slick&&oilDodgeGrace>0)return;
             DropStyle();BreakChain();wounds++;Life=Math.Max(0,Life-Incoming(damage));
             hitDelay=1;
             if(Lost)Running=false;

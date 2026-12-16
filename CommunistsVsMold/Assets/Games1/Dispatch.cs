@@ -42,7 +42,58 @@ namespace Kommunisty.Games1
             Store();
         }
 
-        public string Music => Screen==null&&!Game.Lost&&!Game.Flow.Done&&Game.FightMusic!=null?Game.FightMusic:Screen==null&&!Game.Lost&&Game.Chapter>=9?Game.LastMusic:Screen!=null||Game.Lost||Game.Flow.Done||Game.Id=="06.07"||Game.Id=="06.08"||Game.Id=="06.02"||Game.Id=="05.05"||Game.Id=="05.01"&&!Game.OnRoad?null:"g1_music"+Game.Chapter;
+        // A cue stays latched through pause. Both players consume each reel only once.
+        SliceGame reel;
+        string reelScene;
+        public string Archive {get; private set;}
+        public bool AudioPaused => Screen!=null || Game.PanelOpen;
+        void SyncArchive()
+        {
+            var g=Game;
+            if(reel!=g || reelScene!=g.Id){
+                reel=g;
+                reelScene=g.Id;
+                Archive=null;
+            }
+            if(g.Lost || g.Flow.Done || g.Attempt>1 || g.Flow.Campaign.Blackout){
+                Archive=null;
+                return;
+            }
+            if(g.Time<.18f || InMatch || AudioPaused)return;
+            Archive=g.Id switch{
+                "02.03" when g.OnRoad=>"g1_archive_question",
+                "04.01" when g.OnRoad=>"g1_archive_comrades",
+                "04.07" when g.Boss==0=>"g1_archive_victory",
+                "05.01" when g.OnRoad=>"g1_archive_rail",
+                _=>null
+            };
+        }
+
+        public string Music {
+            get {
+                var g=Game;
+                if(AudioPaused || g.Lost || g.Flow.Done || g.Flow.Campaign.Blackout)return null;
+                if(g.FightMusic!=null)return g.FightMusic switch{
+                    "g1_fight4" or "g1_fight10"=>"g1_metal_boss1",
+                    "g1_fight5" or "g1_fight11"=>"g1_metal_boss2",
+                    _=>g.FightMusic
+                };
+                if(g.Id=="06.07"||g.Id=="06.08"||g.Id=="06.02"||g.Id=="05.05"||g.Id=="05.01"&&!g.OnRoad)return null;
+                if(g.OnRoad){
+                    if(g.Id=="02.03" || g.Chapter==4 || g.Chapter==7 || g.Chapter==10)return "g1_metal_run1";
+                    if(g.Chapter==3 || g.Chapter==5 || g.Chapter==6 || g.Chapter==8 || g.Chapter==11)return "g1_metal_run2";
+                }
+                return g.Chapter>=9?g.LastMusic:"g1_music"+g.Chapter;
+            }
+        }
+        bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
+        public float ScoreGain => Metal ? .56f : .40f;
+        public float EffectGain(string cue,bool speaking) => cue switch{
+            "g1_caution" or "g1_player_hit" or "g1_boss_oil" or "g1_turn" => 1,
+            _ when speaking => .32f,
+            _ when Metal => .54f,
+            _ => 1
+        };
         int padLast,padIndex;
         bool padActive;
         public void MouseMoved()=>padActive=false;

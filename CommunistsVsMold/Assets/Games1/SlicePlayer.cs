@@ -73,6 +73,7 @@ namespace Kommunisty.Games1
             session?.Pause();
             if(effects)effects.Stop();
             if(music)music.Pause();
+            if(voice)voice.Pause();
             FlushSave(true);
         }
         void OnApplicationQuit()=>FlushSave(true);
@@ -94,11 +95,29 @@ namespace Kommunisty.Games1
         readonly List<Text> labels = new List<Text>();
         int usedImages, usedLabels;
         float scale;
-        AudioSource effects, music;
-        string playingScore;
+        AudioSource effects, music, voice;
+        string playingScore, spoken;
+        float duck=1;
         void SyncMusic(){
+            if(spoken!=session.Archive){
+                voice.Stop();
+                spoken=session.Archive;
+                if(spoken!=null&&session.Volume>0){
+                    voice.clip=Resources.Load<AudioClip>(spoken);
+                    if(voice.clip)voice.Play();
+                }
+            }
+            if(session.AudioPaused || session.Volume==0){
+                voice.Pause();
+                music.Pause();
+                effects.Stop();
+                return;
+            }
+            voice.volume=session.Volume*.01f;
+            voice.UnPause();
+            duck=voice.isPlaying ? .18f:Mathf.MoveTowards(duck,1,Time.unscaledDeltaTime*3);
             string track=session.Music;
-            music.volume=session.Volume*.004f;
+            music.volume=session.Volume*.01f*session.ScoreGain*duck;
             if(track==null){if(music.isPlaying)music.Pause();return;}
             if(track!=playingScore){
                 playingScore=track;
@@ -141,6 +160,8 @@ namespace Kommunisty.Games1
             effects=gameObject.AddComponent<AudioSource>();
             effects.playOnAwake=false;
             effects.volume=.43f;
+            voice=gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake=false;
             music=gameObject.AddComponent<AudioSource>();
             music.playOnAwake=false;music.loop=true;
             sceneCamera = FindAnyObjectByType<Camera>();
@@ -267,9 +288,9 @@ namespace Kommunisty.Games1
             if(save!=null)unsaved=save;
             FlushSave();
             effects.volume=session.Volume*.01f;
-            if(session.Audio!=null&&session.Volume>0)foreach(string cue in session.Audio.Split(',')){
+            if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
-                if(clip)effects.PlayOneShot(clip);
+                if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,voice.isPlaying));
             }
         }
         void Resize()
