@@ -13,6 +13,14 @@ namespace Kommunisty.Games1
             public float OrbTime, OrbX, OrbY, OrbSpeed, OrbVertical;
             public float MarkX, MarkY, ReturnFlash;
             public bool Returning;
+            internal bool Lob, Breaker, WindingWave;
+            internal float Gravity, WaveLeft, Crest, WaveSpeed;
+            internal const float WaveReach=562f, WaveRate=530f;
+            internal float Prep=>WindingWave?.81f:Style==Brute?.73f:Style==Spitter?(Lob?.79f:.64f):.33f;
+            internal float ChargeUp=>1-Math.Min(1,Windup/Prep);
+            internal float ArcHeight=>Math.Min(132,Math.Abs(MarkX-World)*.29f);
+            internal float MouthX=>World+Direction*Math.Min(71*Scale,Math.Abs(MarkX-World)*.55f);
+            internal float MouthY=>Foot-102*Scale;
             public float Rise, Hop, HopFromX, HopFromY, HopToX, HopToY, HopWait;
             public int Knock;
             internal int Paid;
@@ -106,6 +114,9 @@ namespace Kommunisty.Games1
                 };
                 var enemy=Enemies[i]=new Foe(x,style);
                 PrepareStrain(enemy,x);
+                // Mixed formations keep the old straight shot and short slam too.
+                enemy.Lob=style==Foe.Spitter&&x is 1690 or 7570 or 1530 or 9100 or 5480 or 9490;
+                enemy.Breaker=style==Foe.Brute&&x is 6790 or 10600 or 6290 or 5010;
                 enemy.Crew=Id=="05.03"&&x==6220;
                 if(style==Foe.Spitter)
                     foreach(var roof in ActiveCanopies)
@@ -225,7 +236,13 @@ namespace Kommunisty.Games1
             if(e.OrbTime<=0)return;
             e.OrbTime=Math.Max(0,e.OrbTime-dt);
             e.OrbX+=dt*e.OrbSpeed;
-            e.OrbY+=dt*e.OrbVertical;
+            e.OrbY+=dt*(e.OrbVertical+.5f*e.Gravity*dt);
+            e.OrbVertical+=e.Gravity*dt;
+            if(e.Gravity>0&&e.OrbY>=611){
+                SmashAt(e.OrbX,601,46,Math.Sign(e.OrbSpeed));
+                e.OrbTime=0;
+                return;
+            }
             SmashAt(e.OrbX,e.OrbY,10,Math.Sign(e.OrbSpeed));
             if(e.Returning){
                 if(Math.Abs(e.World-e.OrbX)<24 && Math.Abs(e.Foot-102*e.Scale-e.OrbY)<30){
@@ -251,6 +268,12 @@ namespace Kommunisty.Games1
             float d=Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
             e.OrbSpeed=dx/d*speed;
             e.OrbVertical=dy/d*speed;
+            e.Gravity=0; // Reflected shots always fly straight back.
+            if(e.Lob&&!e.Returning&&Math.Abs(dx)>95){
+                float flight=d/speed;
+                e.Gravity=8*e.ArcHeight/(flight*flight);
+                e.OrbVertical-=.5f*e.Gravity*flight;
+            }
             e.OrbTime=2.2f;
         }
 
@@ -258,6 +281,17 @@ namespace Kommunisty.Games1
         {
             e.Fall=Math.Max(0,e.Fall-dt);
             StepSpore(e,player,dt);
+            // Once launched, a ground wave can outlive its owner. Sweep even at 15 fps.
+            if(e.WaveLeft>0){
+                float old=e.Crest;
+                e.Crest+=e.WaveSpeed*Math.Min(dt,e.WaveLeft);
+                e.WaveLeft=Math.Max(0,e.WaveLeft-dt);
+                SmashAt(e.Crest,590,46,Math.Sign(e.WaveSpeed));
+                if(Height<55&&player>=Math.Min(old,e.Crest)-39&&player<=Math.Max(old,e.Crest)+39){
+                    e.WaveLeft=0;
+                    HurtPlayer(10,false);
+                }
+            }
             if(e.Health==0)return;
             float d=player-e.World, distance=Math.Abs(d);
             e.Active |= distance<825;
@@ -282,15 +316,20 @@ namespace Kommunisty.Games1
                 e.Windup=Math.Max(0,e.Windup-dt);
                 if(e.Windup>0)return;
                 if(e.Style==Foe.Spitter){
-                    e.OrbX=e.World+e.Direction*Math.Min(71*e.Scale,Math.Abs(e.MarkX-e.World)*.55f);
-                    e.OrbY=e.Foot-102*e.Scale;
+                    e.OrbX=e.MouthX;
+                    e.OrbY=e.MouthY;
                     e.Returning=false;
                     LaunchSpore(e,e.MarkX,e.MarkY,435);
                     e.Cooldown=e.Reinforcement?1.38f:1.88f;
                 }else if(e.Style==Foe.Brute){
                     e.Slam=.29f;
                     SmashAt(e.World,e.Foot-18,144,e.Direction);
-                    if(distance<=Foe.Radius&&Height<49)HurtPlayer(16,false);
+                    if(e.WindingWave){
+                        e.WindingWave=false;
+                        e.WaveLeft=Foe.WaveReach/Foe.WaveRate;
+                        e.Crest=e.World;
+                        e.WaveSpeed=e.Direction*Foe.WaveRate;
+                    }else if(distance<=Foe.Radius&&Math.Abs(Height-e.Rise)<49)HurtPlayer(16,false);
                     e.Cooldown=1.6f;
                 }else{
                     e.Sprint=.46f;
@@ -312,12 +351,14 @@ namespace Kommunisty.Games1
             // Keep ranged enemies on screen when passed, including on the mandatory clear route.
             if(!e.Pursuer && fast && TryHop(e,player))return;
             float range=d>0?240:e.Rise>0?800:655;
-            if(e.Cooldown<=0 && ((shooter&&distance<=range)||(heavy&&distance<177)||(fast&&e.Rise==0&&distance<355))){
+            bool wave=e.Breaker&&e.Rise==0&&distance>210&&distance<510&&Visible(e);
+            if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&e.Rise==0&&distance<355))){
+                e.WindingWave=wave;
                 if(shooter){
                     e.MarkX=player;
                     e.MarkY=612-102*FigureScale-Height;
                 }
-                e.Windup=shooter?.64f:heavy?.73f:.33f;
+                e.Windup=e.Prep;
                 return;
             }
             float stop=shooter?range-50:heavy?93:53;

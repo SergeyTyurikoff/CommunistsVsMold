@@ -172,9 +172,9 @@ namespace Kommunisty.Games1
                 StrainMarks(g,e,x,bar);TacticMarks(g,e,x,bar);RankSeal(e,x,bar);
                 if(e.Style>=SliceGame.Foe.Courier){
                     string name=e.PackLeader?(e.Windup>0?"ПРЫГАЙ!":"ВОЖАК"):e.Crew?(e.Windup>0?"S    ПОДКАТ":"РАСЧЁТ"):e.Style switch{
-                        SliceGame.Foe.Spitter=>e.Windup>0?"СПОРА!":"СПОРОВИК",
+                        SliceGame.Foe.Spitter=>e.Windup>0?(e.Lob?"НАВЕС!":"СПОРА!"):"СПОРОВИК",
                         SliceGame.Foe.Courier=>e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
-                        _=>e.Windup>0?"ПРЫГАЙ!":"ТРУТОВИК"
+                        _=>e.Windup>0?(e.WindingWave?"ВОЛНА!":"ПРЫГАЙ!"):"ТРУТОВИК"
                     };
                     if(e.PackLeader||e.Windup>0||!g.RushActive&&!e.Reinforcement)Box(x-60,bar-26,120,26,e.Windup>0?Red:Black,name,15,e.Windup>0?Cream:Gold);
                 }
@@ -197,10 +197,24 @@ namespace Kommunisty.Games1
         void IncomingSpores(SliceGame game)
         {
             foreach(var e in game.Enemies){
+                if(e.WaveLeft>0){
+                    float crest=e.Crest-game.CameraX;
+                    int dir=Math.Sign(e.WaveSpeed);
+                    float trail=Math.Min(1,(SliceGame.Foe.WaveReach-e.WaveLeft*SliceGame.Foe.WaveRate)/105);
+                    for(int i=4;i>=0;i--){
+                        float tip=crest-dir*i*24*trail;
+                        float h=(54-9*i)*Math.Min(1,e.WaveLeft*9);
+                        if(tip< -50||tip>1330||h<7)continue;
+                        // Torn triangular plates lift from the road behind the leading edge.
+                        float tx=dir>0?32:2;
+                        Cutout(tip-17,612-h,34,h,Black,0,h,tx,0,34,h);
+                        Cutout(tip-14,618-h,28,h-6,i==0?Sun:Red,0,h-6,tx*.82f,0,28,h-6);
+                    }
+                }
                 if(e.OrbTime<=0)continue;
                 float x=e.OrbX-game.CameraX, y=e.OrbY;
                 if(x< -40||x>1320||y<79||y>600)continue;
-                float speed=e.Returning?780:435;
+                float speed=Math.Max(1,(float)Math.Sqrt(e.OrbSpeed*e.OrbSpeed+e.OrbVertical*e.OrbVertical));
                 for(int i=1;i<=5;i++)
                     Box(x-e.OrbSpeed/speed*i*13-5,y-e.OrbVertical/speed*i*13-5,12-i,12-i,e.Returning?Sun:Lime);
                 Spore(x,y,39);
@@ -218,34 +232,51 @@ namespace Kommunisty.Games1
                 int u=frame%3*512,v=frame/3*512;
                 float lift=frame%3==0?13:0;
                 if(e.Sprint>0)for(int j=0;j<3;j++)
-                    Stroke(x-55*dir,466+17*j,x-(131-j*18)*dir,466+17*j,4,Red);
+                    Stroke(x-36*dir,e.Foot-(134-17*j)*e.Scale,x-(95-j*18)*dir,e.Foot-(134-17*j)*e.Scale,4,Red);
                 Art("courier",x,e.Foot-lift,198,u,v,u+512,v+512,flip);
             }else if(e.Style==SliceGame.Foe.Spitter){
                 if(e.Windup>0){
-                    float t=1-e.Windup/.64f;
+                    float t=e.ChargeUp;
                     float tx=e.MarkX-e.World+x, ty=e.MarkY;
-                    float from=x+dir*Math.Min(71*e.Scale,Math.Abs(e.MarkX-e.World)*.55f);
-                    float sy=e.Foot-102*e.Scale;
+                    float from=x+e.MouthX-e.World;
+                    float sy=e.MouthY;
+                    float arc=e.Lob&&Math.Abs(e.MarkX-e.MouthX)>95?e.ArcHeight:0;
                     for(int i=1;i<13;i++){
                         float f=i/13f;
-                        float xx=from+(tx-from)*f,yy=sy+(ty-sy)*f;
-                        Box(xx-4,yy-4,8,8,Black);
-                        Box(xx-2,yy-2,4,4,i<=t*13?Sun:Lime);
+                        float xx=from+(tx-from)*f,yy=sy+(ty-sy)*f-4*arc*f*(1-f);
+                        if(arc>0){
+                            // High contrast dashes are tangent to the actual parabola.
+                            float dx=(tx-from)*.017f,dy=(ty-sy-4*arc*(1-2*f))*.017f;
+                            Stroke(xx-dx,yy-dy,xx+dx,yy+dy,10,Black);
+                            Stroke(xx-dx,yy-dy,xx+dx,yy+dy,5,i<=t*13?Sun:Lime);
+                        }else{
+                            Box(xx-4,yy-4,8,8,Black);
+                            Box(xx-2,yy-2,4,4,i<=t*13?Sun:Lime);
+                        }
                     }
                     Spore(from,sy,23+31*t);
                 }
                 EnemyFrame(e,x,flip,226);
             }else{
                 float radius=SliceGame.Foe.Radius;
-                if(e.Health>0&&(e.Windup>0||e.Slam>0)){
-                    Box(x-radius,601,2*radius,11,"AE3319D8");
+                if(e.Health>0&&e.WindingWave&&e.Windup>0){
+                    for(int i=1;i<=9;i++){
+                        float px=x+dir*SliceGame.Foe.WaveReach*i/10;
+                        string hue=i<=e.ChargeUp*10?Sun:Red;
+                        Stroke(px-11*dir,585,px+dir,597,9,Black);
+                        Stroke(px-11*dir,607,px+dir,595,9,Black);
+                        Stroke(px-10*dir,586,px,596,5,hue);
+                        Stroke(px-10*dir,606,px,596,5,hue);
+                    }
+                }else if(e.Health>0&&(e.Windup>0||e.Slam>0)){
+                    Box(x-radius,e.Foot-11,2*radius,11,"AE3319D8");
                     for(int i=-6;i<=6;i++){
                         float px=x+i*31;
                         float rise=e.Slam>0?e.Slam*(119+i%3*22):0;
-                        Stroke(px-7,611,px+4,600-rise,4,Sun);
+                        Stroke(px-7,e.Foot-1,px+4,e.Foot-12-rise,4,Sun);
                     }
                 }
-                float crouch=e.Windup>0?23*(1-e.Windup/.73f):0;
+                float crouch=e.Windup>0?23*e.ChargeUp:0;
                 EnemyFrame(e,x,flip,264-crouch);
             }
         }

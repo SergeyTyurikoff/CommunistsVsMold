@@ -220,10 +220,13 @@ namespace Kommunisty.Games1
             int buttons,float lx,float ly,float rx,float ry,
             bool runHeld=false,bool fireHeld=false,bool mouseHeld=false)
         {
+            // A diagonal run must not spend health on a deal or trigger a slide.
+            bool menu=Screen!=null||Game.PanelOpen||Game.Flow.Campaign.NeedsIntroChoice||Game.Id=="03.05";
+            bool vertical=Math.Abs(ly)>Math.Abs(lx);
             if(lx<-.45f)buttons|=1<<14;
             if(lx>.45f)buttons|=1<<15;
-            if(ly<-.45f)buttons|=1<<12;
-            if(ly>.45f)buttons|=1<<13;
+            if(menu&&ly<-.45f)buttons|=1<<12;
+            if(ly>.45f&&(menu||vertical&&ly>.7f))buttons|=1<<13;
             int edge=buttons&~padLast;
             padLast=buttons;
             bool stick=rx*rx+ry*ry>.12f;

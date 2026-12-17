@@ -127,8 +127,7 @@ namespace Kommunisty.Games1
             int row=e.Style switch{2=>5,SliceGame.Foe.Spitter=>2,SliceGame.Foe.Brute=>3,_=>e.Style};
             int frame=(int)(e.Travel/34)%4;
             if(row==2||row==3){
-                float length=row==2?.64f:.73f;
-                frame=e.Windup>0?Math.Min(3,1+(int)((1-e.Windup/length)*3)):
+                frame=e.Windup>0?Math.Min(3,1+(int)(e.ChargeUp*3)):
                     e.Slam>0?0:row==2&&e.Cooldown>2?3:frame%2;
             }
             if(e.Hop>0)frame=3;

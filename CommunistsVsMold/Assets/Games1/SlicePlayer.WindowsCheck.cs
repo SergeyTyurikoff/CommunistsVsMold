@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "controls"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|controls");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -603,6 +603,124 @@ namespace Kommunisty.Games1
                 Check(!Session.InMatch&&Profile=="","return without writing");
             }
 
+            IEnumerator Controls(Guid id){
+                Time.captureFramerate=30;
+                int width=Screen.width,height=Screen.height;
+                yield return Click("bill");
+                yield return Click("bout4");
+                yield return Click("fight");
+                yield return Button(GamepadButton.Start);
+                Check(Session.Screen=="matchPause","pad pause before resize");
+                var sizes=new[]{new Vector2Int(1024,768),new Vector2Int(1280,576),new Vector2Int(width,height)};
+                for(int index=0;index<sizes.Length;index++){
+                    var size=sizes[index];
+                    Screen.SetResolution(size.x,size.y,FullScreenMode.Windowed);
+                    for(int i=0;i<100&&(Screen.width!=size.x||Screen.height!=size.y);i++)yield return null;
+                    yield return null;
+                    var cam=player.sceneCamera;
+                    Check(cam.pixelWidth==size.x&&cam.pixelHeight==size.y,"viewport "+cam.pixelWidth+"x"+cam.pixelHeight);
+                    Check((player.Local(cam.pixelRect.center)-new Vector2(640,360)).sqrMagnitude<.01f,"aim center");
+                    yield return Click("resume");
+                    Check(Session.Screen==null,"mouse resume after resize");
+                    if(size.x*9!=size.y*16){
+                        var border=size.x*9>size.y*16?new Vector2(1,size.y/2):new Vector2(size.x/2,1);
+                        Check(player.Hit(player.Local(border))==null,"no shot from letterbox");
+                    }
+                    if(index+1<sizes.Length)yield return Button(GamepadButton.Start);
+                }
+                yield return Button(GamepadButton.DpadRight);
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                bool prepare=false,defend=false,seen=false;
+                for(int tick=0;tick<280&&!defend;tick++){
+                    var state=new GamepadState{leftStick=new Vector2(.01f,.03f)};
+                    var cue=SliceStage.Lesson(Session);
+                    if(cue.key==3&&cue.lead>0&&cue.lead<.7f&&Session.FightKey(3)=="B")prepare=true;
+                    if(!seen&&Session.Draw().Any(m=>m.text=="Жми сейчас!")){
+                        yield return new WaitForEndOfFrame();
+                        File.WriteAllBytes(Path.Combine(folder,"slide.png"),pixels.EncodeToPNG());
+                        seen=true;
+                    }
+                    if(cue.key==3&&cue.lead>0&&cue.lead<.16f){
+                        state=state.WithButton(GamepadButton.East);
+                        defend=true;
+                    }
+                    InputSystem.QueueStateEvent(pad,state);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(pad,new GamepadState());
+                Check(prepare&&seen&&defend&&Game.Sliding,"B on incoming volley");
+                yield return Hold(.32f);
+                Check(Game.Wounds==0,"seed dodged");
+                player.StopCoroutine(recording);
+                yield return Button(GamepadButton.Start);
+                yield return Click("bill");
+                yield return Click("bout1");
+                yield return Click("fight");
+                bool ram=false,ready=false;
+                for(int i=0;i<1200&&Session.Screen==null;i++){
+                    var state=new GamepadState{leftStick=Vector2.right};
+                    if(!Game.Shield)state.rightTrigger=1;
+                    if(Game.Grounded&&Game.OilFlight>0&&Game.OilFlight<.31f)state=state.WithButton(GamepadButton.South);
+                    if(Game.CanTransform&&Session.FightKey(8)=="LT"){
+                        if(!ready){
+                            ready=true;
+                            recording=player.StartCoroutine(Capture());
+                            yield return Hold(.12f,"turbo");
+                        }
+                        state.leftTrigger=1;
+                    }
+                    InputSystem.QueueStateEvent(pad,state);
+                    yield return null;
+                    ram|=Game.Mushroom;
+                }
+                InputSystem.QueueStateEvent(pad,new GamepadState());
+                Check(ready&&ram&&Session.RoundWon,"RT then LT and stick to finish");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
+            IEnumerator Arsenal(Guid id){
+                Time.captureFramerate=24;
+                yield return Press(Key.Digit4);
+                if(!Game.OnRoad)yield return Press(Key.Backspace);
+                for(int i=0;i<60&&!Game.OnRoad;i++)yield return null;
+                Check(Game.Id=="04.01"&&Game.OnRoad,"station route");
+                var lob=Game.Enemies.First(e=>e.Lob);
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                bool warning=false,flight=false,blast=false;
+                int trigger=-1,after=0;
+                for(int i=0;i<260&&!Game.Lost&&Game.Id=="04.01";i++){
+                    var keys=new KeyboardState();
+                    if(lob.OrbTime>0&&lob.Gravity>0&&trigger<0)trigger=i;
+                    if(Game.WorldX<865||trigger>=0&&i-trigger>=14)keys.Set(Key.D,true);
+                    if(trigger>=0&&i-trigger==14)keys.Set(Key.T,true);
+                    if(Game.WorldX>2000&&i%7==0)keys.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!warning&&lob.Windup>.14f&&lob.Windup<.40f){
+                        warning=true;yield return Hold(.01f,"arc");
+                    }
+                    if(!flight&&trigger>=0&&i-trigger==10){
+                        flight=true;yield return Hold(.01f,"spore");
+                    }
+                    if(!blast&&Game.Fixtures.Any(p=>p.Kind==SliceGame.MaterialPrint.Drum&&p.Spent&&p.Age>.08f)){
+                        blast=true;yield return Hold(.01f,"blast");
+                    }
+                    if(blast&&++after>36)break;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Debug.Log($"G1WIN arc={warning} flight={flight} blast={blast} crashes={Game.Crashes} frames={frame}");
+                Check(warning&&flight&&blast&&Game.Crashes>=2&&!Game.Lost,"lob and chain");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Wide()
             {
                 Check(!Session.Saved && Profile=="","fresh wide");
@@ -628,7 +746,9 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="series")yield return Series();
+                if(phase=="controls")yield return Controls(id);
+                else if(phase=="arsenal")yield return Arsenal(id);
+                else if(phase=="series")yield return Series();
                 else if(phase=="dialogue")yield return Dialogue(id);
                 else if(phase=="street")yield return Street(id);
                 else if(phase=="drill")yield return Drill(id);

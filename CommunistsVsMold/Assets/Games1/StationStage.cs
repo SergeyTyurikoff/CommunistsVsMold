@@ -316,8 +316,9 @@ namespace Kommunisty.Games1
             }
             PhaseTicks(423,64,496,9);
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
-            else if(g.Shield)Talk("ПОСЛЕДНЯЯ СТУПЕНЬКА",g.Mushroom?"D    /    Вперёд, на РОТшильда!":
-                g.Charge>=1?"T    /    Турбо расходует жизнь. Бегите вправо!":"Перепрыгивайте вал, пока восстанавливается турбо.");
+            // The live prompt supplies the current keyboard or controller binding.
+            else if(g.Shield&&!g.Mushroom&&g.Charge<1)
+                Box(435,81,472,32,Black,"Перепрыгивайте вал до зарядки турбо",17,Gold);
         }
     }
 }

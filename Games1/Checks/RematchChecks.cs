@@ -76,6 +76,7 @@ internal static class RematchChecks
         Check(restored.BestMs(6)>0&&restored.BestMs(3)==s.RoundMs,"record reload");
         DrillChecks(data,after);
         WarningChecks(data);
+        CoachChecks(data);
         var seasonOne=new GameSession(data,string.Join("|",after.Split('|').Take(10))+"|"+after.Split('~').Last());
         Check(seasonOne.ClassicMs(3)==s.RoundMs&&seasonOne.BestMs(3)==0,"earlier times are separate");
         seasonOne.Advance(.02f,0,"settings",null,0,0,false);
@@ -85,6 +86,38 @@ internal static class RematchChecks
         K("settings");K("difficulty");K("close");Check(s.BestMs(3)==0,"difficulty record");
         K("continue");Check(s.Game.Id=="09.01","resume campaign");
         Console.WriteLine("PASS original poster, keyboard navigation, chapter III reward and rollback, G4/G5, slots, pause, defeat, series and solo");
+    }
+    static void CoachChecks(CampaignData data){
+        foreach(bool practice in new[]{false,true}){
+            var s=new GameSession(data);
+            void K(string key)=>s.Advance(.02f,0,key,null,0,0,false);
+            K("bill");K("bout4");K(practice?"drill":"fight");
+            var g=s.Game;
+            foreach(int dir in new[]{1,-1}){
+                g.Hazards.Clear();
+                g.Hazards.Add(new SliceGame.Hazard{kind=3,x=g.WorldX-dir*157,y=493,dx=dir*400});
+                var cue=SliceStage.Lesson(s);
+                Check(cue.key==3&&Math.Abs(cue.lead-.2f)<.001f&&s.Draw().Any(m=>m.text==cue.prompt),"both seed directions");
+            }
+            s.Frame(.02f,0,null,null,0,0,false,0,.8f,.55f,0,0);
+            Check(!g.Sliding&&s.FightKey(3)=="B","diagonal keeps running");
+            s.Frame(.02f,0,null,null,0,0,false,2,0,0,0,0);
+            Check(g.Sliding,"pad slide at cue");
+            for(int i=0;i<17;i++)K(null);
+            Check(g.Wounds==0,"slide under incoming seed");
+            K("pause");K("bill");K("bout1");K(practice?"drill":"fight");
+            g=s.Game;
+            for(int i=0;i<1300&&!g.Shield&&s.Screen==null;i++)
+                s.Advance(.02f,1,g.Grounded&&g.OilFlight>0&&g.OilFlight<.31f?"jump":"fire",null,0,0,false);
+            for(int i=0;i<40&&!g.CanTransform;i++)K(null);
+            Check(g.CanTransform&&s.Draw().Any(m=>m.text=="Щит! Включай турбо"),$"station first cue practice={practice} screen={s.Screen} scene={g.Id} boss={g.Boss} charge={g.Charge} can={g.CanTransform}");
+            s.Frame(.02f,0,null,null,0,0,false,1<<6,0,0,0,0);
+            Check(g.Mushroom&&s.Draw().Any(m=>m.text=="Таран вправо"&&m.action==null),"pad turbo leads into ram");
+            for(int i=0;i<150&&s.Screen==null;i++)
+                s.Frame(.02f,0,null,null,0,0,false,0,1,0,0,0);
+            Check(s.RoundWon,"finish by running right");
+        }
+        Console.WriteLine("PASS 56–57: ranked and practice, seeds from both sides, stick, slide, turbo and ram");
     }
     static void WarningChecks(CampaignData data){
         var s=new GameSession(data);

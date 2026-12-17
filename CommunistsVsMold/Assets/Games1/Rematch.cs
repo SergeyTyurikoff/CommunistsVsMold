@@ -233,10 +233,10 @@ namespace Kommunisty.Games1
                 float cartSpeed=bout==5?154+329*g.CartSpeed:0;
                 float cartTravel=bout==5?Math.Max(0,g.CartLimit-g.WorldX):0;
                 foreach(var h in g.Hazards){
-                    if(h.cleared||h.dx>=0)continue;
-                    float gap=h.x-g.WorldX-(h.kind==3?77:49);
+                    if(h.cleared||h.dx==0||h.dx>0&&bout!=4)continue;
+                    float gap=(h.x-g.WorldX)*(h.dx<0?1:-1)-(h.kind==3?77:49);
                     if(gap<0)continue;
-                    float lead=HazardLead(gap,-h.dx,cartSpeed,cartTravel);
+                    float lead=HazardLead(gap,Math.Abs(h.dx),cartSpeed,cartTravel);
                     if(lead<eta){eta=lead;kind=h.kind;}
                 }
                 if(eta<1.25f){
@@ -259,6 +259,7 @@ namespace Kommunisty.Games1
 
         static float DefenseWindow(int key)=>key==3?.22f:.34f;
         void DrillPanel(GameSession s){
+            var g=s.Game;
             var (prompt,key,lead)=Lesson(s);
             float window=DefenseWindow(key);
             bool waiting=lead>window;
@@ -269,6 +270,12 @@ namespace Kommunisty.Games1
             if(key>=0)Box(31,158,56,38,hue,s.FightKey(key),19,waiting?BillInk:BillIvory,literal:true);
             Box(key<0?28:88,155,key<0?284:224,44,null,prompt,19,BillIvory);
             if(lead>0)Box(28,199,284*Math.Max(.03f,1-lead/1.5f),5,hue);
+            if(s.Bout==4&&key==3||s.Bout==1&&g.Shield){
+                string help=s.Bout==4?(waiting?"Красная метка — жми "+s.FightKey(3):"Сейчас! Подкат под залп"):
+                    g.Mushroom?"Держи "+s.FightKey(1)+" до столкновения":
+                    g.CanTransform?"Турбо, затем держи "+s.FightKey(1):g.Charge>=1?"Отпусти огонь перед тараном":"Перепрыгивай нефтяной вал";
+                Box(28,206,284,30,BillInk,help,16,BillGold,literal:true);
+            }
         }
         void MatchWatch(GameSession s){
             if(s.Drill){

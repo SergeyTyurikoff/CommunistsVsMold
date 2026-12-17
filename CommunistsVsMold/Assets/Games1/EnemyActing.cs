@@ -26,9 +26,8 @@ namespace Kommunisty.Games1
             }
             else if (e.Windup > 0f)
             {
-                float duration = e.Style switch { SliceGame.Foe.Brute => .73f, SliceGame.Foe.Spitter => .64f, _ => .33f };
-                float charge = 1f - Unit(e.Windup / duration);
-                lean = -2f - 6f * charge * charge;
+                float charge=e.ChargeUp;
+                lean=-2f-(e.WindingWave||e.Lob?12f:6f)*charge*charge;
             }
             else if (e.Slam > 0f || e.Sprint > 0f)
             {
@@ -62,6 +61,17 @@ namespace Kommunisty.Games1
             body.y = footY - sine * body.w * .5f - cosine * body.h;
             body.angle = angle;
 
+            if(e.Slam>0f||e.Sprint>0f){
+                // A short expanding fan of dust follows the planted boot, on either tier.
+                float t=1-Unit(e.Slam>0?e.Slam/.29f:e.Sprint/.46f);
+                for(int i=0;i<5;i++){
+                    float side=e.Slam>0&&i%2==0?direction:-direction;
+                    float px=x+side*(17+(51+13*i)*t);
+                    float py=e.Foot-4-(10+6*(i%3))*4*t*(1-t);
+                    float width=(1-t)*14;
+                    Stroke(px,py,px+side*width,py-3,3,i%2==0?Gold:Cream);
+                }
+            }
             if (e.Stagger > .16f)
             {
                 // Three spinning flecks distinguish a stun from ordinary recoil.

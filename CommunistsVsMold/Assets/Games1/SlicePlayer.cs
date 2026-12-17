@@ -76,7 +76,24 @@ namespace Kommunisty.Games1
             if(voice)voice.Pause();
             FlushSave(true);
         }
-        void OnApplicationQuit()=>FlushSave(true);
+        void OnApplicationQuit(){
+            FlushSave(true);
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR && ENABLE_MONO
+            // 2D Animation 14.0.3 registers a fallback even in our UI-only scene.
+            // With no SpriteSkin manager its shutdown callback never runs. Reuse
+            // the package's idempotent cleanup only on player exit on this version.
+            if(Application.unityVersion!="6000.4.4f1")return;
+            const string gpu="UnityEngine.U2D.Animation.GpuDeformationSystem, Unity.2D.Animation.Runtime";
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
+            var type=Type.GetType(gpu,false);
+            var clear=type?.GetMethod("ClearFallbackBuffer",flags,null,Type.EmptyTypes,null);
+            if(clear==null||type.GetField("s_FallbackBuffer",flags)?.GetValue(null) is not ComputeBuffer buffer||!buffer.IsValid())return;
+            try{
+                clear.Invoke(null,null);
+                if(isolatedCheck)Debug.Log("G1WIN sprite fallback released="+!buffer.IsValid());
+            }catch(System.Reflection.TargetInvocationException ex){Debug.LogException(ex);}
+#endif
+        }
         void FlushSave(bool force=false){
             if(unsaved==null||!force&&Time.unscaledTime<retryAt)return;
             try{
@@ -293,14 +310,16 @@ namespace Kommunisty.Games1
             mouseHeld=Input.GetMouseButton(0);
             point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
 #endif
-            bool moved=point!=cursor;
-            if(moved||click)tracking=session.CanAim;
+            var local=Local(point);
+            bool inside=OnCanvas(local);
+            bool moved=point!=cursor&&inside;
+            if(!inside)tracking=false;
+            else if(moved||click)tracking=session.CanAim;
             if(fire)tracking=false;
             cursor=point;
-            var local=Local(point);
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
             if(click)holdAim=action=="aim";
-            if(!mouseHeld||!session.CanAim)holdAim=false;
+            if(!mouseHeld||!inside||!session.CanAim)holdAim=false;
             int mask=Controller(out var left,out var right);
             if(waitNeutral){
                 waitNeutral=mask!=0||left.sqrMagnitude>.12f||right.sqrMagnitude>.12f;
@@ -333,8 +352,10 @@ namespace Kommunisty.Games1
                 : sceneCamera.pixelRect.center;
             return new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
         }
+        static bool OnCanvas(Vector2 p)=>p.x>=0&&p.x<1280&&p.y>=0&&p.y<720;
         string Hit(Vector2 local)
         {
+            if(!OnCanvas(local))return null;
             var marks=session.Draw();
             for(int i=marks.Count-1;i>=0;i--){
                 var m=marks[i];

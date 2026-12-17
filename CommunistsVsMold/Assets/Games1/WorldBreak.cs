@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MaterialPrint = Kommunisty.Games1.SliceGame.MaterialPrint;
 
 namespace Kommunisty.Games1
 {
@@ -126,6 +127,8 @@ namespace Kommunisty.Games1
 
     public sealed partial class SliceStage
     {
+        const float BreakPrintLife=.78f, DrumPrintInterval=.08f, DrumPrintStep=19;
+
         void DrawFixtures(SliceGame g){
             if(!g.OnRoad)return;
             int bursts=0;
@@ -133,16 +136,9 @@ namespace Kommunisty.Games1
                 float x=p.World-g.CameraX;
                 if(x< -390||x>1670)continue;
                 if(p.Spent){
-                    if(!holding&&p.Age<.85f&&bursts++<5){
-                        Rupture(x,p.Floor,p.Age,(int)p.World,p.Kind==SliceGame.MaterialPrint.Water);
-                        if(p.Kind<=SliceGame.MaterialPrint.Drum)FlyingPrint(p,x);
-                    }
-                    if(p.Kind<=SliceGame.MaterialPrint.Drum){
-                        Box(x-38,p.Floor-4,76,5,"2B1B17A3");
-                        for(int i=0;i<5;i++){
-                            float left=x-34+i*14;
-                            Stroke(left,610,left+6+(i%3)*3,607-i%3*3,4,i%2==0?Black:"985331");
-                        }
+                    if(!holding&&p.Age<BreakPrintLife&&x>=-280&&x<=1560&&bursts<5){
+                        bursts++;
+                        DrawBreakPrint(p,x);
                     }
                     continue;
                 }
@@ -170,34 +166,96 @@ namespace Kommunisty.Games1
             }
         }
 
+        void DrawBreakPrint(SliceGame.Fixture p,float x){
+            var (ink,cut,count,spread,lift,gravity,life)=p.Kind switch{
+                MaterialPrint.Pillar=>("53505C","D5BD94",7,177f,147f,780f,.43f),
+                MaterialPrint.Lamp=>("3C5865","FFE099",8,292f,184f,865f,.40f),
+                MaterialPrint.Flag=>("792E49","F59482",5,130f,85f,450f,.52f),
+                MaterialPrint.Freight=>("75391F","E8A15B",9,227f,172f,780f,.46f),
+                MaterialPrint.Drum=>("B5351B","FFD276",9,238f,216f,900f,.36f),
+                MaterialPrint.Water=>("356274","A8DDD3",8,152f,165f,610f,.50f),
+                _=>("705044","DFB287",5,164f,95f,625f,.32f)
+            };
+            float age=p.Age,floor=p.Floor;
+            float trace=Unit((BreakPrintLife-age)/.30f);
+            float reach=(p.Kind<=MaterialPrint.Drum?28:20)*trace;
+            Stroke(x-reach,floor-2,x+reach,floor-2,3*trace,"2B1B17A3");
+            Stroke(x-13*trace,floor-4,x+17*trace,floor-6,2*trace,ink);
+            Stroke(x+2*trace,floor-7,x+12*trace,floor-9,1.5f*trace,cut);
+            if(p.Kind==MaterialPrint.Drum||p.Kind==MaterialPrint.Impact||p.Kind==MaterialPrint.Water)
+                Rupture(x,p.Floor,p.Age,(int)p.World,p.Kind==MaterialPrint.Water);
+            if(p.Kind<=MaterialPrint.Drum)FlyingPrint(p,x);
+            if(p.Kind==MaterialPrint.Drum)DrumBurst(p,x,ink,cut);
+
+            uint seed=(uint)p.World^0x9E3779B9u;
+            bool drum=p.Kind==MaterialPrint.Drum;
+            bool sparks=drum||p.Kind==MaterialPrint.Lamp;
+            float launchHeight=Math.Min(p.Height*.46f,104);
+            for(int i=0;i<count;i++){
+                int phase=drum?i%3:0;
+                float t=age-phase*DrumPrintInterval-(drum?0:(i%3)*.016f);
+                float offset=(PrintRandom(ref seed)-.5f)*20;
+                float vx=(PrintRandom(ref seed)-.5f)*spread+p.Direction*spread*.30f;
+                float vy=-lift*(.54f+PrintRandom(ref seed)*.66f);
+                float startY=floor-9-launchHeight*PrintRandom(ref seed);
+                float length=.012f+PrintRandom(ref seed)*.033f;
+                if(t<0||t>=life)continue;
+                float px=x+offset+p.Direction*phase*DrumPrintStep+t*vx;
+                float py=startY+t*(vy+gravity*.5f*t);
+                if(py>=floor-2)continue;
+                float size=Unit((life-t)/.10f);
+                float tail=Math.Min(t,length*size);
+                float backY=py-tail*(vy+gravity*(t-tail*.5f));
+                Stroke(px-vx*tail,backY,px+2*p.Direction*size,py,
+                    (sparks?2.4f:3.5f)*size,i%3==0?ink:cut);
+            }
+        }
+
+        void DrumBurst(SliceGame.Fixture p,float x,string ink,string cut){
+            // Three offset impressions spread along the ground without another gameplay event.
+            for(int i=0;i<3;i++){
+                float t=(p.Age-i*DrumPrintInterval)/.14f;
+                if(t<0||t>=1)continue;
+                float at=x+p.Direction*i*DrumPrintStep,y=p.Floor-27+i*7;
+                float span=13+t*39,weight=1-t;
+                Stroke(at-span,y+9,at-span*.35f,y-2-t*8,4*weight,ink);
+                Stroke(at+span*.25f,y-5-t*10,at+span,y+6,3*weight,cut);
+            }
+        }
+
         // Pieces use the destroyed object's print. Motion is sampled from age, never from draw count.
         void FlyingPrint(SliceGame.Fixture p,float x){
-            var (l,t,r,b)=p.Kind switch{
-                SliceGame.MaterialPrint.Pillar=>(156,3,378,502),
-                SliceGame.MaterialPrint.Lamp=>(1078,3,1468,502),
-                SliceGame.MaterialPrint.Flag=>(1110,512,1506,1016),
-                _=>(590,147,945,477)
+            var (l,t,r,b,rows,cols,spread,lift,spinRate,life)=p.Kind switch{
+                MaterialPrint.Pillar=>(156,3,378,502,5,2,132f,180f,310f,.64f),
+                MaterialPrint.Lamp=>(1078,3,1468,502,4,2,188f,265f,950f,.54f),
+                MaterialPrint.Flag=>(1110,512,1506,1016,4,3,113f,122f,540f,.71f),
+                MaterialPrint.Freight=>(590,147,945,477,3,3,205f,222f,830f,.59f),
+                _=>(0,0,66,100,2,3,264f,298f,1080f,.53f)
             };
-            bool drum=p.Kind==SliceGame.MaterialPrint.Drum;
-            int rows=p.Height>150?5:3,cols=drum?3:p.Height>150?2:3;
-            float age=p.Age,scale=Unit((.85f-age)/.26f);
-            float width=drum?66:p.Height*(r-l)/(b-t);
+            float age=p.Age,scale=Unit((life-age)/.19f);
+            if(scale<=0)return;
+            bool drum=p.Kind==MaterialPrint.Drum,cloth=p.Kind==MaterialPrint.Flag;
+            float width=Math.Min(p.Height*(r-l)/(b-t),p.Width*1.65f);
             uint seed=(uint)p.World;
             for(int i=0;i<rows*cols;i++){
                 int row=i/cols,col=i%cols;
-                float vx=p.Direction*111+(col-(cols-1)*.5f)*237+(PrintRandom(ref seed)-.5f)*327;
-                float vy=-235-PrintRandom(ref seed)*388;
-                float spin=(PrintRandom(ref seed)-.5f)*1330;
-                float dx=x+(col+.5f-cols*.5f)*width/cols+age*vx;
-                float dy=PrintFall(p.Floor-(rows-1-row)*p.Height/rows,vy,p.Floor-3,age);
-                float h=scale*p.Height/rows,w=scale*width/cols;
+                float vx=p.Direction*spread*.52f+(col-(cols-1)*.5f)*spread*.64f+
+                    (PrintRandom(ref seed)-.5f)*spread;
+                float vy=-lift*(.72f+PrintRandom(ref seed)*.85f);
+                float spin=(PrintRandom(ref seed)-.5f)*spinRate*2;
+                float flutter=cloth?(float)Math.Sin(age*22+row*.9f+col*1.8f)*Unit(age*9):0;
+                float dx=x+(col+.5f-cols*.5f)*width/cols+age*vx+flutter*7;
+                float dy=PrintFall(p.Floor-(rows-1-row)*p.Height/rows,vy,p.Floor-3,age)+flutter*4;
+                float h=scale*p.Height/rows*.84f,w=scale*width/cols*(.88f+flutter*.19f);
+                int firstMark=marks.Count;
                 if(drum){
-                    Cutout(dx-w*.5f,dy-h,w,h,i%3==0?"62201A":i%3==1?"D5461D":"432C22",0,3,w,0,w*.7f,h,2,h*.75f);
+                    Cutout(dx-w*.5f,dy-h,w,h,i%3==0?"62201A":i%3==1?"D5461D":"C3915D",
+                        0,h*.12f,w,0,w*.70f,h,w*.09f,h*.75f);
                 }else{
                     Art("landmarks",dx,dy,h,l+(r-l)*col/cols,t+(b-t)*row/rows,
                         l+(r-l)*(col+1)/cols,t+(b-t)*(row+1)/rows,width:w);
                 }
-                marks[marks.Count-1].angle=spin*age;
+                if(marks.Count>firstMark)marks[marks.Count-1].angle=spin*age+flutter*24;
             }
         }
     }

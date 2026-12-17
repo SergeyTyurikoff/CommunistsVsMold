@@ -340,15 +340,30 @@ namespace Kommunisty.Games1
             };
             if(bout==0||!g.RivalActive)return;
             var (prompt,key,lead)=Lesson(g,bout);
-            bool finish=bout==1&&(g.CanTransform||g.Mushroom);
+            bool finish=bout==1&&g.Shield&&(g.Charge>=1||g.Mushroom);
+            if(finish&&!g.Mushroom&&!g.CanTransform){
+                Box(23,s.InMatch?(s.Series?170:130):130,264,42,Black,"Щит! Прекрати огонь",18,Gold);
+                return;
+            }
             if(!finish&&(lead<=0||lead>.78f))return;
             float y=s.InMatch?(s.Series?170:130):g.Arena||g.Chapter==11?130:192;
             bool waiting=lead>DefenseWindow(key);
             string hue=finish?Leaf:waiting?Gold:Red;
-            Box(23,y,250,42,Black);
-            Box(26,y+3,48,36,hue,s.FightKey(key),19,waiting?Black:Cream,literal:true);
-            Box(75,y,196,42,null,prompt,prompt.Length>17?16:18,Cream,literal:true);
-            if(!finish)Box(23,y+42,250*Unit(1-lead/.78f),4,hue);
+            bool coach=bout==4&&key==3||finish;
+            float w=coach?282:250;
+            Box(23,y,w,42,coach&&!waiting?hue:Black);
+            Box(26,y+3,48,36,coach&&!waiting?Cream:hue,s.FightKey(key),19,waiting||coach?Black:Cream,literal:true);
+            Box(75,y,w-54,42,null,prompt,prompt.Length>17?16:18,Cream,literal:true);
+            if(!finish){
+                Box(23,y+42,w,5,Black);
+                Box(23,y+42,w*Unit(1-lead/.78f),5,hue);
+                Box(23+w*(1-DefenseWindow(key)/.78f)-2,y+40,4,9,Cream);
+            }
+            if(coach){
+                string hint=finish?(g.Mushroom?"Врежься в босса на земле":"Затем держи  "+s.FightKey(1)+"  до удара"):
+                    waiting?"Подожди до красной метки":"Жми сейчас!";
+                Box(23,y+(finish?42:50),w,28,Black,hint,16,Gold,literal:true);
+            }
         }
 
         internal static List<StageMark> SessionView(GameSession s){
