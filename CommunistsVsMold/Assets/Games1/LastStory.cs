@@ -111,8 +111,8 @@ namespace Kommunisty.Games1
                 float cart=stopX??270;
                 float walk=g.Beat==0?0:Unit((t+3.25f*(g.Beat-1))/5);
                 Art("caravan",stopX??278,612,155,1,683,626,1248);
-                Worker(0,506+961*walk,611,175);
-                Worker(1,667+961*walk,611,175);
+                Racer(0,506+961*walk,611,190);
+                Racer(1,667+961*walk,611,190);
                 if(g.Beat==0){
                     MoldAt(cart,544,216);
                     Stroke(484,543,635,541,5,Cream);

@@ -178,7 +178,7 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
+            "action arms bellows boutprints caravan racers carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
         Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);

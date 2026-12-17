@@ -257,6 +257,10 @@ namespace Kommunisty.Games1
 
         bool LastEnemy(Foe e,float player,float dt){
             if(e.Kind==LastKind.Plain)return false;
+            if(e.Health>0&&e.Hop>0){
+                EnemyStep(e,player,dt);
+                return true;
+            }
             e.Fall=Math.Max(0,e.Fall-dt);
             if(e.Health<=0)return true;
             float diff=player-e.World,d=Math.Abs(diff);

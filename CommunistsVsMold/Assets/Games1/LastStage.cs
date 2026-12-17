@@ -12,6 +12,11 @@ namespace Kommunisty.Games1
             if(i==5){Art("medusa",x,foot,h,0,0,1086,1448,flip);return;}
             Art("northcast",x,foot,h,CastRects[i,0],CastRects[i,1],CastRects[i,2],CastRects[i,3],flip);
         }
+        void Racer(int i,float x,float foot,float height){
+            // The mine has its own costumes. These crops only appear in the race.
+            int left=i==0?50:938;
+            Art("racers",x,foot,height,left,0,left+830,887);
+        }
         void Worker(int i,float x,float foot,float h,bool flip=false){
             int left=i%2==0?4:639;
             Art("caravan",x,foot,h,left,4,left+609,639,flip);
@@ -454,10 +459,13 @@ namespace Kommunisty.Games1
         }
         void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false){
             if(pull){
-                for(int i=0;i<2;i++){
-                    float a=x+136+98*i,b=foot-11+8*(float)Math.Sin(phase+i*3.1);
-                    Stroke(x+37,foot-62,a+20,b-78,5,"56241C");
-                    Worker(i,a,b,158);
+                for(int i=1;i>=0;i--){
+                    float stride=(float)Math.Sin(phase+i*Math.PI);
+                    float a=x+139+117*i+stride*4,b=foot-3-i*5-9*Math.Max(0,stride);
+                    float grip=a-21,hand=b-92;
+                    Stroke(x+37,foot-62,grip,hand,6,"351D18");
+                    Stroke(x+37,foot-62,grip,hand,2,"D69849");
+                    Racer(i,a,b,190);
                 }
             }
             if(green)NorthActor(5,x-8,foot-72+3*(float)Math.Sin(phase),210);

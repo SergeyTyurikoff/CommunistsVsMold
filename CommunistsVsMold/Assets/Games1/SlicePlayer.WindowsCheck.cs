@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "rush73" && args[i + 2] != "cart73" && args[i + 2] != "controls"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart73" && args[i + 2] != "controls"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls|rush73|cart73");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -765,6 +765,47 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            IEnumerator CounterRun(Guid id){
+                Time.captureFramerate=24;
+                yield return Press(Key.Digit4);
+                if(!Game.OnRoad)yield return Press(Key.Backspace);
+                for(int n=0;n<60&&!Game.OnRoad;n++)yield return null;
+                Check(Game.Id=="04.01"&&Game.OnRoad,"station counter");
+                var runner=Game.Enemies.Single(e=>e.PounceEnabled);
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture(true));
+                int warning=-1,flight=-1,land=-1,hit=-1,pressed=-1;
+                float locked=0,height=0;
+                for(int i=0;i<270&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(runner.PounceWindup&&warning<0){warning=i;locked=runner.PounceX;}
+                    if(warning<0&&Game.WorldX<1450)keys.Set(Key.D,true);
+                    if(runner.PounceFlight&&flight<0){flight=i;keys.Set(Key.W,true);}
+                    if(runner.PounceImpact>0&&land<0){
+                        land=i;height=Game.Height;
+                        Check(Math.Abs(locked-runner.World)<.1f,"courier lands on warning");
+                    }
+                    if(land>=0&&i>land+11&&Game.CanPounce&&pressed<0)pressed=i;
+                    if(pressed>=0&&i-pressed<48)keys.Set(Key.X,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(warning>=0&&i==warning+4)yield return Hold(.01f,"lock");
+                    if(flight>=0&&i==flight+3)yield return Hold(.01f,"evade");
+                    if(hit<0&&Game.StrikeWave>0){
+                        hit=i;yield return Hold(.12f,"impact");
+                    }
+                    if(hit>=0&&i==hit+4)yield return Hold(.01f,"scatter");
+                    if(hit>=0&&i>hit+42)break;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Debug.Log($"G1WIN counter warning={warning} flight={flight} landing={land} height={height} X={pressed} impact={hit} victims={Game.StrikeCount}");
+                Check(warning>=0&&flight>warning&&land>flight&&height>0&&hit>land&&Game.StrikeCount>=2,"dodge and group reply");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator StrikeRun(Guid id,bool cart){
                 Time.captureFramerate=24;
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
@@ -903,7 +944,8 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="rush73"||phase=="cart73")yield return StrikeRun(id,phase=="cart73");
+                if(phase=="counter76")yield return CounterRun(id);
+                else if(phase=="rush73"||phase=="cart73")yield return StrikeRun(id,phase=="cart73");
                 else if(phase=="mirror")yield return Mirror(id);
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);

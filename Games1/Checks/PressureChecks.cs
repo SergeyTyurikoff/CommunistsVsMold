@@ -98,6 +98,70 @@ namespace Kommunisty.Games1
                 g.EnemyStep(held,g.WorldX,1f/fps);
             }
         }
+        static void PounceChecks(CampaignData data,int fps){
+            float dt=1f/fps;
+            SliceGame Station(){
+                var road=new SliceGame(data);
+                road.Input("chapter4");road.Input("next");road.Input("next");
+                return road;
+            }
+            var g=Station();
+            int start=(int)g.WorldX;
+            Foe Dummy(int dx)=>new Foe(start+dx,0){Health=8,MaxHealth=8,Active=true,Stagger=2};
+            foreach(int dir in new[]{1,-1}){
+                g=Station();
+                start=(int)(g.WorldX+=640);
+                g.Facing=dir;
+                var target=Dummy(dir*260);
+                var left=Dummy(dir*260-95);var right=Dummy(dir*260+95);
+                var remote=Dummy(dir*260+178);
+                var above=Dummy(dir*260+19);above.Rise=142;
+                var overlap=Dummy(dir*260);overlap.Kind=LastKind.Hood;
+                var dead=Dummy(dir*260-60);dead.Health=2;
+                g.Enemies=new[]{target};
+                if(!g.Input("pounce"))throw new Exception("no primary");
+                g.Enemies=new[]{left,target,right,overlap,remote,above,dead};
+                // Place additional enemies after takeoff so the centre cannot change.
+                target.World+=dir*2;
+                for(int i=0;i<fps&&g.Pouncing;i++)g.Tick(dt,0);
+                if(g.StrikeCount!=5||g.Stomps!=1||target.Health!=6||left.Health!=6||right.Health!=6||
+                   overlap.Health!=6||dead.Health!=0||dead.Knock!=-1||above.Health!=8||remote.Health!=8||
+                   (target.HopToX-target.HopFromX)*dir<330||left.HopToX>=left.HopFromX||right.HopToX<=right.HopFromX)
+                    throw new Exception($"radial {dir} fps={fps} count={g.StrikeCount} target={target.Health} left={left.Health} right={right.Health} overlap={overlap.Health} above={above.Health} remote={remote.Health}");
+            }
+            g=Station();start=(int)g.WorldX;
+            var gone=Dummy(200);var near=Dummy(286);
+            g.Enemies=new[]{gone,near};
+            g.Input("pounce");gone.Health=0;g.Tick(dt,0);
+            if(g.Pouncing||near.Health!=8||g.StrikeWave>0)throw new Exception("retargeted dead victim");
+            for(int mode=0;mode<5;mode++){
+                g=Station();
+                var runner=g.Enemies.Single(e=>e.PounceEnabled&&e.World==1820);
+                g.Enemies=new[]{runner};
+                runner.World=g.WorldX+291;runner.Cooldown=0;
+                float hp=g.Life;
+                g.EnemyStep(runner,g.WorldX,dt);
+                if(!runner.PounceWindup)throw new Exception("courier failed to lock");
+                float locked=runner.PounceX;
+                if(mode==3)g.Damage(runner,1);
+                int hits=0;
+                bool wasFlying=false,defended=false;
+                for(int i=0;i<fps*1.35f;i++){
+                    if(mode==2&&runner.PounceFlight)g.Height=125;
+                    if(mode==4&&runner.PounceFlight&&!defended){
+                        g.KickAway(runner,g.WorldX,230);
+                        defended=true;
+                    }
+                    g.EnemyStep(runner,g.WorldX+(mode==1?130:0),dt);
+                    if(runner.PounceFlight&&locked!=runner.PounceX)throw new Exception("homing");
+                    if(wasFlying&&runner.PounceImpact>0)hits++;
+                    wasFlying=runner.PounceFlight;
+                }
+                if((mode==0?hp-g.Life!=g.Incoming(8):hp!=g.Life)||hits!=(mode>=3?0:1)||runner.PounceFlight||runner.PounceWindup)
+                    throw new Exception($"courier mode={mode} hp={hp-g.Life} hits={hits} fps={fps}");
+            }
+            Console.WriteLine($"PASS 74-75: {fps} fps, both directions, five hits, dodge, interrupt and recovery");
+        }
         static void CartChecks(CampaignData data){
             var s=new GameSession(data);
             foreach(string k in new[]{"bill","bout5","fight"})s.Advance(.02f,0,k,null,0,0,false);
@@ -137,7 +201,7 @@ namespace Kommunisty.Games1
         }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);
-            foreach(int fps in new[]{15,30,60})StrikeChecks(data,fps);
+            foreach(int fps in new[]{15,30,60}){StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);
             foreach(int fps in new[]{15,30,60})HazardChecks(data,fps);

@@ -81,6 +81,7 @@ namespace Kommunisty.Games1
             if(!g.Mushroom&&g.Chapter!=7)SporeTrace(g);
             if(g.Baggage&&g.Cover)LuggageCart(SliceGame.Luggage-g.CameraX,0);
             IncomingSpores(g);
+            PounceMarks(g);
             Alerts(g);
             ribbonPlace=g.Chapter>=9?LastPlace(g):g.Chapter>=6?LinePlace(g):places[g.Chapter-1][area].ToUpperInvariant();
             ribbonObjective=objective;
@@ -126,10 +127,10 @@ namespace Kommunisty.Games1
                 if(!holding&&e.ReturnFlash>0)Box(g.X-78,Math.Max(110,324-g.Height),156,33,Black,"ОТБИТО!",19,Sun);
                 if(g.Hidden(e)||!g.Visible(e)||(e.Health==0&&e.Fall<=0))continue;
                 float x=e.World-g.CameraX;
-                bool left=e.Health==0?e.Knock<0:e.Windup>0||e.Sprint>0||e.Hop>0||e.Braced?e.Direction>0:x<g.X;
+                bool left=e.Health==0?e.Knock<0:e.Windup>0||e.PounceWindup||e.PounceFlight||e.Sprint>0||e.Hop>0||e.Braced?e.Direction>0:x<g.X;
                 float sign=left?-1:1;
                 float fall=.82f-e.Fall;
-                if(e.Health>0)x+=sign*e.Stagger*83;
+                if(e.Health>0&&e.Hop<=0)x+=sign*e.Stagger*83;
                 bool fallingIn=g.ArrivalWarning(e);
                 if(e.Rise==0&&e.Health>0&&!fallingIn)ContactShadow(x,84*e.Scale);
                 int start=marks.Count;
@@ -179,9 +180,9 @@ namespace Kommunisty.Games1
                 if(e.Stagger>0)MoldFlecks(g,e,x);
                 if(e.Dormant)continue;
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
-                bool warning=e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
+                bool warning=e.PounceWindup||e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
                 float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);
-                bool showBar=!g.FieldAction||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
+                bool showBar=!g.FieldAction||e.PounceWindup||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
                 if(showBar){
                     Box(x-52,bar,104,14,Black);
                     for(int j=0;j<e.MaxHealth;j++)
@@ -191,16 +192,65 @@ namespace Kommunisty.Games1
                 if(e.Style>=SliceGame.Foe.Courier){
                     string name=e.PackLeader?(e.Windup>0?"ПРЫГАЙ!":"ВОЖАК"):e.Crew?(e.Windup>0?"S    ПОДКАТ":"РАСЧЁТ"):e.Style switch{
                         SliceGame.Foe.Spitter=>e.Windup>0?(e.Lob?"НАВЕС!":"СПОРА!"):"СПОРОВИК",
-                        SliceGame.Foe.Courier=>e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
+                        SliceGame.Foe.Courier=>e.PounceWindup?"НАСКОК!":e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
                         _=>e.Windup>0?(e.WindingWave?"ВОЛНА!":"ПРЫГАЙ!"):"ТРУТОВИК"
                     };
-                    if(e.Windup>0||!warning&&!Crowded(g,e)&&(e.PackLeader||!g.RushActive&&!e.Reinforcement)&&bar+g.CameraLift>=102)Box(Math.Max(0,Math.Min(1160,x-60)),bar-26,120,26,e.Windup>0?Red:Black,name,15,e.Windup>0?Cream:Gold);
+                    if(!e.PounceFlight&&(e.PounceWindup||e.Windup>0||!warning&&!Crowded(g,e)&&(e.PackLeader||!g.RushActive&&!e.Reinforcement)&&bar+g.CameraLift>=102))Box(Math.Max(0,Math.Min(1160,x-60)),bar-26,120,26,warning?Red:Black,name,15,warning?Cream:Gold);
                 }
             }
             if(g.Nearest!=null||g.MustClear){
                 if(g.Nearest!=null&&g.Nearest.World<g.WorldX)hint="Враг позади    /    ЛКМ    Стрелять";
                 if(g.Id=="02.03"&&g.Nearest!=null&&g.Defeated<3&&!g.RushActive&&g.Time<2&&!g.Lost)
                     Talk("ЗАРАЖЁННЫЙ",g.Defeated==0?"Владимир Ильич, кипяточку не дадите?":g.Defeated==1?"Лысая башка, дай пирожка!":"Поворачивайся задом.");
+            }
+        }
+
+        void ShockPrint(float x,float y,float t,float radius,string color){
+            float spread=1-(1-t)*(1-t);
+            for(int side=-1;side<=1;side+=2){
+                float front=x+side*(20+(radius-20)*spread);
+                float tail=front-side*(1-t)*80;
+                Stroke(tail,y-3,front,y-3,7*(1-t)+1,Black);
+                Stroke(tail,y,front,y,4*(1-t)+1,color);
+                for(int i=0;i<3;i++){
+                    float a=front-side*(13+17*i),b=y-8-(8+i*12)*4*t*(1-t);
+                    Stroke(a,b,a+side*22*(1-t),b-7,4*(1-t)+1,i==1?Cream:color);
+                }
+            }
+        }
+
+        void PounceMarks(SliceGame g){
+            if(g.StrikeWave>0)
+                ShockPrint(g.PounceHitX-g.CameraX,601-g.PounceHitY,Unit(1-g.StrikeWave/.28f),SliceGame.StrikeRadius,Gold);
+            foreach(var e in g.Enemies){
+                if(e.Health<=0||g.Hidden(e))continue;
+                if(!e.PounceWindup&&!e.PounceFlight&&e.PounceImpact<=0)continue;
+                float x=e.PounceX-g.CameraX;
+                if(x< -100||x>1380)continue;
+                if(e.PounceImpact>0){
+                    ShockPrint(x,601,Unit(1-e.PounceImpact/.25f),87,"FF7441");
+                    continue;
+                }
+                // Lock to the landing point, including while the camera rises with a jump.
+                float y=599-g.CameraLift;
+                float t=Unit(e.PounceProgress);
+                string hot=e.PounceFlight?"FF3A22":"FFAB3B";
+                Box(x-79,y-4,158,10,Black);
+                Box(x-76,y-1,152,4,hot);
+                for(int sign=-1;sign<=1;sign+=2){
+                    float tip=x+sign*(e.PounceFlight?10+27*(1-t):36+26*(1-t));
+                    Stroke(tip+sign*13,y-25,tip,y-9,9,Black);
+                    Stroke(tip+sign*13,y-24,tip,y-8,5,hot);
+                }
+                if(e.PounceWindup){
+                    float start=e.World-g.CameraX;
+                    for(int i=1;i<6;i++){
+                        float f=i/6f;
+                        float xx=start+(x-start)*f,yy=550-440*f*(1-f);
+                        Cutout(xx-6,yy-6,12,12,Black,0,0,12,0,6,12);
+                        Cutout(xx-4,yy-4,8,8,hot,0,0,8,0,4,8);
+                    }
+                }
             }
         }
 
@@ -302,10 +352,10 @@ namespace Kommunisty.Games1
         {
             float dir=flip?1:-1;
             if(e.Style==SliceGame.Foe.Courier){
-                int frame=e.Hop>0?3:(int)(e.Travel/46)%6;
+                int frame=e.PounceFlight||e.Hop>0?3:(int)(e.Travel/46)%6;
                 int u=frame%3*512,v=frame/3*512;
                 float lift=frame%3==0?13:0;
-                if(e.Sprint>0)for(int j=0;j<3;j++)
+                if(e.Sprint>0||e.PounceFlight)for(int j=0;j<3;j++)
                     Stroke(x-36*dir,e.Foot-(134-17*j)*e.Scale,x-(95-j*18)*dir,e.Foot-(134-17*j)*e.Scale,4,Red);
                 Art("courier",x,e.Foot-lift,198,u,v,u+512,v+512,flip);
             }else if(e.Style==SliceGame.Foe.Spitter){

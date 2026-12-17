@@ -15,6 +15,10 @@ namespace Kommunisty.Games1
             public float OrbTime, OrbX, OrbY, OrbSpeed, OrbVertical;
             public float MarkX, MarkY, ReturnFlash;
             public bool Returning;
+            public bool PounceWindup, PounceFlight;
+            public float PounceX, PounceProgress, PounceImpact;
+            internal bool PounceEnabled;
+            internal float PounceFromX, PounceLeft, PounceWindupSpan;
             internal bool Lob, Breaker, WindingWave;
             internal float Gravity, WaveLeft, Crest, WaveSpeed;
             internal TierStrike CrossTierStrike;
@@ -40,6 +44,14 @@ namespace Kommunisty.Games1
             public bool Active, Crew;
             public Foe(int x,int style) {
                 World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
+            }
+
+            public void CancelPounce()
+            {
+                // KickAway can keep the current height by setting up its hop first.
+                if(PounceFlight && Hop<=0 && Health>0)Rise=0;
+                PounceWindup=PounceFlight=false;
+                PounceX=PounceProgress=PounceImpact=PounceFromX=PounceLeft=PounceWindupSpan=0;
             }
         }
 
@@ -119,6 +131,9 @@ namespace Kommunisty.Games1
                 };
                 var enemy=Enemies[i]=new Foe(x,style);
                 PrepareStrain(enemy,x);
+                enemy.PounceEnabled=style==Foe.Courier && (Id,x) is
+                    ("04.01",1820) or ("04.02",5500) or ("04.03",8710) or ("05.02",3730) or
+                    ("06.01",7900) or ("07.03",6090);
                 // Mixed formations keep the old straight shot and short slam too.
                 enemy.Lob=style==Foe.Spitter&&x is 1690 or 7570 or 1530 or 9100 or 5480 or 9490;
                 enemy.Breaker=style==Foe.Brute&&x is 6790 or 10600 or 6290 or 5010;
@@ -294,22 +309,127 @@ namespace Kommunisty.Games1
             foreach(var other in Enemies){
                 var previous=other.CrossTierStrike;
                 if(previous==TierStrike.None || (strike==TierStrike.Lob)==(previous==TierStrike.Lob))continue;
-
-                // A launched hazard can still cross the landing lane after its owner dies.
-                if(previous==TierStrike.Lob && other.OrbTime>0 && !other.Returning &&
-                    NearTierLane(player,other.OrbX,other.OrbX+other.OrbSpeed*other.OrbTime))return false;
-                if(previous==TierStrike.Wave && other.WaveLeft>0 &&
-                    NearTierLane(player,other.Crest,other.Crest+other.WaveSpeed*other.WaveLeft))return false;
-
-                if(other.Health<=0 || (other.Windup<=0 && Time>=other.TierHandoffAt))continue;
-                bool inLane=previous switch{
-                    TierStrike.Lob=>NearTierLane(player,other.World,other.MarkX),
-                    TierStrike.Wave=>NearTierLane(player,other.World,other.World+other.Direction*Foe.WaveReach),
-                    _=>Math.Abs(player-other.World)<=Foe.Radius+TierLaneMargin
-                };
-                if(inLane)return false;
+                if(TierStrikeNear(other,player))return false;
             }
             return true;
+        }
+
+        bool TierStrikeNear(Foe e,float x)
+        {
+            // A launched hazard can still cross the landing lane after its owner dies.
+            if(e.CrossTierStrike==TierStrike.Lob && e.OrbTime>0 && !e.Returning &&
+                NearTierLane(x,e.OrbX,e.OrbX+e.OrbSpeed*e.OrbTime))return true;
+            if(e.CrossTierStrike==TierStrike.Wave && e.WaveLeft>0 &&
+                NearTierLane(x,e.Crest,e.Crest+e.WaveSpeed*e.WaveLeft))return true;
+
+            if(e.Health<=0 || (e.Windup<=0 && Time>=e.TierHandoffAt))return false;
+            return e.CrossTierStrike switch{
+                TierStrike.Lob=>NearTierLane(x,e.World,e.MarkX),
+                TierStrike.Wave=>NearTierLane(x,e.World,e.World+e.Direction*Foe.WaveReach),
+                TierStrike.Slam=>Math.Abs(x-e.World)<=Foe.Radius+TierLaneMargin,
+                _=>false
+            };
+        }
+
+        const float PounceWindupTime=.56f, PounceFlightTime=.38f, PounceRecoveryTime=.25f;
+        const float PounceReach=390f, PounceRadius=76f, PounceArc=440f;
+
+        bool TryStartPounce(Foe e,float player,float distance)
+        {
+            if(!e.PounceEnabled || !OnRoad || Arena || Training || Duel || Lost ||
+                e.Kind!=LastKind.Plain || e.Walker || e.Ceiling || e.Crew || e.Dormant ||
+                e.TacticRole>TacticRank.Regular || e.Tactic!=TacticPhase.Pursue ||
+                e.Cooldown>0 || e.Windup>0 || e.Sprint>0 || e.Rise!=0 || e.DeckFalling ||
+                distance>PounceReach || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
+                return false;
+
+            float target=Math.Max(origin,Math.Min(goal,player));
+            foreach(var other in Enemies){
+                if(TierStrikeNear(other,target)||other.PounceWindup||other.PounceFlight)return false;
+                if(other.Health<=0)continue;
+                if(other.Style==Foe.Brute && (other.Slam>0 || other.Windup>0&&!other.WindingWave) &&
+                    NearTierLane(target,other.World-Foe.Radius,other.World+Foe.Radius))return false;
+                if(other.TacticRole>TacticRank.Regular && other.Tactic is (TacticPhase.Windup or TacticPhase.Impact) &&
+                    NearTierLane(target,other.TacticLeft,other.TacticRight))return false;
+            }
+
+            e.Direction=target>=e.World?1:-1;
+            e.PounceFromX=e.World;
+            e.PounceX=target;
+            e.PounceLeft=e.PounceWindupSpan=PounceWindupTime*WarningScale;
+            e.PounceProgress=0;
+            e.PounceWindup=true;
+            return true;
+        }
+
+        bool PounceBlocks(float from,float to)
+        {
+            foreach(var e in Enemies)
+                if(e.Health>0 && (e.PounceWindup || e.PounceFlight || e.PounceImpact>0) &&
+                    NearTierLane(e.PounceX,from,to))return true;
+            return false;
+        }
+
+        bool PounceBlocksTierStrike(Foe e,float player,bool wave)
+        {
+            if(e.Style==Foe.Brute)
+                return wave?PounceBlocks(e.World,e.World+e.Direction*Foe.WaveReach):
+                    PounceBlocks(e.World-Foe.Radius,e.World+Foe.Radius);
+            return e.Style==Foe.Spitter && e.Lob && PounceBlocks(e.World,player);
+        }
+
+        bool PounceBlocksTactic(Foe e,float player,float distance)
+        {
+            if(e.TacticRole<=TacticRank.Regular || e.Tactic!=TacticPhase.Pursue || e.Rise>0 || e.Cooldown>0)
+                return false;
+            var attack=TacticAttack(e.TacticRole);
+            if(distance>attack.Reach || Height>=attack.HeightLimit+24)return false;
+
+            // Match the endpoints in StartTacticAttack before it commits to a warning.
+            int direction=player>=e.World?1:-1;
+            var (from,to)=e.TacticRole switch{
+                TacticRank.Ring=>(e.World-attack.Reach,e.World+attack.Reach),
+                TacticRank.Wave=>(e.World+direction*28,e.World+direction*attack.Reach),
+                TacticRank.Mark=>(player-88,player+88),
+                _=>(e.World-direction*46,e.World+direction*attack.Reach)
+            };
+            return PounceBlocks(Math.Max(origin,Math.Min(from,to)),Math.Min(goal,Math.Max(from,to)));
+        }
+
+        void StepPounce(Foe e,float player,float dt)
+        {
+            if(e.PounceImpact>0){
+                e.PounceImpact=Math.Max(0,e.PounceImpact-dt);
+                e.PounceProgress=1-e.PounceImpact/PounceRecoveryTime;
+                if(e.PounceImpact==0)e.CancelPounce();
+                return;
+            }
+            if(e.PounceWindup){
+                if(dt<e.PounceLeft){
+                    e.PounceLeft-=dt;
+                    e.PounceProgress=1-e.PounceLeft/e.PounceWindupSpan;
+                    return;
+                }
+                dt-=e.PounceLeft;
+                e.PounceWindup=false;
+                e.PounceFlight=true;
+                e.PounceLeft=PounceFlightTime;
+            }
+
+            e.PounceLeft=Math.Max(0,e.PounceLeft-dt);
+            float t=1-e.PounceLeft/PounceFlightTime;
+            e.PounceProgress=t;
+            e.World=e.PounceFromX+(e.PounceX-e.PounceFromX)*t;
+            e.Rise=PounceArc*t*(1-t);
+            if(e.PounceLeft>0)return;
+
+            e.World=e.PounceX;
+            e.PounceFlight=false;
+            e.PounceProgress=0;
+            e.PounceImpact=PounceRecoveryTime;
+            e.Cooldown=1.25f;
+            if(Math.Abs(player-e.PounceX)<=PounceRadius && Height==0 && GroundedAt(player))
+                HurtPlayer(8,false);
         }
 
         void EnemyStep(Foe e,float player,float dt)
@@ -327,7 +447,10 @@ namespace Kommunisty.Games1
                     HurtPlayer(10,false);
                 }
             }
-            if(e.Health==0)return;
+            if(e.Health==0){
+                if(e.PounceEnabled)e.CancelPounce();
+                return;
+            }
             float d=player-e.World, distance=Math.Abs(d);
             e.Active |= distance<825;
             if(!e.Active)return;
@@ -335,6 +458,7 @@ namespace Kommunisty.Games1
             e.Cooldown=Math.Max(0,e.Cooldown-dt);
             e.HopWait=Math.Max(0,e.HopWait-dt);
             if(e.Hop>0){
+                if(e.PounceEnabled)e.CancelPounce();
                 e.Hop=Math.Max(0,e.Hop-dt);
                 float t=1-e.Hop/HopDuration;
                 e.World=e.HopFromX+(e.HopToX-e.HopFromX)*t;
@@ -342,9 +466,14 @@ namespace Kommunisty.Games1
                 if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;}
                 return;
             }
+            if(e.PounceWindup || e.PounceFlight || e.PounceImpact>0){
+                StepPounce(e,player,dt);
+                return;
+            }
             if(e.Stagger>0)return;
             if(DoubleEnabled&&ChaseTier(e,player,dt))return;
             if(e.Strain!=FoeStrain.None&&StepStrain(e,player,d,distance,dt))return;
+            if(TryStartPounce(e,player,distance) || PounceBlocksTactic(e,player,distance))return;
             if(StepTactics(e,player,dt))return;
 
             if(e.Windup>0){
@@ -388,10 +517,10 @@ namespace Kommunisty.Games1
             if(!e.Pursuer && fast && TryHop(e,player))return;
             float range=d>0?240:e.Rise>0?800:655;
             bool wave=e.Breaker&&e.Rise==0&&distance>210&&distance<510&&Visible(e);
-            if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&e.Rise==0&&distance<355))){
+            if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&!e.PounceEnabled&&e.Rise==0&&distance<355))){
                 TierStrike strike=shooter&&e.Lob?TierStrike.Lob:
                     heavy&&e.Rise==0?(wave?TierStrike.Wave:TierStrike.Slam):TierStrike.None;
-                if(CanStartTierStrike(strike,player)){
+                if(CanStartTierStrike(strike,player) && !PounceBlocksTierStrike(e,player,wave)){
                     e.CrossTierStrike=strike;
                     e.WindingWave=wave;
                     if(shooter){
@@ -516,6 +645,10 @@ namespace Kommunisty.Games1
             int floor=Protected(e)?1:0;
             if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138,floor);
             e.Health=Math.Max(floor,e.Health-hit);
+            if(e.PounceWindup || (e.Health==0 && e.PounceEnabled)){
+                e.CancelPounce();
+                e.Cooldown=Math.Max(e.Cooldown,.78f);
+            }
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;

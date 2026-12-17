@@ -19,7 +19,16 @@ namespace Kommunisty.Games1
             float stride = (float)Math.Sin(e.Travel * Math.PI / (e.Style == SliceGame.Foe.Courier ? 46f : 34f));
             float lean;
             float size = 1f;
-            if (e.Hop > 0f)
+            if (e.PounceWindup)
+            {
+                lean=-9f*e.PounceProgress;
+                size-=.13f*e.PounceProgress;
+            }
+            else if (e.PounceFlight)
+            {
+                lean=8+22*e.PounceProgress;
+            }
+            else if (e.Hop > 0f)
             {
                 float phase = 1f - Unit(e.Hop / .49f);
                 lean = 22f * (phase - .5f) * (float)Math.Sin(phase * Math.PI);
