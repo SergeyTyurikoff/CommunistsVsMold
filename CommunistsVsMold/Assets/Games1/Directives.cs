@@ -53,6 +53,8 @@ namespace Kommunisty.Games1
             }
             return -1;
         }
+        int lastDraft=-1;
+        internal int LastDraft=>lastDraft;
         bool DraftInput(string key){
             if(!StatsOpen){ArchiveOpen=false;return false;}
             if(key=="decrees"){ArchiveOpen=!ArchiveOpen;return true;}
@@ -65,7 +67,7 @@ namespace Kommunisty.Games1
             int k=key switch{"pick0" or "one"=>0,"pick1" or "two"=>1,"pick2" or "three"=>2,_=>-1};
             int id=Offer(k);
             if(id<0)return false;
-            run.cards|=1<<id;
+            run.cards|=1<<id;lastDraft=id;
             Life=Math.Min(MaxLife,Life);
             if(ForProfit(id)){
                 creedSeconds=2.3f;
@@ -102,33 +104,41 @@ namespace Kommunisty.Games1
             Box(10,48,1260,566,Brass,key:"panel");
             Box(13,51,1254,560,Soot);
             Box(24,62,1230,55,SupplyRed);
-            Box(36,67,354,44,null,"ПОСТАНОВЛЕНИЯ    /    "+g.Unclaimed,22);
+            Box(36,67,354,44,null,"ПОСТАНОВЛЕНИЯ",22);
             Box(426,69,355,40,Black,g.PathName+"   ·   Плесень "+(int)(100*g.Infection)+"%",18,Lime);
             Box(806,69,270,40,Black,"←   Характеристики",18,Gold,"decrees");
             Box(1084,69,156,40,Black,"Esc   Закрыть",17,Gold,"close");
+            Box(32,124,387,34,Black,"ВЫБОРОВ ОСТАЛОСЬ   "+g.Unclaimed,17,Gold);
+            Box(439,124,386,34,Black,"ОЧКИ ХАРАКТЕРИСТИК   "+g.Points,17,Cream);
+            Box(845,124,389,34,Black,"МАНДАТЫ   "+g.Mandates,17,Cream);
             if(g.Unclaimed>0){
-                Box(30,124,1220,37,null,"Выберите одно усиление за уровень. Очки характеристик сохранятся.",18,Cream);
                 for(int j=0;j<3;j++){
                     int i=g.Offer(j), x=34+j*409;
                     bool profit=SliceGame.ForProfit(i);
                     string tone=profit?"385637":SupplyRed;
-                    Box(x,176,393,182,SupplyPaper,key:"pick"+j);
-                    Box(x,176,393,6,tone);
-                    Box(x+8,190,377,33,null,SliceGame.Decrees[i],21,Black);
-                    Box(x+5,226,383,36,null,SliceGame.Benefits[i],16,SupplyMuted);
-                    Box(x+5,262,383,30,null,profit?"Плесень   +12%":"Без заражения",16,tone);
-                    Box(x+14,300,365,45,tone,"Принять",19,Ivory);
+                    Box(x,169,393,139,SupplyPaper,key:"pick"+j);
+                    Box(x,169,393,6,tone);
+                    Box(x+8,179,377,30,null,SliceGame.Decrees[i],21,Black);
+                    Box(x+5,209,383,26,null,SliceGame.Benefits[i],16,SupplyMuted);
+                    Box(x+5,235,383,24,null,profit?"Плесень   +12%":"Без заражения",16,tone);
+                    Box(x+14,264,365,37,tone,"Принять · 1 выбор",17,Ivory);
                 }
             }else{
-                Box(32,150,1216,52,null,g.Level==SliceGame.LevelCap?"Все постановления приняты":"Следующий выбор на уровне "+(g.Level+1),24,Gold);
+                Box(32,174,1216,52,null,g.Level==SliceGame.LevelCap?"Все постановления приняты":"Следующий выбор на уровне "+(g.Level+1),24,Gold);
                 Box(32,208,1216,35,null,"Усиления действуют до конца прохождения",18,Cream);
             }
+            int accepted=g.LastDraft;
+            if(accepted>=0&&g.HasCard(accepted)){
+                string status=accepted==SliceGame.Reserve&&g.ReserveSpent?"ИЗРАСХОДОВАНО":"ПРИНЯТО";
+                Box(34,315,1211,32,Leaf,status+"   ·   "+SliceGame.Decrees[accepted]+
+                    "   ·   "+SliceGame.Benefits[accepted],17,Ivory);
+            }else Box(34,315,1211,32,Black,"ПРИНЯТЫЕ ПОСТАНОВЛЕНИЯ",17,Cream);
             int owned=0;
             for(int i=0;i<SliceGame.Decrees.Length;i++)if(g.HasCard(i)){
-                int x=34+owned%3*409,y=364+owned/3*27;
+                int x=34+owned%3*409,y=351+owned/3*23;
                 string name=SliceGame.Decrees[i];
                 if(i==SliceGame.Reserve&&g.ReserveSpent)name+="  ·  израсходовано";
-                Box(x,y,393,24,SliceGame.ForProfit(i)?"345034":"443528",name,16,Ivory);owned++;
+                Box(x,y,393,21,SliceGame.ForProfit(i)?"345034":"443528",name,16,Ivory);owned++;
             }
             for(int i=0;i<2;i++){
                 string name=g.Capital?(i==0?"Рента  ·  +2 монеты":"Картель  ·  при 75 монетах сила +1"):

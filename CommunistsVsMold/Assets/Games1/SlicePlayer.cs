@@ -184,6 +184,15 @@ namespace Kommunisty.Games1
             if(printInk)Destroy(printInk);
         }
         void Awake(){
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Games1 is authored for a wide, 16:9 canvas. Keep the phone in landscape
+            // so the stage and its touch controls retain the same comfortable layout.
+            Screen.autorotateToPortrait=false;
+            Screen.autorotateToPortraitUpsideDown=false;
+            Screen.autorotateToLandscapeLeft=true;
+            Screen.autorotateToLandscapeRight=true;
+            Screen.orientation=ScreenOrientation.AutoRotation;
+#endif
             var press=Resources.Load<Shader>("Games1Linocut");
             if(press&&press.isSupported){
                 printInk=new Material(press);
@@ -311,6 +320,14 @@ namespace Kommunisty.Games1
             mouseHeld=Input.GetMouseButton(0);
             point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
 #endif
+            bool touchPointer=false,touchMouseHeld=false,touchRunHeld=false,touchFireHeld=false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            SampleAndroidTouch(ref axis,ref key,ref point,ref click,ref touchPointer,ref touchMouseHeld,
+                ref touchRunHeld,ref touchFireHeld);
+            mouseHeld|=touchMouseHeld;
+            fireHeld|=touchFireHeld;
+            runHeld|=touchRunHeld;
+#endif
             var local=Local(point);
             bool inside=OnCanvas(local);
             bool moved=point!=cursor&&inside;
@@ -320,6 +337,7 @@ namespace Kommunisty.Games1
             cursor=point;
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
             if(click)holdAim=action=="aim";
+            if(touchPointer){tracking=true;holdAim=true;action="aim";}
             if(!mouseHeld||!inside||!session.CanAim)holdAim=false;
             int mask=Controller(out var left,out var right);
             if(waitNeutral){
@@ -339,6 +357,74 @@ namespace Kommunisty.Games1
             if(save!=null)unsaved=save;
             FlushSave();
         }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // The touch HUD uses the game's 1280x720 logical canvas. Actions are sampled
+        // here so several fingers can move, jump and keep firing without stealing aim.
+        void SampleAndroidTouch(ref int axis,ref string key,ref Vector2 point,ref bool click,
+            ref bool pointer,ref bool mouseHeld,ref bool runHeld,ref bool fireHeld){
+            int touchAxis=0;
+            bool directionTouched=false;
+#if ENABLE_INPUT_SYSTEM
+            var screen=Touchscreen.current;
+            if(screen==null)return;
+            foreach(var touch in screen.touches){
+                var phase=touch.phase.ReadValue();
+                if(phase==UnityEngine.InputSystem.TouchPhase.None||phase==UnityEngine.InputSystem.TouchPhase.Ended||phase==UnityEngine.InputSystem.TouchPhase.Canceled)continue;
+                Vector2 local=Local(touch.position.ReadValue());
+                if(OnCanvas(local))SampleAndroidTouchPoint(local,phase==UnityEngine.InputSystem.TouchPhase.Began,
+                    ref touchAxis,ref directionTouched,ref key,ref point,ref click,ref pointer,ref mouseHeld,ref runHeld,ref fireHeld);
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            for(int i=0;i<Input.touchCount;i++){
+                var touch=Input.GetTouch(i);
+                if(touch.phase==UnityEngine.TouchPhase.Ended||touch.phase==UnityEngine.TouchPhase.Canceled)continue;
+                Vector2 local=Local(touch.position);
+                if(OnCanvas(local))SampleAndroidTouchPoint(local,touch.phase==UnityEngine.TouchPhase.Began,
+                    ref touchAxis,ref directionTouched,ref key,ref point,ref click,ref pointer,ref mouseHeld,ref runHeld,ref fireHeld);
+            }
+#endif
+            if(directionTouched)axis=Math.Sign(touchAxis);
+        }
+        void SampleAndroidTouchPoint(Vector2 p,bool began,ref int touchAxis,ref bool directionTouched,ref string key,ref Vector2 point,
+            ref bool click,ref bool pointer,ref bool mouseHeld,ref bool runHeld,ref bool fireHeld){
+            if(session.Screen!=null||!session.CanAim){
+                if(began){point=ScreenPoint(p);click=true;}
+                return;
+            }
+            if(p.y>=628){
+                if(p.x<282){directionTouched=true;touchAxis+=p.x<151?-1:1;return;}
+                if(p.x<420){runHeld=true;return;}
+                if(p.x<558){if(began)key="jump";return;}
+                if(p.x<716){if(began)key="secret";return;}
+                if(p.x>=1110){if(began)key="pause";return;}
+                if(p.x>=978){if(began)key="switch";return;}
+                if(p.x>=820){fireHeld=true;return;}
+                return;
+            }
+            point=ScreenPoint(p);
+            pointer=true;mouseHeld=true;
+        }
+        Vector2 ScreenPoint(Vector2 local){
+            var center=sceneCamera.targetTexture
+                ?new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
+                :sceneCamera.pixelRect.center;
+            return new Vector2(center.x+(local.x-640)*scale,center.y-(local.y-360)*scale);
+        }
+        void DrawAndroidTouchControls(){
+            if(session==null||!session.CanAim)return;
+            TouchButton(18,632,132,76,"◀");TouchButton(154,632,132,76,"▶");
+            TouchButton(292,632,124,76,"БЕГ");TouchButton(422,632,132,76,"ПРЫЖОК");
+            TouchButton(560,632,152,76,"ДЕЙСТВИЕ");TouchButton(816,632,154,76,"ОГОНЬ");
+            TouchButton(974,632,132,76,"СМЕНА");TouchButton(1110,632,152,76,"ПАУЗА");
+            Draw(new StageMark{x=294,y=574,w=690,h=40,paper="211D19B8",ink="F6E7C4",size=17,
+                text="КАСАНИЕ В ИГРОВОЙ ЗОНЕ — ЦЕЛИТЬСЯ И СТРЕЛЯТЬ"});
+        }
+        void TouchButton(float x,float y,float w,float h,string label){
+            Draw(new StageMark{x=x,y=y,w=w,h=h,paper="211D19D9"});
+            Draw(new StageMark{x=x,y=y,w=w,h=4,paper="E5AC4A"});
+            Draw(new StageMark{x=x+5,y=y+5,w=w-10,h=h-10,ink="F6E7C4",size=17,text=label});
+        }
+#endif
         void Resize()
         {
             scale = Mathf.Min(sceneCamera.pixelWidth/1280f, sceneCamera.pixelHeight/720f);
@@ -392,6 +478,9 @@ namespace Kommunisty.Games1
             if (game == null) return;
             usedImages = usedLabels = 0;
             foreach (var m in renderFrame??session.Draw()) Draw(m);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            DrawAndroidTouchControls();
+#endif
             renderFrame=null;
             if(unsaved!=null){
                 Draw(new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,

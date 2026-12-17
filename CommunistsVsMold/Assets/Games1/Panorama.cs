@@ -68,9 +68,13 @@ namespace Kommunisty.Games1
                     if(left< -290||left>1570)continue;
                     bool panel=m.art=="north";
                     float sx=(panel?m.r-m.l:1672)/336f, sy=(panel?m.b-m.t:941)/(panel?167f:189f);
-                    RuinFacade(g,left,m.y+bay.t*py,(bay.r-bay.l)*px,(bay.b-bay.t)*py,g.Time-hit.time,hit.dir,
-                        tile*731+picked,m.art,m.l+(int)(bay.l*sx),m.t+(int)(bay.t*sy),
-                        m.l+(int)(bay.r*sx),m.t+(int)(bay.b*sy),m.flip);
+                    if(panel&&(m.t==1||m.t==1026)){
+                        PanelFacadeDamage(m,px,py,cx,g.Time-hit.time,hit.dir,tile*731+picked);
+                    }else{
+                        RuinFacade(g,left,m.y+bay.t*py,(bay.r-bay.l)*px,(bay.b-bay.t)*py,g.Time-hit.time,hit.dir,
+                            tile*731+picked,m.art,m.l+(int)(bay.l*sx),m.t+(int)(bay.t*sy),
+                            m.l+(int)(bay.r*sx),m.t+(int)(bay.b*sy),m.flip);
+                    }
                     mapped=true;
                 }
                 // A background cameo, behind the sill. The head and cap have no collider or prompt.

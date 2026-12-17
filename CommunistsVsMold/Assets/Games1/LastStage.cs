@@ -97,6 +97,7 @@ namespace Kommunisty.Games1
                 if(g.OnRoad)TwinFight(g);else LastStory(g);
                 return;
             }
+            if(g.Id=="10.08"&&g.OnRoad)Box(0,0,1280,647,"213A3453");
             if(g.LiveScore)StreetArena(g);
             BeginField(g);
             if(g.Chapter==11)CartRoad(g);
@@ -146,16 +147,22 @@ namespace Kommunisty.Games1
         }
         void LastHoodActor(SliceGame.Foe e,float x,float hop,bool flip){
             float warning=Unit(e.Windup/SliceGame.HoodWindup);
-            float release=LastRelease(e,SliceGame.HoodReload,.14f);
+            float release=LastRelease(e,SliceGame.HoodReload+.13f*e.HoodPose,.14f);
             float dir=e.Direction;
             float bodyX=warning>0?x-dir*(4+7*(1-warning)):x;
             float foot=warning>0||release>0?e.Foot:e.Foot-hop;
-            NorthActor(3,bodyX,foot,179,flip);
+            float compression=warning>0?4*(1-warning):e.HoodPose*5;
+            float lean=warning>0?dir*(-5+5*warning):release>0?dir*3:dir*(e.HoodPose-1)*3;
+            NorthActor(3,bodyX,foot,179-compression,flip);
+            TiltPrint(lean,.5f,.95f);
             float mouthX=x+(bodyX-x+dir*SliceGame.HoodMouthOffset)*e.Scale;
             float mouthY=foot-SliceGame.HoodMouthHeight*e.Scale;
             if(warning>0){
                 float reach=15+11*warning;
-                Box(mouthX-6,mouthY-4,12,8,Black);
+                // Small ink contour on the cheek makes the held breath visible from a distance.
+                Cutout(mouthX-9,mouthY-7,18,14,"6B452F",
+                    1,7,5,1,13,0,18,6,14,13,5,14);
+                Stroke(mouthX-dir*6,mouthY-5,mouthX+dir*6,mouthY-6,2,"E5B67C");
                 Stroke(mouthX,mouthY,mouthX+dir*9,mouthY,3,Cream);
                 Stroke(mouthX+dir*11,mouthY-5,mouthX+dir*reach,mouthY-12,3,Gold);
                 Stroke(mouthX+dir*11,mouthY+5,mouthX+dir*reach,mouthY+12,3,Gold);
@@ -225,6 +232,14 @@ namespace Kommunisty.Games1
             ContactShadow(x,king?203:185);
             NorthActor(king?2:4,bodyX,bodyFoot,height,flip);
             TiltPrint(dir*(4.4f*release-2.8f*load-2.6f*kick+step*stride*1.1f),.5f,.98f);
+            if(!king&&load>.04f){
+                float cheek=bodyX+dir*(64+6*load);
+                float y=bodyFoot-height*.74f;
+                Stroke(cheek-dir*13,y+4,cheek+dir*2,y+7,2+2*load,"7E422A");
+                Stroke(cheek+dir*2,y+7,cheek+dir*10,y,2,"F2C08C");
+                for(int i=-1;i<=1;i+=2)
+                    Stroke(cheek+dir*20,y+i*7,cheek+dir*(26+13*load),y+i*(11+7*load),2,Sun);
+            }
         }
         void LastBar(SliceGame.Foe e){
             string name=e.Kind==LastKind.King?"ЯЩЕРОГОЛОВЫЙ":e.Kind==LastKind.Chief?"ГОПНИК":"МЕДУЗА-ГОРГОНА";
@@ -311,6 +326,10 @@ namespace Kommunisty.Games1
                 radius-ax,radius-ay,radius+bx,radius+by,
                 radius+ax,radius+ay,radius-bx,radius-by);
             Stroke(x-ax*.68f,y-ay*.68f,x+ax*.64f-bx*.28f,y+ay*.64f-by*.28f,large?5:p.hoodSeed?3:2,Cream);
+            if(p.hoodSeed){
+                float edgeX=x-bx*.82f,edgeY=y-by*.82f;
+                Stroke(edgeX-ax*.29f,edgeY-ay*.29f,edgeX+ax*.61f,edgeY+ay*.61f,2,"F8E9AC");
+            }
             if(risingFromBounce&&wake<.09f){
                 float groundX=x-p.dx*wake;
                 Stroke(groundX-9,603,groundX-14-55*wake,603-38*wake,2,Gold);

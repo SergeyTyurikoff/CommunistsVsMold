@@ -157,6 +157,84 @@ namespace Kommunisty.Games1
     {
         const float BreakPrintLife=.78f, DrumPrintInterval=.08f, DrumPrintStep=19;
 
+        // Architectural details are placed in the same 336×167 coordinates as their source panel.
+        static readonly (int x,int y,int w,int h)[] PalaceWindows={
+            (20,107,6,9),(28,104,6,10),(34,125,7,12),(45,99,6,10),(48,119,7,13),(65,118,7,13),
+            (76,136,7,13),(87,114,7,13),(121,105,6,13),
+            (137,101,7,9),(140,114,8,13),(151,96,7,10),(159,96,7,10),(163,111,8,13),
+            (173,97,7,10),(174,113,8,12),(187,135,9,16),(195,134,9,18),
+            (205,111,8,13),(214,111,8,13),(229,134,8,17),(251,110,8,16),
+            (280,97,7,10),(280,116,8,14),(291,96,7,10),(291,116,8,14),
+            (301,114,8,14),(308,134,9,17),(320,115,8,13)
+        };
+        static readonly (int x,int y,int w,int h)[] MurinoWindows={
+            (14,21,6,9),(15,39,7,10),(17,56,8,9),(19,74,7,9),
+            (25,9,7,10),(25,27,6,8),(25,44,7,9),(26,61,8,9),(28,79,8,9),
+            (36,29,6,9),(36,48,7,9),(39,67,7,9),
+            (65,20,6,10),(66,38,7,10),(68,53,6,10),(68,69,7,9),(69,86,7,9),
+            (81,14,8,10),(82,36,8,10),(83,55,7,9),(86,72,8,8),(87,92,7,9),
+            (286,24,7,10),(287,45,7,9),(289,63,8,10),(294,84,8,9),
+            (303,25,7,11),(303,44,7,10),(304,64,7,9),(303,79,8,9),
+            (319,30,7,10),(319,51,7,12),(318,68,7,10),(318,85,7,10)
+        };
+
+        void PanelFacadeDamage(StageMark panel,float px,float py,float site,float age,int direction,int seedKey){
+            bool palace=panel.t==1;
+            var windows=palace?PalaceWindows:MurinoWindows;
+            uint seed=unchecked((uint)seedKey)^0x62A9D9EDu;
+            float heat=Unit((2.3f-age)/.95f);
+            float X(float x)=>panel.x+(panel.flip?336-x:x)*px;
+            float Y(float y)=>panel.y+y*py;
+            int first=-1;
+            float distance=float.MaxValue;
+            for(int i=0;i<windows.Length;i++){
+                var a=windows[i];
+                float d=Math.Abs(a.x-site)+Math.Abs(a.y-(palace?113:50))*.35f;
+                if(d<distance){first=i;distance=d;}
+            }
+            var impact=windows[first];
+            float cx=X(impact.x), foot=Y(palace?152:132);
+            string wall=palace?"BBB59A":"9D5E46", chip=palace?"DED0A5":"BF8761";
+            for(int i=0;i<windows.Length;i++){
+                var a=windows[i];
+                float dx=Math.Abs(a.x-impact.x),dy=Math.Abs(a.y-impact.y);
+                if(dx>(palace?12:9)||dy>(palace?19:22))continue;
+                float w=a.w*px,h=a.h*py, x=X(a.x)-w*.5f,y=Y(a.y);
+                float settle=Unit(age*6);
+                if(i!=first&&settle<.75f)continue;
+                Cutout(x-3,y-9,w+6,h+12,"50362DC2",
+                    0,10,w*.62f,0,w+6,10,w+4,h+10,1,h+12);
+                Cutout(x,y,w,h,"18181F",0,h*.22f,w*.25f,0,w,h*.12f,w*.83f,h,0,h*.94f);
+                Stroke(x,y+h,x+w*.73f,y+h-2,3,wall);
+                Stroke(x+w*.96f,y+2,x+w*.8f,y+h,3,chip);
+                Stroke(x+w*.27f,y+h*.32f,x+w*.5f,y+h*.57f,2,"A9C9C6");
+                if(palace)Stroke(x+w+5,y-5,x+w+3,y+h*.61f,3,wall);
+                else Stroke(x+2,y-2,x-w*.57f,y-9,2,"69463A");
+                if(heat>0){
+                    float flare=(.7f+.25f*(float)Math.Sin(age*18+i))*heat;
+                    Stroke(x+w*.18f,y+h*.92f,x+w*.46f,y+h*(1-flare),4,"CE8654");
+                }
+            }
+            for(int i=0;i<5;i++){
+                float x=cx+(PrintRandom(ref seed)-.5f)*px*21;
+                float w=4+PrintRandom(ref seed)*px*2;
+                float y=foot-PrintRandom(ref seed)*9;
+                Cutout(x,y,w+4,10,i%2==0?wall:chip,0,9,w*.31f,1,w*.74f,0,w+4,9);
+            }
+            if(heat>0){
+                float at=Y(impact.y);
+                DrawFacadeSmoke(cx,at-24,px*19,py*17,age,direction,seed);
+                float burst=Unit(1-age/.65f);
+                if(burst>0)for(int j=0;j<7;j++){
+                    float v=(PrintRandom(ref seed)-.44f+direction*.10f)*128;
+                    float x=cx+(1-burst)*v;
+                    float y=at+age*(age*115-78-j*4);
+                    float w=(j%3==0?9:5)*burst;
+                    Stroke(x,y,x+w,y+(j%2==0?3:-3),w,j%3==0?chip:"B0BEB2AA");
+                }
+            }
+        }
+
         internal void RuinFacade(SliceGame g, float center, float roof, float width, float height,
             float age, int dir, int seedKey, string art, int l, int t, int r, int b, bool flip){
             if(!(age>=0&&width>0&&height>0))return;

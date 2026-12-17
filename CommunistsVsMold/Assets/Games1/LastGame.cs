@@ -74,7 +74,10 @@ namespace Kommunisty.Games1
             internal int kind, bounces;
             internal bool cleared, hoodSeed;
         }
-        internal const float HoodWindup=.30f,HoodReload=2.08f,HoodMouthOffset=43,HoodMouthHeight=135;
+        public sealed partial class Foe{
+            internal int HoodPose;
+        }
+        internal const float HoodWindup=.42f,HoodReload=2.08f,HoodMouthOffset=43,HoodMouthHeight=135;
         const float HoodShotGap=.42f;
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
@@ -135,7 +138,8 @@ namespace Kommunisty.Games1
                 case "10.01":case "10.02":case "10.03":
                     for(int i=0;i<5;i++){
                         Add(LastKind.Hood,437+201*i,3);
-                        pack[i].Cooldown=0;
+                        pack[i].HoodPose=i%3;
+                        pack[i].Cooldown=(i%3)*.17f;
                     }
                     break;
                 case "10.08":
@@ -250,7 +254,7 @@ namespace Kommunisty.Games1
                 if(!inRange||e.Direction!=dir){e.Windup=0;return;}
                 e.Windup=Math.Max(0,e.Windup-dt);
                 if(e.Windup==0&&hoodShotDelay<=0){
-                    e.Cooldown=HoodReload;
+                    e.Cooldown=HoodReload+.13f*e.HoodPose;
                     hoodShotDelay=HoodShotGap;
                     seedSound=.15f;
                     HazardAt(2,e.World+dir*HoodMouthOffset*e.Scale,e.Foot-HoodMouthHeight*e.Scale,dir*560,hoodSeed:true);
@@ -258,7 +262,8 @@ namespace Kommunisty.Games1
                 return;
             }
             e.Direction=dir;
-            if(inRange&&e.Cooldown<=0&&hoodShotDelay<=0){
+            if(inRange&&e.Cooldown<=0&&hoodShotDelay<=0&&Array.Find(Enemies,
+                mate=>mate!=e&&mate.Kind==LastKind.Hood&&mate.Health>0&&mate.Windup>0)==null){
                 // Reserve the warning interval without depending on another foe's update.
                 e.Windup=hoodShotDelay=HoodWindup;
                 return;

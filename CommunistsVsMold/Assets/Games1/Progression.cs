@@ -91,7 +91,7 @@ namespace Kommunisty.Games1
             Box(26,385,250,39,null,"ХАРАКТЕРИСТИКИ",22);
             Box(282,385,169,39,Black,"Уровень   "+g.Level,19,Gold);
             Box(456,385,235,39,Black,g.XPNeeded==0?"МАКС. УРОВЕНЬ":"Опыт   "+g.LevelXP+" / "+g.XPNeeded,19);
-            Box(696,385,280,39,Black,"Свободные очки   "+g.Points,19,g.Points>0?Gold:Cream);
+            Box(696,385,350,39,Black,"Очки характеристик   "+g.Points,19,g.Points>0?Gold:Cream);
             Box(1055,385,198,39,Black,"Esc   /   Закрыть",18,Gold,"close");
 
             void Stat(int x, string title, int rank, string effect, string action)
@@ -105,7 +105,7 @@ namespace Kommunisty.Games1
                     Box(x+266+35*i,465,29,12,i<rank?SupplyRed:"B9A681");
                 Box(x+12,490,374,37,null,effect,18,SupplyMuted);
                 Box(x+22,539,354,44,available?SupplyRed:"594B3C",
-                    full?"МАКСИМУМ":available?"+   Повысить за 1 очко":"Нужно 1 очко",18,available?Cream:Ivory,available?action:"panel");
+                    full?"МАКСИМУМ":available?"Повысить · 1 очко":"Нет очков характеристик",18,available?Cream:Ivory,available?action:"panel");
             }
             Stat(29,"Здоровье",g.Vitality,g.Vitality==3?g.MaxLife+" ОЗ":g.MaxLife+"  →  "+(g.MaxLife+10)+" ОЗ", "vitality");
             Stat(441,"Скорость бега",g.Speed,g.Speed==3?"115%":(100+g.Speed*5)+"%  →  "+(105+g.Speed*5)+"%", "speed");

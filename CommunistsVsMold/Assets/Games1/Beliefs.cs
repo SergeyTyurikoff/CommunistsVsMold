@@ -128,7 +128,7 @@ namespace Kommunisty.Games1
             Box(10,48,1260,319,Brass,key:"panel");
             Box(13,51,1254,313,Soot);
             Box(25,60,350,48,SupplyRed,"ПАРТИЙНЫЙ БИЛЕТ",23);
-            Box(385,60,260,48,Black,"Мандаты   "+g.Mandates+"   /   ур. 1 · 3 · 6",17,Gold);
+            Box(385,60,260,48,Black,"МАНДАТЫ   "+g.Mandates,18,Gold);
             Box(652,60,280,48,Black,g.PathName.ToUpperInvariant(),20,Ivory);
             Box(939,60,315,48,Black,"Плесень    "+(int)(100*g.Infection)+" %",20,Lime);
             string[] title={"Коммунист","Взаимопомощь","Солидарность","Капиталист","Скидка акционера","Монополия"};
@@ -139,12 +139,16 @@ namespace Kommunisty.Games1
                 string tone=i<3?"973328":"996827";
                 if(i%3>0)Box(x-24,y+40,26,4,own||can?Gold:DarkBrass);
                 Box(x,y,393,84,own?tone:can?SupplyPaper:"372D25",key:can?"gift"+i:"panel");
-                Box(x+3,y+7,387,34,null,(own?"★  ":can?"+  ":"")+title[i],21,can?Black:Ivory);
-                Box(x+3,y+44,387,30,null,note[i],16,can?SupplyMuted:own?Cream:"C6B994");
+                Box(x+3,y+5,387,27,null,title[i],20,can?Black:Ivory);
+                Box(x+3,y+30,387,24,null,note[i],15,can?SupplyMuted:own?Cream:"C6B994");
+                string status=own?"ДЕЙСТВУЕТ":can?"1 МАНДАТ":
+                    (i<3&&g.Capital||i>=3&&g.Commune)?"ДРУГОЙ ПУТЬ":i%3==0?"НУЖЕН МАНДАТ":
+                    g.Level<(i%3==1?3:6)?"ОТКРОЕТСЯ НА "+(i%3==1?3:6)+" УР.":"НУЖЕН ПРЕДЫДУЩИЙ ТАЛАНТ";
+                Box(x+8,y+59,377,20,own?"744A33":can?"E8CF99":"2B2621",status,13,can?Black:Ivory);
             }
             Box(26,310,880,43,null,g.Talents==0?"Выберите один путь на всё прохождение. На уровнях 3 и 6 откроются следующие таланты.":
                 "V   /   Мутация с III главы на 6 с     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),16,Gold);
-            Box(913,309,332,45,g.Unclaimed>0?Gold:DarkBrass,"Постановления  /  "+g.Unclaimed+"   →",19,g.Unclaimed>0?Black:Cream,"decrees");
+            Box(913,309,332,45,g.Unclaimed>0?Gold:DarkBrass,"ВЫБОРЫ ПОСТАНОВЛЕНИЙ   "+g.Unclaimed+"   →",15,g.Unclaimed>0?Black:Cream,"decrees");
         }
         void MandateHud(SliceGame g){
             if(!g.OnRoad||g.TwinScene||g.Lost||g.PanelOpen)return;
