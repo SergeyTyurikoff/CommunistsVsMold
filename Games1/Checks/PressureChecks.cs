@@ -169,13 +169,35 @@ namespace Kommunisty.Games1
             g.Tick(.05f,0);
             if(!s.Draw().Any(m=>m.text=="Догони. Поговорим на повороте."&&m.y+m.h<242))
                 throw new Exception("cart entrance hides rider");
-            g.Height=90;
             var boss=g.Enemies.Single();
+            var frames=new System.Collections.Generic.HashSet<(int,int)>();
+            for(int i=0;i<32;i++){
+                var poses=s.Draw().Where(m=>m.art=="racers").ToArray();
+                if(poses.Length!=2||poses[0].l==poses[1].l||poses[0].t==poses[1].t)
+                    throw new Exception("race cast or stride lost");
+                foreach(var pose in poses){
+                    if(pose.l<0||pose.r>1774||pose.t<0||pose.b>887)throw new Exception("dress crop");
+                    frames.Add((pose.l,pose.t));
+                }
+                g.Tick(.025f,0);
+            }
+            if(frames.Count!=8)throw new Exception("incomplete race cycle");
+            g.Height=90;
             g.Hazards.Add(new Hazard{kind=CartSkid,x=g.WorldX+5,y=587,dx=-615});
             g.LastStep(g.WorldX,.01f);
             if(g.CartOpening<=1||!g.CounterReady)throw new Exception("skid did not open ram");
-            boss.World=g.WorldX+330;
+            string RamLabel()=>s.Draw().First(m=>m.action=="fire").text;
+            foreach(int dir in new[]{-1,1}){
+                boss.World=g.WorldX+dir*568;
+                if(!g.MedusaInReach||!RamLabel().Contains("В БОРТ!"))throw new Exception("ram range edge");
+                boss.World+=dir;
+                if(g.MedusaInReach||!RamLabel().Contains("ДАЛЕКО"))throw new Exception("ram false opening");
+            }
             int hp=boss.Health;
+            if(!g.LastAction()||boss.Health!=hp||g.CartOpening<=0||!RamLabel().Contains("ОТКАТ"))
+                throw new Exception("ram outside range should only guard");
+            g.Ram=0;
+            boss.World=g.WorldX+330;
             if(!g.LastAction()||hp-boss.Health!=13||g.CartOpening!=0||g.LastAction())
                 throw new Exception("single ram bonus");
             g.CartOpening=1;

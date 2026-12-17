@@ -56,7 +56,7 @@ namespace Kommunisty.Games1
         {
             if(fight==ShowFight.Station)return CameraX+811+192*index;
             if(fight==ShowFight.Medusa)
-                return origin+ShowRoadSection*(float)Math.Floor((WorldX-origin)/ShowRoadSection)+506+195*index;
+                return origin+ShowRoadSection*(float)Math.Floor((CartDistance-origin)/ShowRoadSection)+506+195*index-CartScroll;
             return origin+270+337*index;
         }
 

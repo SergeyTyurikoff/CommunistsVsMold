@@ -36,6 +36,10 @@ namespace Kommunisty.Games1
         internal float LessonPulse {get;private set;}
         internal float CartLanding {get;private set;}
         internal float CartSpeed {get;private set;}
+        // Beyond the arena limit the road keeps passing under the wheels.
+        internal float CartScroll {get;private set;}
+        internal float CartDistance=>WorldX+CartScroll;
+        internal float CartTravel=>Math.Max(0,CartDistance-origin);
         float jumpBuffer;
         internal bool SprintHeld;
         internal int TravelDirection;
@@ -160,7 +164,7 @@ namespace Kommunisty.Games1
             EndDialogue();
             if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
-            falls=0;CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
+            falls=0;CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -465,6 +469,8 @@ namespace Kommunisty.Games1
                     RushHits[i]=Time;Scattered++;
                 }
             }
+            if(Id=="11.06"&&next==CartLimit&&Enemies.Length==1&&Enemies[0].Health>0)
+                CartScroll+=Math.Max(0,dx*dt-(next-WorldX));
             WorldX=next;
             if(!Lost&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }

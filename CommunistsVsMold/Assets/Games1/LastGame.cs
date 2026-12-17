@@ -146,12 +146,26 @@ namespace Kommunisty.Games1
             Enemies=pack.ToArray();
             Water=Chapter>=11?Array.Empty<int>():new[]{(int)origin+355,(int)goal-225};
         }
+        internal const float CartRamDelay=.62f;
+        internal bool CartRamInRange(Foe e)
+            =>e.Health>0&&Math.Abs(e.World-WorldX)<=(e.Kind==LastKind.Medusa?568:598);
+
+        internal bool MedusaInReach{
+            get{
+                if(Id!="11.06")return false;
+                foreach(var e in Enemies){
+                    if(e.Kind==LastKind.Medusa&&CartRamInRange(e))return true;
+                }
+                return false;
+            }
+        }
+
         bool LastAction(){
             if(Chapter==11){
                 if(Ram>0)return false;
-                Ram=.62f;flash=.27f;
+                Ram=CartRamDelay;flash=.27f;
                 foreach(var e in Enemies){
-                    if(e.Health<=0||Math.Abs(e.World-WorldX)>(e.Kind==LastKind.Medusa?568:598))continue;
+                    if(!CartRamInRange(e))continue;
                     if(!WaitingForLastLine(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
                     bool open=e.Kind==LastKind.Medusa&&CartOpening>0;
                     Damage(e,open?9:4);

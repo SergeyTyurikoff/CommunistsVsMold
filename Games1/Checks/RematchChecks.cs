@@ -144,6 +144,11 @@ internal static class RematchChecks
         var cart=s.Game;
         for(int i=0;i<400&&cart.WorldX<cart.CartLimit;i++)s.Advance(.025f,1,null,null,0,0,false);
         Check(cart.WorldX==cart.CartLimit,"cart stopped");
+        float distance=cart.CartDistance;
+        s.Advance(.025f,1,null,null,0,0,false);
+        Check(cart.WorldX==cart.CartLimit&&Math.Abs(cart.CartDistance-distance-.025f*483)<.01f,"scroll through arena limit");
+        var sunset=s.Draw().Single(m=>m.art=="depths"&&m.t==514);
+        Check(sunset.x<=0&&sunset.x+sunset.w>=1280,"no sunset seam");
         cart.Hazards.Clear();
         cart.Hazards.Add(new SliceGame.Hazard{kind=SliceGame.CartSkid,x=cart.WorldX+295,y=587,dx=-615});
         var cue=SliceStage.Lesson(s);
@@ -151,6 +156,10 @@ internal static class RematchChecks
         Check(s.Draw().Any(m=>m.text==cue.prompt&&m.action==null),"ranked cue");
         Key("pause");
         Check(!s.Draw().Any(m=>m.text==cue.prompt),"pause hides cue");
+        distance=cart.CartDistance;
+        s.Advance(.025f,1,null,null,0,0,false);
+        Check(distance==cart.CartDistance,"paused cart rolls");
+        Console.WriteLine("PASS 77-79: dress frames, ram reach, moving arena, paused cart");
         Console.WriteLine("PASS 54: train phase III return, stopped chariot and noninteractive cue");
     }
 

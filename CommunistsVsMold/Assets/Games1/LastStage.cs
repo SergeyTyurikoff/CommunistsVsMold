@@ -12,10 +12,26 @@ namespace Kommunisty.Games1
             if(i==5){Art("medusa",x,foot,h,0,0,1086,1448,flip);return;}
             Art("northcast",x,foot,h,CastRects[i,0],CastRects[i,1],CastRects[i,2],CastRects[i,3],flip);
         }
-        void Racer(int i,float x,float foot,float height){
-            // The mine has its own costumes. These crops only appear in the race.
-            int left=i==0?50:938;
-            Art("racers",x,foot,height,left,0,left+830,887);
+        // Each cell is registered to the hips, with a second anchor at the rear hand.
+        // Cell edges, hip X, hand X and hand Y in the original 1774 x 887 print.
+        static readonly (int left,int hip,int grip,int wrist)[] RacePoses={
+            (0,214,155,201),(444,648,582,196),(887,1096,1028,201),(1331,1542,1468,197)
+        };
+        const float RaceScale=204f/443f;
+        const float RaceCycle=172f;
+        static int RaceFrame(float distance,int row,bool airborne){
+            if(airborne)return row==0?1:3;
+            return ((int)Math.Floor(distance*4/RaceCycle)+row)&3;
+        }
+        static (float x,float y) RacerHand(int frame,float x,float foot){
+            var pose=RacePoses[frame];
+            return (x+(pose.grip-pose.hip)*RaceScale,foot+(pose.wrist-439)*RaceScale);
+        }
+        void Racer(int row,int frame,float x,float foot){
+            var pose=RacePoses[frame];
+            int top=row*444;
+            float centre=x+(pose.left+221.5f-pose.hip)*RaceScale;
+            Art("racers",centre,foot+4*RaceScale,443*RaceScale,pose.left,top,pose.left+443,top+443);
         }
         void Worker(int i,float x,float foot,float h,bool flip=false){
             int left=i%2==0?4:639;
@@ -58,14 +74,21 @@ namespace Kommunisty.Games1
             int panel=g.Chapter==9?(string.CompareOrdinal(g.Id,"09.03")<0?0:1):
                 g.Chapter==10?(string.CompareOrdinal(g.Id,"10.05")<0?2:3):g.Chapter==11?4:5;
             int[] tops={1,514,1026,1,514,1017},bottoms={511,1021,1534,507,1009,1534};
-            float pan=g.Chapter==11?VistaWrap(g.WorldX*.195f,1280):Unit(g.WorldX/g.Length)*404;
-            float offset=panel==4?pan:panel==2?(g.WorldX*.35f)%1280:pan;
-            bool loop=panel==4||panel==2;
-            float wide=loop?1280:1684;
-            int height=g.TwinScene?720:647;
-            for(int i=0;i<(loop?2:1);i++){
-                float cx=wide/2-offset+i*wide;
-                Art(panel<3?"north":"depths",cx,height,height,1,tops[panel],1023,bottoms[panel],false,wide);
+            if(panel==4){
+                // The quarry sunset has distinct edges. Pan one print, even in a long duel.
+                // Keep the horizon above the axle and leave the faster road layers looping.
+                float travel=g.CartTravel;
+                float offset=300f*(travel/(travel+3200f));
+                Art("depths",790-offset,676,741,1,tops[panel],1023,bottoms[panel],false,1580);
+            }else{
+                bool loop=panel==2;
+                float offset=loop?(g.WorldX*.35f)%1280:Unit(g.WorldX/g.Length)*404;
+                float wide=loop?1280:1684;
+                int height=g.TwinScene?720:647;
+                for(int i=0;i<(loop?2:1);i++){
+                    float cx=wide/2-offset+i*wide;
+                    Art(panel<3?"north":"depths",cx,height,height,1,tops[panel],1023,bottoms[panel],false,wide);
+                }
             }
             if(g.TwinScene){
                 worldEnd=marks.Count;
@@ -404,7 +427,7 @@ namespace Kommunisty.Games1
             Box(0,535,1280,87,"583C2A47");
             for(int lane=0;lane<2;lane++){
                 bool near=lane==1;
-                float scroll=g.CameraX*(near?1f:.73f);
+                float scroll=(g.CameraX+g.CartScroll)*(near?1f:.73f);
                 float span=near?76+84*speed:102;
                 for(int i=0;i<5;i++){
                     float end=VistaWrap(i*300-scroll,1500)-10;
@@ -415,7 +438,7 @@ namespace Kommunisty.Games1
                 }
             }
 
-            float post=VistaWrap(1130-g.WorldX*.56f,1510)-104;
+            float post=VistaWrap(1130-g.CartDistance*.56f,1510)-104;
             if(!g.OnRoad||post< -58||post>1310)return;
             Cutout(post-30,480,88,49,"514332BB",0,46,19,17,51,0,83,24,88,49);
             Stroke(post+6,492,post+9,435,7,"453329");
@@ -444,7 +467,7 @@ namespace Kommunisty.Games1
 
             if(speed<=.12f)return;
             for(int i=0;i<2;i++){
-                float t=VistaWrap(g.WorldX/105f+i*.5f,1f);
+                float t=VistaWrap(g.CartDistance/105f+i*.5f,1f);
                 float px=x-13-(26+56*speed)*t;
                 float py=y-2-(3+15*speed)*t*(2-t);
                 Stroke(px,py,px-(9+24*speed)*(1-t),py-3,1+4*speed*(1-t),
@@ -459,13 +482,23 @@ namespace Kommunisty.Games1
         }
         void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false){
             if(pull){
-                for(int i=1;i>=0;i--){
-                    float stride=(float)Math.Sin(phase+i*Math.PI);
-                    float a=x+139+117*i+stride*4,b=foot-3-i*5-9*Math.Max(0,stride);
-                    float grip=a-21,hand=b-92;
-                    Stroke(x+37,foot-62,grip,hand,6,"351D18");
-                    Stroke(x+37,foot-62,grip,hand,2,"D69849");
-                    Racer(i,a,b,190);
+                bool airborne=foot<608;
+                // Draw both lines behind the figures so the long rein never crosses the near dress.
+                for(int pass=0;pass<2;pass++){
+                    for(int i=1;i>=0;i--){
+                        int frame=RaceFrame(distance,i,airborne);
+                        float a=x+144+149*i,b=foot-2-i*6;
+                        if(pass==0){
+                            var grip=RacerHand(frame,a,b);
+                            Stroke(x+37,foot-62,grip.x,grip.y,6,"351D18");
+                            Stroke(x+37,foot-62,grip.x,grip.y,2,"D69849");
+                            if(!airborne&&(frame&1)!=0){
+                                float shoe=a-10;
+                                Stroke(shoe-28,b,shoe+19,b,5,"482C25AB");
+                                Stroke(shoe-32,b-2,shoe-46,b-7,3,"F2C97F");
+                            }
+                        }else Racer(i,frame,a,b);
+                    }
                 }
             }
             if(green)NorthActor(5,x-8,foot-72+3*(float)Math.Sin(phase),210);
@@ -477,19 +510,19 @@ namespace Kommunisty.Games1
             Art("caravan",x,foot,155,l,683,l+625,1248);
             Wheels(x-CartWheelInset,foot-CartAxleLift,distance/CartWheelRadius,1,CartWheelRadius);
         }
-        void MedusaCart(SliceGame.Foe e,float x,float warning){
+        void MedusaCart(SliceGame.Foe e,float x,float warning,float scroll){
             float release=LastRelease(e,e.AttackPeriod,.23f);
             float recoil=Unit(e.Stagger/.15f);
             float load=PrintFightEase(warning);
             float kick=recoil*recoil*(float)Math.Cos((1-recoil)*8.5f);
-            float roll=e.World*.024f;
+            float roll=(e.World+scroll)*.024f;
             float foot=550+4*(float)Math.Sin(roll*1.7f)+8*load-9*release+9*kick;
             float cartX=x+12*load-21*release+29*kick;
             float axle=cartX-CartWheelInset;
             Stroke(axle-26,538,axle+24,540,5,"384638B8");
             if(release>0||recoil>0)
                 Stroke(axle+7,538,axle+55+35*recoil,541,3,"88996BC4");
-            Chariot(cartX,foot,true,roll,e.World,false);
+            Chariot(cartX,foot,true,roll,e.World+scroll,false);
             if(recoil>0){
                 if(recoil>.48f){
                     Stroke(cartX-72,foot-122,cartX-38,foot-136,6*recoil,Cream);
@@ -514,19 +547,32 @@ namespace Kommunisty.Games1
                         float warning=LastWarning(e,phase==3?.74f:.69f);
                         if(warning>0)MedusaWarning(g,e,phase,warning);
                         if(!g.Visible(e))continue;
-                        MedusaCart(e,ex,warning);
+                        MedusaCart(e,ex,warning,g.CartScroll);
                         LastBar(e);
                     }else if(e.Fall>0&&g.Visible(e)){
                         MedusaSplinters(ex,509,1-Unit(e.Fall/.82f),118,Cream);
                     }
                 }else if(e.Health>0&&g.Visible(e))NorthActor(3,ex,612,168);
             }
-            LastEffects(g);
             float foot=612-g.Height;
             float speed=Unit(g.CartSpeed);
             CartContact(g,speed);
             if(g.Ram>.25f)CartRamWake(x,foot,speed);
-            Chariot(x,foot,false,g.Time*11,g.WorldX,true,g.Ram>.25f);
+            Chariot(x,foot,false,g.Time*11,g.CartDistance,true,g.Ram>.25f);
+            // Shots and obstacle markers must stay legible through the runners.
+            LastEffects(g);
+            foreach(float stone in g.Stones){
+                float ahead=stone-g.WorldX;
+                if(stone<=0||ahead<0||ahead>465)continue;
+                float px=stone-g.CameraX;
+                string ink=ahead<225?Red:Gold;
+                Box(px-40,604,80,7,Black);
+                Box(px-37,605,74,4,ink);
+                for(int sign=-1;sign<=1;sign+=2){
+                    Stroke(px+sign*16,538,px,551,8,Black);
+                    Stroke(px+sign*16,539,px,552,4,ink);
+                }
+            }
             Head(x-12,348-g.Height);
             Box(105,20,302,44,Black,LastPlace(g),17);
             Box(430,20,421,44,Black,g.LastObjective,19,Gold);
@@ -538,9 +584,13 @@ namespace Kommunisty.Games1
             Box(111,681,311,21,DarkBrass);
             Box(111,681,311*Unit(g.WorldX/g.Length),21,Gold);
             Box(449,644,199,53,Leaf,"W    ПРЫЖОК",19,Cream,"jump");
-            bool open=g.CartOpening>0;
-            Box(662,644,226,53,open?Gold:g.Ram>0?DarkBrass:Red,open?"F    В БОРТ!":"F    ТАРАН",19,open?Black:Cream,"fire");
+            bool duel=g.Id=="11.06"&&g.Enemies.Length>0&&g.Enemies[0].Health>0;
+            bool far=duel&&!g.MedusaInReach, cooling=g.Ram>0;
+            bool open=duel&&g.CartOpening>0, strike=open&&!far&&!cooling;
+            string label=cooling?"F    ОТКАТ":far?"F    СЛИШКОМ ДАЛЕКО":strike?"F    В БОРТ!":"F    ТАРАН";
+            Box(662,644,226,53,strike?Gold:cooling||far?DarkBrass:Red,label,far?15:19,strike?Black:Cream,"fire");
             if(open)Box(662,697,226*Unit(g.CartOpening/1.05f),5,Gold);
+            if(cooling)Box(662,691,226*Unit(1-g.Ram/SliceGame.CartRamDelay),5,Cream);
             Box(954,644,296,53,Black,"R    /    СНАЧАЛА",19,Gold,"retry");
         }
         void Quarry(SliceGame g){
