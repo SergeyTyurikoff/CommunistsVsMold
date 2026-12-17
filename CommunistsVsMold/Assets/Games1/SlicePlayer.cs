@@ -229,6 +229,7 @@ namespace Kommunisty.Games1
                 else if(k.equalsKey.wasPressedThisFrame)key="chapter12";
                 else if(k.digit5Key.wasPressedThisFrame)key="chapter5";
                 else if(k.digit4Key.wasPressedThisFrame)key="chapter4";
+                else if(k.backspaceKey.wasPressedThisFrame)key="skip";
                 else if(k.enterKey.wasPressedThisFrame)key=session.Screen==null&&game.Flow.Done?"restart":"next";
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
@@ -252,6 +253,7 @@ namespace Kommunisty.Games1
             else if(Input.GetKeyDown(KeyCode.Equals))key="chapter12";
             else if(Input.GetKeyDown(KeyCode.Alpha5))key="chapter5";
             else if(Input.GetKeyDown(KeyCode.Alpha4))key="chapter4";
+            else if(Input.GetKeyDown(KeyCode.Backspace))key="skip";
             else if(Input.GetKeyDown(KeyCode.Return))key=session.Screen==null&&game.Flow.Done?"restart":"next";
 #endif
 #if ENABLE_INPUT_SYSTEM

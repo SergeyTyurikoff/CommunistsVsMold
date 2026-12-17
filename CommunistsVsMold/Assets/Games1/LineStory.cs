@@ -84,7 +84,7 @@ namespace Kommunisty.Games1
                     LuggageCart(663,0);
                     Inspector(991);
                     Mosaic(g,314,612,true);
-                    if(g.Id=="07.06")Talk("КОНТРОЛЁР","Повторный проезд — повторная оплата.");
+                    if(g.Id=="07.06")StoryLine("07.06",0);
                     else Talk("ЛЕНИН","Я овладею тобой.");
                     label="ВЫДАЧА БАГАЖА";break;
                 case "07.08":

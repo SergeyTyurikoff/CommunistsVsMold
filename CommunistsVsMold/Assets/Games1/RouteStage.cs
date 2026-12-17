@@ -350,7 +350,7 @@ namespace Kommunisty.Games1
                     Talk("МОСКВА   /   ВЫСТАВКА","Проекты будущей Москвы");break;
                 case "03.02":
                     Box(330,102,620,85,Red,"ДЫШИТЕ БУДУЩИМ",35);break;
-                case "03.03":Talk("ЛЕНИН","Ну и вонь.");break;
+                case "03.03":StoryLine("03.03",0);break;
                 case "03.04":
                     if(!g.Flash||g.ShotLeft>0)
                         Cell(0,(int)(g.Time*5)%4,927+(g.Flash?24*(1-g.ShotLeft/SliceGame.ShotDuration):0),610,214,false);
@@ -369,7 +369,7 @@ namespace Kommunisty.Games1
                     Box(800,302,395,118,Cream);
                     Box(805,315,385,40,null,"ДЛЯ УВЕЛИЧЕНИЯ ЧЛЕНА",22,Black);
                     Box(805,358,385,44,null,"на водной основе",id=="03.06"?15:24,Leaf);
-                    if(id=="03.07")Talk("ЛЕНИН","Что это? Ну ладно. Зато вода.");
+                    if(id=="03.07")StoryLine("03.07",0);
                     footer=g.Supply=="medkit"?"АПТЕЧКА    /    +32":g.Supply=="drink"?"КИПЯТОК    /    +16":"ПАТРОНЫ    /    +6 В ЗАПАС";
                     break;
                 case "03.08":Talk("ЖАЖДА ПРОШЛА","Здоровье больше не убывает.");break;

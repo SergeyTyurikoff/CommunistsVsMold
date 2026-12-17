@@ -280,6 +280,8 @@ namespace Kommunisty.Games1
                     y=Math.Max(78,Math.Min(620,446-g.Height+ry/length*280));
                 }
                 if(Press(9))cmd="pause";
+                else if(Press(3)&&g.Cinematic&&g.CanSkip)cmd="skip";
+                else if(Press(12)&&g.Talking&&!g.Tempted)cmd="next";
                 else if(Press(2)&&g.StreetHere!=null&&g.StreetNearby(g.StreetHere)!=SliceGame.StreetSpot.None)cmd="secret";
                 else if(Press(12)&&g.Tempted)cmd="deal";
                 else if(Press(11))cmd="mutation";

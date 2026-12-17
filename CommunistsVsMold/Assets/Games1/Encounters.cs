@@ -145,6 +145,11 @@ namespace Kommunisty.Games1
             SpoilsStep(next,dt);
             foreach(var e in Enemies){
                 e.HitPulse=Math.Max(0,e.HitPulse-dt);
+                if(Protected(e)){
+                    e.Direction=next>=e.World?1:-1;
+                    if(e.Kind==LastKind.Medusa)e.World=next+CartOrbit(1,Time);
+                    continue;
+                }
                 if(Chapter>=9&&LastEnemy(e,next,dt))continue;
                 if(Chapter>=6&&LineEnemy(e,next,dt))continue;
                 if(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
@@ -357,7 +362,7 @@ namespace Kommunisty.Games1
             get {
                 Foe pick=null;
                 foreach(var e in Enemies)
-                    if(e.Health>0&&!Entering(e)&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
+                    if(e.Health>0&&!Protected(e)&&!Entering(e)&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
                 return pick;
             }
         }
@@ -380,7 +385,7 @@ namespace Kommunisty.Games1
             Foe aimedNearest=aimed?Nearest:null;
             bool fan=Flow.Selected=="obrez", pierce=Flow.Selected=="mosin";
             foreach(var e in Enemies){
-                if(e.Health<=0||Entering(e)||!Visible(e))continue;
+                if(e.Health<=0||Protected(e)||Entering(e)||!Visible(e))continue;
                 float center=e.World-CameraX;
                 if(!InLine(center,e.Width,e.Top,0,e.Foot) && !(fan&&(InLine(center,e.Width,e.Top,Spread,e.Foot)||
                     InLine(center,e.Width,e.Top,-Spread,e.Foot))))continue;
@@ -400,7 +405,7 @@ namespace Kommunisty.Games1
 
         void Damage(Foe e,int power=0)
         {
-            if(e.Dormant||(Id=="08.01"&&!UsedGust))return;
+            if(Protected(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();

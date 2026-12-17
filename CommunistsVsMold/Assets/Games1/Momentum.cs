@@ -117,7 +117,7 @@ namespace Kommunisty.Games1
                     Stroke(x,y,x+(1-2*side)*(60+i*9),y+(3-i)*16,3,"F0BE75BC");
                 }
             }
-            if(g.Debrief!=null&&(g.OnRoad||g.Cinematic)&&g.Chapter!=11){
+            if(!g.Talking&&g.Debrief!=null&&(g.OnRoad||g.Cinematic)&&g.Chapter!=11){
                 int y=g.Cinematic?67:151;
                 Box(374,y,532,35,Black,g.Debrief,17,Gold,literal:true);
                 Box(374,y,6,35,Red);

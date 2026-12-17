@@ -32,14 +32,14 @@ namespace Kommunisty.Games1
                     Pose(321, 0);
                     NorthActor(3, 925, MineFloor, 215);
                     NorthActor(3, 780 - 117 * Unit(t / 1.3f), MineFloor, 224);
-                    Talk("ГОПНИК", "Деньги есть? А если найду?");
+                    StoryLine("10.02",0);
                     break;
 
                 case "10.03":
                     NorthActor(3, 458 - 63 * Unit(t / .85f), MineFloor, 224, true);
                     NorthActor(3, 981 - 157 * Unit(t / 1.18f), MineFloor, 224);
                     Pose(611, 3);
-                    Talk("ГОПНИК", "Гоп-стоп");
+                    StoryLine("10.03",0);
                     break;
 
                 case "10.04":

@@ -112,8 +112,51 @@ namespace Kommunisty.Games1
             "04.01"=>3380,"04.02"=>7360,"04.03"=>StationEnd,"05.01"=>RoofSchool,"05.02"=>RoofPatrol,"05.03"=>RoofEnd,_=>Chapter>=9?LastDestination(Id):LineDestination(Id)
         };
 
+        // Playable exchanges use the same lines as the storyboard. Checkpoints
+        // store the road, never a reference to an actor from the previous world.
+        internal static (string who,string text,float seconds) RoadLine(string id,int line) => (id,line) switch {
+            ("02.08",0)=>("ЛЕНИН","Пора остановить это мазафака.",1.95f),
+            ("03.03",0)=>("ЛЕНИН","Ну и вонь.",1.45f),
+            ("03.07",0)=>("ЛЕНИН","Что это? Ну ладно. Зато вода.",3.05f),
+            ("07.06",0)=>("КОНТРОЛЁР","Повторный проезд — повторная оплата.",2.25f),
+            ("09.02",0)=>("ЯЩЕРОГОЛОВЫЙ","Русы! Мы ждали вас тысячу лет!",3f),
+            ("09.02",1)=>("ЛЕНИН","А покороче? У меня уже двадцать восьмой.",2.8f),
+            ("10.02",0)=>("ГОПНИК","Деньги есть? А если найду?",2.45f),
+            ("10.03",0)=>("ГОПНИК","Гоп-стоп",1.15f),
+            ("11.06",0)=>("МЕДУЗА-ГОРГОНА","Ты понимаешь, кем ты стал?",2.6f),
+            ("11.06",1)=>("ЛЕНИН","Я теперь гопник?",1.3f),
+            ("11.06",2)=>("МЕДУЗА-ГОРГОНА","Да.",.9f),
+            _=>default
+        };
+        int lineIndex;
+        internal float LineLeft {get;private set;}
+        internal (string who,string text,float seconds) CurrentLine=>RoadLine(Id,lineIndex);
+        internal bool Talking=>LineLeft>0&&!Lost;
+        internal Foe Talker {get;private set;}
+        internal bool Protected(Foe e)=>e!=null&&e==Talker&&Talking;
+        internal bool CanSkip=>!PanelOpen&&!Exhibition&&!TwinScene&&(Talking||Cinematic);
+        internal void EnterDialogue(){
+            if(Exhibition||PanelOpen||Lost||Flow.Done||Destination<=0||RoadLine(Id,0).seconds<=0)return;
+            if(!OnRoad){
+                if(!Cinematic)return;
+                StartRoad();
+            }
+            LineLeft=CurrentLine.seconds;
+            if(Id=="09.02"||Id=="10.02"||Id=="10.03"||Id=="11.06")
+                Talker=Enemies.FirstOrDefault(e=>e.Health>0&&!e.Dormant);
+        }
+        internal void EndDialogue(){
+            LineLeft=0;lineIndex=0;Talker=null;
+        }
+        void NextLine(){
+            lineIndex++;
+            LineLeft=CurrentLine.seconds;
+            if(LineLeft<=0)EndDialogue();
+        }
+
         void Settle(bool keepScore=false)
         {
+            EndDialogue();
             if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             falls=0;CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
@@ -256,6 +299,7 @@ namespace Kommunisty.Games1
                 && change<=0 && (flash<=0||Automatic) && Flow.Cycle()){
                 burst=0;change=.12f;return true;
             }
+            if(key=="next"&&Talking){NextLine();return true;}
             if(key=="next"&&!Active){
                 if(change>0 || flash>0 || (Id=="01.11"&&Beat==1&&Time<.75f) ||
                     (Id=="03.11"&&Time<.52f))return false;
@@ -359,7 +403,8 @@ namespace Kommunisty.Games1
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);
-            ShowStep(dt);ScoreBeat(dt);
+            if(Talking&&(LineLeft-=dt)<=0)NextLine();
+            if(Talker==null){ShowStep(dt);ScoreBeat(dt);}
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
             if(RoadRam)TurboTime=Math.Max(0,TurboTime-dt);

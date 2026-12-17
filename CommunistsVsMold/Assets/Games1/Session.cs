@@ -51,8 +51,10 @@ namespace Kommunisty.Games1
         void Begin(string action){
             var next=CreateGame(action);
             if(next==null)return;
+            skipping=false;
             Game=next;Game.Difficulty=Difficulty;CutLeft=0;playingSeconds=0;
             Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
+            next.EnterDialogue();
             sounds.Sample(next);
             if(action=="plus")Achievements|=512;
             if(action!="continue")Save();
@@ -81,6 +83,7 @@ namespace Kommunisty.Games1
             "home"=>Finished?Completed:Home,"records"=>RecordsPage,"pause"=>Paused,"chapters"=>Chapters,"settings"=>Settings,_=>Confirm
         };
         void Show(string name,string selected=null){
+            skipping=false;
             Screen=name;
             focus=selected??(name switch{
                 "records"=>"close","pause"=>"resume","chapters"=>"chapter1","settings"=>"quieter","confirm"=>"close",_=>null
@@ -176,6 +179,7 @@ namespace Kommunisty.Games1
         }
         double playingSeconds;
         internal string PlayingTime=>ClockText(Math.Max(1,(int)Math.Min(int.MaxValue,playingSeconds*1000)));
+        bool skipping;
         internal float CutLeft {get;private set;}
         internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
@@ -211,6 +215,13 @@ namespace Kommunisty.Games1
             }
             if((key=="journal"||click=="journal"||key=="orders"||click=="orders")&&!InMatch&&!g.PanelOpen&&!g.Lost&&!g.Flow.Done&&!g.TwinScene){OpenBook(key=="orders"||click=="orders");return;}
             if(key=="pause"||click=="pause"||key=="close"&&!g.PanelOpen){Pause();return;}
+            // Use the ordinary beat transition so grants, choices and saves still run.
+            if(!InMatch&&g.CanSkip&&(key=="skip"||click=="skip")){
+                key=click=null;
+                if(g.Talking)g.EndDialogue();
+                else skipping=true;
+            }
+            if(skipping){key="next";click=null;}
             float before=g.Time;
             int beat=g.Beat;
             int level=g.Level, previous=g.Defeated,orderBefore=g.OrderMask;
@@ -230,10 +241,16 @@ namespace Kommunisty.Games1
             if(done&&!g.Flow.Done)playingSeconds=0;
             // Slow the whole simulation, including its response windows. Menu input stays real-time.
             g.Tick(Drill?dt*.75f:dt,axis);
+            if(!InMatch&&id!=g.Id)g.EnterDialogue();
+            if(skipping){
+                if(g.Talking)g.EndDialogue();
+                if(!g.CanSkip||SliceGame.ChapterOf(id)!=g.Chapter)skipping=false;
+            }
             if(!InMatch&&!panel&&!g.PanelOpen){
                 if(dt>0&&dt<1)CutLeft=Math.Max(0,CutLeft-dt);
                 bool boundary=(road||arena)!=(g.OnRoad||g.Arena)||SliceGame.ChapterOf(id)!=g.Chapter;
-                if(boundary&&g.Closing==0&&!g.TwinScene&&!g.Flow.Done&&!g.Lost&&Camera)
+                if(g.Talking||skipping)CutLeft=0;
+                else if(boundary&&g.Closing==0&&!g.TwinScene&&!g.Flow.Done&&!g.Lost&&Camera)
                     CutLeft=CutDuration;
             }
             if(InMatch){MatchStep(panel||g.PanelOpen?0:dt);if(Screen!=null)return;}

@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -424,6 +424,52 @@ namespace Kommunisty.Games1
             }
 
             // Use the ordinary menu, virtual devices and the live player camera. No gameplay shortcuts.
+            IEnumerator Street(Guid id)
+            {
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                Time.captureFramerate=24;
+                yield return Press(Key.Digit0);
+                if(!Game.OnRoad)yield return Press(Key.Backspace);
+                for(int i=0;i<60&&!Game.OnRoad;i++)yield return null;
+                Check(Game.OnRoad&&Game.Id=="10.01","Murino");
+                var recording=player.StartCoroutine(Capture());
+                yield return Hold(.47f,"seed");
+                Check(Game.Hazards.Any(h=>h.hoodSeed),"ordinary seeds");
+                yield return Hold(.7f);
+                for(int tick=0;tick<330&&Game.Id=="10.01"&&!Game.Lost;tick++){
+                    var keys=new KeyboardState();
+                    keys.Set(Key.D,true);
+                    if(tick%4==0&&Game.Enemies.Any(e=>e.Health>0&&e.World>=Game.WorldX))keys.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(Game.Id=="10.02"&&Game.Talking&&Game.Talker!=null,"live speech");
+                var actor=Game.Talker;
+                float start=Game.WorldX;
+                int hp=actor.Health;
+                for(int i=0;i<12;i++){
+                    var keys=new KeyboardState();
+                    keys.Set(Key.D,true);
+                    if(i==6)keys.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return Hold(.12f,"dialogue");
+                Check(Game.Talking&&Game.WorldX>start&&actor.Health==hp,"moving and protected");
+                yield return Press(Key.W);
+                yield return Hold(1.95f);
+                Check(!Game.Talking&&!Game.Lost,"released");
+                for(int i=0;i<6;i++)yield return Press(Key.F);
+                yield return Hold(.45f,"after");
+                Check(actor.Health<hp,"vulnerable");
+                player.StopCoroutine(recording);
+                Debug.Log("G1WIN frames="+frame);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Drill(Guid id)
             {
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
@@ -487,7 +533,8 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="drill")yield return Drill(id);
+                if(phase=="street")yield return Street(id);
+                else if(phase=="drill")yield return Drill(id);
                 else if(phase=="wide")yield return Wide();
                 else if(phase=="save")yield return Save();
                 else yield return Resume(id);

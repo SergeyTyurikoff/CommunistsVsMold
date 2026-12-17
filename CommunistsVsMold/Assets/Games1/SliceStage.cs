@@ -73,9 +73,14 @@ namespace Kommunisty.Games1
             }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
+            if(game.Talking)stage.speakerBanner=game.CurrentLine.who!="ЛЕНИН";
             var health=stage.DrawPlayerHealth(game);
             stage.DialogueInk(game);
             if(game.OnRoad&&game.Creed!=null&&stage.speech==null)stage.Talk("ЛЕНИН",game.Creed);
+            if(game.Talking){
+                stage.speaker=null;
+                stage.speech=game.CurrentLine.who=="ЛЕНИН"?game.CurrentLine.text:null;
+            }
             stage.DrawSpeech(game,stage.speaker==null?health:null);
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
@@ -90,10 +95,11 @@ namespace Kommunisty.Games1
             if(!game.PanelOpen&&!game.Lost){
                 stage.DrawIncursion(game);
                 stage.DrawShow(game);
-                stage.StylePrint(game,motion);
+                if(!game.Talking)stage.StylePrint(game,motion);
                 stage.DrawShowdown(game);
                 stage.MovePrint(game);
             }
+            if(game.CanSkip)stage.DialogueControls(game);
             stage.BagOverlay(game);
             return stage.marks;
         }
@@ -102,6 +108,41 @@ namespace Kommunisty.Games1
         void Art(string art,float cx,float foot,float height,int l=0,int t=0,int r=0,int b=0,bool flip=false,float width=0){
             float w=width>0?width:height*(r-l)/(b-t);
             marks.Add(new StageMark{art=art,l=l,t=t,r=r,b=b,x=cx-w/2,y=foot-height,w=w,h=height,flip=flip});
+        }
+        void StoryLine(string id,int index){
+            var line=SliceGame.RoadLine(id,index);
+            Talk(line.who,line.text);
+        }
+        void DialogueControls(SliceGame game){
+            if(!game.Talking){
+                Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
+                return;
+            }
+            var line=game.CurrentLine;
+            if(line.who!="ЛЕНИН"){
+                Box(340,92,600,76,Black);
+                Box(340,92,6,76,Red);
+                Box(354,96,572,26,null,line.who,16,Gold);
+                Box(354,121,572,40,null,line.text,22,Cream,"next");
+                marks[marks.Count-1].spokenText=line.text;
+                Box(346,165,594*game.LineLeft/line.seconds,3,Gold);
+            }
+            var actor=game.Talker;
+            if(actor!=null){
+                float x=actor.World-game.CameraX;
+                float top=actor.Kind switch{
+                    LastKind.King=>actor.Foot-342*actor.Scale,
+                    LastKind.Medusa=>302,
+                    _=>actor.Top
+                };
+                float y=top+game.CameraLift-46;
+                if(x>60&&x<1220&&y>=180&&y<575){
+                    Box(x-54,y,108,27,Black,"ДИАЛОГ",15,Gold);
+                    Cutout(x-7,y+27,14,7,Gold,0,0,14,0,7,7);
+                }
+            }
+            if(game.Contract==null&&game.WaterFlash<=0)
+                Box(1028,86,222,34,Black,"Дальше   /   Enter",16,Gold,"next");
         }
         void Talk(string who,string line){
             if(who=="ЛЕНИН"){speech=line;return;}
@@ -404,7 +445,7 @@ namespace Kommunisty.Games1
                 Box(358,280,486,54,null,"МОСКВА   —   ПЕТЕРБУРГ   —   ×  КАРЬЕР",18,Black);
             }
             if(id=="02.06"&&n==1)Talk("ЛЕНИН","А деньги где, мазафака?");
-            if(id=="02.08")Talk("ЛЕНИН","Пора остановить это мазафака.");
+            if(id=="02.08")StoryLine("02.08",0);
         }
     }
 }

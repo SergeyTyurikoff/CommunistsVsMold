@@ -23,8 +23,8 @@ namespace Kommunisty.Games1
                 case "09.02":
                     Pose(266,0);
                     NorthActor(2,929,612,345);
-                    if(g.Beat==0)Talk("ЯЩЕРОГОЛОВЫЙ","Русы! Мы ждали вас тысячу лет!");
-                    else Talk("ЛЕНИН","А покороче? У меня уже двадцать восьмой.");
+                    if(g.Beat==0)StoryLine("09.02",0);
+                    else StoryLine("09.02",1);
                     break;
                 case "09.03":
                     Pose(253,0);
@@ -146,9 +146,9 @@ namespace Kommunisty.Games1
                     break;
                 case "11.06":
                     Chariot(904,578,true,t*9,0,false);
-                    if(g.Beat==0)Talk("МЕДУЗА-ГОРГОНА","Ты понимаешь, кем ты стал?");
-                    else if(t<2.05f)Talk("ЛЕНИН","Я теперь гопник?");
-                    else Talk("МЕДУЗА-ГОРГОНА","Да.");
+                    if(g.Beat==0)StoryLine("11.06",0);
+                    else if(t<2.05f)StoryLine("11.06",1);
+                    else StoryLine("11.06",2);
                     break;
             }
         }

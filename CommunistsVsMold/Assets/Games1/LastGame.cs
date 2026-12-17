@@ -72,15 +72,18 @@ namespace Kommunisty.Games1
         {
             internal float x,y,dx,dy,gravity,age;
             internal int kind, bounces;
-            internal bool cleared;
+            internal bool cleared, hoodSeed;
         }
+        internal const float HoodWindup=.30f,HoodReload=2.08f,HoodMouthOffset=43,HoodMouthHeight=135;
+        const float HoodShotGap=.42f;
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
         internal float Ram, seedSound, mirrorFlash, echoHeight;
+        float hoodShotDelay;
         readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
         int echoHead;
         void ResetLast(){
-            Hazards.Clear();Stones=Array.Empty<float>();Ram=seedSound=mirrorFlash=echoHeight=0;echoHead=0;
+            Hazards.Clear();Stones=Array.Empty<float>();Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
         }
         Canopy[] LastPlatforms(){
             if(Chapter>=11)return Array.Empty<Canopy>();
@@ -105,7 +108,10 @@ namespace Kommunisty.Games1
                     for(int i=0;i<8;i++)Add((LastKind)(i%3),436+i*158,3);
                     break;
                 case "10.01":case "10.02":case "10.03":
-                    for(int i=0;i<5;i++)Add(LastKind.Hood,437+201*i,3);
+                    for(int i=0;i<5;i++){
+                        Add(LastKind.Hood,437+201*i,3);
+                        pack[i].Cooldown=0;
+                    }
                     break;
                 case "10.08":
                     Add(LastKind.Chief,747,108+24*arenaMode);
@@ -131,7 +137,7 @@ namespace Kommunisty.Games1
                 Ram=.62f;flash=.27f;
                 foreach(var e in Enemies){
                     if(e.Health<=0||Math.Abs(e.World-WorldX)>598)continue;
-                    if(e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
+                    if(!Protected(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
                     Damage(e,4);
                 }
                 return true;
@@ -146,8 +152,8 @@ namespace Kommunisty.Games1
         internal static (float x,float y,float dx,float dy,float gravity) CartAttack(int phase,float world)
             =>phase==3?(world-54,587f,-615f,0f,0f):
               phase==2?(world-42,402f,-515f,-205f,610f):(world,388f,-405f,-153f,473f);
-        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0){
-            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces});
+        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0,bool hoodSeed=false){
+            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces,hoodSeed=hoodSeed});
         }
         void Mirror(Foe e,float player,float dt){
             // Sample by simulation time so the lag doesn't depend on display frame rate.
@@ -173,6 +179,31 @@ namespace Kommunisty.Games1
             }
         }
 
+        void LastHood(Foe e,float diff,float d,float dt){
+            int dir=diff>0?1:-1;
+            float screenX=e.World-CameraX;
+            bool inRange=d>=124&&d<=590&&screenX>=84&&screenX<=1196;
+            if(e.Windup>0){
+                if(!inRange||e.Direction!=dir){e.Windup=0;return;}
+                e.Windup=Math.Max(0,e.Windup-dt);
+                if(e.Windup==0&&hoodShotDelay<=0){
+                    e.Cooldown=HoodReload;
+                    hoodShotDelay=HoodShotGap;
+                    seedSound=.15f;
+                    HazardAt(2,e.World+dir*HoodMouthOffset*e.Scale,e.Foot-HoodMouthHeight*e.Scale,dir*560,hoodSeed:true);
+                }
+                return;
+            }
+            e.Direction=dir;
+            if(inRange&&e.Cooldown<=0&&hoodShotDelay<=0){
+                // Reserve the warning interval without depending on another foe's update.
+                e.Windup=hoodShotDelay=HoodWindup;
+                return;
+            }
+            if(d>288&&e.Stagger==0){e.World+=dir*105*dt;e.Travel+=105*dt;}
+            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
+        }
+
         bool LastEnemy(Foe e,float player,float dt){
             if(e.Kind==LastKind.Plain)return false;
             e.Fall=Math.Max(0,e.Fall-dt);
@@ -182,6 +213,7 @@ namespace Kommunisty.Games1
             if(!e.Active)return true;
             e.Stagger=Math.Max(0,e.Stagger-dt);
             e.Cooldown-=dt;
+            if(Chapter==10&&e.Kind==LastKind.Hood){LastHood(e,diff,d,dt);return true;}
             e.Direction=diff>0?1:-1;
             if(e.Kind==LastKind.Double){Mirror(e,player,dt);return true;}
             if(Chapter==11&&e.Kind==LastKind.Hood){
@@ -218,20 +250,19 @@ namespace Kommunisty.Games1
                         }
                     }
                     break;
-                case LastKind.Hood:case LastKind.Chief:
-                    bool big=e.Kind==LastKind.Chief;
-                    approach=d>(big?397:288)?105:0;
+                case LastKind.Chief:
+                    approach=d>397?105:0;
                     if(e.Cooldown<=0){
-                        seedSound=.15f;e.Cooldown=big?2.97f-.29f*arenaMode:2.08f;
-                        int phase=big?e.LockedPhase:1;
+                        seedSound=.15f;e.Cooldown=2.97f-.29f*arenaMode;
+                        int phase=e.LockedPhase;
                         if(phase==3){
                             for(int j=0;j<3;j++)
                                 HazardAt(2,e.World-e.Direction*j*(e.Alternate?106:66),522-j*31,e.Direction*(420+35*arenaMode),35,490,1);
                         }else{
-                            HazardAt(big?3:2,e.World,big?e.SeedLane:493,e.Direction*(big?380+arenaMode*50:451));
+                            HazardAt(3,e.World,e.SeedLane,e.Direction*(380+arenaMode*50));
                             if(phase==2){
                                 for(int j=0;j<4;j++)HazardAt(2,e.World,475-j*20,e.Direction*(330+36*j),-(e.Alternate?45:76)*j,330);
-                            }else if(big){
+                            }else{
                                 for(int j=1;j<=6;j++)HazardAt(2,e.World-j*(e.Alternate?45:61)*e.Direction,451+j*16,e.Direction*380);
                             }
                         }
@@ -263,9 +294,18 @@ namespace Kommunisty.Games1
                 next=Math.Min(stop,next);
             }
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
+            hoodShotDelay=Math.Max(0,hoodShotDelay-dt);
             for(int i=Hazards.Count-1;i>=0;i--){
                 var p=Hazards[i];p.age+=dt;p.x+=p.dx*dt;p.dy+=p.gravity*dt;p.y+=p.dy*dt;
                 SmashAt(p.x,p.y,11,Math.Sign(p.dx));
+                if(p.hoodSeed){
+                    float heroFoot=612-Height,heroTop=heroFoot-(Sliding?62:140);
+                    if(Math.Abs(p.x-next)<34&&p.y+6>=heroTop&&p.y-6<=heroFoot){
+                        HurtPlayer(7,true);
+                        Hazards.RemoveAt(i);
+                    }else if(p.age>1.16f||p.x<CameraX||p.x>CameraX+1280)Hazards.RemoveAt(i);
+                    continue;
+                }
                 if(p.bounces>0&&p.y>=600){
                     p.y=600;p.dy=-215;p.bounces--;
                 }

@@ -10,7 +10,79 @@ namespace Kommunisty.Games1
     // Test assembly only. Fixed baseline for --pace, explicit variations for --journey.
     public sealed partial class SliceGame
     {
+        static void StreetChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("Street "+part);}
+            SliceGame Street(string id){
+                var g=new SliceGame(data);
+                Expect(g.Flow.RestoreCheckpoint(id,"maxim",false,false),id);
+                g.ResetStage();
+                g.WorldX=LastStart(id);
+                if(id=="10.01")g.StartRoad();else g.EnterDialogue();
+                return g;
+            }
+            foreach(int fps in new[]{15,30,60}){
+                foreach(string action in new[]{"stand","slide","jump"}){
+                    var g=Street("10.01");
+                    float life=g.Life;
+                    bool fired=false,evaded=false;
+                    for(int i=0;i<fps*1.25;i++){
+                        if(!evaded&&g.Hazards.Any(h=>h.hoodSeed&&h.x-g.WorldX<(action=="jump"?200:104))){
+                            if(action!="stand")Expect(g.Input(action),action);
+                            evaded=true;
+                        }
+                        g.Tick(1f/fps,0);
+                        fired|=g.Hazards.Any(h=>h.hoodSeed&&h.dx<0);
+                    }
+                    Expect(fired&&evaded&&(action=="stand"?g.Life<life:g.Life==life),action+" "+fps);
+                }
+                var behind=Street("10.01");
+                behind.WorldX=behind.Enemies[0].World+220;
+                for(int i=0;i<fps*.5;i++)behind.Tick(1f/fps,0);
+                Expect(behind.Hazards.Any(h=>h.hoodSeed&&h.dx>0),"reverse "+fps);
+            }
+            foreach(var id in new[]{"09.02","10.02","10.03","11.06"}){
+                var g=Street(id);
+                var e=g.Talker;
+                Expect(g.OnRoad&&g.Talking&&e!=null,"entry "+id);
+                float origin=g.WorldX;
+                g.Tick(.2f,1);
+                Expect(g.WorldX>origin,"control "+id);
+                do {
+                    g.Damage(e,999);
+                    Expect(e.Health==e.MaxHealth&&g.Protected(e),"immune "+id);
+                    if(id=="10.02"){
+                        var other=g.Enemies[1];
+                        g.Damage(other,1);
+                        Expect(other.Health<other.MaxHealth,"bystander");
+                    }
+                    Expect(g.Input("next"),"advance "+id);
+                } while(g.Talking);
+                g.Damage(e,1);
+                Expect(g.OnRoad&&g.Id==id&&e.Health<e.MaxHealth,"release "+id);
+            }
+            var s=new GameSession(data);
+            void K(string key=null)=>s.Advance(.05f,0,key,null,0,0,false);
+            K("new");K("skip");
+            for(int i=0;i<24;i++)K();
+            Expect(s.Game.Flow.Campaign.NeedsIntroChoice,"intro");
+            K("skip");
+            Expect(s.Game.Flow.Campaign.NeedsIntroChoice,"no automatic choice");
+            s=new GameSession(data);K("chapter10");K("skip");
+            var game=s.Game;
+            Expect(game.OnRoad,"skip to street");
+            game.WorldX=game.goal;K();
+            Expect(game.Id=="10.02"&&game.Talking,"transition");
+            var talker=game.Talker;
+            float left=game.LineLeft;
+            K("pause");K();K("resume");
+            Expect(game.LineLeft==left&&game.Talker==talker,"pause");
+            K("skip");
+            Expect(!game.Talking&&game.OnRoad&&game.Id=="10.02","skip speech");
+            Console.WriteLine("PASS 50-52: two-way seeds, hit/slide/jump at 15/30/60, four exchanges, pause, choice and skip");
+        }
+
         internal static void PracticeChecks(CampaignData data){
+            StreetChecks(data);
             void Expect(bool ok,string part){if(!ok)throw new Exception("Practice "+part);}
             var s=new GameSession(data);
             void K(string key=null,int dir=0,string tap=null)=>s.Advance(.01f,dir,key,tap,0,0,false);
@@ -113,11 +185,11 @@ namespace Kommunisty.Games1
                     string bark=session.VoiceFor(emptyFrame);
                     if(bark!=null&&bark.StartsWith("g1_bark_"))barks.Add(bark.Substring(8));
                 }
-                if(!g.OnRoad&&!g.Arena && ticks%Math.Max(1,fps/8)==0){
+                if((!g.OnRoad&&!g.Arena||g.Talking) && ticks%Math.Max(1,fps/8)==0){
                     var frame=session.Draw();
                     var line=session.VoiceFor(frame);
                     if(line!=null&&line.StartsWith("g1_line_"))voices.Add(line.Substring(8));
-                    if(id=="01.07"||id=="04.03"||id=="09.02"){
+                    if(!g.OnRoad&&(id=="01.07"||id=="04.03"||id=="09.02")){
                         var actor=frame.First(m=>m.art=="poses");
                         if(Math.Abs(actor.h-224*.57f)>.1f || Math.Abs(actor.y+actor.h-612)>2)
                             throw new Exception($"Scale {id} {actor.h} foot {actor.y+actor.h}");

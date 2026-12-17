@@ -110,7 +110,29 @@ namespace Kommunisty.Games1
                 case LastKind.Dumpling:NorthActor(0,x,e.Foot,e.MaxHealth==2?93:122,flip);break;
                 case LastKind.Lizard:NorthActor(1,x,e.Foot-hop,213,flip);break;
                 case LastKind.King:case LastKind.Chief:LastGroundBoss(g,e,x,flip);break;
-                case LastKind.Hood:NorthActor(3,x,e.Foot-hop,179,flip);break;
+                case LastKind.Hood:
+                    if(g.Chapter==10&&e.Health>0)LastHoodActor(e,x,hop,flip);
+                    else NorthActor(3,x,e.Foot-hop,179,flip);
+                    break;
+            }
+        }
+        void LastHoodActor(SliceGame.Foe e,float x,float hop,bool flip){
+            float warning=Unit(e.Windup/SliceGame.HoodWindup);
+            float release=LastRelease(e,SliceGame.HoodReload,.14f);
+            float dir=e.Direction;
+            float bodyX=warning>0?x-dir*(4+7*(1-warning)):x;
+            float foot=warning>0||release>0?e.Foot:e.Foot-hop;
+            NorthActor(3,bodyX,foot,179,flip);
+            float mouthX=x+(bodyX-x+dir*SliceGame.HoodMouthOffset)*e.Scale;
+            float mouthY=foot-SliceGame.HoodMouthHeight*e.Scale;
+            if(warning>0){
+                float reach=15+11*warning;
+                Box(mouthX-6,mouthY-4,12,8,Black);
+                Stroke(mouthX,mouthY,mouthX+dir*9,mouthY,3,Cream);
+                Stroke(mouthX+dir*11,mouthY-5,mouthX+dir*reach,mouthY-12,3,Gold);
+                Stroke(mouthX+dir*11,mouthY+5,mouthX+dir*reach,mouthY+12,3,Gold);
+            }else if(release>0){
+                Stroke(mouthX,mouthY,mouthX+dir*(9+14*release),mouthY,2+3*release,Cream);
             }
         }
         // Match FightPhase at both health boundaries, including odd maximums.
@@ -219,7 +241,7 @@ namespace Kommunisty.Games1
                         NorthActor(0,x,y+34-13*landing,68-15*landing);
                         break;
                     case 2:case 3:
-                        if(g.FightShow==ShowFight.Chief){
+                        if(p.hoodSeed||g.FightShow==ShowFight.Chief){
                             LastSeed(p,x,y);
                             break;
                         }
@@ -247,20 +269,20 @@ namespace Kommunisty.Games1
 
         void LastSeed(SliceGame.Hazard p,float x,float y){
             bool large=p.kind==3;
-            float radius=large?47:18;
+            float radius=large?47:p.hoodSeed?20:18;
             float dir=Math.Sign(p.dx);
             // End the wake at the bounce rather than extending it through the road.
             float wake=Math.Min(.09f,p.age);
             bool risingFromBounce=p.gravity>0&&p.bounces==0&&y>=580&&p.dy<0;
             if(risingFromBounce)wake=Math.Min(wake,Math.Max(0,(p.dy+215)/p.gravity));
-            if(wake>0)Stroke(x,y,x-p.dx*wake,y-p.dy*wake+.5f*p.gravity*wake*wake,large?6:3,"90BBA58C");
+            if(wake>0)Stroke(x,y,x-p.dx*wake,y-p.dy*wake+.5f*p.gravity*wake*wake,large?6:3,p.hoodSeed?Gold:"90BBA58C");
             float angle=(float)Math.Atan2(p.dy,Math.Abs(p.dx))+.32f*(float)Math.Sin(p.age*22);
             float ax=radius*(float)Math.Cos(angle)*dir,ay=radius*(float)Math.Sin(angle);
             float bx=-ay*.36f,by=ax*.36f;
             Cutout(x-radius,y-radius,2*radius,2*radius,Black,
                 radius-ax,radius-ay,radius+bx,radius+by,
                 radius+ax,radius+ay,radius-bx,radius-by);
-            Stroke(x-ax*.68f,y-ay*.68f,x+ax*.64f-bx*.28f,y+ay*.64f-by*.28f,large?5:2,Cream);
+            Stroke(x-ax*.68f,y-ay*.68f,x+ax*.64f-bx*.28f,y+ay*.64f-by*.28f,large?5:p.hoodSeed?3:2,Cream);
             if(risingFromBounce&&wake<.09f){
                 float groundX=x-p.dx*wake;
                 Stroke(groundX-9,603,groundX-14-55*wake,603-38*wake,2,Gold);

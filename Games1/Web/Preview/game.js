@@ -1,7 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q),canvas=$('#game'),screenBox=$('#screen'),ctx=canvas.getContext('2d',{alpha:false});
 const art={},held=new Set(),pending={key:null,mouse:null,rank:99},fade=document.createElement('canvas'),fx=fade.getContext('2d');
-const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',Digit5:'chapter5',Digit6:'chapter6',Digit7:'chapter7',Digit8:'chapter8',Digit9:'chapter9',Digit0:'chapter10',Minus:'chapter11',Equal:'chapter12',Enter:'next',Space:'jump',Escape:'close',};
+const actions={Digit1:'one',Digit2:'two',Digit3:'chapter3',Digit4:'chapter4',Digit5:'chapter5',Digit6:'chapter6',Digit7:'chapter7',Digit8:'chapter8',Digit9:'chapter9',Digit0:'chapter10',Minus:'chapter11',Equal:'chapter12',Backspace:'skip',Enter:'next',Space:'jump',Escape:'close',};
 let state,last=0;
 const cues={},storageKey='games1.story.v1';
 let stored=null,unsaved=null,nextWrite=0,readFailed=false;
