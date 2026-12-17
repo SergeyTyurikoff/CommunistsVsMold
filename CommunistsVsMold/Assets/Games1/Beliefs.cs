@@ -66,7 +66,7 @@ namespace Kommunisty.Games1
         static readonly string[] Names={"Конфискация","Сверхурочная","Красная нить","Стахановец","Попутный ветер","Густой туман","Второе дыхание"};
         static readonly string[] Effects={"Дольше оглушает","Быстрее готов снова","+1 к силе удара","Ещё один импульс","Сильнее отталкивает","Шире облако","Возвращает 2 ОЗ за удар"};
         int MasterIndex=>Array.IndexOf(MasterIds,Flow.Selected);
-        internal int MasterBit=>MasterIndex<0||Chapter>=11?0:1<<MasterIndex;
+        internal int MasterBit=>MasterIndex<0||Chapter==11?0:1<<MasterIndex;
         internal bool Mastered=>(MasterMask&MasterBit)!=0;
         internal string MasterName=>MasterBit==0?"Нет предмета":Names[MasterIndex];
         internal string MasterEffect=>MasterBit==0?"":Effects[MasterIndex];

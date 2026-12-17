@@ -52,6 +52,8 @@ namespace Kommunisty.Games1
                 Expect(!SliceStage.Compose(g).Any(m=>m.action=="next"||m.action=="skip"),"passive caption "+id);
                 g.Damage(e,1);
                 Expect(e.Health<e.MaxHealth&&e.Health>0,"instant damage "+id);
+                // Exercise the last-point dialogue guard separately from sustained-fire armour.
+                e.Health=2;
                 g.Damage(e,999);
                 int chain=g.HitChain;
                 var lines=new HashSet<string>();

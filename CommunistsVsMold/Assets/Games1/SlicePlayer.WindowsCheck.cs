@@ -148,19 +148,61 @@ namespace Kommunisty.Games1
                     fields[7] == Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Game.Checkpoint()));
             }
 
-            IEnumerator Capture()
+            // Capture the shipped Unity mix at the same clock as the video, without a microphone.
+            MixFile liveMix;
+            sealed class MixFile : IDisposable
+            {
+                FileStream stream;
+                readonly int channels;
+                float[] pcm;
+                byte[] bytes;
+                public MixFile(string folder){
+                    channels=AudioSettings.speakerMode switch{
+                        AudioSpeakerMode.Mono=>1, AudioSpeakerMode.Quad=>4, AudioSpeakerMode.Surround=>5,
+                        AudioSpeakerMode.Mode5point1=>6, AudioSpeakerMode.Mode7point1=>8, _=>2
+                    };
+                    if(!AudioRenderer.Start())throw new InvalidOperationException("Audio capture unavailable");
+                    try{
+                        int rate=AudioSettings.outputSampleRate;
+                        stream=File.Create(Path.Combine(folder,$"mix-{rate}-{channels}.f32"));
+                        Debug.Log($"G1WIN mix rate={rate} channels={channels}");
+                    }catch{AudioRenderer.Stop();throw;}
+                }
+                public void Record(){
+                    int n=AudioRenderer.GetSampleCountForCaptureFrame()*channels;
+                    if(n<=0)return;
+                    using var block=new Unity.Collections.NativeArray<float>(n,Unity.Collections.Allocator.Temp);
+                    if(!AudioRenderer.Render(block))throw new InvalidOperationException("Audio frame unavailable");
+                    if(pcm==null||pcm.Length!=n){
+                        pcm=new float[n];bytes=new byte[n*sizeof(float)];
+                    }
+                    block.CopyTo(pcm);
+                    Buffer.BlockCopy(pcm,0,bytes,0,bytes.Length);
+                    stream.Write(bytes,0,bytes.Length);
+                }
+                public void Dispose(){
+                    if(stream==null)return;
+                    AudioRenderer.Stop();
+                    stream.Dispose();
+                    stream=null;
+                }
+            }
+
+            IEnumerator Capture(bool withMix=false)
             {
                 // A hidden Windows window can have an empty back buffer. Read the actual
                 // scene camera and its ScreenSpaceCamera canvas into a reusable target.
                 var camera = player.sceneCamera;
                 var target = RenderTexture.GetTemporary(camera.pixelWidth, camera.pixelHeight, 24);
                 pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                using var mix=liveMix=withMix?new MixFile(folder):null;
                 camera.targetTexture = target;
                 try
                 {
                     while (true)
                     {
                         yield return new WaitForEndOfFrame();
+                        mix?.Record();
                         var previous = RenderTexture.active;
                         try
                         {
@@ -477,21 +519,23 @@ namespace Kommunisty.Games1
                 if(!Game.OnRoad)yield return Press(Key.Backspace);
                 for(int i=0;i<650&&Game.Id=="09.01"&&!Game.Lost;i++){
                     var keys=new KeyboardState(Key.D);
-                    if(i%4==0&&Game.Enemies.Any(e=>e.Health>0&&e.World>=Game.WorldX))keys.Set(Key.F,true);
+                    if(Game.Flow.Selected!="maxim"&&i%8==0&&Game.CanSwitch)keys.Set(Key.Q,true);
+                    else if(Game.Enemies.Any(e=>e.Health>0&&e.World>=Game.WorldX))keys.Set(Key.F,true);
                     InputSystem.QueueStateEvent(keyboard,keys);
                     yield return null;
                 }
                 Check(Game.Id=="09.02"&&Game.Talking&&Game.Talker!=null,"king dialogue");
+                Check(Game.Flow.Selected=="maxim","Maxim equipped via Q");
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
-                var recording=player.StartCoroutine(Capture());
+                var recording=player.StartCoroutine(Capture(true));
                 var boss=Game.Talker;
                 bool first=false,second=false,attack=false,warning=false;
                 for(int i=0;i<205&&!Game.Lost;i++){
                     var keys=new KeyboardState();
                     if(i<24)keys.Set(Key.D,true);
-                    if(i%4==0)keys.Set(Key.F,true);
+                    keys.Set(Key.F,true);
                     if(Game.Grounded&&Game.Hazards.Any(h=>h.kind==0&&h.x>Game.WorldX&&h.x-Game.WorldX<178))keys.Set(Key.W,true);
                     InputSystem.QueueStateEvent(keyboard,keys);
                     yield return null;
@@ -695,7 +739,7 @@ namespace Kommunisty.Games1
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
-                var recording=player.StartCoroutine(Capture());
+                var recording=player.StartCoroutine(Capture(true));
                 bool warning=false,guard=false,opening=false;
                 for(int i=0;i<225&&Game.Duel&&!Game.Lost;i++){
                     // Stop inside the first telegraph. Running through it would dodge both attacks.
@@ -731,7 +775,7 @@ namespace Kommunisty.Games1
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
-                var recording=player.StartCoroutine(Capture());
+                var recording=player.StartCoroutine(Capture(true));
                 bool warning=false,flight=false,blast=false,snapped=false;
                 int trigger=-1,after=0;
                 for(int i=0;i<260&&!Game.Lost&&Game.Id=="04.01";i++){
@@ -804,6 +848,7 @@ namespace Kommunisty.Games1
                 else if(phase=="wide")yield return Wide();
                 else if(phase=="save")yield return Save();
                 else yield return Resume(id);
+                liveMix?.Dispose();
                 InputSystem.onAfterUpdate -= Current;
                 Debug.Log("G1WIN PASS");
                 Application.Quit(0);

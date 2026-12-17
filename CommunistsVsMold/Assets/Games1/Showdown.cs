@@ -19,12 +19,26 @@ namespace Kommunisty.Games1
         internal bool CounterReady=>Riposte>0;
         internal string Stinger {get;private set;}
         int lastBeat;
+        float burstBudget, lastImpact;
+        // Limit sustained damage, not the opening shot. A pause banks one clean hit.
+        // Counters still bypass the armour, even during a continuous burst.
+        int Armour(int power){
+            if(!LiveScore||Chapter==11)return power;
+            float rate=Arena?6.6f:EngineAlive?11f:13.6f;
+            float reserve=Arena?5:7;
+            burstBudget=Math.Min(reserve,burstBudget+Math.Max(0,Time-lastImpact)*rate);
+            lastImpact=Time;
+            int dealt=Math.Max(1,Math.Min(power,(int)burstBudget));
+            burstBudget=Math.Max(0,burstBudget-dealt);
+            return dealt;
+        }
         float cueDelay;
         bool warned;
         internal int CounterHits {get;private set;}
 
         void ClearShowdown(){
             arenaMode=Difficulty;
+            burstBudget=7;lastImpact=0;
             WhistleCard=Closing=Riposte=RiposteHit=cueDelay=0;
             lastBeat=CounterHits=0;
             warned=false;
@@ -41,6 +55,7 @@ namespace Kommunisty.Games1
         // Price the reply for the whole dodge, not for each individual seed.
         internal int ReplyBonus=>Id=="10.08"?13:Id=="09.02"?6:4;
         int ReplyDamage(int power,int before,int capacity,float x,float y,int floor=0){
+            power=Armour(power);
             StyleHit(Math.Min(before-floor,power+(CounterReady?ReplyBonus:0)),before,capacity,x,y);
             if(!CounterReady)return power;
             Riposte=0;RiposteHit=.33f;CounterHits++;

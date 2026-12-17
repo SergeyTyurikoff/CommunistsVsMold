@@ -139,7 +139,13 @@ internal static class ArcadeChecks
             =="g1_turn,g1_water,g1_coin","duplicate pickup cues");
         Check(GameSession.MixAudio("g1_coda",null,"g1_run,g1_fx_pulse,g1_foe_hit",true,false,true,"g1_fx_train")
             =="g1_coda,g1_fx_pulse,g1_water,g1_fx_bell","danger and progression before incidental effects");
-        Check(old.ScoreGain==.56f&&old.EffectGain("g1_coin",true)<old.EffectGain("g1_coin",false)&&old.EffectGain("g1_caution",true)==1,"speech mix");
+        Check(old.ScoreGain==.56f&&old.EffectGain("g1_coin",true)<old.EffectGain("g1_coin",false), "speech mix");
+        foreach(var cue in new[]{"g1_caution","g1_turn"}){
+            float drum=old.EffectGain(cue,true);
+            Check(old.EffectGain(cue,false)==1&&drum>=.5f&&drum<.7f&&drum>old.EffectGain("g1_fx_roll0",true),
+                "defense signal remains above automatic fire during speech");
+        }
+        Check(old.EffectGain("g1_player_hit",true)==1&&old.EffectGain("g1_boss_oil",true)==1,"urgent effects");
         old.Pause();
         Check(old.Archive=="g1_archive_comrades"&&old.AudioPaused&&old.Music==null,"hold voice in pause");
         old.Advance(.01f,0,"resume",null,0,0,false);

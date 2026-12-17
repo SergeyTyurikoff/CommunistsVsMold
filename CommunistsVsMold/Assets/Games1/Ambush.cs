@@ -80,6 +80,9 @@ namespace Kommunisty.Games1
                 else if (e.Windup > 0)
                 {
                     bool spore = e.Style == SliceGame.Foe.Spitter;
+                    // IncomingSpores already marked this target. Keep the fallback for off-screen shooters.
+                    if (spore && e.Lob && e.Kind == LastKind.Plain && !e.Dormant && !g.Hidden(e) && g.Visible(e))
+                        continue;
                     float target = spore ? e.MarkX - camera : x;
                     float top = spore ? e.MarkY - 12 : e.Top - 82;
                     if (target >= 0 && target < 1280)

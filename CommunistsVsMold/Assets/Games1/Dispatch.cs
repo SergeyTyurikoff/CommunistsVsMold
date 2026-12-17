@@ -192,9 +192,15 @@ namespace Kommunisty.Games1
             "g1_fx_pile" => speaking ? .18f : .46f,
             "g1_fx_pulse" => speaking ? .44f : .89f,
             "g1_fx_grunt" or "g1_fx_hurt" or "g1_fx_yell" or "g1_fx_effort" => speaking ? .10f : .39f,
-            "g1_fx_shatter" or "g1_fx_whistle" or "g1_fx_bell" => speaking ? .18f : .46f,
+            "g1_fx_shatter" or "g1_fx_whistle" => speaking ? .18f : .46f,
+            "g1_coin" => speaking ? .055f : .18f,
+            "g1_fx_bell" => speaking ? .09f : .28f,
+            "g1_foe_hit" or "g1_foe_down" => speaking ? .10f : SustainedFire ? .24f : .39f,
+            "g1_fx_hiss" or "g1_fx_howl" or "g1_fx_snarl" => speaking ? .27f : .54f,
             "g1_fx_splat" => speaking ? .16f : .43f,
-            "g1_caution" or "g1_player_hit" or "g1_boss_oil" or "g1_turn" => 1,
+            // The drum transients overlap the start of the King's lines. Keep them ahead of the guns.
+            "g1_caution" or "g1_turn" => speaking ? .55f : 1,
+            "g1_player_hit" or "g1_boss_oil" => 1,
             _ when speaking => .32f,
             _ when Metal => .54f,
             _ => 1

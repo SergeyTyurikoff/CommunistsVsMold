@@ -28,7 +28,7 @@ namespace Kommunisty.Games1
             ("g1_boss_growl", .35f), ("g1_boss_oil", .24f),
             ("g1_fx_snarl", 1.2f),
             ("g1_fx_morph", .4f), ("g1_fx_splat", .12f),
-            ("g1_foe_hit", .10f), ("g1_water", .13f), ("g1_coin", .10f),
+            ("g1_foe_hit", .24f), ("g1_water", .13f), ("g1_coin", .32f),
             ("g1_land", .12f), ("g1_walk", .14f), ("g1_run", .11f)
         };
 
@@ -176,7 +176,7 @@ namespace Kommunisty.Games1
                         cues |= Bit(Cue.Growl);
                     if (ongoingBattle && oil > 0 && g.OilFlight == 0)
                         cues |= Bit(Cue.Oil);
-                    if (ongoingBattle && g.Boss < boss)
+                    if (liveFrame && ongoingBattle && g.Boss < boss)
                         cues |= Bit(Cue.FoeHit);
                 }
             }
@@ -256,10 +256,14 @@ namespace Kommunisty.Games1
             bool foeDown = sameRoad && g.Defeated > defeated;
             if (foeDown && (cues & Bit(Cue.Splat)) == 0)
                 cues |= Bit(Cue.FoeDown);
-            else if (!foeDown && sameRoad && healthNow < foeHealth)
-                cues |= Bit(Cue.FoeHit);
-            if (sameRoad && (onRoad || foeDown) && g.Coins > coins)
-                cues |= Bit(Cue.Coin);
+            if (liveFrame && sameRoad && onRoad)
+            {
+                if (!foeDown && healthNow < foeHealth)
+                    cues |= Bit(Cue.FoeHit);
+                // Kills also increase the coin counter.
+                if (g.Defeated == defeated && g.Coins > coins)
+                    cues |= Bit(Cue.Coin);
+            }
             if (g.WaterFlash > (sameGame ? water : 0))
                 cues |= Bit(Cue.Water);
 

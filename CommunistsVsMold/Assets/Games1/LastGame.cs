@@ -10,7 +10,7 @@ namespace Kommunisty.Games1
         {
             internal LastKind Kind;
             internal float AttackPeriod;
-            internal int LockedPhase, Volley;
+            internal int LockedPhase, Volley, LastVolleyPhase;
             internal float DropOrigin;
             internal bool Alternate=>(Volley&1)!=0;
             internal float DropX(int i,int phase)=>DropOrigin+(phase==1
@@ -269,6 +269,10 @@ namespace Kommunisty.Games1
                 return true;
             }
             float approach=0;
+            // A new pattern arrives sooner under pressure, with the full warning intact.
+            if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&e.LockedPhase==0&&
+               e.Volley>0&&burstBudget<2&&FightPhase(e.Health,e.MaxHealth)>e.LastVolleyPhase)
+                e.Cooldown=Math.Min(e.Cooldown,1.26f);
             // Once telegraphed, the attack survives a phase change unchanged.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa)&&
                 e.Cooldown<=.74f&&e.LockedPhase==0){
@@ -328,7 +332,9 @@ namespace Kommunisty.Games1
                     if(e.World-player<357&&Height<90&&Ram<=.26f)HurtPlayer(6,false);
                     return true;
             }
-            if(e.LockedPhase!=0&&e.Cooldown>.74f){e.LockedPhase=0;e.Volley++;}
+            if(e.LockedPhase!=0&&e.Cooldown>.74f){
+                e.LastVolleyPhase=e.LockedPhase;e.LockedPhase=0;e.Volley++;
+            }
             if(d>56){
                 // Bosses keep advancing through automatic fire. Only regular foes are stun-locked.
                 bool boss=e.Kind==LastKind.King||e.Kind==LastKind.Chief;

@@ -214,13 +214,66 @@ namespace Kommunisty.Games1
         // Keep threats in front of both the scenery and the hero.
         void IncomingSpores(SliceGame game)
         {
-            SliceGame.Foe urgent=null;
             foreach(var e in game.Enemies){
-                if(e.Health>0&&e.Lob&&e.Windup>0&&e.Stagger<=0&&e.MarkX>=game.CameraX&&e.MarkX<game.CameraX+1280&&
-                    (urgent==null||e.Windup<urgent.Windup))urgent=e;
+                if(e.Health<=0||e.Windup<=0||e.Kind!=LastKind.Plain||e.Dormant||
+                    game.Hidden(e)||!game.Visible(e)||game.ArrivalWarning(e))continue;
+                float charge=e.ChargeUp;
+                if(e.Style==SliceGame.Foe.Spitter&&e.Lob){
+                    // Use the launch mouth and the stored aim point, including its platform height.
+                    float mouth=e.MouthX-game.CameraX, mouthY=e.MouthY;
+                    float x=e.MarkX-game.CameraX, y=e.MarkY;
+                    float arc=Math.Abs(e.MarkX-e.MouthX)>95?e.ArcHeight:0;
+                    for(int i=1;i<=5;i++){
+                        float f=i/6f;
+                        float px=mouth+(x-mouth)*f, py=mouthY+(y-mouthY)*f-4*arc*f*(1-f);
+                        Box(px-5,py-5,10,10,Black);
+                        Box(px-3,py-3,6,6,Lime);
+                    }
+                    if(x>=-15&&x<=1295){
+                        // A fixed aim point stays on the marked tier when the hero descends.
+                        if(y+game.CameraLift>555){
+                            y=551-game.CameraLift;
+                            Cutout(x-7,y+14,14,9,Black,0,0,14,0,7,9);
+                            Cutout(x-4,y+14,8,6,Lime,0,0,8,0,4,6);
+                        }
+                        Cutout(x-15,y-15,30,30,Black,15,0,30,15,15,30,0,15);
+                        Cutout(x-12,y-12,24,24,Cream,12,0,24,12,12,24,0,12);
+                        Cutout(x-10,y-10,20,20,Black,10,0,20,10,10,20,0,10);
+                        float fill=4+6*charge;
+                        Cutout(x-fill,y-fill,2*fill,2*fill,Lime,fill,0,2*fill,fill,fill,2*fill,0,fill);
+                    }
+                }else if(e.Style==SliceGame.Foe.Brute&&e.WindingWave){
+                    // The crest starts at the foe's world position and travels along the ground.
+                    float x=e.World-game.CameraX;
+                    int dir=e.Direction;
+                    // When the camera follows a jump, keep the direction above the inventory.
+                    float lane=590-game.CameraLift;
+                    for(int i=1;i<=4;i++){
+                        float tip=x+dir*SliceGame.Foe.WaveReach*i/5;
+                        float back=tip-14*dir;
+                        Stroke(back,lane-10,tip,lane,9,Black);
+                        Stroke(back,lane+10,tip,lane,9,Black);
+                        string cue=charge*5>=i?Sun:Red;
+                        Stroke(back,lane-10,tip,lane,5,cue);
+                        Stroke(back,lane+10,tip,lane,5,cue);
+                    }
+                    Box(x-20,lane-6,40,12,Black);
+                    float fill=6+28*charge;
+                    Box(x-fill/2,lane-3,fill,6,Sun);
+                }
+            }
+            foreach(var e in game.Enemies){
                 if(e.WaveLeft>0){
                     float crest=e.Crest-game.CameraX;
                     int dir=Math.Sign(e.WaveSpeed);
+                    // The marker follows the actual crest, including after the attacker's death.
+                    if(game.CameraLift>20&&crest>=0&&crest<1280){
+                        float top=571-game.CameraLift;
+                        float nose=dir>0?40:0;
+                        Cutout(crest-20,top,40,30,Black,40-nose,0,nose,15,40-nose,30);
+                        Cutout(crest-14,top+6,28,18,Sun,28-.7f*nose,0,.7f*nose,9,28-.7f*nose,18);
+                        Box(crest-3,top+29,6,6,Black);
+                    }
                     float trail=Math.Min(1,(SliceGame.Foe.WaveReach-e.WaveLeft*SliceGame.Foe.WaveRate)/105);
                     for(int i=4;i>=0;i--){
                         float tip=crest-dir*i*24*trail;
@@ -241,15 +294,6 @@ namespace Kommunisty.Games1
                 Spore(x,y,39);
                 if(e.Returning)Burst(x,y,15);
             }
-            if(urgent!=null){
-                float x=urgent.MarkX-game.CameraX, y=urgent.MarkY;
-                float gap=13+(1-urgent.ChargeUp)*24;
-                for(int side=-1;side<=1;side+=2){
-                    float px=x+side*gap;
-                    Stroke(px,y-14,px,y+14,6,Black);
-                    Stroke(px+1,y-12,px+1,y+12,3,Sun);
-                }
-            }
         }
 
         // Draw the body last so that PrintBurst can split the actual sprite.
@@ -265,40 +309,23 @@ namespace Kommunisty.Games1
                     Stroke(x-36*dir,e.Foot-(134-17*j)*e.Scale,x-(95-j*18)*dir,e.Foot-(134-17*j)*e.Scale,4,Red);
                 Art("courier",x,e.Foot-lift,198,u,v,u+512,v+512,flip);
             }else if(e.Style==SliceGame.Foe.Spitter){
-                if(e.Windup>0){
+                if(e.Windup>0&&!e.Lob){
                     float t=e.ChargeUp;
                     float tx=e.MarkX-e.World+x, ty=e.MarkY;
                     float from=x+e.MouthX-e.World;
                     float sy=e.MouthY;
-                    float arc=e.Lob&&Math.Abs(e.MarkX-e.MouthX)>95?e.ArcHeight:0;
                     for(int i=1;i<13;i++){
                         float f=i/13f;
-                        float xx=from+(tx-from)*f,yy=sy+(ty-sy)*f-4*arc*f*(1-f);
-                        if(arc>0){
-                            // High contrast dashes are tangent to the actual parabola.
-                            float dx=(tx-from)*.017f,dy=(ty-sy-4*arc*(1-2*f))*.017f;
-                            Stroke(xx-dx,yy-dy,xx+dx,yy+dy,10,Black);
-                            Stroke(xx-dx,yy-dy,xx+dx,yy+dy,5,i<=t*13?Sun:Lime);
-                        }else{
-                            Box(xx-4,yy-4,8,8,Black);
-                            Box(xx-2,yy-2,4,4,i<=t*13?Sun:Lime);
-                        }
+                        float xx=from+(tx-from)*f,yy=sy+(ty-sy)*f;
+                        Box(xx-4,yy-4,8,8,Black);
+                        Box(xx-2,yy-2,4,4,i<=t*13?Sun:Lime);
                     }
                     Spore(from,sy,23+31*t);
                 }
                 EnemyFrame(e,x,flip,226);
             }else{
                 float radius=SliceGame.Foe.Radius;
-                if(e.Health>0&&e.WindingWave&&e.Windup>0){
-                    for(int i=1;i<=9;i++){
-                        float px=x+dir*SliceGame.Foe.WaveReach*i/10;
-                        string hue=i<=e.ChargeUp*10?Sun:Red;
-                        Stroke(px-11*dir,585,px+dir,597,9,Black);
-                        Stroke(px-11*dir,607,px+dir,595,9,Black);
-                        Stroke(px-10*dir,586,px,596,5,hue);
-                        Stroke(px-10*dir,606,px,596,5,hue);
-                    }
-                }else if(e.Health>0&&(e.Windup>0||e.Slam>0)){
+                if(e.Health>0&&(e.Windup>0?!e.WindingWave:e.Slam>0)){
                     Box(x-radius,e.Foot-11,2*radius,11,"AE3319D8");
                     for(int i=-6;i<=6;i++){
                         float px=x+i*31;
