@@ -144,8 +144,7 @@ namespace Kommunisty.Games1
                 foreach(var p in g.Hazards){
                     if(p.kind!=SliceGame.CartSkid)continue;
                     float x=p.x-g.CameraX,y=p.y;
-                    Stroke(x-34,y+10,x+26,y-10,13,"612549");
-                    Stroke(x-27,y+4,x+21,y-12,6,color);
+                    RubberShot(x,y,4,color);
                     Stroke(x+11,y+12,x+42,y+9,4,Gold);
                 }
             if(g.ShowHit>0){

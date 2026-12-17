@@ -17,6 +17,10 @@ namespace Kommunisty.Games1
         public int Difficulty {get;private set;}=1;
         internal string DifficultyName=>Difficulty==0?"Лёгкая":Difficulty==1?"Обычная":"Тяжёлая";
         public int Volume {get; private set;} = 60;
+        const int DefaultChannelVolume=100;
+        public int MusicVolume {get; private set;} = DefaultChannelVolume;
+        public int VoiceVolume {get; private set;} = DefaultChannelVolume;
+        public int EffectsVolume {get; private set;} = DefaultChannelVolume;
         public bool Camera {get; private set;} = true;
         public string Audio {get; private set;}
         public bool CanAim => Screen==null && !Game.PanelOpen && !Game.Lost && !Game.Flow.Done &&
@@ -69,7 +73,10 @@ namespace Kommunisty.Games1
             "chapter1","chapter2","chapter3","chapter4","chapter5","chapter6","chapter7","chapter8",
             "chapter9","chapter10","chapter11","chapter12","mode","close"
         };
-        static readonly string[] Settings={"quieter","louder","camera","difficulty","keys","close"};
+        static readonly string[] Settings={"quieter","louder","audio","camera","difficulty","keys","close"};
+        internal static readonly string[] AudioChoices={
+            "musicQuieter","musicLouder","voiceQuieter","voiceLouder","effectsQuieter","effectsLouder","close"
+        };
         static readonly string[] Confirm={"fresh","close"};
         string focus,requested;
         internal string Selection => focus ?? (Saved?"continue":"new");
@@ -79,7 +86,7 @@ namespace Kommunisty.Games1
             "chapterPause"=>RunPause,"chapterResult"=>RunResults,
             "bill"=>BillOptions,"ready"=>Series?SeriesReady:ReadyOptions,"matchPause"=>MatchPause,
             "score"=>Series&&RoundWon&&Bout<5?SeriesScores:Scores,
-            "slots"=>SlotKeys,"journal"=>Pages,"keys"=>KeyChoices,"epilogue"=>EndKeys,
+            "slots"=>SlotKeys,"journal"=>Pages,"keys"=>KeyChoices,"epilogue"=>EndKeys,"audio"=>AudioChoices,
             "home"=>Finished?Completed:Home,"records"=>RecordsPage,"pause"=>Paused,"chapters"=>Chapters,"settings"=>Settings,_=>Confirm
         };
         void Show(string name,string selected=null){
@@ -111,12 +118,24 @@ namespace Kommunisty.Games1
                 if(index>=12)index=index==12?13:12;
                 else if(index>=0&&target>=0&&target<12)index=target;
                 else return;
-            }else if(Screen=="settings"&&index<2){
+            }else if(Screen=="settings"&&index<3){
                 if(horizontal){
-                    Menu(direction=="left"?"quieter":"louder");
+                    string masterKey=direction=="left"?"quieter":"louder";
+                    if(index==2)SetFocus(masterKey);
+                    else Menu(masterKey);
                     return;
                 }
-                index=direction=="down"?2:choices.Length-1;
+                if(direction=="up")index=choices.Length-1;
+                else index=index==2?3:2;
+            }else if(Screen=="audio"){
+                int row=index/2;
+                if(horizontal){
+                    if(index<choices.Length-1)Menu(choices[row*2+(direction=="right"?1:0)]);
+                    return;
+                }
+                int rows=(choices.Length+1)/2;
+                int target=(row+(direction=="up"?-1:1)+rows)%rows;
+                index=target*2+(target==rows-1?0:index%2);
             }else{
                 int step=direction=="left"||direction=="up"?-1:1;
                 index=(index+step+choices.Length)%choices.Length;
@@ -129,6 +148,7 @@ namespace Kommunisty.Games1
             if(k=="up"||k=="down"||k=="left"||k=="right"){Navigate(k);return;}
             if(k=="next")k=Selection;
             if(InPractice&&Screen!="journal"){RunMenu(k);return;}
+            if(Screen=="audio"){AudioMenu(k);return;}
             if(BoutMenu(k)||ExtraMenu(k))return;
             if(Screen=="chapters"&&k=="mode"){PracticeMode=!PracticeMode;focus="mode";return;}
             if(k=="close"){
@@ -160,15 +180,30 @@ namespace Kommunisty.Games1
                 case "home":Show("home");break;
                 case "chapters":OpenRoute();break;
                 case "settings":case "records":back=Screen;Show(k);break;
+                case "audio":Show("audio",AudioChoices[0]);break;
                 case "quieter":case "louder":
                     focus=k;
-                    Volume=Math.Max(0,Math.Min(100,Volume+(k=="louder"?10:-10)));Store();break;
+                    Volume=AdjustVolume(Volume,k=="louder");Store();break;
                 case "difficulty":
                     focus=k;Difficulty=(Difficulty+1)%3;Game.Difficulty=Difficulty;Store();break;
                 case "camera":focus=k;Camera=!Camera;Store();break;
                 case "fresh":Begin(requested??"new");break;
                 case "continue":Begin(k);break;
             }
+        }
+        static int AdjustVolume(int volume,bool up)=>Math.Max(0,Math.Min(100,volume+(up?10:-10)));
+        void AudioMenu(string action){
+            if(action=="close"){Show("settings","audio");return;}
+            int index=Array.IndexOf(AudioChoices,action);
+            if(index<0)return;
+            focus=action;
+            bool up=index%2==1;
+            switch(index/2){
+                case 0:MusicVolume=AdjustVolume(MusicVolume,up);break;
+                case 1:VoiceVolume=AdjustVolume(VoiceVolume,up);break;
+                case 2:EffectsVolume=AdjustVolume(EffectsVolume,up);break;
+            }
+            Store();
         }
         void Hover(float x,float y){
             foreach(var m in Draw())
@@ -435,7 +470,7 @@ namespace Kommunisty.Games1
             float left=(1280-width)/2;
             Box(left,104,width,512,Gold);
             Box(left+4,108,width-8,504,Black);
-            string title=s.Screen switch{"settings"=>"НАСТРОЙКИ","confirm"=>s.ChangingChapter?"СМЕНИТЬ ГЛАВУ?":"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
+            string title=s.Screen switch{"settings"=>"НАСТРОЙКИ","audio"=>"КАНАЛЫ ЗВУКА","confirm"=>s.ChangingChapter?"СМЕНИТЬ ГЛАВУ?":"НАЧАТЬ ЗАНОВО?",_=>"ПАУЗА"};
             Box(left+4,108,width-8,77,Red,title,32);
             void Row(int n,string label,string key)=>Tab(395,213+n*72,490,label,key);
             switch(s.Screen){
@@ -444,11 +479,23 @@ namespace Kommunisty.Games1
                     Row(2,s.ChangingChapter?"Перейти к главе":"Начать новую игру","fresh");break;
                 case "settings":
                     Tab(395,213,74,"−","quieter");Tab(811,213,74,"+","louder");
-                    Box(471,213,338,54,null,"ЗВУК     "+s.Volume+" %",22);
+                    Tab(471,213,338,"ЗВУК     "+s.Volume+" %","audio","Каналы  ›");
                     Box(395,287,490,7,"4C4032");Box(395,287,4.9f*s.Volume,7,Gold);
                     Tab(395,310,490,"Камера в сценах    /    "+(s.Camera?"ВКЛ":"ВЫКЛ"),"camera");
                     Tab(395,375,490,"Сложность    /    "+s.DifficultyName,"difficulty");
                     Tab(395,440,490,"Назначить клавиши","keys");break;
+                case "audio":
+                    void Channel(int row,string label,int volume){
+                        int y=213+row*72;
+                        Tab(395,y,74,"−",GameSession.AudioChoices[row*2]);
+                        Box(471,y,338,54,null,label+"     "+volume+" %",22);
+                        Tab(811,y,74,"+",GameSession.AudioChoices[row*2+1]);
+                    }
+                    Channel(0,"Музыка",s.MusicVolume);
+                    Channel(1,"Голос",s.VoiceVolume);
+                    Channel(2,"Эффекты",s.EffectsVolume);
+                    Box(395,435,490,42,null,"↑ / ↓   Канал     ← / →   Громкость",18,Gold);
+                    break;
                 default:
                     Row(0,"Продолжить","resume");Row(1,"Настройки","settings");
                     Tab(395,357,239,"Выбор главы","chapters");Tab(646,357,239,"Журнал","journal");

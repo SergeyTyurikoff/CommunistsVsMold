@@ -5,6 +5,16 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceStage
     {
+        // A full entrance card would hide the charioteer and her first throw.
+        void CartLine(SliceGame g,string line,string ink,string paper,string dye){
+            float aim=g.Enemies[0].World-g.CameraX;
+            float left=Math.Max(390,Math.Min(830,aim-207));
+            float tip=Math.Max(left+30,Math.Min(left+378,aim));
+            Cutout(tip-15,210,35,23,paper,0,0,35,0,12,23);
+            Box(left,158,410,58,paper);
+            Box(left+3,161,404,52,ink,line,22,paper);
+            Box(left+3,161,6,52,dye);
+        }
         // The caller supplies normalized progress over 1.48 seconds.
         void PrintEntrance(SliceGame g, string name, string line, string color, float progress)
         {
@@ -16,6 +26,7 @@ namespace Kommunisty.Games1
             string paper = PrintFightInk(Cream, opacity);
             string ink = PrintFightInk(Black, opacity);
             string dye = PrintFightInk(color, opacity);
+            if(g.FightShow==ShowFight.Medusa){CartLine(g,line,ink,paper,dye);return;}
             const float width = 704f;
             float x = 288f - 76f * (1f - arrive) + 54f * leave;
             float y = 204f + 12f * (1f - arrive) - 16f * leave;
@@ -78,6 +89,7 @@ namespace Kommunisty.Games1
             string dye = PrintFightInk(color, opacity);
             string paper = PrintFightInk(Cream, opacity);
             string ink = PrintFightInk(Black, opacity);
+            if(g.FightShow==ShowFight.Medusa){CartLine(g,line,ink,paper,dye);return;}
             const float width = 476f;
             float x = 640f - width / 2f + side * (76f + 64f * (1f - arrive) - 47f * leave);
             float y = (third ? 239f : 207f) + 8f * (1f - arrive) - 8f * leave;

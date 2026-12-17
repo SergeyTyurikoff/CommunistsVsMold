@@ -132,17 +132,18 @@ namespace Kommunisty.Games1
                     if(voice.clip)voice.Play();
                 }
             }
-            voice.volume=session.Volume*.01f;
+            voice.volume=session.Volume*.01f*(session.VoiceVolume*.01f);
+            bool audible=voice.isPlaying&&session.VoiceVolume>0;
             voice.UnPause();
-            duck=Mathf.MoveTowards(duck,voice.isPlaying?.15f:1,Time.unscaledDeltaTime*(voice.isPlaying?22:1.75f));
+            duck=Mathf.MoveTowards(duck,audible?.15f:1,Time.unscaledDeltaTime*(audible?22:1.75f));
             scoreMix=Mathf.MoveTowards(scoreMix,session.ScoreGain,Time.unscaledDeltaTime*1.1f);
-            effects.volume=session.Volume*.01f;
+            effects.volume=session.Volume*.01f*(session.EffectsVolume*.01f);
             if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
-                if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,voice.isPlaying));
+                if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,audible));
             }
             string track=session.Music;
-            music.volume=session.Volume*.01f*scoreMix*duck;
+            music.volume=session.Volume*.01f*(session.MusicVolume*.01f)*scoreMix*duck;
             if(track==null){if(music.isPlaying)music.Pause();return;}
             if(track!=playingScore){
                 playingScore=track;
@@ -177,7 +178,7 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
+            "action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
         Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);

@@ -122,8 +122,9 @@ namespace Kommunisty.Games1
             if(!g.RivalActive)return;
             if(g.CounterReady||g.RiposteHit>0){
                 float x=Math.Max(32,Math.Min(992,g.X-110));
-                float y=Math.Max(231,340-g.Height+g.CameraLift);
-                Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +"+g.ReplyBonus:"КОНТРУДАР!",18,Gold);
+                float y=g.Id=="11.06"?154:Math.Max(231,340-g.Height+g.CameraLift);
+                if(g.Id=="11.06")x=99;
+                Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +"+(g.ReplyBonus+(g.CartOpening>0?5:0)):"КОНТРУДАР!",18,Gold);
                 Box(x,y+33,224*(g.CounterReady?g.Riposte/1.25f:g.RiposteHit/.33f),4,Red);
             }
         }

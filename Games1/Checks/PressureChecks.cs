@@ -57,7 +57,88 @@ namespace Kommunisty.Games1
             g.Input("retry");
             if(mix.Sample(g)?.Contains("g1_coin")==true)throw new Exception("retry played pickup");
         }
+        static void StrikeChecks(CampaignData data,int fps){
+            var g=new SliceGame(data);
+            g.Input("chapter4");g.Input("next");g.Input("next");
+            g.WorldX=g.goal;g.Arrive();
+            while(!g.OnRoad&&g.Id=="04.02")g.Input("next");
+            g.Enemies=Array.Empty<Foe>();
+            if(g.Input("pounce")||g.StrikeCooldown>0)throw new Exception("spent empty strike");
+            var heavy=new Foe((int)g.WorldX+254,Foe.Brute){Active=true,Health=15,Stagger=2};
+            g.Enemies=new[]{heavy};
+            if(!g.Input("pounce")||g.Input("pounce"))throw new Exception("strike input");
+            for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
+            if(g.Stomps!=1||heavy.Health>=15||heavy.World<g.origin+380||g.Input("pounce"))
+                throw new Exception($"strike {fps} stomps={g.Stomps} foe={heavy.World-g.origin} hp={heavy.Health}");
+            var lob=new Foe((int)g.WorldX+355,Foe.Spitter){Active=true,Lob=true};
+            var slam=new Foe((int)g.WorldX+118,Foe.Brute){Active=true};
+            g.Enemies=new[]{lob,slam};
+            g.EnemyStep(lob,g.WorldX,1f/fps);g.EnemyStep(slam,g.WorldX,1f/fps);
+            if(lob.Windup<=0||slam.Windup>0)throw new Exception("tier start");
+            lob.Health=0;g.EnemyStep(slam,g.WorldX,1f/fps);
+            if(slam.Windup<=0)throw new Exception("tier cancellation");
+            // Repeated contested launches. The old owner can die mid-flight.
+            lob.Health=3;lob.Windup=0;
+            for(int i=0;i<50;i++){
+                var winner=i%2==0?slam:lob;
+                var held=i%2==0?lob:slam;
+                if(winner.Windup<=0||held.Windup>0)throw new Exception("turn "+i);
+                winner.Windup=.001f;
+                g.EnemyStep(winner,g.WorldX,1f/fps);
+                g.EnemyStep(held,g.WorldX,1f/fps);
+                if(held.Windup>0)throw new Exception("handoff "+i);
+                g.Time+=.25f;
+                if(winner==lob){
+                    lob.Health=0;
+                    g.EnemyStep(slam,g.WorldX,1f/fps);
+                    if(slam.Windup>0)throw new Exception("live shot lost after death");
+                    lob.Health=3;lob.OrbTime=0;
+                }
+                winner.Cooldown=winner.Slam=0;
+                g.EnemyStep(held,g.WorldX,1f/fps);
+            }
+        }
+        static void CartChecks(CampaignData data){
+            var s=new GameSession(data);
+            foreach(string k in new[]{"bill","bout5","fight"})s.Advance(.02f,0,k,null,0,0,false);
+            var g=s.Game;
+            g.Tick(.05f,0);
+            if(!s.Draw().Any(m=>m.text=="Догони. Поговорим на повороте."&&m.y+m.h<242))
+                throw new Exception("cart entrance hides rider");
+            g.Height=90;
+            var boss=g.Enemies.Single();
+            g.Hazards.Add(new Hazard{kind=CartSkid,x=g.WorldX+5,y=587,dx=-615});
+            g.LastStep(g.WorldX,.01f);
+            if(g.CartOpening<=1||!g.CounterReady)throw new Exception("skid did not open ram");
+            boss.World=g.WorldX+330;
+            int hp=boss.Health;
+            if(!g.LastAction()||hp-boss.Health!=13||g.CartOpening!=0||g.LastAction())
+                throw new Exception("single ram bonus");
+            g.CartOpening=1;
+            for(int i=0;i<13;i++)g.LastStep(g.WorldX,.1f);
+            if(g.CartOpening>0)throw new Exception("opening never expired");
+        }
+        static void MixChecks(CampaignData data){
+            var s=new GameSession(data);
+            void K(string key)=>s.Advance(.02f,0,key,null,0,0,false);
+            K("settings");K("quieter");
+            var old=s.TakeSave();
+            s=new GameSession(data,old);
+            if(s.Volume!=50||s.VoiceVolume!=100||s.MusicVolume!=100||s.EffectsVolume!=100)throw new Exception("legacy mixer");
+            K("settings");K("audio");
+            for(int i=0;i<11;i++)K("voiceQuieter");
+            K("musicQuieter");K("effectsQuieter");K("effectsQuieter");
+            var profile=s.TakeSave();
+            K("close");if(s.Screen!="settings")throw new Exception("audio back");
+            s=new GameSession(data,profile);
+            if(s.Volume!=50||s.MusicVolume!=90||s.VoiceVolume!=0||s.EffectsVolume!=80)throw new Exception("mix persistence");
+            s=new GameSession(data,profile.Replace("|90|0|80","|-1|101|abc"));
+            if(s.Volume!=50||s.MusicVolume!=100||s.VoiceVolume!=100||s.EffectsVolume!=100)throw new Exception("bad volumes");
+        }
         internal static void PressureChecks(CampaignData data){
+            MixChecks(data);CartChecks(data);
+            foreach(int fps in new[]{15,30,60})StrikeChecks(data,fps);
+            Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);
             foreach(int fps in new[]{15,30,60})HazardChecks(data,fps);
             Console.WriteLine("PASS 68+70: lift, simultaneous lob/wave, surviving crest and reward mix");

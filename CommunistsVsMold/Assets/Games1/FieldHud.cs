@@ -70,7 +70,11 @@ namespace Kommunisty.Games1
 
             if(g.Chapter==7&&!g.BagAvailable)Box(403,653,296,58,Black,"БАГАЖ ИЗЪЯТ",18,Gold);
             Divider(710);
-            Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
+            if(g.StrikeUnlocked){
+                Box(725,625,303,26,g.CanPounce?Leaf:DarkBrass,
+                    "X  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
+                    16,g.CanPounce?Cream:Gold,"pounce");
+            }else Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
             Slot(725,0,"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
             Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;

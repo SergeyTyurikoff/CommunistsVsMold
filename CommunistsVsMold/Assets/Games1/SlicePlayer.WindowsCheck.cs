@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "controls"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "rush73" && args[i + 2] != "cart73" && args[i + 2] != "controls"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls|rush73|cart73");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -765,6 +765,71 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            IEnumerator StrikeRun(Guid id,bool cart){
+                Time.captureFramerate=24;
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                if(cart){
+                    yield return Click("bill");
+                    yield return Click("bout5");
+                    yield return Click("fight");
+                }else{
+                    yield return Click("settings");
+                    yield return Click("audio");
+                }
+                var recording=player.StartCoroutine(Capture(true));
+                if(cart){
+                    bool shot=false,open=false,hit=false;
+                    for(int i=0;i<830&&Session.Screen==null;i++){
+                        var keys=new KeyboardState();
+                        bool jump=Game.Grounded&&Game.Hazards.Any(h=>h.kind==SliceGame.CartSkid&&h.x>=Game.WorldX&&h.x-Game.WorldX<180);
+                        if(jump)keys.Set(Key.W,true);
+                        if(i%2==0&&!jump)keys.Set(Key.F,true);
+                        InputSystem.QueueStateEvent(keyboard,keys);
+                        yield return null;
+                        if(!shot&&Game.Hazards.Any(h=>h.kind==4&&h.x-Game.WorldX<205)){
+                            shot=true;yield return Hold(.01f,"medusa");
+                        }
+                        if(!open&&Game.CartOpening>0){open=true;yield return Hold(.01f,"opening");}
+                        if(Game.moveTime>0&&Game.MoveText=="ТАРАН В БОРТ")hit=true;
+                    }
+                    Debug.Log($"G1WIN cart shot={shot} open={open} counter={hit} won={Session.RoundWon} time={Session.RoundMs}");
+                    Check(shot&&open&&hit&&Session.RoundWon,"cart counter");
+                }else{
+                    yield return Click("musicQuieter");yield return Click("musicQuieter");
+                    yield return Click("effectsQuieter");
+                    Check(Session.MusicVolume==80&&Session.EffectsVolume==90&&Session.VoiceVolume==100,"mix levels");
+                    yield return Hold(1.2f,"mix");
+                    yield return Press(Key.Escape);yield return Press(Key.Escape);
+                    yield return Press(Key.Digit4);
+                    if(!Game.OnRoad)yield return Press(Key.Backspace);
+                    for(int i=0;i<60&&!Game.OnRoad;i++)yield return null;
+                    int pressed=-1;
+                    bool landed=false;
+                    for(int i=0;i<230&&!Game.Lost;i++){
+                        var keys=new KeyboardState();
+                        if(pressed<0&&Game.CanPounce&&Game.Enemies.Any(e=>!e.Dormant&&e.World>=Game.WorldX&&e.World-Game.WorldX<350))
+                            pressed=i;
+                        if(pressed<0)keys.Set(Key.D,true);
+                        else if(i-pressed<48)keys.Set(Key.X,true);
+                        InputSystem.QueueStateEvent(keyboard,keys);
+                        yield return null;
+                        if(pressed>=0&&i==pressed+5)yield return Hold(.01f,"takeoff");
+                        if(!landed&&Game.Stomps>0){
+                            landed=true;yield return Hold(.16f,"strike");
+                        }
+                        if(pressed>=0&&i>pressed+52)break;
+                    }
+                    Debug.Log($"G1WIN pounce press={pressed} landed={landed} count={Game.Stomps}");
+                    Check(landed&&Game.Stomps==1,"held X single jump");
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return Hold(.35f);
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Arsenal(Guid id){
                 Time.captureFramerate=24;
                 yield return Press(Key.Digit4);
@@ -838,7 +903,8 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="mirror")yield return Mirror(id);
+                if(phase=="rush73"||phase=="cart73")yield return StrikeRun(id,phase=="cart73");
+                else if(phase=="mirror")yield return Mirror(id);
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
                 else if(phase=="series")yield return Series();

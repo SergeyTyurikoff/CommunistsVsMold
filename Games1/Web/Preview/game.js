@@ -38,11 +38,11 @@ function music(frame){
   voice=spoken&&frame.volume?new Audio('art/'+spoken+'.wav'):null;
  }
  if(voice){
-  voice.volume=frame.volume/100;
+  voice.volume=frame.volume*frame.mix[1]/10000;
   resumeAudio(voice);
  }
  const now=performance.now();
- const dt=Math.min(.1,(now-lastMix)*.001),speaking=voice&&!voice.paused&&!voice.ended&&!voice.error;
+ const dt=Math.min(.1,(now-lastMix)*.001),speaking=frame.mix[1]>0&&voice&&!voice.paused&&!voice.ended&&!voice.error;
  duck=speaking?Math.max(.15,duck-dt*22):Math.min(1,duck+dt*1.75);
  scoreMix+=Math.max(-dt*1.1,Math.min(dt*1.1,frame.gain-scoreMix));
  lastMix=now;
@@ -52,7 +52,7 @@ function music(frame){
   score=new Audio('art/'+playing+(playing.startsWith('g1_metal_')?'.ogg':'.wav'));
   score.loop=true;
  }
- score.volume=frame.volume/100*scoreMix*duck;
+ score.volume=frame.volume*frame.mix[0]/10000*scoreMix*duck;
  resumeAudio(score);
 }
 let focused=true,neutral=false,padIndex=-1;
@@ -74,15 +74,16 @@ function pad(){
 let lastVolume=-1;
 function play(state){
  if(!focused)return;
- if(state.volume!==lastVolume){
-  lastVolume=state.volume||0;
-  for(const clip of Object.values(cues))clip.volume=lastVolume/100;
+ const level=(state.volume||0)*state.mix[2]/10000;
+ if(level!==lastVolume){
+  lastVolume=level;
+  for(const clip of Object.values(cues))clip.volume=level*(clip.baseGain??1);
  }
  music(state);
  if(state.paused||!state.volume||!state.sound)return;
  for(const [i,name] of state.sound.split(',').entries()){
   const clip=cues[name]??=new Audio('art/'+name+'.wav');
-  clip.volume=state.volume/100*state.levels[i][voice&&!voice.paused&&!voice.ended?1:0];clip.currentTime=0;clip.play().catch(()=>{});
+  clip.baseGain=state.levels[i][state.mix[1]>0&&voice&&!voice.paused&&!voice.ended?1:0];clip.volume=level*clip.baseGain;clip.currentTime=0;clip.play().catch(()=>{});
  }
 }
 function error(err){
@@ -94,7 +95,7 @@ $('#expand').onclick=async()=>{if(document.fullscreenElement)await document.exit
 document.addEventListener('fullscreenchange',()=>canvas.focus());
 const progress=n=>{$('#bar span').style.width=n+'%';$('#status').textContent='Загрузка игры · '+n+'%'};
 // Equivalent to Games1Linocut in sRGB. Press each source once, never during a frame.
-const printed=new Set('action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
+const printed=new Set('action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
 function pressSheet(key,image){
  if(!printed.has(key))return image;
  const sheet=document.createElement('canvas'),w=sheet.width=image.naturalWidth,h=sheet.height=image.naturalHeight;
@@ -200,7 +201,7 @@ addEventListener('keydown',e=>{
  let key=actions[e.code];
  if(letter){
    const i=state.keys.indexOf(letter);
-   key=state.binding?'raw'+letter:i>=2?state.commands[i]:null;
+   key=state.binding?'raw'+letter:i>=2?state.commands[i]:letter===state.strikeKey?'pounce':null;
  }
  if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
  if(e.code==='Enter'&&!state.menu&&state.done)key='restart';

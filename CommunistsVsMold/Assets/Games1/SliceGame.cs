@@ -337,10 +337,11 @@ namespace Kommunisty.Games1
                 return true;
             }
             if(!OnRoad&&!Arena)return false;
+            if(key=="pounce")return StartPounce();
             if(key=="jump"){
                 if(CanJump){
                     jumpBuffer=0;
-                    LaunchJump();
+                    strikeTarget=null;LaunchJump();
                     Learn(key);
                     return true;
                 }
@@ -436,6 +437,7 @@ namespace Kommunisty.Games1
                 CartSpeed=(dx-154)/329;
                 CartLanding=Math.Max(0,CartLanding-dt/.28f);
             }
+            dx=ChaseStrike(dt,dx);
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
             if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             if(Chapter==5)next=RoofStep(next,dt);
@@ -444,6 +446,7 @@ namespace Kommunisty.Games1
             float lastVy=velocity,prior=Height;
             MoveTrolleys();
             next=PlatformStep(next,dt);
+            StrikeLanding(next);
             LandOnEnemy(prior,lastVy,next);
             FollowHeight(dt,lastVy,next);
             if(Chapter==11&&prior>0&&lastVy<0&&Height==0)CartLanding=1;

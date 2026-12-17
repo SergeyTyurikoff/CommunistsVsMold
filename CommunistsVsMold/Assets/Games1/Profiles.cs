@@ -28,8 +28,17 @@ namespace Kommunisty.Games1
             return v;
         }
         internal static string KeyName(char c)=>c=='!'?"Shift":c.ToString();
+        // Reserve the first unused key without changing the saved sixteen bindings.
+        public char StrikeKey {
+            get {
+                foreach(char c in "XZGJLUKOPYNABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                    if(Bindings.IndexOf(c)<0)return c;
+                return 'X';
+            }
+        }
         public string Physical(char c){
             if(Binding)return "raw"+c;
+            if(c==StrikeKey)return "pounce";
             int k=Bindings.IndexOf(c);
             return k<2?null:Commands[k];
         }
@@ -46,10 +55,16 @@ namespace Kommunisty.Games1
         void RestoreProfile(string payload){
             var p=payload.Split('|');
             bool old=p.Length==4&&p[0]=="G1",third=p.Length==6&&p[0]=="G3",fourth=p.Length==10&&p[0]=="G4",fifth=p.Length==11&&p[0]=="G5";
-            if(fifth){LoadTimes(p[10]);fourth=true;}
+            bool sixth=p.Length==14&&p[0]=="G6";
+            if(fifth||sixth){LoadTimes(p[10]);fourth=true;}
             if(!old&&!third&&!fourth&&(p.Length!=5||p[0]!="G2"))return;
             if(third||fourth)LoadRecord(p[5]);
             if(int.TryParse(p[1],out int volume)&&volume>=0&&volume<=100)Volume=volume;
+            if(sixth){
+                MusicVolume=ReadChannelVolume(p[11]);
+                VoiceVolume=ReadChannelVolume(p[12]);
+                EffectsVolume=ReadChannelVolume(p[13]);
+            }
             Camera=p[2]!="0";
             if(!old&&int.TryParse(p[4],out int level)&&level>=0&&level<=2)Difficulty=level;
             Game.Difficulty=Difficulty;
@@ -66,6 +81,7 @@ namespace Kommunisty.Games1
             }
             SelectSlot(fourth&&int.TryParse(p[3],out int slot)&&slot>=0&&slot<3?slot:0);
         }
+        static int ReadChannelVolume(string value)=>int.TryParse(value,out int volume)&&volume>=0&&volume<=100?volume:DefaultChannelVolume;
         void SelectSlot(int slot){
             Slot=slot;checkpoint=slots[slot];SavedScene=Labels[slot];
         }
@@ -73,7 +89,10 @@ namespace Kommunisty.Games1
             if(InPractice)return;
             slots[Slot]=checkpoint;Labels[Slot]=SavedScene;
             string Pack(int i)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(slots[i]??""));
-            pending=$"G5|{Volume}|{(Camera?1:0)}|{Slot}|{Difficulty}|{Record}|{Bindings}|{Pack(0)}|{Pack(1)}|{Pack(2)}|"+string.Join(",",classic)+"~"+string.Join(",",best);
+            bool hasMix=MusicVolume!=DefaultChannelVolume||VoiceVolume!=DefaultChannelVolume||EffectsVolume!=DefaultChannelVolume;
+            string version=hasMix?"G6":"G5";
+            pending=$"{version}|{Volume}|{(Camera?1:0)}|{Slot}|{Difficulty}|{Record}|{Bindings}|{Pack(0)}|{Pack(1)}|{Pack(2)}|"+string.Join(",",classic)+"~"+string.Join(",",best);
+            if(hasMix)pending+=$"|{MusicVolume}|{VoiceVolume}|{EffectsVolume}";
         }
         void TakeBinding(string key){
             if(key=="close"){binding=-1;return;}
@@ -128,6 +147,10 @@ namespace Kommunisty.Games1
             if(Screen!=null||(!padActive&&Bindings==Defaults))return list;
             foreach(var m in list){
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
+                if(m.action=="pounce"){
+                    m.text=m.text.Replace("X  /",padActive?(Game.Tempted?"Клик":"↑  /"):StrikeKey+"  /");
+                    continue;
+                }
                 if(padActive){
                     if(m.action=="skip")m.text="Пропустить   /   Y";
                     else if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";

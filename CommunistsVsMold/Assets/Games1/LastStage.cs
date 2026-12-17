@@ -9,6 +9,7 @@ namespace Kommunisty.Games1
             {0,764,304,1233},{306,660,784,1229},{792,586,1254,1229}
         };
         void NorthActor(int i,float x,float foot,float h,bool flip=false){
+            if(i==5){Art("medusa",x,foot,h,0,0,1086,1448,flip);return;}
             Art("northcast",x,foot,h,CastRects[i,0],CastRects[i,1],CastRects[i,2],CastRects[i,3],flip);
         }
         void Worker(int i,float x,float foot,float h,bool flip=false){
@@ -346,10 +347,34 @@ namespace Kommunisty.Games1
                 if(i<=3)Stroke(px,py+lift-1,px+chip*.65f,py+lift-3,2,ink);
             }
             float tilt=Unit(.5f+p.dy/650)*32-16;
-            Stroke(x-22,y+tilt,x+20,y-tilt,high?18:14,"43283B");
-            Stroke(x-20,y+tilt-1,x+13,y-tilt-1,high?8:6,ink);
-            Stroke(x-13,y+tilt-3,x-3,y+tilt*.3f-3,2,Cream);
-            if(high)Stroke(x-3,y+tilt*.3f+6,x+15,y-tilt+5,2,ink);
+            RubberShot(x,y,tilt,ink);
+        }
+
+        // Axis follows the velocity. The rounded tip leads and the suction cup trails.
+        void RubberShot(float x,float y,float tilt,string ink){
+            float a=(float)Math.Atan2(-tilt,23),u=(float)Math.Cos(a),v=(float)Math.Sin(a);
+            void Bar(float l,float t,float r,float b,float w,string col){
+                // Stroke pivots on the corner, so centre its thickness on the axis.
+                float dx=u*(r-l)-v*(b-t),dy=v*(r-l)+u*(b-t);
+                float half=w*.5f/(float)Math.Sqrt(dx*dx+dy*dy);
+                float px=x+u*l-v*t+dy*half,py=y+v*l+u*t-dx*half;
+                Stroke(px,py,px+dx,py+dy,w,col);
+            }
+            const string line="391630";
+            Bar(-26,0,28,0,20,line);
+            Bar(-30,0,-24,0,15,line);
+            Bar(-33,0,-28,0,9,line);
+            Bar(-24,0,-11,0,25,line);
+            Bar(16,-12,16,12,11,line);
+            Bar(25,-17,25,17,10,line);
+            Bar(-11,0,24,0,14,ink);
+            Bar(25,-14,25,14,5,ink);
+            Bar(-28,0,-14,0,13,"EB5996");
+            Bar(-30,0,-27,0,7,"EB5996");
+            Bar(-23,0,-14,0,19,"EB5996");
+            Bar(-25,-4,-18,-6,3,Cream);
+            Bar(-8,-4,12,-4,2,Cream);
+            Bar(16,-9,16,9,5,"DA5994");
         }
 
         void MedusaSkidWake(SliceGame.Hazard p,float x,float y){
@@ -505,7 +530,9 @@ namespace Kommunisty.Games1
             Box(111,681,311,21,DarkBrass);
             Box(111,681,311*Unit(g.WorldX/g.Length),21,Gold);
             Box(449,644,199,53,Leaf,"W    ПРЫЖОК",19,Cream,"jump");
-            Box(662,644,226,53,g.Ram>0?DarkBrass:Red,"F    ТАРАН",19,Cream,"fire");
+            bool open=g.CartOpening>0;
+            Box(662,644,226,53,open?Gold:g.Ram>0?DarkBrass:Red,open?"F    В БОРТ!":"F    ТАРАН",19,open?Black:Cream,"fire");
+            if(open)Box(662,697,226*Unit(g.CartOpening/1.05f),5,Gold);
             Box(954,644,296,53,Black,"R    /    СНАЧАЛА",19,Gold,"retry");
         }
         void Quarry(SliceGame g){

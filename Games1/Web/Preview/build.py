@@ -34,7 +34,7 @@ body,h1,button{font-family:PT,sans-serif}
 body{font-weight:700}
 #game{touch-action:none}
 </style>""")
-page=page.replace('<span><b>Esc</b> Пауза</span>','<span><b>M</b> Журнал</span><span><b>V</b> Мутация</span><span><b>Esc</b> Пауза</span>')
+page=page.replace('<span><b>Esc</b> Пауза</span>','<span><b>X</b> Наскок</span><span><b>M</b> Журнал</span><span><b>V</b> Мутация</span><span><b>Esc</b> Пауза</span>')
 page += '<a style="color:#caaf89;font-size:12px" target="_blank" href="shots.txt">Выстрелы · Vincent Sevedge · CC BY 3.0</a>'
 page += '<script>const names=' + json.dumps(names) + '</script>\n'
 page += '<script src="_framework/blazor.webassembly.js" autostart="false"></script>\n'

@@ -34,7 +34,12 @@ const run=async()=> {
  await check(()=>warning.hidden&&localStorage.getItem(storageKey)?.startsWith('G5|40|'),'latest save retried');
  await p.locator('#expand').focus();await press('ArrowRight');await wait(300);assert.equal(await p.evaluate(()=>state.volume),40);
  await p.locator('canvas').focus();await wait(200);await press('ArrowRight');await check(()=>state.volume===50,'focus isolation');
- await press('Escape');await menu('home');
+ await click('audio');await menu('audio');
+ await click('musicQuieter');await click('effectsQuieter');await click('effectsQuieter');
+ await click('voiceQuieter');await press('ArrowRight');
+ await check(()=>state.mix.join(',')==='90,100,80'&&state.volume===50,'independent mix');
+ await p.reload();await menu('home');await p.evaluate(()=>{noWrites=false});
+ await check(()=>state.mix.join(',')==='90,100,80'&&state.volume===50,'mix reload');
  await click('chapters');await click('chapter2');for(let i=0;i<10&&!await p.evaluate(()=>state.id==='02.02'&&state.active);i++)await step();
  await check(()=>state.id==='02.02'&&state.active,'lesson');
  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await p.evaluate(()=>{window.padMask=1});await wait(250);

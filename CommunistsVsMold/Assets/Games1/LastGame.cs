@@ -78,6 +78,7 @@ namespace Kommunisty.Games1
         const float HoodShotGap=.42f;
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
+        internal float CartOpening;
         internal float Ram, seedSound, mirrorFlash, echoHeight;
         float hoodShotDelay, mirrorRearm;
         internal float MirrorLead, MirrorRecovery, MirrorTarget;
@@ -97,7 +98,7 @@ namespace Kommunisty.Games1
         int echoHead;
         void ResetLast(){
             MirrorParried=false;guardReset=MirrorLead=MirrorRecovery=MirrorTarget=0;mirrorRearm=1.35f;MirrorPattern=MirrorStrikes=0;
-            Hazards.Clear();Stones=Array.Empty<float>();Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
+            Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
         }
         Canopy[] LastPlatforms(){
             if(Chapter>=11)return Array.Empty<Canopy>();
@@ -152,7 +153,9 @@ namespace Kommunisty.Games1
                 foreach(var e in Enemies){
                     if(e.Health<=0||Math.Abs(e.World-WorldX)>(e.Kind==LastKind.Medusa?568:598))continue;
                     if(!WaitingForLastLine(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
-                    Damage(e,4);
+                    bool open=e.Kind==LastKind.Medusa&&CartOpening>0;
+                    Damage(e,open?9:4);
+                    if(open){CartOpening=0;MarkMove("ТАРАН В БОРТ",.49f);}
                 }
                 return true;
             }
@@ -355,6 +358,7 @@ namespace Kommunisty.Games1
                     stop=Math.Min(stop,rival.World-BossGap(rival));
                 next=Math.Min(stop,next);
             }
+            CartOpening=Math.Max(0,CartOpening-dt);
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
             hoodShotDelay=Math.Max(0,hoodShotDelay-dt);
             for(int i=Hazards.Count-1;i>=0;i--){
@@ -377,6 +381,7 @@ namespace Kommunisty.Games1
                     if(p.kind==CartSkid){
                         // Jumping a skid frees the next ram before the normal recovery.
                         Ram=0;flash=0;
+                        if(Id=="11.06")CartOpening=1.05f;
                     }
                     DodgeReply();
                     if(Id=="09.02"&&p.kind==0)TakeStar();

@@ -4,6 +4,8 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        internal enum TierStrike { None, Lob, Slam, Wave }
+
         public sealed partial class Foe
         {
             public const int Courier=3, Spitter=4, Brute=5;
@@ -15,6 +17,8 @@ namespace Kommunisty.Games1
             public bool Returning;
             internal bool Lob, Breaker, WindingWave;
             internal float Gravity, WaveLeft, Crest, WaveSpeed;
+            internal TierStrike CrossTierStrike;
+            internal float TierHandoffAt;
             internal const float WaveReach=562f, WaveRate=530f;
             internal float Prep=>WindingWave?.81f:Style==Brute?.73f:Style==Spitter?(Lob?.79f:.64f):.33f;
             internal float WarningSpan;
@@ -278,6 +282,36 @@ namespace Kommunisty.Games1
             e.OrbTime=2.2f;
         }
 
+        const float TierHandoff = .18f;
+        const float TierLaneMargin = 125f;
+
+        static bool NearTierLane(float player,float from,float to) =>
+            player>=Math.Min(from,to)-TierLaneMargin && player<=Math.Max(from,to)+TierLaneMargin;
+
+        bool CanStartTierStrike(TierStrike strike,float player)
+        {
+            if(strike==TierStrike.None)return true;
+            foreach(var other in Enemies){
+                var previous=other.CrossTierStrike;
+                if(previous==TierStrike.None || (strike==TierStrike.Lob)==(previous==TierStrike.Lob))continue;
+
+                // A launched hazard can still cross the landing lane after its owner dies.
+                if(previous==TierStrike.Lob && other.OrbTime>0 && !other.Returning &&
+                    NearTierLane(player,other.OrbX,other.OrbX+other.OrbSpeed*other.OrbTime))return false;
+                if(previous==TierStrike.Wave && other.WaveLeft>0 &&
+                    NearTierLane(player,other.Crest,other.Crest+other.WaveSpeed*other.WaveLeft))return false;
+
+                if(other.Health<=0 || (other.Windup<=0 && Time>=other.TierHandoffAt))continue;
+                bool inLane=previous switch{
+                    TierStrike.Lob=>NearTierLane(player,other.World,other.MarkX),
+                    TierStrike.Wave=>NearTierLane(player,other.World,other.World+other.Direction*Foe.WaveReach),
+                    _=>Math.Abs(player-other.World)<=Foe.Radius+TierLaneMargin
+                };
+                if(inLane)return false;
+            }
+            return true;
+        }
+
         void EnemyStep(Foe e,float player,float dt)
         {
             e.Fall=Math.Max(0,e.Fall-dt);
@@ -316,6 +350,7 @@ namespace Kommunisty.Games1
             if(e.Windup>0){
                 e.Windup=Math.Max(0,e.Windup-dt);
                 if(e.Windup>0)return;
+                if(e.CrossTierStrike!=TierStrike.None)e.TierHandoffAt=Time+TierHandoff;
                 if(e.Style==Foe.Spitter){
                     e.OrbX=e.MouthX;
                     e.OrbY=e.MouthY;
@@ -354,13 +389,18 @@ namespace Kommunisty.Games1
             float range=d>0?240:e.Rise>0?800:655;
             bool wave=e.Breaker&&e.Rise==0&&distance>210&&distance<510&&Visible(e);
             if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&e.Rise==0&&distance<355))){
-                e.WindingWave=wave;
-                if(shooter){
-                    e.MarkX=player;
-                    e.MarkY=612-102*FigureScale-Height;
+                TierStrike strike=shooter&&e.Lob?TierStrike.Lob:
+                    heavy&&e.Rise==0?(wave?TierStrike.Wave:TierStrike.Slam):TierStrike.None;
+                if(CanStartTierStrike(strike,player)){
+                    e.CrossTierStrike=strike;
+                    e.WindingWave=wave;
+                    if(shooter){
+                        e.MarkX=player;
+                        e.MarkY=612-102*FigureScale-Height;
+                    }
+                    e.Windup=e.WarningSpan=e.Prep*WarningScale;
+                    return;
                 }
-                e.Windup=e.WarningSpan=e.Prep*WarningScale;
-                return;
             }
             float stop=shooter?range-50:heavy?93:53;
             if(e.Rise>0){
