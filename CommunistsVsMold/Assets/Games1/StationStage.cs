@@ -40,8 +40,30 @@ namespace Kommunisty.Games1
                     Stroke(tx-tail*.32f*a,ty-tail*.32f*b,tx,ty,2,"FFFAD8");
                 }
             }
-            if(p<.52f)Burst(x,y,(fan?68:pierce?58:belt?45:42)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
-            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,(fan?53:37)*(1.3f-p),g.ShotDir>0);
+            if(g.TwinScene&&g.OnRoad){
+                // Local flash at the muzzle, narrow contact strokes on the opponent.
+                if(p<.31f){
+                    float flare=(fan?33:pierce?29:belt?24:19)*(1-p);
+                    for(int i=-1;i<=1;i++){
+                        float spread=i*.42f;
+                        Stroke(x,y,x+flare*(ux-uy*spread),y+flare*(uy+ux*spread),
+                            i==0?4:2,i==0?Cream:Gold);
+                    }
+                }
+                if(g.HitTarget&&p>.10f&&p<.76f){
+                    float fade=Unit((.76f-p)/.66f);
+                    for(int i=-2;i<=2;i++){
+                        float k=i*.27f;
+                        float xx=g.ImpactX+i*3*uy,yy=g.ImpactY-i*3*ux;
+                        float reach=(21-Math.Abs(i)*3)*fade;
+                        Stroke(xx,yy,xx-reach*(ux+uy*k),yy-reach*(uy-ux*k),
+                            1+2*fade,i%2==0?Cream:"C16D44B7");
+                    }
+                }
+            }else{
+                if(p<.52f)Burst(x,y,(fan?68:pierce?58:belt?45:42)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
+                if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,(fan?53:37)*(1.3f-p),g.ShotDir>0);
+            }
             if(belt||g.ShotItem=="pistol"){
                 float bx=x-ux*49-g.ShotDir*p*67,by=y-uy*49-42*p+91*p*p;
                 Stroke(bx,by,bx+8*(float)Math.Cos(p*10),by+8*(float)Math.Sin(p*10),4,"F5BE53");
@@ -52,6 +74,16 @@ namespace Kommunisty.Games1
             }
         }
 
+        static bool StationPickup(SliceGame game)=>game.Id=="04.07"&&game.Beat==0&&!game.OnRoad&&!game.Arena;
+
+        void FoundItem(float x,float y)
+        {
+            Box(x-8,y-7,60,37,Sun);
+            Box(x-5,y-4,54,31,Ink);
+            Box(x,y,44,21,"226ED1");
+            Box(x+5,y+5,31,4,Cream);
+            Box(x+5,y+12,21,3,Cream);
+        }
         void Guard(float x)=>Cell(5,0,x,608,231,false);
         void Carriage(float x)=>Art("stationcast",x,615,490,658,627,1215,1250);
         void Tycoon(float x,bool angry,float size=321,float floor=610)
@@ -118,12 +150,11 @@ namespace Kommunisty.Games1
                     Carriage(906);
                     if(n==0){
                         float t=Unit(p*1.7f);
-                        Box(876,255+270*t*t,44,20,"226ED1");
-                        Box(883,260+270*t*t,25,4,Cream);
+                        FoundItem(876,255+270*t*t);
                         Pose(598+88*p,0);
                         Talk("НАХОДКА","На ступеньку что-то упало.");
                     }else if(n==1){
-                        Pose(689,3);Box(751,436,37,17,"226ED1");
+                        Pose(689,3);FoundItem(751,436);
                         Talk("ЛЕНИН","Виагра?.. В карман.");
                     }else{
                         Art("poses",766+285*Unit(2*p),604-146*Unit(p*2-1),211,1050,525,1490,1017);

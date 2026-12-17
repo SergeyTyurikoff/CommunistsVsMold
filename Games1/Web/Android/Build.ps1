@@ -14,7 +14,29 @@ $jar = Join-Path $Sdk 'platforms/android-36/android.jar'
 $env:JAVA_HOME = (Resolve-Path -LiteralPath $Jdk).Path
 $assets = Join-Path $Output 'assets/game'
 New-Item -ItemType Directory -Path $assets -Force | Out-Null
-Copy-Item -Path (Join-Path $Site '*') -Destination $assets -Recurse
+# The published payload is read-only here. Reuse its files on the same volume.
+$source = (Resolve-Path -LiteralPath $Site).Path
+@'
+import os
+import shutil
+import sys
+from pathlib import Path
+src, target = map(Path, sys.argv[1:])
+for item in src.rglob('*'):
+    if not item.is_file():
+        continue
+    rel = item.relative_to(src)
+    dst = target / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if rel.as_posix() != 'index.html':
+        try:
+            os.link(item, dst)
+            continue
+        except OSError:
+            pass
+    shutil.copyfile(item, dst)
+'@ | python -X utf8 - $source $assets
+if($LASTEXITCODE){throw 'Could not stage preview files'}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'touch.js'),(Join-Path $PSScriptRoot 'touch.css') -Destination $assets
 $index = Join-Path $assets 'index.html'
 $page = Get-Content -LiteralPath $index -Raw
@@ -47,10 +69,11 @@ if(!(Test-Path -LiteralPath $DebugKey)){
     & "$Jdk/bin/keytool.exe" -genkeypair -keystore $DebugKey -storepass android -alias games1debug -keypass android -dname 'CN=Games1 Local Test' -keyalg RSA -keysize 2048 -validity 3650
     if($LASTEXITCODE){throw 'Debug key setup failed'}
 }
-$apk = Join-Path $Output 'Games1-89.apk'
+$apk = Join-Path $Output 'Games1-92.apk'
 & "$tools/apksigner.bat" sign --ks $DebugKey --ks-key-alias games1debug --ks-pass pass:android --key-pass pass:android --out $apk $aligned
 if($LASTEXITCODE){throw 'APK signing failed'}
 & "$tools/apksigner.bat" verify --verbose $apk
 if($LASTEXITCODE){throw 'APK verification failed'}
 & "$tools/aapt2.exe" dump badging $apk
 if($LASTEXITCODE){throw 'APK manifest verification failed'}
+Remove-Item -LiteralPath $unsigned,$aligned

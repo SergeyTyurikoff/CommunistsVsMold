@@ -621,8 +621,8 @@ internal static class RouteChecks
                 double angle=arm.angle*Math.PI/180,up=arm.h*(1266-arm.t)/(arm.b-arm.t);
                 double tipX=arm.x+arm.w*Math.Cos(angle)-up*Math.Sin(angle);
                 double tipY=arm.y+arm.w*Math.Sin(angle)+up*Math.Cos(angle);
-                Check(shot.Any(m=>m.art=="stationfx"&&Math.Abs(m.x+m.w/2-tipX)<1&&
-                    Math.Abs(m.y+m.h/2-tipY)<1),"duel muzzle off print");
+                Check(shot.Any(m=>m.paper=="F6E7C4"&&m.h==4&&m.w>16&&Math.Abs(m.x-tipX)<1&&
+                    Math.Abs(m.y-tipY)<1),"duel muzzle off print");
                 Press("retry");
             }
             if(road=="10.08"||road=="11.06"||road=="12.06"){

@@ -725,9 +725,13 @@ namespace Kommunisty.Games1
                     }
                 }
                 bool attack=g.mirrorFlash>.09f;
-                Art("poses",other,612-e.Rise,224,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
-                if(attack)Stroke(other-31,460-e.Rise,other-194,494-e.Rise,6,"FFE4A9A1");
-                if(e.Stagger>0)Burst(other,463-e.Rise,38);
+                float recoil=Unit(e.Stagger/.15f);
+                Art("poses",other+9*recoil,612-e.Rise,224,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
+                if(recoil>0)TiltPrint(5*recoil,.48f,.94f);
+                if(attack){
+                    Stroke(other-31,460-e.Rise,other-153,489-e.Rise,4,"E8BB8190");
+                    Stroke(other-60,471-e.Rise,other-120,490-e.Rise,2,"FFE4A9A1");
+                }
             }else Art("poses",other,613,124,44,15,432,499,true,182);
             if(e.Health<=0){MoldAt(g.X,612,238);return;}
             Fungus(g);

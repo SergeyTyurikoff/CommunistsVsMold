@@ -60,7 +60,9 @@ namespace Kommunisty.Games1
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
             stage.HazardSignals(game);
-            if(game.ShotLeft>0)stage.Shot(game);
+            // The station pickup line is a quiet visual beat. Keep shot input and
+            // damage live, but do not draw leftover tracer streaks across its cue.
+            if(game.ShotLeft>0&&!StationPickup(game))stage.Shot(game);
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.ProjectField(game);
             stage.FrameCast(game);
@@ -85,7 +87,6 @@ namespace Kommunisty.Games1
                 stage.speaker=null;
                 stage.speech=game.CurrentLine.who=="ЛЕНИН"?game.CurrentLine.text:null;
             }
-            stage.DrawSpeech(game,stage.speaker==null?health:null);
             int hudStart=stage.marks.Count;
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
@@ -108,8 +109,11 @@ namespace Kommunisty.Games1
                 stage.MovePrint(game);
             }
             if(game.CanSkip)stage.Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
-            if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game,health,hudStart,hudEnd);
             stage.BagOverlay(game);
+            // Keep speech above tracers, impacts, and the inventory print. This is
+            // presentation only, so the playfield remains live and click-to-aim is unchanged.
+            if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game,health,hudStart,hudEnd);
+            stage.DrawSpeech(game,stage.speaker==null?health:null);
             return stage.marks;
         }
         void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null,bool literal=false)

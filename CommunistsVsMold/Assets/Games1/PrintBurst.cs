@@ -132,101 +132,96 @@ namespace Kommunisty.Games1
         // The brief wash crosses the playfield. Dense ink stays in the side lanes.
         void BloodPrint(float age, float originX, float originY, int seed)
         {
-            float opacity = Unit(age / .065f) * Unit((SliceGame.SprayDuration - age) / .46f);
-            if (opacity <= 0f)
+            float edgeLifetime = Math.Min(.66f, SliceGame.SprayDuration);
+            if (!(age > 0f && age < edgeLifetime))
+                return;
+
+            const float top = BloodPrintTop + 43f;
+            const float bottom = BloodPrintBottom - 32f;
+            const float edgeWidth = BloodPrintEdgeWidth * .5f;
+            float remaining = 1f - age / edgeLifetime;
+            float edgeOpacity = Unit(age / .055f) * remaining * remaining;
+            int edgeAlpha = (int)(218f * edgeOpacity);
+            if (edgeAlpha == 0)
                 return;
 
             uint random = unchecked((uint)seed) ^ 0xC8217ABDu;
-            string Hex(int alpha) => ((int)(opacity * alpha)).ToString("X2");
-            string stain = "700810" + Hex(228);
-            string redInk = "AC0B13" + Hex(223);
-            string light = "F95337" + Hex(176);
+            string stain = "700810" + edgeAlpha.ToString("X2");
+            string redInk = "AC0B13" + ((int)(202f * edgeOpacity)).ToString("X2");
             float direction = originX < 640f ? 1f : -1f;
-            float edge = direction > 0f ? 0f : 1280f;
-            float unexpanded = 1f - Unit(age / .17f);
-            float expansion = 1f - unexpanded * unexpanded * unexpanded;
-            float drip = Unit((age - .12f) / .88f);
-            float y = Math.Max(192f, Math.Min(435f, originY - 93f));
-            float wash = Unit(1f - age / .38f);
-            int washAlpha = (int)(43f * wash * wash);
-            if ((int)(opacity * washAlpha) > 0)
-                Box(0f, BloodPrintTop, 1280f, BloodPrintBottom - BloodPrintTop, "9D0710" + Hex(washAlpha));
+            float spread = Unit(age / .14f);
+            float expansion = spread * (2f - spread);
+            float size = expansion * (.60f + .40f * remaining);
+            float drip = Unit((age - .08f) / .48f);
+            // A quick red veil on a heavy kill, then only droplets and the local impact.
+            int wash = (int)(38f * Unit(age / .042f) * Unit(1 - age / .20f));
+            if(wash>0)Box(0,BloodPrintTop,1280,BloodPrintBottom-BloodPrintTop,"9D0710"+wash.ToString("X2"));
 
             for (int i = 0; i < 5; i++)
             {
                 float sign = i % 2 == 0 ? direction : -direction;
-                float px = sign == direction ? edge : 1280f - edge;
-                float cy = i == 0 ? y : i == 1 ? 255f + 60f * PrintRandom(ref random)
-                    : i == 2 ? 164f : i == 3 ? 482f : 510f;
-                float radius = expansion * (i == 0 ? 132f : i == 1 ? 82f : i == 2 ? 59f : 49f);
-                float inset = radius * (i < 2 ? .6f : 1.65f);
-                float cx = px + sign * inset;
-                int fanSeed = unchecked(seed + i * 59);
-                InkFan(cx, cy, radius, sign, fanSeed, stain);
-                InkFan(cx - sign * radius * .08f, cy - radius * .035f, radius * .86f, sign, fanSeed, redInk);
+                float inset = 22f + 24f * PrintRandom(ref random);
+                float cx = (sign > 0f ? 0f : 1280f) + sign * inset;
+                float radius = size * (i == 0 ? 51f : i == 1 ? 43f : 32f);
+                float band = i == 0 ? originY - 44f : 176f + (i - 1) * 112f;
+                float margin = radius * 1.7f;
+                float cy = Math.Max(top + margin, Math.Min(bottom - margin,
+                    band + 38f * (PrintRandom(ref random) - .5f)));
+                InkFan(cx, cy, radius, sign, unchecked(seed + i * 59), stain);
+                Blot(cx - sign * radius * .14f, cy - radius * .10f, radius * .68f, redInk);
 
                 int splashes = i == 0 ? 12 : 5;
                 for (int j = 0; j < splashes; j++)
                 {
-                    float angle = PrintRandom(ref random) * 2f - 1f;
-                    float reach = .75f + 2.55f * PrintRandom(ref random);
-                    float width = radius * (.045f + .14f * PrintRandom(ref random));
-                    float length = Math.Min(radius * reach, BloodPrintEdgeWidth - inset - 2f * width);
-                    float tx = cx + sign * length;
-                    float ty = Math.Max(BloodPrintTop + 2f * width,
-                        Math.Min(BloodPrintBottom - 2f * width, cy + angle * length * .72f));
-
-                    if ((j & 1) == 0)
-                    {
-                        float dy = ty - cy;
-                        float dx = tx - cx;
-                        Cutout(cx, cy, length + width, Math.Abs(dy) + width, stain,
-                            0f, -width * .82f, dx, dy - width * .09f, dx, dy + width * .09f, 0f, width);
-                    }
-
-                    Blot(tx, ty, width * .76f, j % 3 == 0 ? stain : redInk);
-                    if (j % 3 == 0)
-                        Blot(tx + sign * width, ty + width * 1.25f, width * .24f, stain);
-                    if (width > 6f)
-                        Stroke(tx - width * .35f, ty - width * .38f, tx + width * .14f, ty - width * .49f, 1.4f, light);
-                }
-
-                for (int j = 0; j < 3; j++)
-                {
-                    float width = radius * (.07f + .018f * j);
+                    float angle = 2f * PrintRandom(ref random) - 1f;
+                    float reach = .68f + 2.7f * PrintRandom(ref random);
+                    float width = radius * (.10f + .28f * PrintRandom(ref random));
                     if (width < .5f)
                         continue;
 
-                    float x = cx + sign * radius * (.18f + .27f * j);
-                    float top = cy + radius * .2f;
-                    float length = radius * (.38f + drip * (j == 1 ? 1.8f : 1.04f));
-                    float bottom = Math.Min(BloodPrintBottom - width, top + length);
-                    float lean = sign * width * .42f;
-                    Cutout(x - width, top, 2f * width, bottom - top, stain,
-                        0f, 0f, 2f * width, 0f, (1.42f * width) - lean, bottom - top,
-                        (.58f * width) - lean, bottom - top);
-                    float bead = width * Unit(drip * 6f);
-                    if (bead >= .5f)
-                    {
-                        Blot(x - lean, bottom, bead, stain);
-                        Stroke(x, top, x - lean * .7f, bottom - width, bead * .66f, redInk);
-                    }
+                    float length = Math.Min(radius * reach, edgeWidth - inset - 2f * width);
+                    float dx = sign * length;
+                    float ty = Math.Max(top + width, Math.Min(bottom - width,
+                        cy + length * (.74f * angle + .24f * drip)));
+                    float dy = ty - cy;
+                    if (j % 3 == 0)
+                        Cutout(cx, cy, length + width, Math.Abs(dy) + width, stain,
+                            0f, -width, dx, dy - width * .12f, dx, dy + width * .12f, 0f, width);
+                    Blot(cx + dx, ty, width, j % 3 == 0 ? stain : redInk);
                 }
             }
 
-            // Flecks fan out from the impact and appear once they reach the side lanes.
-            for (int i = 0; i < 19; i++)
+            // Keep the impact readable in the first frames and clear its streaks before the drops fade.
+            float impactLifetime = Math.Min(.24f, edgeLifetime);
+            float impactRemaining = Unit(1f - age / impactLifetime);
+            float impactRise = Unit(age / .029f);
+            int impactAlpha = (int)(168f * impactRise * impactRemaining * impactRemaining);
+            if (impactAlpha == 0 || originX < -32f || originX > 1312f ||
+                originY < top - 48f || originY > bottom + 48f)
+                return;
+
+            string impactInk = "C41A21" + impactAlpha.ToString("X2");
+            string impactDark = "800D16" + ((int)(impactAlpha * .82f)).ToString("X2");
+            float smear = Unit(1f - age / Math.Min(.135f, impactLifetime));
+            int smearAlpha = (int)(100f * impactRise * smear * smear);
+            string smearInk = "9D0710" + smearAlpha.ToString("X2");
+            float burst = Unit(age / .11f);
+            float impactSpread = burst * (2f - burst);
+            float impactSize = impactSpread * (.45f + .55f * impactRemaining);
+            float impactY = Math.Max(top + 23f, Math.Min(bottom - 23f, originY));
+            Blot(originX, impactY, 29f * impactSize, impactDark);
+
+            for (int i = 0; i < 14; i++)
             {
-                float t = Unit(age * (3f + PrintRandom(ref random) * 4f));
-                float side = i % 4 == 0 ? -direction : direction;
-                float x = originX + ((side == direction ? edge : 1280f - edge) - originX) * t
-                    + side * (22f + 304f * PrintRandom(ref random)) * t;
-                float target = 120f + 430f * PrintRandom(ref random);
-                float sy = originY + (target - originY) * t - 86f * t * (1f - t);
-                float r = (3 + i % 9) * t;
-                if ((x + r <= BloodPrintEdgeWidth || x - r >= 1280f - BloodPrintEdgeWidth) &&
-                    sy - r >= BloodPrintTop && sy + r <= BloodPrintBottom)
-                    Blot(x, sy, r, i % 2 == 0 ? stain : redInk);
+                double angle = (i + .65f * PrintRandom(ref random)) * (2.0 * Math.PI / 14);
+                float reach = (23f + 88f * PrintRandom(ref random)) * impactSpread;
+                float radius = (6f + 15f * PrintRandom(ref random)) * impactSize;
+                float x = originX + reach * (float)Math.Cos(angle);
+                float y = Math.Max(top + radius, Math.Min(bottom - radius,
+                    impactY + .60f * reach * (float)Math.Sin(angle)));
+                if (smearAlpha > 0 && i % 3 == 0)
+                    Stroke(originX, impactY, x, y, radius * .42f, smearInk);
+                Blot(x, y, radius, i % 3 == 0 ? impactDark : impactInk);
             }
         }
 

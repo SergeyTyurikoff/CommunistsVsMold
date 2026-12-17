@@ -57,7 +57,7 @@ namespace Kommunisty.Games1
         static readonly (int dx,int up)[] fists={
             (84,145),(53,118),(79,175),(71,179),(72,173),(69,167),(66,144),(87,176)
         };
-        void HeldPrint(SliceGame g,bool flip,float bottom){
+        void HeldPrint(SliceGame g,bool flip,float bottom,(float x,float y)? socket=null){
             var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
             int side=flip?-1:1;
             var (left,top,right,low,px,py,tip)=g.Flow.Selected switch{
@@ -66,12 +66,14 @@ namespace Kommunisty.Games1
                 _=>(429,233,991,444,508,350,292)
             };
             // Only the hand and item are overprinted. The original pose supplies the sleeve.
-            const float scale=.155f;
-            float handX=g.X+dx*side,handY=bottom-up;
+            float scale=socket.HasValue?(g.Flow.Selected=="pistol"?.182f:.203f):.155f;
+            var (handX,handY)=socket??(g.X+dx*side,bottom-up);
             bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
             float tx=shooting?g.ImpactX:g.CursorX,ty=shooting?g.ImpactY:g.CursorY;
-            double aim=shooting||g.Tracking?Math.Atan2(ty-bottom+up*g.FigureScale,
-                Math.Max(1,(tx-g.X)*side-dx*g.FigureScale)):0;
+            float liveHandX=g.X+(handX-g.X)*g.FigureScale;
+            float liveHandY=bottom+(handY-bottom)*g.FigureScale;
+            double aim=shooting||g.Tracking?Math.Atan2(ty-liveHandY,
+                Math.Max(1,(tx-liveHandX)*side)):0;
             double angle=side*(aim-Math.Atan2(tip-py,right-px));
             float ax=(flip?right-px:px-left)*scale,ay=(py-top)*scale;
             Art("arms",0,0,(low-top)*scale,left,top,right,low,flip);

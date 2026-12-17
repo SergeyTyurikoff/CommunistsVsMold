@@ -112,7 +112,7 @@ namespace Kommunisty.Games1
             if(g.TwinScene||g.Lost||g.PanelOpen)return;
             string color=g.Chapter switch{9=>"E6A93C",10=>"6FCDB6",11=>"EF9DB7",_=>Gold};
             if(g.Closing>0){
-                PrintFinish(g,color,1-g.Closing/SliceGame.FinishTime);
+                if(!StationPickup(g))PrintFinish(g,color,1-g.Closing/SliceGame.FinishTime);
                 return;
             }
             if(g.EngineAlive&&g.EngineTime<SliceGame.OpeningTime)

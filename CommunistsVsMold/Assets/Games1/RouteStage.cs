@@ -176,7 +176,8 @@ namespace Kommunisty.Games1
                     PrintBurst(fall,e.Knock,e.Foot,(int)e.World);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
-                    if(!g.RoadRam&&g.Chain<2&&e.Paid>0)Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
+                    if(!g.RoadRam&&g.Chain<2&&e.Paid>0&&(g.SprayLeft<=0||g.SprayLeft<SliceGame.SprayDuration-.24f))
+                        Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
                     continue;
                 }
                 if(e.Stagger>0)MoldFlecks(g,e,x);
@@ -430,13 +431,19 @@ namespace Kommunisty.Games1
         void BloodEdges(SliceGame g)
         {
             float strength=Unit(g.Splatter/.44f);
+            int alpha=(int)(164f*strength*strength);
+            if(alpha==0)return;
+
+            string trail="871A19"+((int)(alpha*.78f)).ToString("X2");
+            string drop="A02720"+alpha.ToString("X2");
             for(int i=0;i<18;i++){
                 float sign=i%2==0?1:-1;
-                float x=(sign>0?0:1280)+sign*(9+(i*47)%99)*strength;
-                float y=122+(i*79)%412;
+                float inset=(12+(i*47)%74)*(.48f+.52f*strength);
+                float x=(sign>0?0:1280)+sign*inset;
+                float y=138+(i*79)%386;
                 float r=(5+i%6)*strength;
-                Stroke(x,y,x-sign*r*3,y+r*(1+i%3),r,"871A19AE");
-                Box(x-r/2,y-r/2,r,r,"A02720C8");
+                Stroke(x,y,x-sign*r*3,y+r*(1+i%3),r,trail);
+                Blot(x,y,r*.72f,drop);
             }
         }
 
@@ -457,6 +464,12 @@ namespace Kommunisty.Games1
             ("moldswing",480,452,825,866,216,-5,0),
             ("moldrun",  916,455,1266,866,225,-15,0),
             ("moldrun", 1342,455,1773,839,211,-6,19)
+        };
+
+        // Forward fists in atlas pixels, indexed by the same cuts as the run cycle.
+        static readonly (int x,int y)[] MoldHands={
+            (383,150),(725,426),(1244,97),(1688,97),
+            (356,551),(796,544),(1235,587),(1720,554)
         };
 
         void MoldStride(float x,float foot,bool left,int frame)
@@ -485,18 +498,31 @@ namespace Kommunisty.Games1
                 else MoldStride(g.X,bottom,left,(int)(g.Stride/60));
             }
             if(g.ArmedMold&&(!g.Duel||g.Enemies[0].Health>0)){
+                var body=marks[marks.Count-1];
+                var hitGrip=!g.TwinScene?((float x,float y)?)null:!g.Grounded?(2028f,122f):
+                    !g.Running?(1477f,472f):MoldHands[(int)(g.Stride/60)%8];
+                var hand=hitGrip.HasValue?(ValueTuple<float,float>?)Socket(body,
+                    (hitGrip.Value.x-body.l)/(body.r-body.l),(hitGrip.Value.y-body.t)/(body.b-body.t)):null;
                 int direction=g.Facing;
                 float bob=g.Running&&g.Grounded?4*(float)Math.Sin(g.Stride/20):0;
                 switch(g.Flow.Selected){
                     case "maxim":
                         // Use the prop cut from the same print as the train pickup.
-                        Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);Tip(.966f,.24f);
+                        if(hand.HasValue){
+                            var (x,y)=hand.Value;
+                            var shot=g.ShotLeft>0&&g.ShotDir==direction&&g.ShotItem=="maxim";
+                            float tx=shot?g.ImpactX:g.CursorX,ty=shot?g.ImpactY:g.CursorY;
+                            float tilt=shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
+                            Art("maxim",0,0,94,450,162,1530,708,left,187);
+                            Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
+                        }else Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);
+                        Tip(.966f,.24f);
                         break;
                     case "conductor":var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
                         ClubPrint(g,g.X+direction*dx,bottom-up);break;
                     case "gas":Art("bellows",g.X+direction*68,bottom-58+bob,110,flip:left,width:118);break;
                     case "mosin":case "obrez":case "pistol":
-                        HeldPrint(g,left,bottom);break;
+                        HeldPrint(g,left,bottom,hand);break;
                 }
             }
             ScaleArt(start,g.X,bottom,g.FigureScale);
