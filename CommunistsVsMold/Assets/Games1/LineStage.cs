@@ -113,6 +113,8 @@ namespace Kommunisty.Games1
             // Bend away from the face before the vertical section. Keep the end at the hit range.
             float bend=52*(1-strike);
             float dx=107+(length-107)*strike-bend,dy=-lift+(lift-24)*strike;
+            // Lift the mounted sweep above the runners, leaving its horizontal reach intact.
+            if(g.Mounted&&d>0)dy-=76*strike;
             float total=(float)Math.Sqrt(dx*dx+dy*dy);
             float tilt=(float)Math.Atan2(dy,dx)*57.29578f;
             float root=y+87;
@@ -169,6 +171,52 @@ namespace Kommunisty.Games1
 
         static readonly string[] WarmPrint={"AA603E","E79D67","F4C68B","D18552"};
         static readonly string[] GreenPrint={"3F6650","8EAF65","CADD97","779954"};
+        // Keep the discharge in world space even if the rider jumps, turns or changes gear.
+        // Tapered lines leave the middle of each curl open for silhouettes and warnings.
+        static readonly string[] MistInk={"A4CA6520","A4CA6536","A4CA654A","A4CA6560","A4CA6578"};
+        static readonly string[] MistEdge={"DCF38332","DCF38357","DCF38378","DCF3839B","DCF383C6"};
+        static readonly string[] MistWash={"95C66709","95C66713","95C6671F","95C6672C","95C66738"};
+        void Vapor(float x,float y,float w,float h,int tone,bool curlRight){
+            // A translucent wash under a broken outline, like two successive ink passes.
+            Cutout(x-w,y-h,2*w,2*h,MistWash[tone],
+                w,h, 0,h, w*.12f,h*.58f,w*.4f,h*.46f,w*.58f,h*.17f,w*.91f,0,
+                1.31f*w,h*.08f,1.52f*w,h*.42f,1.84f*w,h*.5f,2*w,h,
+                1.9f*w,h*1.41f,1.48f*w,h*1.52f,1.12f*w,h*1.87f,w*.7f,h*1.76f,
+                w*.5f,h*1.55f,w*.16f,h*1.53f,0,h);
+            float dx=curlRight?w:-w;
+            Cutout(x,y,w,h,MistInk[tone],0,-.8f*h,
+                -.74f*dx,-.31f*h,-.49f*dx,-.82f*h,-.12f*dx,-h,.29f*dx,-.95f*h,
+                .52f*dx,-.59f*h,.47f*dx,-.25f*h,.29f*dx,-.61f*h,0,-.8f*h);
+            Cutout(x,y,w,h,MistEdge[tone],.76f*dx,-.09f*h,.36f*dx,.16f*h,
+                .42f*dx,-.13f*h,.66f*dx,-.29f*h,.89f*dx,-.06f*h,.97f*dx,.24f*h,
+                .8f*dx,.5f*h,.87f*dx,.19f*h);
+            Stroke(x+.36f*dx,y+.16f*h,x+.58f*dx,y+.36f*h,1.8f,MistInk[tone]);
+            Stroke(x-.71f*dx,y+.19f*h,x-.34f*dx,y-.05f*h,2,MistInk[tone]);
+            Stroke(x-.61f*dx,y+.29f*h,x-.22f*dx,y+.04f*h,1.5f,MistEdge[tone]);
+        }
+        void GasPrint(SliceGame g){
+            float age=SliceGame.MistDuration-g.Mist;
+            float power=Unit(g.Mist/.55f);
+            int tone=(int)(4*power), d=g.FogDirection;
+            float center=g.FogX-g.CameraX, source=center-d*(g.Mounted?208:194);
+            float spread=1-(float)Math.Pow(1-Unit(age/.43f),2);
+            if(age<.32f){
+                float jet=Unit(age*12+.14f)*(1-Unit((age-.17f)/.15f));
+                for(int i=-1;i<=1;i++)
+                    Stroke(source,g.FogY+3*i,source+d*140*jet,g.FogY+(24*i-4)*jet,3,MistEdge[tone]);
+            }
+            for(int i=0;i<9;i++){
+                float u=(i-4)*.25f;
+                float x=source+(center+446*u*d-source)*spread;
+                if(x< -91||x>1371)continue;
+                float y=g.FogY+(520-g.FogY)*spread+(i*53%79-42)*spread-age*(29+i%3*13);
+                float w=(57+i%4*10)*(.26f+.74f*spread)*power;
+                float h=w*(.58f+.16f*(float)Math.Sin(age*5+i*3));
+                Vapor(x,y,w,h,tone,i%3!=1);
+                if(i%2==0)Vapor(x-30*d*spread,y-h*1.1f,w*.48f,h*.64f,tone/2,i%3==1);
+                Box(x+.18f*w,y-h*1.41f,4*power,5*power,MistEdge[tone]);
+            }
+        }
         void LineFight(SliceGame g){
             if(g.Chapter>=8&&g.Chapter!=11&&g.Flow.Selected=="special"){
                 float foot=612-g.Height+87*(1-g.FigureScale);
@@ -194,12 +242,7 @@ namespace Kommunisty.Games1
                 if(g.Recoil>0||g.Reversal>.5f)WindLines(guard-61,362,-1,g.Time);
             }
             if(g.Mist>0){
-                float center=g.FogX-g.CameraX,spread=Unit((1.33f-g.Mist)*3);
-                for(int i=0;i<26;i++){
-                    float cx=center+(i*79%901-450)*spread,y=364+i*37%195-g.Time%1*11;
-                    float h=137*Unit(g.Mist*3);
-                    Cutout(cx-68,y,158,h,"BDDE96DB",0,h*.4f,33,0,115,0,158,h*.6f,124,h,14,h);
-                }
+                GasPrint(g);
                 if(g.UsedFog&&g.Mist<.78f)Box(436,155,408,61,Black,"БЕЛЫЕ ХОДОКИ",32,Cream);
             }
             if(g.WhiteMarch){

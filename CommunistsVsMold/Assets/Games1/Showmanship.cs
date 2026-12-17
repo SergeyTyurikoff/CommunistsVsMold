@@ -108,7 +108,7 @@ namespace Kommunisty.Games1
                 return;
             }
             if(!g.LiveScore)return;
-            if(g.RiposteHit>0&&motion)
+            if(g.RiposteHit>0&&motion&&!g.Mounted)
                 ReplyCut(g.StrikeX-g.CameraX,g.StrikeY+g.CameraLift,1-g.RiposteHit/.33f,Gold);
             if(g.StarLive&&g.Arena){
                 float y=426+(motion?5*(float)Math.Sin(6*g.Time):0);

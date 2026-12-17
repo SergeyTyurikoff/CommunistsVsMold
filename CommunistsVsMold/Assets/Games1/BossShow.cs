@@ -128,25 +128,23 @@ namespace Kommunisty.Games1
                 Box(0,160,edge,348,shade+"B0");
                 Box(1280-edge,160,edge,348,shade+"B0");
             }
-            for(int i=0;i<g.ShowBreakLeft.Length;i++){
-                float x=g.ShowPropX(fight,i)-g.CameraX;
-                float y=(mirror?541:269)+i*31+g.CameraLift;
-                bool broken=phase>i+1;
-                ShowScenery(fight,x,y,broken,color);
-                if(fight==ShowFight.Medusa){
-                    ShowScenery(fight,x-SliceGame.ShowRoadSection,y,broken,color);
-                    ShowScenery(fight,x+SliceGame.ShowRoadSection,y,broken,color);
+            // On the moving road only the actual projectiles should look like pink targets.
+            if(fight!=ShowFight.Medusa){
+                for(int i=0;i<g.ShowBreakLeft.Length;i++){
+                    float x=g.ShowPropX(fight,i)-g.CameraX;
+                    float y=(mirror?541:269)+i*31+g.CameraLift;
+                    ShowScenery(fight,x,y,phase>i+1,color);
+                    if(g.ShowBreakLeft[i]>0)
+                        ShowFragments(g.ShowBreakX[i]-g.CameraX,y,1-g.ShowBreakLeft[i]/.82f,color,8);
                 }
-                if(g.ShowBreakLeft[i]>0)
-                    ShowFragments(g.ShowBreakX[i]-g.CameraX,y,1-g.ShowBreakLeft[i]/.82f,color,8);
-            }
-            if(fight==ShowFight.Medusa)
+            }else{
                 foreach(var p in g.Hazards){
                     if(p.kind!=SliceGame.CartSkid)continue;
                     float x=p.x-g.CameraX,y=p.y;
                     RubberShot(x,y,4,color);
                     Stroke(x+11,y+12,x+42,y+9,4,Gold);
                 }
+            }
             if(g.ShowHit>0){
                 float duration=phase==4?.58f:.21f;
                 ShowFragments(g.ShowHitX-g.CameraX,g.ShowHitY+g.CameraLift,1-g.ShowHit/duration,color,phase==4?11:5);
@@ -205,10 +203,6 @@ namespace Kommunisty.Games1
                     Box(x-25,y-15,50,33,"203631");
                     Stroke(x-21,y+12,x+15,y-12,5,color);
                     Stroke(x-7,y+16,x+25,y-6,3,color);
-                    break;
-                case ShowFight.Medusa:
-                    Stroke(x,y-33,x,y+28,7,"382229");
-                    Cutout(x,y-28,42,27,color,0,0,42,5,32,14,40,27,0,20);
                     break;
                 case ShowFight.Mirror:
                     Cutout(x-24,y-17,48,41,"39423B",0,28,12,8,35,0,48,26,34,41,9,38);

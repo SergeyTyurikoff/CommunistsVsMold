@@ -85,9 +85,10 @@ internal static class ArcadeChecks
         Check(!g.Input("buyPower")&&g.Input("store")&&!g.Input("buyGuard"),"store guards");
         Check(g.Input("buyPower")&&g.Coins==cash-14&&g.RoadPower==power+1&&!g.Input("buyPower"),"upgrade");
         Check(g.Input("close")&&g.Input("retry")&&g.RoadPower==power&&g.Coins==cash,"upgrade rollback");
-        Check(g.FirstCrateX==1100&&g.AimFire(1100,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"crate hit");
+        float crate=g.FirstCrateX-g.CameraX;
+        Check(crate>0&&crate<1280&&g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"crate hit");
         for(int i=0;i<30;i++)g.Tick(1f/60,0);
-        Check(g.AimFire(1100,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"no second payout");
+        Check(g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"no second payout");
         Check(g.Input("retry")&&g.Coins==cash&&g.BrokenCrates==0,"crate rollback");
         g.Enemies[0]=new SliceGame.Foe(500,0){Health=1};
         g.Enemies[1]=new SliceGame.Foe(625,1){Health=1};

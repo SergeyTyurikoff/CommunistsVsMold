@@ -481,23 +481,19 @@ namespace Kommunisty.Games1
             Stroke(x+52,foot-34,x+27+length,foot-50,3,"F0BD76");
         }
         void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false,SliceGame rider=null){
+            bool airborne=foot<608;
             if(pull){
-                bool airborne=foot<608;
-                // Draw both lines behind the figures so the long rein never crosses the near dress.
-                for(int pass=0;pass<2;pass++){
-                    for(int i=1;i>=0;i--){
-                        int frame=RaceFrame(distance,i,airborne);
-                        float a=x+144+149*i,b=foot-2-i*6;
-                        if(pass==0){
-                            var grip=RacerHand(frame,a,b);
-                            Stroke(x+37,foot-62,grip.x,grip.y,6,"351D18");
-                            Stroke(x+37,foot-62,grip.x,grip.y,2,"D69849");
-                            if(!airborne&&(frame&1)!=0){
-                                float shoe=a-10;
-                                Stroke(shoe-28,b,shoe+19,b,5,"482C25AB");
-                                Stroke(shoe-32,b-2,shoe-46,b-7,3,"F2C97F");
-                            }
-                        }else Racer(i,frame,a,b);
+                // Reins and shoe shadows stay behind the actors and weapons.
+                for(int i=1;i>=0;i--){
+                    int frame=RaceFrame(distance,i,airborne);
+                    float a=x+144+149*i,b=foot-2-i*6;
+                    var grip=RacerHand(frame,a,b);
+                    Stroke(x+37,foot-62,grip.x,grip.y,6,"351D18");
+                    Stroke(x+37,foot-62,grip.x,grip.y,2,"D69849");
+                    if(!airborne&&(frame&1)!=0){
+                        float shoe=a-10;
+                        Stroke(shoe-28,b,shoe+19,b,5,"482C25AB");
+                        Stroke(shoe-32,b-2,shoe-46,b-7,3,"F2C97F");
                     }
                 }
             }
@@ -505,25 +501,35 @@ namespace Kommunisty.Games1
             else if(rider!=null)CartRider(rider,foot);
             else MoldAt(x-16,foot-58,212);
             if(!green&&ram){
-                Stroke(x+5,foot-196,x+123,foot-267,5,Black);Stroke(x+123,foot-267,x+270,foot-208,4,Black);
+                Stroke(x+5,foot-196,x+123,foot-267,5,Black);
+                Stroke(x+123,foot-267,x+270,foot-208,4,Black);
             }
             int l=green?628:1;
             Art("caravan",x,foot,155,l,683,l+625,1248);
             Wheels(x-CartWheelInset,foot-CartAxleLift,distance/CartWheelRadius,1,CartWheelRadius);
+            // The runners are in the near lane. The long weapon passes behind them.
+            if(pull)for(int i=1;i>=0;i--)
+                Racer(i,RaceFrame(distance,i,airborne),x+144+149*i,foot-2-i*6);
         }
-        void MedusaCart(SliceGame.Foe e,float x,float warning,float scroll){
+        void MedusaCart(SliceGame.Foe e,float x,float warning,float scroll,float contact){
             float release=LastRelease(e,e.AttackPeriod,.23f);
             float recoil=Unit(e.Stagger/.15f);
             float load=PrintFightEase(warning);
             float kick=recoil*recoil*(float)Math.Cos((1-recoil)*8.5f);
             float roll=(e.World+scroll)*.024f;
-            float foot=550+4*(float)Math.Sin(roll*1.7f)+8*load-9*release+9*kick;
+            float foot=532+4*(float)Math.Sin(roll*1.7f)+8*load-9*release+9*kick;
             float cartX=x+12*load-21*release+29*kick;
             float axle=cartX-CartWheelInset;
-            Stroke(axle-26,538,axle+24,540,5,"384638B8");
+            Stroke(axle-26,foot,axle+24,foot+2,5,"384638B8");
             if(release>0||recoil>0)
-                Stroke(axle+7,538,axle+55+35*recoil,541,3,"88996BC4");
+                Stroke(axle+7,foot,axle+55+35*recoil,foot+3,3,"88996BC4");
             Chariot(cartX,foot,true,roll,e.World+scroll,false);
+            if(contact>0){
+                for(int i=0;i<5;i++){
+                    float edge=axle-29+i*10;
+                    Stroke(edge,foot-38,edge-11-i*2,foot-63+i*9,2+2*contact,i%2==0?Cream:Gold);
+                }
+            }
             if(recoil>0){
                 if(recoil>.48f){
                     Stroke(cartX-72,foot-122,cartX-38,foot-136,6*recoil,Cream);
@@ -572,7 +578,8 @@ namespace Kommunisty.Games1
                         float warning=LastWarning(e,phase==3?.74f:.69f);
                         if(warning>0)MedusaWarning(g,e,phase,warning);
                         if(!g.Visible(e))continue;
-                        MedusaCart(e,ex,warning,g.CartScroll);
+                        float contact=g.MoveText=="ТАРАН В БОРТ"?Unit((g.moveTime-.32f)/.17f):0;
+                        MedusaCart(e,ex,warning,g.CartScroll,contact);
                         LastBar(e);
                     }else if(e.Fall>0&&g.Visible(e)){
                         MedusaSplinters(ex,509,1-Unit(e.Fall/.82f),118,Cream);
@@ -584,7 +591,7 @@ namespace Kommunisty.Games1
             if(g.Mist>0)LineFight(g);
             CartContact(g,speed);
             if(g.Ram>.25f)CartRamWake(x,foot,speed);
-            Chariot(x,foot,false,g.Time*11,g.CartDistance,true,g.Ram>.25f,g);
+            Chariot(x,foot,false,g.Time*11,g.CartDistance,rider:g);
             // Shots and obstacle markers must stay legible through the runners.
             LastEffects(g);
             foreach(float stone in g.Stones){

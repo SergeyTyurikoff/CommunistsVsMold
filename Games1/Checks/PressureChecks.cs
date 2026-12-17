@@ -238,6 +238,22 @@ namespace Kommunisty.Games1
             Console.WriteLine("PASS 80-82: seven weapons, checkpoint, repeat, ram bonus, pad, 15/30/60 fps");
         }
 
+        static void StationWarnings(CampaignData data){
+            var s=new GameSession(data);
+            foreach(string k in new[]{"chapters","chapter4"})s.Advance(.02f,0,k,null,0,0,false);
+            var g=s.Game;
+            for(int i=0;i<8&&!g.OnRoad;i++)g.Input("next");
+            if(g.Id!="04.01"||!g.OnRoad)throw new Exception("station warning entry");
+            g.Enemies=new[]{
+                new Foe(540,Foe.Spitter){Windup=.45f,MarkX=350,MarkY=495},
+                new Foe(625,Foe.Spitter){Windup=.45f,MarkX=400,MarkY=500},
+                new Foe(723,Foe.Spitter){Windup=.45f,MarkX=430,MarkY=490,Lob=true}
+            };
+            var marks=SliceStage.Compose(g);
+            if(marks.Count(m=>m.text=="СПОРА  ×2")!=1||marks.Count(m=>m.text=="НАВЕС")!=1||
+                marks.Count(m=>m.paper=="AD3023"&&m.text=="!")<2)
+                throw new Exception("station spore grouping or target cues");
+        }
         static void CartChecks(CampaignData data){
             var s=new GameSession(data);
             foreach(string k in new[]{"bill","bout5","fight"})s.Advance(.02f,0,k,null,0,0,false);
@@ -258,6 +274,19 @@ namespace Kommunisty.Games1
                 g.Tick(.025f,0);
             }
             if(frames.Count!=8)throw new Exception("incomplete race cycle");
+            if(s.Draw().Any(m=>m.paper=="CF719D"&&m.polygon!=null&&m.w==42&&m.h==27))
+                throw new Exception("decorative flags over the race");
+            var fog=new SliceGame(data);
+            fog.Flow.RestoreCheckpoint("11.06","gas",false,false);
+            fog.ResetStage();fog.WorldX=LastStart("11.06");fog.StartRoad();
+            if(!fog.AimFire(fog.X+300,410))throw new Exception("gas trigger");
+            fog.Tick(.2f,0);fog.Facing=-1;
+            var ink=SliceStage.Compose(fog);
+            if(fog.FogDirection!=1||!ink.Any(m=>m.paper=="A4CA6578"&&m.polygon!=null)||
+               ink.Any(m=>m.paper=="BDDE96DB"))throw new Exception("gas print or reversal");
+            for(int i=0;i<30;i++)fog.Tick(.05f,0);
+            if(fog.Mist>0||SliceStage.Compose(fog).Any(m=>m.paper?.StartsWith("A4CA65")==true))
+                throw new Exception("gas did not dissipate");
             g.Height=90;
             g.Hazards.Add(new Hazard{kind=CartSkid,x=g.WorldX+5,y=587,dx=-615});
             g.LastStep(g.WorldX,.01f);
@@ -298,7 +327,7 @@ namespace Kommunisty.Games1
             if(s.Volume!=50||s.MusicVolume!=100||s.VoiceVolume!=100||s.EffectsVolume!=100)throw new Exception("bad volumes");
         }
         internal static void PressureChecks(CampaignData data){
-            MixChecks(data);CartChecks(data);CartArsenal(data);
+            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);
             foreach(int fps in new[]{15,30,60}){StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);

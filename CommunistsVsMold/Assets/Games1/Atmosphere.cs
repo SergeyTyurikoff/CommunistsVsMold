@@ -258,7 +258,7 @@ namespace Kommunisty.Games1
             Stroke(left + 16, y + height - 13, left + width - 18, y + height - 16, 2, ink);
             if (square)
             {
-                Box(left + 8, y + 7, width - 16, height - 16, null, "ПРЕДАТЕЛЬ?", 24, ink);
+                Box(left + 8, y + 7, width - 16, height - 17, null, "ПРЕДАТЕЛЬ?", 19, ink, literal:true);
             }
             else if (station)
             {

@@ -120,10 +120,18 @@ namespace Kommunisty.Games1
             else if(g.EngineAlive&&g.WhistleCard>0)
                 PrintBeat(g,g.EnginePhase,g.EnginePhase==2?"Прибавим ходу!":"Берегись обратного хода!",Gold,1-g.WhistleCard/1.25f);
             if(!g.RivalActive)return;
-            if(g.CounterReady||g.RiposteHit>0){
+            if(g.Mounted&&g.Id=="11.06"){
+                bool ramHit=g.moveTime>0&&g.MoveText=="ТАРАН В БОРТ";
+                if(ramHit||g.CounterReady||g.RiposteHit>0){
+                    const int x=955, y=156;
+                    string caption=ramHit?"ТАРАН В БОРТ!":g.CounterReady?
+                        "КОНТРУДАР   /   +"+(g.ReplyBonus+(g.CartOpening>0?5:0)):"КОНТРУДАР!";
+                    Box(x,y,300,30,Black,caption,16,Gold);
+                    if(g.CounterReady)Box(x,y+30,300*Unit(g.Riposte/1.25f),3,Gold);
+                }
+            }else if(g.CounterReady||g.RiposteHit>0){
                 float x=Math.Max(32,Math.Min(992,g.X-110));
-                float y=g.Id=="11.06"?154:Math.Max(231,340-g.Height+g.CameraLift);
-                if(g.Id=="11.06")x=99;
+                float y=Math.Max(231,340-g.Height+g.CameraLift);
                 Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +"+(g.ReplyBonus+(g.CartOpening>0?5:0)):"КОНТРУДАР!",18,Gold);
                 Box(x,y+33,224*(g.CounterReady?g.Riposte/1.25f:g.RiposteHit/.33f),4,Red);
             }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
@@ -122,6 +123,7 @@ namespace Kommunisty.Games1
                     Box(x-26,505,52,22,Black,g.HasCard(SliceGame.Clinic)?"+28":"+22",16,Lime);
             }
             if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
+            List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){
                 if(holding&&(e.Health<=0||g.ArrivalWarning(e)))continue;
                 if(!holding&&e.ReturnFlash>0)Box(g.X-78,Math.Max(110,324-g.Height),156,33,Black,"ОТБИТО!",19,Sun);
@@ -189,15 +191,31 @@ namespace Kommunisty.Games1
                         Box(x-48+j*96/e.MaxHealth,bar+3,96/e.MaxHealth-2,8,j<e.Health?(e.Stagger>0?Cream:Red):"534237");
                 }
                 StrainMarks(g,e,x,bar);TacticMarks(g,e,x,bar);RankSeal(e,x,bar);
-                if(e.Style>=SliceGame.Foe.Courier){
+                bool lessonHop=g.Training&&e.Style==SliceGame.Foe.Courier&&e.Hop>0&&!e.PounceWindup;
+                if(lessonHop){
+                    // The landing marker comes from Alerts. The short trail belongs to the foe.
+                    float side=Math.Sign(e.HopToX-e.HopFromX);
+                    for(int i=1;i<=3;i++){
+                        float px=x-side*(35+i*13), py=e.Foot-75+i*8;
+                        Stroke(px-side*11,py+5,px,py,2,"FFE3AECA");
+                    }
+                }
+                if(e.Style>=SliceGame.Foe.Courier&&!lessonHop){
                     string name=e.PackLeader?(e.Windup>0?"ПРЫГАЙ!":"ВОЖАК"):e.Crew?(e.Windup>0?"S    ПОДКАТ":"РАСЧЁТ"):e.Style switch{
                         SliceGame.Foe.Spitter=>e.Windup>0?(e.Lob?"НАВЕС!":"СПОРА!"):"СПОРОВИК",
                         SliceGame.Foe.Courier=>e.PounceWindup?"НАСКОК!":e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
                         _=>e.Windup>0?(e.WindingWave?"ВОЛНА!":"ПРЫГАЙ!"):"ТРУТОВИК"
                     };
-                    if(!e.PounceFlight&&(e.PounceWindup||e.Windup>0||!warning&&!Crowded(g,e)&&(e.PackLeader||!g.RushActive&&!e.Reinforcement)&&bar+g.CameraLift>=102))Box(Math.Max(0,Math.Min(1160,x-60)),bar-26,120,26,warning?Red:Black,name,15,warning?Cream:Gold);
+                    bool showName=!e.PounceFlight&&(e.PounceWindup||e.Windup>0||
+                        !warning&&!Crowded(g,e)&&(e.PackLeader||!g.RushActive&&!e.Reinforcement)&&bar+g.CameraLift>=102);
+                    if(showName&&g.Id=="04.01"&&e.Style==SliceGame.Foe.Spitter&&e.Kind==LastKind.Plain&&e.Windup>0){
+                        sporeWarnings ??= new List<(float x,float bar,bool lob)>();
+                        sporeWarnings.Add((x,bar,e.Lob));
+                    }else if(showName)
+                        Box(Math.Max(0,Math.Min(1160,x-60)),bar-26,120,26,warning?Red:Black,name,15,warning?Cream:Gold);
                 }
             }
+            if(sporeWarnings!=null)StationSporeWarnings(sporeWarnings);
             if(g.Nearest!=null||g.MustClear){
                 if(g.Nearest!=null&&g.Nearest.World<g.WorldX)hint="Враг позади    /    ЛКМ    Стрелять";
                 if(g.Id=="02.03"&&g.Nearest!=null&&g.Defeated<3&&!g.RushActive&&g.Time<2&&!g.Lost)
@@ -205,6 +223,27 @@ namespace Kommunisty.Games1
             }
         }
 
+        void StationSporeWarnings(List<(float x,float bar,bool lob)> warnings){
+            warnings.Sort((a,b)=>a.x.CompareTo(b.x));
+            while(warnings.Count>0){
+                var first=warnings[0];
+                warnings.RemoveAt(0);
+                float lastX=first.x, top=first.bar;
+                int count=1;
+                for(int i=0;i<warnings.Count;){
+                    var next=warnings[i];
+                    if(next.x-first.x>152)break;
+                    if(next.lob!=first.lob||Math.Abs(next.bar-first.bar)>133){i++;continue;}
+                    top=Math.Min(top,next.bar);
+                    lastX=next.x;
+                    count++;
+                    warnings.RemoveAt(i);
+                }
+                string text=first.lob?"НАВЕС":"СПОРА";
+                if(count>1)text+="  ×"+count;
+                Box(Math.Max(0,Math.Min(1168,(first.x+lastX)/2-56)),top-25,112,23,Red,text,15,Cream);
+            }
+        }
         void ShockPrint(float x,float y,float t,float radius,string color){
             float spread=1-(1-t)*(1-t);
             for(int side=-1;side<=1;side+=2){

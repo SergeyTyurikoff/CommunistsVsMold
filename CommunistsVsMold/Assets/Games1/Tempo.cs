@@ -244,6 +244,36 @@ namespace Kommunisty.Games1
             return sign;
         }
 
+        void SeparateStationEntry(Foe foe,float player,bool behind){
+            float requested=foe.World;
+            float clearance=foe.PackLeader?178:118;
+            bool IsClear(float target){
+                foreach(var other in Enemies){
+                    if(other.Health<=0||other.Dormant)continue;
+                    float lane=other.Hop>0?other.HopToY:other.Rise;
+                    float center=other.Hop>0?other.HopToX:other.World;
+                    if(Math.Abs(lane-foe.Rise)<68&&Math.Abs(center-target)<clearance)return false;
+                }
+                return true;
+            }
+            if(IsClear(requested))return;
+            if(foe.Rise>0){
+                foreach(var deck in ActiveCanopies){
+                    float distance=deck.Center-player;
+                    if(!deck.Solid||distance<445||distance>900||deck.Height<105||deck.Height>305)continue;
+                    float prior=foe.Rise;
+                    foe.Rise=deck.Height;
+                    if(IsClear(deck.Center)){foe.World=deck.Center;return;}
+                    foe.Rise=prior;
+                }
+                return;
+            }
+            for(int i=1;i<=3;i++){
+                float target=requested+(behind?-1:1)*i*clearance;
+                if(target<origin||target>goal-30||Math.Abs(target-player)>980)break;
+                if(IsClear(target)){foe.World=target;return;}
+            }
+        }
         void JoinWave(float next,int role,bool group){
             ++spawnIndex;
             bool behind=role==2&&next-origin>=315;
@@ -263,6 +293,7 @@ namespace Kommunisty.Games1
                     e.World=roof.Center;e.Rise=roof.Height;break;
                 }
             }
+            if(Id=="04.01"&&(leader||e.Rise>0))SeparateStationEntry(e,next,behind);
             // Jump in from beyond the viewport rather than appearing on the player.
             var entry=TakeIncursion(group,behind,e.Rise);
             e.Hop=HopDuration;e.HopFromX=next+(behind?-435:group&&role==0?1140:1010);

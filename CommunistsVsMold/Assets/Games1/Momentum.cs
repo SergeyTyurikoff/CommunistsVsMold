@@ -203,7 +203,7 @@ namespace Kommunisty.Games1
         }
         void MovePrint(SliceGame g){
             if(g.TwinScene||g.Lost||g.PanelOpen)return;
-            if(g.OnRoad&&g.moveTime>0){
+            if(g.OnRoad&&g.moveTime>0&&(!g.Mounted||g.MoveText!="ТАРАН В БОРТ")){
                 float x=Math.Max(15,Math.Min(997,g.X-127));
                 Box(x,Math.Max(146,404-g.Height+g.CameraLift),254,30,Black,g.MoveText,16,Gold);
             }

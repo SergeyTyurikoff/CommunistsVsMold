@@ -107,7 +107,7 @@ namespace Kommunisty.Games1
             }
 
             Atmosphere(g);
-            if(g.Chapter==4)Box(0,0,1280,720,"20303959");
+            if(g.Chapter==4)Box(0,0,1280,720,g.Id=="04.01"&&g.OnRoad?"26363680":"20303959");
             BeginField(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
@@ -197,7 +197,10 @@ namespace Kommunisty.Games1
             Box(x, y, width, 5, frame);
             Box(x + 2, y, width - 4, 3, rim);
 
-            if(g.Chapter==4 || canopy.Link)
+            if(g.Id=="04.01"){
+                Box(x,y,width,8,"28282B");
+                Box(x+3,y,width-6,4,"FFE1A2");
+            }else if(g.Chapter==4 || canopy.Link)
                 Box(x+2,y,width-4,4,"F1C06F");
             else Ledge(g.Chapter,center,y,width);
             if(canopy.Sweep>0)DrawTrolley(g,canopy,y);

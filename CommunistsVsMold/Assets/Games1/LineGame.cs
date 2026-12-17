@@ -20,7 +20,9 @@ namespace Kommunisty.Games1
 
         // These effects belong to a single stretch of road, not the player's inventory.
         string lineSelection;
-        internal float Gust, Mist, Swing, Reversal, GateLift, Croc, Recoil, FogX;
+        internal const float MistDuration=1.28f;
+        internal float Gust, Mist, Swing, Reversal, GateLift, Croc, Recoil, FogX, FogY;
+        internal int FogDirection;
         public bool Stamp {get;private set;}
         internal bool UsedGust, UsedFog, FirstHit, ClubContact;
         string beforeGas;
@@ -122,7 +124,9 @@ namespace Kommunisty.Games1
                     return true;
                 case "gas":
                     int awakened=0;
-                    Mist=1.28f;flash=.55f*AttackInterval;FogX=WorldX+315*Facing;
+                    Mist=MistDuration;flash=.55f*AttackInterval;FogX=WorldX+315*Facing;
+                    FogDirection=Facing;
+                    FogY=(Mounted?441:501)-Height;
                     SmashAt(FogX,543,215,Facing);
                     foreach(var e in Enemies){
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
