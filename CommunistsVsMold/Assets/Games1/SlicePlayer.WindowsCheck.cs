@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -424,6 +424,100 @@ namespace Kommunisty.Games1
             }
 
             // Use the ordinary menu, virtual devices and the live player camera. No gameplay shortcuts.
+            IEnumerator Series()
+            {
+                Time.captureFramerate=30;
+                yield return Press(Key.Digit9);
+                yield return Press(Key.Backspace);
+                Check(Game.Id=="09.01"&&Game.OnRoad,"campaign before marathon");
+                yield return Press(Key.Escape);
+                yield return Click("home");
+                string checkpoint=Session.SavedScene;
+                yield return Click("bill");
+                yield return Click("marathon");
+                for(int bout=1;bout<=5;bout++){
+                    Check(Session.Series&&Session.Bout==bout&&Session.Screen=="ready","round "+bout);
+                    yield return Click("fight");
+                    for(int i=0;i<1500&&Session.Screen==null;i++){
+                        var keys=new KeyboardState();
+                        if(bout==1)keys.Set(Key.D,true);
+                        if(i%2==0){
+                            if(bout==1&&Game.CanTransform)keys.Set(Key.T,true);
+                            else keys.Set(Key.F,true);
+                        }
+                        if(Game.Grounded){
+                            bool jump=bout==1&&Game.OilFlight>0&&Game.OilFlight<.32f||
+                                bout==2&&(Game.CycleTime>2.96f&&Game.CycleTime<3.12f||Game.CycleTime>1.3f&&Game.CycleTime<1.46f)||
+                                bout==3&&Game.Hazards.Any(h=>h.kind==0&&h.x>=Game.WorldX&&h.x-Game.WorldX<152)||
+                                bout==5&&Game.Hazards.Any(h=>h.kind==SliceGame.CartSkid&&h.x>=Game.WorldX&&h.x-Game.WorldX<180);
+                            if(jump)keys.Set(Key.W,true);
+                            if(bout==4&&Game.CanSlide&&Game.Hazards.Any(h=>h.dx<0&&h.x>=Game.WorldX&&h.x-Game.WorldX<116))
+                                keys.Set(Key.S,true);
+                        }
+                        InputSystem.QueueStateEvent(keyboard,keys);
+                        yield return null;
+                    }
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    yield return null;
+                    Check(Session.RoundWon&&Session.Screen=="score"&&Session.SplitMs(bout)>0,"won "+bout);
+                    if(bout<5)yield return Click("following");
+                }
+                Check(Session.BestMs(6)==Session.TotalMs,"marathon record");
+                yield return Click("bill");
+                yield return Press(Key.Escape);
+                yield return Click("continue");
+                Check(checkpoint==Game.Id&&Game.OnRoad&&!Session.InMatch,"campaign resumed");
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
+            IEnumerator Dialogue(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Press(Key.Digit9);
+                if(!Game.OnRoad)yield return Press(Key.Backspace);
+                for(int i=0;i<650&&Game.Id=="09.01"&&!Game.Lost;i++){
+                    var keys=new KeyboardState(Key.D);
+                    if(i%4==0&&Game.Enemies.Any(e=>e.Health>0&&e.World>=Game.WorldX))keys.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(Game.Id=="09.02"&&Game.Talking&&Game.Talker!=null,"king dialogue");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                var boss=Game.Talker;
+                bool first=false,second=false,attack=false,warning=false;
+                for(int i=0;i<205&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(i<24)keys.Set(Key.D,true);
+                    if(i%4==0)keys.Set(Key.F,true);
+                    if(Game.Grounded&&Game.Hazards.Any(h=>h.kind==0&&h.x>Game.WorldX&&h.x-Game.WorldX<178))keys.Set(Key.W,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!Game.Talking)continue;
+                    var marks=Session.Draw();
+                    if(marks.Any(m=>m.action=="next"||m.action=="skip"))Check(false,"caption captured input");
+                    attack|=Game.Hazards.Count>0;
+                    var voice=Session.VoiceFor(marks);
+                    if(!first&&i>=9&&voice=="g1_line_54"&&boss.Health<boss.MaxHealth){
+                        first=true;yield return Hold(.01f,"king");
+                    }
+                    if(!second&&voice=="g1_line_26"&&Game.LineLeft<2.32f){
+                        second=true;yield return Hold(.01f,"reply");
+                    }
+                    if(!warning&&marks.Any(m=>m.text=="Хвост · прыжок")){
+                        warning=true;yield return Hold(.01f,"warning");
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(first&&second&&attack&&!Game.Talking&&!Game.Lost,"automatic exchange under fire");
+                Check(warning,"live defense cue");
+                player.StopCoroutine(recording);
+                Debug.Log("G1WIN frames="+frame);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Street(Guid id)
             {
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
@@ -452,19 +546,20 @@ namespace Kommunisty.Games1
                 for(int i=0;i<12;i++){
                     var keys=new KeyboardState();
                     keys.Set(Key.D,true);
-                    if(i==6)keys.Set(Key.F,true);
+                    if(i==1||i==9)keys.Set(Key.F,true);
                     InputSystem.QueueStateEvent(keyboard,keys);
                     yield return null;
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 yield return Hold(.12f,"dialogue");
-                Check(Game.Talking&&Game.WorldX>start&&actor.Health==hp,"moving and protected");
+                Check(Game.Talking&&Game.WorldX>start&&actor.Health>0&&actor.Health<hp,"moving and dealing damage");
+                Check(!Session.Draw().Any(m=>m.action=="next"||m.action=="skip"),"hands free");
                 yield return Press(Key.W);
                 yield return Hold(1.95f);
                 Check(!Game.Talking&&!Game.Lost,"released");
                 for(int i=0;i<6;i++)yield return Press(Key.F);
                 yield return Hold(.45f,"after");
-                Check(actor.Health<hp,"vulnerable");
+                Check(actor.Health==0,"finishing shot");
                 player.StopCoroutine(recording);
                 Debug.Log("G1WIN frames="+frame);
                 PlayerPrefs.DeleteKey(player.saveKey);
@@ -533,7 +628,9 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="street")yield return Street(id);
+                if(phase=="series")yield return Series();
+                else if(phase=="dialogue")yield return Dialogue(id);
+                else if(phase=="street")yield return Street(id);
                 else if(phase=="drill")yield return Drill(id);
                 else if(phase=="wide")yield return Wide();
                 else if(phase=="save")yield return Save();

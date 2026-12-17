@@ -134,7 +134,8 @@ namespace Kommunisty.Games1
         internal bool Talking=>LineLeft>0&&!Lost;
         internal Foe Talker {get;private set;}
         internal bool Protected(Foe e)=>e!=null&&e==Talker&&Talking;
-        internal bool CanSkip=>!PanelOpen&&!Exhibition&&!TwinScene&&(Talking||Cinematic);
+        internal bool WaitingForLastLine(Foe e)=>Protected(e)&&e.Health==1;
+        internal bool CanSkip=>!PanelOpen&&!Exhibition&&!TwinScene&&Cinematic;
         internal void EnterDialogue(){
             if(Exhibition||PanelOpen||Lost||Flow.Done||Destination<=0||RoadLine(Id,0).seconds<=0)return;
             if(!OnRoad){
@@ -145,7 +146,7 @@ namespace Kommunisty.Games1
             if(Id=="09.02"||Id=="10.02"||Id=="10.03"||Id=="11.06")
                 Talker=Enemies.FirstOrDefault(e=>e.Health>0&&!e.Dormant);
         }
-        internal void EndDialogue(){
+        void EndDialogue(){
             LineLeft=0;lineIndex=0;Talker=null;
         }
         void NextLine(){
@@ -299,7 +300,6 @@ namespace Kommunisty.Games1
                 && change<=0 && (flash<=0||Automatic) && Flow.Cycle()){
                 burst=0;change=.12f;return true;
             }
-            if(key=="next"&&Talking){NextLine();return true;}
             if(key=="next"&&!Active){
                 if(change>0 || flash>0 || (Id=="01.11"&&Beat==1&&Time<.75f) ||
                     (Id=="03.11"&&Time<.52f))return false;
@@ -404,7 +404,7 @@ namespace Kommunisty.Games1
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);
             if(Talking&&(LineLeft-=dt)<=0)NextLine();
-            if(Talker==null){ShowStep(dt);ScoreBeat(dt);}
+            ShowStep(dt);ScoreBeat(dt);
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
             if(RoadRam)TurboTime=Math.Max(0,TurboTime-dt);

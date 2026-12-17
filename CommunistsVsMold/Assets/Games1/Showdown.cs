@@ -40,8 +40,8 @@ namespace Kommunisty.Games1
         // A slide interrupts several attacks during the long seed volley.
         // Price the reply for the whole dodge, not for each individual seed.
         internal int ReplyBonus=>Id=="10.08"?13:Id=="09.02"?6:4;
-        int ReplyDamage(int power,int before,int capacity,float x,float y){
-            StyleHit(power+(CounterReady?ReplyBonus:0),before,capacity,x,y);
+        int ReplyDamage(int power,int before,int capacity,float x,float y,int floor=0){
+            StyleHit(Math.Min(before-floor,power+(CounterReady?ReplyBonus:0)),before,capacity,x,y);
             if(!CounterReady)return power;
             Riposte=0;RiposteHit=.33f;CounterHits++;
             Tremor=.12f;

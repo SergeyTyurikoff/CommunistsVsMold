@@ -47,18 +47,28 @@ namespace Kommunisty.Games1
                 float origin=g.WorldX;
                 g.Tick(.2f,1);
                 Expect(g.WorldX>origin,"control "+id);
-                do {
+                var first=g.CurrentLine;
+                Expect(!g.Input("next")&&first==g.CurrentLine,"no tap "+id);
+                Expect(!SliceStage.Compose(g).Any(m=>m.action=="next"||m.action=="skip"),"passive caption "+id);
+                g.Damage(e,1);
+                Expect(e.Health<e.MaxHealth&&e.Health>0,"instant damage "+id);
+                g.Damage(e,999);
+                int chain=g.HitChain;
+                var lines=new HashSet<string>();
+                for(int tick=0;tick<450&&g.Talking;tick++){
+                    lines.Add(g.CurrentLine.text);
                     g.Damage(e,999);
-                    Expect(e.Health==e.MaxHealth&&g.Protected(e),"immune "+id);
-                    if(id=="10.02"){
+                    Expect(e.Health==1&&g.WaitingForLastLine(e)&&g.Defeated==0&&g.HitChain<=chain,"last point "+id);
+                    if(id=="10.02"&&tick==0){
                         var other=g.Enemies[1];
                         g.Damage(other,1);
                         Expect(other.Health<other.MaxHealth,"bystander");
                     }
-                    Expect(g.Input("next"),"advance "+id);
-                } while(g.Talking);
+                    g.Tick(1f/60,0);
+                }
+                Expect(!g.Talking&&!g.Lost&&lines.Count==(id=="09.02"?2:id=="11.06"?3:1),"automatic lines "+id);
                 g.Damage(e,1);
-                Expect(g.OnRoad&&g.Id==id&&e.Health<e.MaxHealth,"release "+id);
+                Expect(g.OnRoad&&g.Id==id&&e.Health==0&&g.Defeated==1,"release "+id);
             }
             var s=new GameSession(data);
             void K(string key=null)=>s.Advance(.05f,0,key,null,0,0,false);
@@ -76,8 +86,13 @@ namespace Kommunisty.Games1
             float left=game.LineLeft;
             K("pause");K();K("resume");
             Expect(game.LineLeft==left&&game.Talker==talker,"pause");
-            K("skip");
-            Expect(!game.Talking&&game.OnRoad&&game.Id=="10.02","skip speech");
+            K("next");K("skip");
+            s.Frame(.02f,0,null,null,0,0,false,1<<12,0,0,0,0);
+            Expect(game.Talking&&game.LineLeft>left-.2f,"keyboard and pad cannot skip speech");
+            s.Frame(.02f,0,null,"aim",640,141,true,0,0,0,0,0);
+            Expect(game.Flash&&game.Talking&&game.OnRoad,"shot through caption");
+            for(int i=0;i<60;i++)K();
+            Expect(!game.Talking&&game.OnRoad&&game.Id=="10.02","automatic end");
             Console.WriteLine("PASS 50-52: two-way seeds, hit/slide/jump at 15/30/60, four exchanges, pause, choice and skip");
         }
 
@@ -277,7 +292,7 @@ namespace Kommunisty.Games1
                 for(int phase=1;phase<=3;phase++)
                     if(!barks.Contains(role+phase))throw new Exception("Missing boss line "+role+phase);
             Console.WriteLine("Barks "+string.Join(",",barks));
-            if(!voices.IsSupersetOf(new[]{"01","02","05","21","27","35","38","39","41","51","57","59","60","61","62","63","64","65","66","67","68","69","70"}) ||
+            if(!voices.IsSupersetOf(new[]{"01","02","05","09","10","11","21","26","27","31","35","38","39","41","51","52","54","57","59","60","61","62","63","64","65","66","67","68","69","70"}) ||
                !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train","shatter","bell","whistle","gasp","relief","laugh"}))
                 throw new Exception("Missing dialogue or sound effects: "+string.Join(",",voices)+" / "+string.Join(",",effects));
             Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));

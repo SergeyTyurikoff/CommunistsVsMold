@@ -226,7 +226,6 @@ namespace Kommunisty.Games1
             }
             Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
             Box(23,648,470,45,null,"ПУТЬ  5     /     МОСКВА  —  ПЕТЕРБУРГ",18,Gold);
-            Button(956,285,"Авто    /    Enter — дальше","next");
         }
     }
 }

@@ -392,7 +392,6 @@ namespace Kommunisty.Games1
                 Box(920,132,255*(id=="03.14"?g.Charge:1),5,Lime);
             }
             Box(12,640,650,64,null,footer,18,Gold);
-            Button(931,310,"Авто    /    Enter — дальше","next");
         }
     }
 }

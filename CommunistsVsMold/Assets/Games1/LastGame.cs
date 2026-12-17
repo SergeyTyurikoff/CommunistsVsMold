@@ -137,7 +137,7 @@ namespace Kommunisty.Games1
                 Ram=.62f;flash=.27f;
                 foreach(var e in Enemies){
                     if(e.Health<=0||Math.Abs(e.World-WorldX)>598)continue;
-                    if(!Protected(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
+                    if(!WaitingForLastLine(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
                     Damage(e,4);
                 }
                 return true;
@@ -285,9 +285,10 @@ namespace Kommunisty.Games1
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
             return true;
         }
+        internal float CartLimit=>origin+2130;
         float LastStep(float next,float dt){
             if(Enemies.Length==1&&Enemies[0].Health>0){
-                float stop=origin+(Duel?373:Id=="11.06"?2130:514);
+                float stop=Id=="11.06"?CartLimit:origin+(Duel?373:514);
                 // Keep both silhouettes visible after a chain of forward slides. Test hazards at the actual position.
                 if(Enemies[0].Kind==LastKind.King||Enemies[0].Kind==LastKind.Chief)
                     stop=Math.Min(stop,Enemies[0].World-280);

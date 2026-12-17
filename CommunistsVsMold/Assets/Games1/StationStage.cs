@@ -128,7 +128,6 @@ namespace Kommunisty.Games1
                     }break;
             }
             Box(28,647,557,48,null,"ПУТЬ  4      /      МОСКВА  —  ПЕТЕРБУРГ",18,Gold);
-            Button(956,285,"Авто    /    Enter — дальше","next");
         }
 
         const string HazardGold="FFD45E", HazardRed="E45A30";

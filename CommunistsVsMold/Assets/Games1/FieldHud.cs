@@ -80,8 +80,8 @@ namespace Kommunisty.Games1
 
             if(!field){
                 Box(1046,627,220,24,null,tutorial?"НОВЫЙ НАВЫК":"ПРЕВРАЩЕНИЕ",16,accent);
-                Box(1047,653,219,59,tutorial?Leaf:Black,tutorial?"T    /    Турбо":"Enter    /    Дальше",
-                    18,Cream,tutorial?"turbo":"next");
+                Box(1047,653,219,59,tutorial?Leaf:Black,tutorial?"T    /    Турбо":g.Mushroom?"ПЛЕСЕНЬ":"ОБЫЧНАЯ ФОРМА",
+                    18,Cream,tutorial?"turbo":null);
                 return;
             }
 

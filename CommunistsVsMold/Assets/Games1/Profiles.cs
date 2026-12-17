@@ -129,7 +129,8 @@ namespace Kommunisty.Games1
             foreach(var m in list){
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
                 if(padActive){
-                    if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";
+                    if(m.action=="skip")m.text="Пропустить   /   Y";
+                    else if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";
                     else if(Game.Training)m.text=m.text switch {
                         "Держи D и иди"=>"Стик вправо",
                         "Жми W и прыгай"=>"A  /  Прыжок",

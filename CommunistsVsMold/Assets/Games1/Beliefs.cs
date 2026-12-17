@@ -153,7 +153,12 @@ namespace Kommunisty.Games1
                     g.Rest>0?"Мутация    "+Math.Ceiling(g.Rest)+" с":g.Stains>=2?"V    /    Личная выгода":"V    /    Мутация";
                 Box(92,85,224,38,g.Mutant?Leaf:Black,text,15,g.CanMutate?Lime:Cream,g.CanMutate?"mutation":"panel");
             }
-            if(g.Contract!=null)Box(850,85,405,38,Leaf,g.Contract,17,Ivory,g.Tempted?"deal":"panel");
+            if(g.Contract!=null){
+                // Keep the clickable offer clear of both the speaker and the combo counter.
+                float y=g.LiveScore&&!g.Talking?160:85;
+                if(g.WaterFlash>0)y+=42;
+                Box(950,y,310,38,Leaf,g.Contract,15,Ivory,g.Tempted?"deal":"panel");
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
         public bool EngineAlive=>Id=="05.03"&&OnRoad&&EngineHP>0&&EngineTime>0;
         public float EngineWorld { get; private set; }
         internal float EngineFlash;
+        internal float EngineRate=>EnginePhase==3?1.23f:EnginePhase==2?1.10f:1f;
         internal float CycleTime=>EngineTime%5.8f;
         internal bool ReturnArmed {get;private set;}
         internal bool ReturnRam=>ReturnArmed&&CycleTime>=3.6f&&CycleTime<4.8f;
@@ -84,7 +85,7 @@ namespace Kommunisty.Games1
             }
             if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
             if(EngineTime==0)Life=Math.Max(52,Life);
-            EngineTime+=dt*(EnginePhase==3?1.23f:EnginePhase==2?1.10f:1);
+            EngineTime+=dt*EngineRate;
             EngineFlash=Math.Max(0,EngineFlash-dt);
             float t=CycleTime;
             if(t<lastCycle){passengerStart=0;PassengerX=0;ReturnArmed=false;}

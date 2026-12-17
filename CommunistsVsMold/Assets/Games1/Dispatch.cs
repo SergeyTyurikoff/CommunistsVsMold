@@ -90,13 +90,13 @@ namespace Kommunisty.Games1
         public string VoiceFor(List<StageMark> frame){
             if(Game.Lost||Game.Flow.Done||Game.Flow.Campaign.Blackout)return null;
             if(Archive!=null && (Game.Id!="04.07"||Game.Beat==0))return Archive;
-            if(Game.ShowPhase>=1&&Game.ShowPhase<=3){
-                // Keep one take through the phase even after the title card has cleared.
+            if(!Game.Talking&&Game.VoicePhase>0&&Game.ShowPhase<=3){
+                // Keep the take selected even after its title card has cleared.
                 string role=Game.FightShow switch{
                     ShowFight.Station=>"station",ShowFight.Chief=>"chief",
                     ShowFight.King=>"king",ShowFight.Medusa=>"medusa",_=>null
                 };
-                if(role!=null)return "g1_bark_"+role+Game.ShowPhase;
+                if(role!=null)return "g1_bark_"+role+Game.VoicePhase;
             }
             for(int i=frame.Count-1;i>=0;i--){
                 var line=frame[i].spokenText;
@@ -280,8 +280,7 @@ namespace Kommunisty.Games1
                     y=Math.Max(78,Math.Min(620,446-g.Height+ry/length*280));
                 }
                 if(Press(9))cmd="pause";
-                else if(Press(3)&&g.Cinematic&&g.CanSkip)cmd="skip";
-                else if(Press(12)&&g.Talking&&!g.Tempted)cmd="next";
+                else if(Press(3)&&g.CanSkip)cmd="skip";
                 else if(Press(2)&&g.StreetHere!=null&&g.StreetNearby(g.StreetHere)!=SliceGame.StreetSpot.None)cmd="secret";
                 else if(Press(12)&&g.Tempted)cmd="deal";
                 else if(Press(11))cmd="mutation";

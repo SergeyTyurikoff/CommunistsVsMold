@@ -126,7 +126,6 @@ namespace Kommunisty.Games1
                     label="К ДВОРЦОВОЙ ПЛОЩАДИ";break;
             }
             Box(27,640,867,56,null,label,20,Gold);
-            Button(938,312,"Enter    /    Дальше","next");
         }
     }
 }

@@ -101,7 +101,6 @@ namespace Kommunisty.Games1
             if(g.Chapter<11)castStart=marks.Count;
             LastStory(g);
             Box(26,644,858,53,null,LastPlace(g),20,Gold);
-            Button(938,312,"Enter    /    Дальше","next");
         }
 
         void LastActor(SliceGame g,SliceGame.Foe e,float x,bool flip){

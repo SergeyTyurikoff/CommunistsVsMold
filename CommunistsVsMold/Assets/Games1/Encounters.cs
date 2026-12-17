@@ -145,7 +145,7 @@ namespace Kommunisty.Games1
             SpoilsStep(next,dt);
             foreach(var e in Enemies){
                 e.HitPulse=Math.Max(0,e.HitPulse-dt);
-                if(Protected(e)){
+                if(WaitingForLastLine(e)){
                     e.Direction=next>=e.World?1:-1;
                     if(e.Kind==LastKind.Medusa)e.World=next+CartOrbit(1,Time);
                     continue;
@@ -362,7 +362,7 @@ namespace Kommunisty.Games1
             get {
                 Foe pick=null;
                 foreach(var e in Enemies)
-                    if(e.Health>0&&!Protected(e)&&!Entering(e)&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
+                    if(e.Health>0&&!WaitingForLastLine(e)&&!Entering(e)&&Visible(e)&&(pick==null||Math.Abs(e.World-WorldX)<Math.Abs(pick.World-WorldX)))pick=e;
                 return pick;
             }
         }
@@ -385,7 +385,7 @@ namespace Kommunisty.Games1
             Foe aimedNearest=aimed?Nearest:null;
             bool fan=Flow.Selected=="obrez", pierce=Flow.Selected=="mosin";
             foreach(var e in Enemies){
-                if(e.Health<=0||Protected(e)||Entering(e)||!Visible(e))continue;
+                if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e))continue;
                 float center=e.World-CameraX;
                 if(!InLine(center,e.Width,e.Top,0,e.Foot) && !(fan&&(InLine(center,e.Width,e.Top,Spread,e.Foot)||
                     InLine(center,e.Width,e.Top,-Spread,e.Foot))))continue;
@@ -405,7 +405,7 @@ namespace Kommunisty.Games1
 
         void Damage(Foe e,int power=0)
         {
-            if(Protected(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
+            if(WaitingForLastLine(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
@@ -414,7 +414,10 @@ namespace Kommunisty.Games1
             bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
-            e.Health=Math.Max(0,e.Health-(rival?ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138):hit));
+            // Combat starts on the first word. Only a killing blow must wait.
+            int floor=Protected(e)?1:0;
+            if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138,floor);
+            e.Health=Math.Max(floor,e.Health-hit);
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;

@@ -412,7 +412,7 @@ internal static class RouteChecks
         Check(g.Scattered==1&&g.RushHits[0]>0,"contact after turning back");
         Press("retry");Walk();
         Check(!g.Mushroom&&g.Height==0&&g.Scattered==3&&g.Life<life,"landing");
-        Check(Hit(1150,680)=="next"&&SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"portrait restored");
+        Check(Hit(1150,680)!="next"&&SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"portrait restored without a continue button");
         Next();Walk();Next();
         Check(g.Id=="04.01"&&!g.Flow.Campaign.ThirstActive&&g.Supply==supply,"station entry");
         Next();Next();

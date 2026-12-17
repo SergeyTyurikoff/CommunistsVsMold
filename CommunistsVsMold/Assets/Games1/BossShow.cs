@@ -24,12 +24,30 @@ namespace Kommunisty.Games1
         internal float StationFinish { get; private set; }
         internal readonly float[] ShowBreakLeft=new float[3], ShowBreakX=new float[3];
         int showHealth;
+        internal int VoicePhase {get;private set;}
+        float voiceHold;
+        // A fast burst can change phase during the opening exchange. Play the
+        // existing takes in sequence without delaying attacks or health changes.
+        void BattleVoice(ShowFight fight,int phase,float dt){
+            if(Talking||phase>3||fight==ShowFight.Mirror)return;
+            voiceHold=Math.Max(0,voiceHold-dt);
+            if(VoicePhase>=phase||voiceHold>0)return;
+            VoicePhase++;
+            // Rounded up from the lengths of g1_bark_* takes, with a short gap.
+            voiceHold=(fight,VoicePhase) switch{
+                (ShowFight.King,1)=>2.7f,(ShowFight.King,2)=>2.62f,
+                (ShowFight.Medusa,1)=>2.98f,(ShowFight.Medusa,2)=>1.52f,
+                (ShowFight.Chief,1)=>2.04f,(ShowFight.Chief,2)=>1.01f,
+                (ShowFight.Station,1)=>2.7f,(ShowFight.Station,2)=>1.56f,
+                _=>0
+            };
+        }
 
         static int FightPhase(int life,int max)=>life==0?4:life*3<=max?3:life*3<=2*max?2:1;
 
         internal void ResetShow()
         {
-            ShowPhase=showHealth=0;
+            ShowPhase=showHealth=VoicePhase=0;voiceHold=0;
             ShowIntro=ShowCue=ShowHit=ShowHitX=ShowHitY=StationFinish=0;
             Array.Clear(ShowBreakLeft,0,ShowBreakLeft.Length);
         }
@@ -58,7 +76,7 @@ namespace Kommunisty.Games1
             if(ShowPhase==0){
                 ShowPhase=1;
                 showHealth=max;
-                if(fight!=ShowFight.Mirror)ShowIntro=OpeningTime;
+                if(!Talking&&fight!=ShowFight.Mirror)ShowIntro=OpeningTime;
             }
             ShowIntro=Math.Max(0,ShowIntro-dt);
             ShowCue=Math.Max(0,ShowCue-dt);
@@ -72,6 +90,7 @@ namespace Kommunisty.Games1
             }
             showHealth=life;
             int phase=FightPhase(life,max);
+            BattleVoice(fight,phase,dt);
             if(phase<=ShowPhase)return;
             for(int i=ShowPhase-1;i<phase-1;i++){
                 ShowBreakX[i]=ShowPropX(fight,i);
@@ -133,7 +152,7 @@ namespace Kommunisty.Games1
                 float duration=phase==4?.58f:.21f;
                 ShowFragments(g.ShowHitX-g.CameraX,g.ShowHitY+g.CameraLift,1-g.ShowHit/duration,color,phase==4?11:5);
             }
-            if(mirror)return;
+            if(mirror||g.Talking)return;
             string name=fight switch{
                 ShowFight.Station=>"РОТШИЛЬД",ShowFight.King=>"ЯЩЕРОГОЛОВЫЙ",
                 ShowFight.Chief=>"ГОПНИК",_=>"МЕДУЗА-ГОРГОНА"

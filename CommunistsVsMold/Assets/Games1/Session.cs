@@ -216,11 +216,7 @@ namespace Kommunisty.Games1
             if((key=="journal"||click=="journal"||key=="orders"||click=="orders")&&!InMatch&&!g.PanelOpen&&!g.Lost&&!g.Flow.Done&&!g.TwinScene){OpenBook(key=="orders"||click=="orders");return;}
             if(key=="pause"||click=="pause"||key=="close"&&!g.PanelOpen){Pause();return;}
             // Use the ordinary beat transition so grants, choices and saves still run.
-            if(!InMatch&&g.CanSkip&&(key=="skip"||click=="skip")){
-                key=click=null;
-                if(g.Talking)g.EndDialogue();
-                else skipping=true;
-            }
+            if(!InMatch&&g.CanSkip&&(key=="skip"||click=="skip"))skipping=true;
             if(skipping){key="next";click=null;}
             float before=g.Time;
             int beat=g.Beat;
@@ -242,10 +238,7 @@ namespace Kommunisty.Games1
             // Slow the whole simulation, including its response windows. Menu input stays real-time.
             g.Tick(Drill?dt*.75f:dt,axis);
             if(!InMatch&&id!=g.Id)g.EnterDialogue();
-            if(skipping){
-                if(g.Talking)g.EndDialogue();
-                if(!g.CanSkip||SliceGame.ChapterOf(id)!=g.Chapter)skipping=false;
-            }
+            if(skipping&&(!g.CanSkip||SliceGame.ChapterOf(id)!=g.Chapter))skipping=false;
             if(!InMatch&&!panel&&!g.PanelOpen){
                 if(dt>0&&dt<1)CutLeft=Math.Max(0,CutLeft-dt);
                 bool boundary=(road||arena)!=(g.OnRoad||g.Arena)||SliceGame.ChapterOf(id)!=g.Chapter;
@@ -336,6 +329,28 @@ namespace Kommunisty.Games1
 
     public sealed partial class SliceStage
     {
+        // The campaign and ranked fights share the drill physics. Only show an
+        // imminent danger or the station finisher, never an idle attack prompt.
+        void CombatPrompt(GameSession s){
+            var g=s.Game;
+            if(g.Lost||g.PanelOpen||g.Closing>0||g.Flow.Done||g.TwinScene)return;
+            int bout=g.FightShow switch{
+                ShowFight.Station=>1, ShowFight.King=>3, ShowFight.Chief=>4,
+                ShowFight.Medusa=>5, _=>g.EngineAlive?2:0
+            };
+            if(bout==0||!g.RivalActive)return;
+            var (prompt,key,lead)=Lesson(g,bout);
+            bool finish=bout==1&&(g.CanTransform||g.Mushroom);
+            if(!finish&&(lead<=0||lead>.78f))return;
+            float y=s.InMatch?(s.Series?170:130):g.Arena||g.Chapter==11?130:192;
+            bool waiting=lead>DefenseWindow(key);
+            string hue=finish?Leaf:waiting?Gold:Red;
+            Box(23,y,250,42,Black);
+            Box(26,y+3,48,36,hue,s.FightKey(key),19,waiting?Black:Cream,literal:true);
+            Box(75,y,196,42,null,prompt,prompt.Length>17?16:18,Cream,literal:true);
+            if(!finish)Box(23,y+42,250*Unit(1-lead/.78f),4,hue);
+        }
+
         internal static List<StageMark> SessionView(GameSession s){
             if(s.AtEnding&&s.Screen==null)return Compose(s.Game,s.Camera);
             var page=new SliceStage();
@@ -358,6 +373,7 @@ namespace Kommunisty.Games1
                     else if(s.Camera&&s.CutLeft>0&&!s.Game.PanelOpen&&!s.Game.TwinScene&&!s.Game.Lost&&!s.Game.Flow.Done)
                         page.PressCut(s.Game.Chapter,1-s.CutLeft/GameSession.CutDuration,s.Game.OnRoad||s.Game.Arena);
                     if(s.InPractice)page.RunOverlay(s);
+                    if(!s.Drill)page.CombatPrompt(s);
                     page.PadCursor(s);
                     return page.marks;
                 }

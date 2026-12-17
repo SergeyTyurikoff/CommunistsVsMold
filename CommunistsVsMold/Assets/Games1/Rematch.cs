@@ -181,45 +181,63 @@ namespace Kommunisty.Games1
             if(pause)Control(752,187,"replay",s.Series?"Серия заново":"Сначала");
             Control(pause?949:897,pause?175:227,"bill","К афише");
         }
+        static float TrainLead(float gap,float cycle,float starts,float ends,float rate){
+            if(gap<=0)return 0;
+            // RoofStep covers 870 units in 1.2 seconds of the engine cycle.
+            float contact=Math.Max(cycle,starts)+gap/725f;
+            return contact<ends?(contact-cycle)/rate:0;
+        }
+
+        static float HazardLead(float gap,float hazardSpeed,float cartSpeed,float cartTravel){
+            float moving=gap/(hazardSpeed+cartSpeed);
+            return moving*cartSpeed<=cartTravel?moving:(gap-cartTravel)/hazardSpeed;
+        }
+
         // Time to contact is measured in simulation seconds, so the warning slows with the drill.
-        // Match the near edge of a hitbox, not the sprite centre. Ignore receding projectiles.
-        internal static (string prompt,int key,float lead) Lesson(GameSession s){
-            var g=s.Game;
+        internal static (string prompt,int key,float lead) Lesson(GameSession s)=>Lesson(s.Game,s.Bout);
+        static (string prompt,int key,float lead) Lesson(SliceGame g,int bout){
             const int jump=2, slide=3, attack=5;
-            if(s.Bout==1){
+            if(bout==1){
                 if(g.Mushroom)return ("Таран вправо",1,0);
                 if(g.CanTransform)return ("Щит! Включай турбо",8,0);
                 if(g.OilFlight>0&&g.Grounded&&
                    (Math.Abs(g.WarningX-g.X)<148||g.PairedOil&&Math.Abs(g.SecondOilX-g.X)<148))
                     return ("Нефть · прыжок",jump,g.OilFlight);
                 if(g.Shield){
-                    float wave=g.WaveWarning>0?g.WaveWarning+(SliceGame.WaveStart-g.X)/960f:(g.WaveX-g.X)/960f;
-                    if(wave>0&&g.Grounded)return ("Волна · прыжок",jump,wave);
+                    float waveX=g.WaveWarning>0?SliceGame.WaveStart:g.WaveX;
+                    float gap=waveX-SliceGame.WaveHalfWidth-g.X;
+                    float wave=g.WaveWarning+gap/960f;
+                    if(gap>=0&&wave>0&&g.Grounded)return ("Волна · прыжок",jump,wave);
                     return ("Жди заряда турбо",-1,0);
                 }
             }
-            if(s.Bout==2&&g.Grounded){
+            if(bout==2&&g.EngineAlive&&g.Grounded){
                 float t=g.CycleTime;
-                // The engine travels 870 units in 1.2 seconds, then reverses in phase three.
-                float turn=3.6f;
-                float toTrain=(g.EngineWorld-g.WorldX-96)/725f;
-                float toReturn=(g.WorldX-g.EngineWorld-96)/725f;
-                if(t<turn&&toTrain>0&&t>1.5f)return ("Поезд · прыжок",jump,toTrain+Math.Max(0,2.4f-t));
-                if(g.ReturnArmed&&t>=3.02f&&t<4.8f&&toTrain<=0){
-                    float eta=t>=turn?toReturn:turn-t+(g.WorldX-SliceGame.TrackStart+4)/725f;
-                    if(eta>0)return ("Назад! Прыжок",jump,eta);
+                float rate=g.EngineRate;
+                const float turn=3.6f;
+                if(t>=1.53f&&t<turn){
+                    float lead=TrainLead(g.EngineWorld-g.WorldX-96,t,2.4f,turn,rate);
+                    if(lead>0)return ("Поезд · прыжок",jump,lead);
+                }
+                if(g.ReturnArmed&&t>=3.02f&&t<4.8f){
+                    float returnX=t<turn?SliceGame.TrackStart-100:g.EngineWorld;
+                    float lead=TrainLead(g.WorldX-returnX-96,t,turn,4.8f,rate);
+                    if(lead>0)return ("Назад! Прыжок",jump,lead);
                 }
                 if(g.PassengerTime>.1f&&g.PassengerTime<1.26f&&g.CanSlide)
-                    return ("Пассажир · подкат",slide,1.26f-g.PassengerTime);
+                    return ("Пассажир · подкат",slide,(1.26f-g.PassengerTime)/rate);
             }
-            if(s.Bout>=3){
+            if(bout>=3){
                 float eta=float.MaxValue;
                 int kind=-1;
+                float cartSpeed=bout==5?154+329*g.CartSpeed:0;
+                float cartTravel=bout==5?Math.Max(0,g.CartLimit-g.WorldX):0;
                 foreach(var h in g.Hazards){
-                    if(h.cleared||h.dx>=0||h.x<=g.WorldX)continue;
-                    float speed=-h.dx+(s.Bout==5?154+329*g.CartSpeed:0);
-                    float left=(h.x-g.WorldX-(h.kind==3?77:49))/speed;
-                    if(left>=0&&left<eta){eta=left;kind=h.kind;}
+                    if(h.cleared||h.dx>=0)continue;
+                    float gap=h.x-g.WorldX-(h.kind==3?77:49);
+                    if(gap<0)continue;
+                    float lead=HazardLead(gap,-h.dx,cartSpeed,cartTravel);
+                    if(lead<eta){eta=lead;kind=h.kind;}
                 }
                 if(eta<1.25f){
                     if(kind==0&&g.Grounded)return ("Хвост · прыжок",jump,eta);
@@ -227,10 +245,10 @@ namespace Kommunisty.Games1
                     if(kind==SliceGame.CartSkid&&g.Grounded)return ("Занос · прыжок",jump,eta);
                     if(kind==4&&g.Ram<=0)return ("Сбей тараном",attack,eta);
                 }
-                if(s.Bout==3)foreach(var h in g.Hazards)
+                if(bout==3)foreach(var h in g.Hazards)
                     if(h.kind==1&&Math.Abs(h.x-g.WorldX)<65&&h.y<560)
                         return ("Обвал · в сторону",g.WorldX>h.x?1:0,0);
-                if(s.Bout==5){
+                if(bout==5){
                     if(g.Ram>0)return ("Разгоняйся",1,0);
                     if(g.Enemies[0].World-g.WorldX>598)return ("Догони колесницу",1,0);
                     return (g.CounterReady?"Ответный таран":"Таран",attack,0);
@@ -239,9 +257,10 @@ namespace Kommunisty.Games1
             return (g.CounterReady?"Контрудар!":"Атакуй",attack,0);
         }
 
+        static float DefenseWindow(int key)=>key==3?.22f:.34f;
         void DrillPanel(GameSession s){
             var (prompt,key,lead)=Lesson(s);
-            float window=key==3?.22f:.34f;
+            float window=DefenseWindow(key);
             bool waiting=lead>window;
             Box(92,85,220,38,BillTeal,"ТРЕНИРОВКА    75 %",17,BillIvory);
             Box(28,127,284,28,BillInk,"Попадания по тебе   "+s.RoundHits+"     /     Ответы   "+s.Game.CounterHits,15,BillIvory);

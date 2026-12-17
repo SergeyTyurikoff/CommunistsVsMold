@@ -73,7 +73,11 @@ namespace Kommunisty.Games1
             }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
-            if(game.Talking)stage.speakerBanner=game.CurrentLine.who!="ЛЕНИН";
+            if(game.Talking){
+                // Flying debris and the palace cornice must stay behind the reply, even mid-jump.
+                stage.DrawShow(game);
+                stage.speakerBanner=game.CurrentLine.who!="ЛЕНИН";
+            }
             var health=stage.DrawPlayerHealth(game);
             stage.DialogueInk(game);
             if(game.OnRoad&&game.Creed!=null&&stage.speech==null)stage.Talk("ЛЕНИН",game.Creed);
@@ -94,12 +98,15 @@ namespace Kommunisty.Games1
             if(game.OnRoad&&!game.Lost)stage.StreetOverlay(game);
             if(!game.PanelOpen&&!game.Lost){
                 stage.DrawIncursion(game);
-                stage.DrawShow(game);
-                if(!game.Talking)stage.StylePrint(game,motion);
+                if(!game.Talking){
+                    stage.DrawShow(game);
+                    stage.StylePrint(game,motion);
+                }
                 stage.DrawShowdown(game);
                 stage.MovePrint(game);
             }
-            if(game.CanSkip)stage.DialogueControls(game);
+            if(game.CanSkip)stage.Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
+            if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game);
             stage.BagOverlay(game);
             return stage.marks;
         }
@@ -113,17 +120,14 @@ namespace Kommunisty.Games1
             var line=SliceGame.RoadLine(id,index);
             Talk(line.who,line.text);
         }
-        void DialogueControls(SliceGame game){
-            if(!game.Talking){
-                Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
-                return;
-            }
+        // Pure display. Even a click directly on the caption aims a shot.
+        void LiveSpeech(SliceGame game){
             var line=game.CurrentLine;
             if(line.who!="ЛЕНИН"){
                 Box(340,92,600,76,Black);
                 Box(340,92,6,76,Red);
                 Box(354,96,572,26,null,line.who,16,Gold);
-                Box(354,121,572,40,null,line.text,22,Cream,"next");
+                Box(354,121,572,40,null,line.text,22,Cream);
                 marks[marks.Count-1].spokenText=line.text;
                 Box(346,165,594*game.LineLeft/line.seconds,3,Gold);
             }
@@ -135,14 +139,14 @@ namespace Kommunisty.Games1
                     LastKind.Medusa=>302,
                     _=>actor.Top
                 };
-                float y=top+game.CameraLift-46;
+                float y=top+game.CameraLift-67;
                 if(x>60&&x<1220&&y>=180&&y<575){
-                    Box(x-54,y,108,27,Black,"ДИАЛОГ",15,Gold);
+                    Box(x-54,y,108,27,Black,game.WaitingForLastLine(actor)?"1 ОЗ":"ДИАЛОГ",15,Gold);
+                    if(actor.Kind!=LastKind.Hood)
+                        Box(x-54,y-4,108f*actor.Health/actor.MaxHealth,4,Red);
                     Cutout(x-7,y+27,14,7,Gold,0,0,14,0,7,7);
                 }
             }
-            if(game.Contract==null&&game.WaterFlash<=0)
-                Box(1028,86,222,34,Black,"Дальше   /   Enter",16,Gold,"next");
         }
         void Talk(string who,string line){
             if(who=="ЛЕНИН"){speech=line;return;}
@@ -338,8 +342,6 @@ namespace Kommunisty.Games1
             bool hall=id.StartsWith("01",StringComparison.Ordinal);
             if((id=="01.01" && g.Time<1.6f) || (id=="01.11" && n==1)){
                 Poster();
-                if(id=="01.01"||g.Time>=.75f)
-                    Box(39,601,344,52,Black,id=="01.01"?"Enter    /    Пропустить":"Enter    /    Продолжить",21,Gold,"next");
                 return;
             }
             if(g.Chapter>=9){LastView(g);return;}
@@ -378,7 +380,6 @@ namespace Kommunisty.Games1
                     _=>"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ"
                 },17,Gold);
             }
-            Button(956,285,"Авто    /    Enter — дальше","next");
         }
         void Hall(SliceGame g,string id,int n){
             if(id=="01.01"||id=="01.02"||id=="01.03"||id=="01.04")Art("sleep",135,555,49,81,156,1454,426);

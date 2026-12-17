@@ -75,6 +75,7 @@ internal static class RematchChecks
         var restored=new GameSession(data,after);
         Check(restored.BestMs(6)>0&&restored.BestMs(3)==s.RoundMs,"record reload");
         DrillChecks(data,after);
+        WarningChecks(data);
         var seasonOne=new GameSession(data,string.Join("|",after.Split('|').Take(10))+"|"+after.Split('~').Last());
         Check(seasonOne.ClassicMs(3)==s.RoundMs&&seasonOne.BestMs(3)==0,"earlier times are separate");
         seasonOne.Advance(.02f,0,"settings",null,0,0,false);
@@ -85,6 +86,41 @@ internal static class RematchChecks
         K("continue");Check(s.Game.Id=="09.01","resume campaign");
         Console.WriteLine("PASS original poster, keyboard navigation, chapter III reward and rollback, G4/G5, slots, pause, defeat, series and solo");
     }
+    static void WarningChecks(CampaignData data){
+        var s=new GameSession(data);
+        void Key(string key)=>s.Advance(.02f,0,key,null,0,0,false);
+        Key("bill");Key("bout2");Key("fight");
+        var train=s.Game;
+        train.EngineHP=train.EngineCapacity/4;
+        bool advance=false,reverse=false;
+        for(int i=0;i<240&&train.CycleTime<4.2f;i++){
+            Key(null);
+            var (prompt,_,lead)=SliceStage.Lesson(s);
+            if(prompt=="Поезд · прыжок"&&train.CycleTime>2.5f&&lead>.2f){
+                Check(Math.Abs(lead-(train.EngineWorld-train.WorldX-96)/(725*1.23f))<.002f,"phase III charge");
+                advance=true;
+            }
+            if(prompt=="Назад! Прыжок"&&train.CycleTime<3.6f){
+                float contact=3.6f+(train.WorldX-SliceGame.TrackStart+4)/725f;
+                Check(Math.Abs(lead-(contact-train.CycleTime)/1.23f)<.002f,"phase III return");
+                reverse=true;
+            }
+        }
+        Check(advance&&reverse,"train in both directions");
+        Key("pause");Key("bill");Key("bout5");Key("fight");
+        var cart=s.Game;
+        for(int i=0;i<400&&cart.WorldX<cart.CartLimit;i++)s.Advance(.025f,1,null,null,0,0,false);
+        Check(cart.WorldX==cart.CartLimit,"cart stopped");
+        cart.Hazards.Clear();
+        cart.Hazards.Add(new SliceGame.Hazard{kind=SliceGame.CartSkid,x=cart.WorldX+295,y=587,dx=-615});
+        var cue=SliceStage.Lesson(s);
+        Check(cue.prompt=="Занос · прыжок"&&Math.Abs(cue.lead-.4f)<.001f,"stop doesn't shorten warning");
+        Check(s.Draw().Any(m=>m.text==cue.prompt&&m.action==null),"ranked cue");
+        Key("pause");
+        Check(!s.Draw().Any(m=>m.text==cue.prompt),"pause hides cue");
+        Console.WriteLine("PASS 54: train phase III return, stopped chariot and noninteractive cue");
+    }
+
     static void DrillChecks(CampaignData data,string profile){
         string[] labels={"Нефть","Поезд","Хвост","Семечки","таран"};
         for(int ix=1;ix<=5;ix++){
