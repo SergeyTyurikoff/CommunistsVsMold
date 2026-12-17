@@ -58,7 +58,7 @@ namespace Kommunisty.Games1
             StarTaken=true;StarPulse=.92f;rankPulse=.37f;
             SoundMark("g1_coin");
         }
-        void StyleHit(int damage,int before,int capacity,float x,float y){
+        void StyleHit(int damage,int before,int capacity,float x,float y,bool allowCounter=true){
             if(sealedScore||damage<=0||before<=0)return;
             string old=StyleRank;
             int dealt=capacity-Math.Max(0,before-damage);
@@ -69,7 +69,7 @@ namespace Kommunisty.Games1
                 LongestChain=Math.Max(LongestChain,HitChain);
             }
             LinkLeft=LinkTime;
-            if(CounterReady){
+            if(allowCounter&&CounterReady){
                 StrikeX=x;StrikeY=y;
                 if(riskLock<=0&&phaseReplies<2){
                     phaseReplies++;RiskReplies++;riskLock=1.15f;

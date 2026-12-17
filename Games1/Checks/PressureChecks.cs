@@ -162,6 +162,82 @@ namespace Kommunisty.Games1
             }
             Console.WriteLine($"PASS 74-75: {fps} fps, both directions, five hits, dodge, interrupt and recovery");
         }
+        static void CartArsenal(CampaignData data){
+            GameSession Bout(){
+                var s=new GameSession(data);
+                foreach(string k in new[]{"bill","bout5","fight"})s.Advance(.02f,0,k,null,0,0,false);
+                return s;
+            }
+            var s=Bout();var g=s.Game;
+            var seen=new System.Collections.Generic.HashSet<string>();
+            for(int i=0;i<7;i++){
+                seen.Add(g.Flow.Selected);
+                if(!g.Input("switch"))throw new Exception("cart Q "+g.Flow.Selected);
+                g.Tick(.14f,0);
+            }
+            if(!seen.SetEquals(MasterIds))throw new Exception("cart inventory "+string.Join(",",seen));
+            foreach(string item in MasterIds){
+                var p=new SliceGame(data);
+                p.Flow.RestoreCheckpoint("11.06",item,false,false);
+                p.ResetStage();p.WorldX=LastStart("11.06");p.StartRoad();
+                var boss=p.Enemies.Single();
+                boss.World=p.WorldX+232;
+                p.CartOpening=1;p.DodgeReply();
+                if(!p.AimFire(p.X+232,359)||boss.Health==boss.MaxHealth||p.Ram!=0||!p.CounterReady||p.CartOpening!=1)
+                    throw new Exception("cart weapon or stolen reply "+item);
+                var art=item switch{"maxim"=>"maxim","conductor"=>"inspector","gas"=>"bellows","special"=>"snapjaw",_=>"arms"};
+                if(!SliceStage.Compose(p).Any(m=>m.art==art))throw new Exception("missing cart print "+item);
+                int before=boss.Health;
+                if(!p.Input("fire")||before-boss.Health!=13||p.CounterReady||p.CartOpening>0)throw new Exception("cart combo "+item);
+                var resume=new SliceGame(data);
+                if(!resume.RestoreCheckpoint(p.Checkpoint())||resume.Flow.Selected!=item||!resume.Mounted||resume.Ram!=0||resume.ShotLeft>0)
+                    throw new Exception("restore cart "+item);
+                if(!p.Input("retry")||p.Flow.Selected!=item||p.Ram!=0||p.ShotLeft>0)throw new Exception("cart retry "+item);
+            }
+            foreach(int fps in new[]{15,30,60}){
+                s=Bout();g=s.Game;
+                var e=g.Enemies.Single();
+                for(int i=0;i<fps*3;i++)s.Frame(1f/fps,0,null,null,e.World-g.CameraX,350,true,0,0,0,0,0,false,false,true);
+                if(g.ShotNumber<30||g.ShotNumber>34||e.MaxHealth-e.Health<13||e.MaxHealth-e.Health>18||g.Ram>0)
+                    throw new Exception($"maxim {fps} fps shots={g.ShotNumber} damage={e.MaxHealth-e.Health}");
+                int n=g.ShotNumber;
+                for(int i=0;i<fps;i++)s.Frame(1f/fps,0,null,null,0,0,false,0,0,0,0,0);
+                if(g.ShotNumber!=n)throw new Exception("release belt");
+            }
+            s=Bout();g=s.Game;
+            void Pad(int bits)=>s.Frame(.04f,0,null,null,0,0,false,bits,0,0,0,0);
+            Pad(1<<7);
+            if(g.Ram!=0||g.ShotNumber!=1)throw new Exception("RT fires gun only");
+            Pad((1<<7)|(1<<5));
+            if(g.Ram<=0)throw new Exception("RB ram during RT");
+            Pad((1<<7)|(1<<5)|1);
+            if(g.Grounded)throw new Exception("A jump while holding RB and RT");
+            Pad(1<<3);
+            if(g.Flow.Selected!="conductor")throw new Exception("Y cycle");
+            s=Bout();g=s.Game;
+            if(!g.AimFire(g.X+80,92)||g.HitTarget)throw new Exception("high miss");
+            foreach(string stage in new[]{"11.01","11.03"}){
+                var p=new SliceGame(data);
+                p.Flow.RestoreCheckpoint(stage,"mosin",false,false);
+                p.ResetStage();p.WorldX=LastStart(stage);p.StartRoad();
+                var bandit=p.Enemies.First();
+                if(!p.AimFire(bandit.World-p.CameraX,485)||bandit.Health==bandit.MaxHealth||p.Ram>0)
+                    throw new Exception("roadside target "+stage);
+                if(!p.Input("jump"))throw new Exception("jump after shot "+stage);
+                p.Tick(.2f,1);p.Tick(.15f,1);
+                if(p.Height<=0||!p.AimFire(p.X-130,380)||p.ShotDir!=-1||p.ShotY>=400)
+                    throw new Exception("aerial reverse aim "+stage);
+            }
+            s=Bout();g=s.Game;
+            for(int i=0;i<60;i++)s.Frame(1/60f,0,null,null,0,0,false,0,0,0,0,0,false,true,false);
+            if(g.ShotNumber!=0||g.Ram<=0)throw new Exception("F accidentally fired the gun");
+            s.Frame(.03f,0,"pause",null,0,0,false,0,0,0,0,0,false,true,false);
+            s.Advance(.02f,0,"resume",null,0,0,false);
+            for(int i=0;i<60;i++)s.Frame(1/60f,0,null,null,0,0,false,0,0,0,0,0,false,true,false);
+            if(s.Screen!=null||g.Ram>0||g.ShotNumber!=0)throw new Exception("held trigger after pause");
+            Console.WriteLine("PASS 80-82: seven weapons, checkpoint, repeat, ram bonus, pad, 15/30/60 fps");
+        }
+
         static void CartChecks(CampaignData data){
             var s=new GameSession(data);
             foreach(string k in new[]{"bill","bout5","fight"})s.Advance(.02f,0,k,null,0,0,false);
@@ -222,7 +298,7 @@ namespace Kommunisty.Games1
             if(s.Volume!=50||s.MusicVolume!=100||s.VoiceVolume!=100||s.EffectsVolume!=100)throw new Exception("bad volumes");
         }
         internal static void PressureChecks(CampaignData data){
-            MixChecks(data);CartChecks(data);
+            MixChecks(data);CartChecks(data);CartArsenal(data);
             foreach(int fps in new[]{15,30,60}){StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);

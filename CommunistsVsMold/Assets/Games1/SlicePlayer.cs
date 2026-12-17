@@ -282,6 +282,8 @@ namespace Kommunisty.Games1
                 if(key==null && KeyboardSpace())key="jump";
                 for(int i=0;i<27&&key==null;i++){
                     char c=i==26?'!':(char)('A'+i);
+                    // The ram is sampled separately below. It must not swallow W or Q.
+                    if(game.Mounted&&session.CanAim&&c==session.Bindings[5])continue;
                     if(PressLetter(c))key=session.Physical(c);
                 }
             }
@@ -314,7 +316,7 @@ namespace Kommunisty.Games1
             bool moved=point!=cursor&&inside;
             if(!inside)tracking=false;
             else if(moved||click)tracking=session.CanAim;
-            if(fire)tracking=false;
+            if(fire&&!game.Mounted)tracking=false;
             cursor=point;
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
             if(click)holdAim=action=="aim";

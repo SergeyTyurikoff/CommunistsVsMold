@@ -51,7 +51,7 @@ namespace Kommunisty.Games1
         internal bool Drill=>InMatch&&Game.Sparring;
         internal int RoundHits=>Game.Wounds;
         internal string FightKey(int index)=>padActive ? index switch{
-            0=>"←",1=>"→",2=>"A",3=>"B",4=>"RB",5=>"RT",8=>"LT",_=>""
+            0=>"←",1=>"→",2=>"A",3=>"B",4=>"RB",5=>Bout==5?"RB":"RT",7=>"Y",8=>"LT",_=>""
         } : KeyName(Bindings[index]);
         internal bool InMatch=>parked!=null;
         internal int Bout {get;private set;}
@@ -145,7 +145,7 @@ namespace Kommunisty.Games1
             "Следите за свистком. Перепрыгните поезд\nили используйте подскок на сближении.",
             "Перепрыгните волну от хвоста.\nСмотрите, куда падают обломки.",
             "Пропустите семечки над головой.\nДля этого вовремя уйдите в подкат.",
-            "Колесница разгоняется сама.\nТаран сработает, когда Медуза приблизится."
+            "Стреляйте на ходу и меняйте оружие.\nНа сближении добавьте таран."
         };
 
         void BoutOverlay(GameSession s){
@@ -165,7 +165,9 @@ namespace Kommunisty.Games1
             string tip=s.Bout switch{
                 1=>Key(8)+"   Турбо       "+Key(1)+"   Вправо",2=>Key(8)+"   Подскок       "+Key(2)+"   Прыжок",
                 3=>Key(2)+"   Прыжок",4=>Key(3)+"   Подкат",_=>Key(2)+"   Прыжок"};
-            Box(575,394,550,48,BillTeal,Key(5)+"   "+(s.Bout==5?"Таран":"Атака")+"      "+tip,19,BillIvory);
+            string controls=s.Bout==5?(Key(5)=="RB"?"RT":"ЛКМ")+"  Огонь     "+Key(7)+"  Смена     "+Key(5)+"  Таран     "+tip
+                :Key(5)+"   Атака      "+tip;
+            Box(575,394,550,48,BillTeal,controls,19,BillIvory);
             void Control(int x,int w,string action,string label){
                 bool hot=s.Selection==action;
                 Box(x,474,w,67,hot?BillGold:"564335",label,20,hot?BillInk:BillIvory,action);
@@ -250,7 +252,7 @@ namespace Kommunisty.Games1
                         return ("Обвал · в сторону",g.WorldX>h.x?1:0,0);
                 if(bout==5){
                     if(g.Ram>0)return ("Разгоняйся",1,0);
-                    if(g.Enemies[0].World-g.WorldX>598)return ("Догони колесницу",1,0);
+                    if(!g.MedusaInReach)return ("Догони колесницу",1,0);
                     return (g.CounterReady?"Ответный таран":"Таран",attack,0);
                 }
             }

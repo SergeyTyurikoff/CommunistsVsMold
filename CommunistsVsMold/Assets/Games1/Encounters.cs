@@ -550,11 +550,11 @@ namespace Kommunisty.Games1
         {
             if(PanelOpen||x<0||x>=1280||y<76||y>=622||float.IsNaN(x+y))return false;
             aimX=x; aimY=y-CameraLift; aimed=true;
-            try{return Input("fire");}
+            try{return Input(Mounted?"weapon":"fire");}
             finally{aimed=false;}
         }
 
-        internal float LaunchY => 612-Height-FigureScale*(Tracking?166:Flow.Selected=="pistol"?198:Flow.Selected=="mosin"?162:157);
+        internal float LaunchY => Mounted?407-Height:612-Height-FigureScale*(Tracking?166:Flow.Selected=="pistol"?198:Flow.Selected=="mosin"?162:157);
         // Intersect the cursor ray with a character's on-screen silhouette.
         bool InLine(float center,float halfWidth,float top,float slope=0,float bottom=612)
         {
@@ -598,8 +598,11 @@ namespace Kommunisty.Games1
             foreach(var e in Enemies){
                 if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e))continue;
                 float center=e.World-CameraX;
-                if(!InLine(center,e.Width,e.Top,0,e.Foot) && !(fan&&(InLine(center,e.Width,e.Top,Spread,e.Foot)||
-                    InLine(center,e.Width,e.Top,-Spread,e.Foot))))continue;
+                // In the race the rider sits above the wheels, the roadside bandits are smaller.
+                bool cart=e.Kind==LastKind.Medusa;
+                float top=cart?269:Mounted?444:e.Top, foot=cart?550:e.Foot, half=cart?75:e.Width;
+                if(!InLine(center,half,top,0,foot) && !(fan&&(InLine(center,half,top,Spread,foot)||
+                    InLine(center,half,top,-Spread,foot))))continue;
                 if(primary==null||Math.Abs(e.World-WorldX)<Math.Abs(primary.World-WorldX))primary=e;
                 if(fan||pierce)RoadHit(e,aimedNearest);
             }
@@ -618,7 +621,10 @@ namespace Kommunisty.Games1
             Emit(X,target,primary!=null||scattered);
             if(primary!=null){
                 // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
-                ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102*primary.Scale;
+                if(Mounted){
+                    bool boss=primary.Kind==LastKind.Medusa;
+                    ImpactY=aimed?Math.Max(boss?269:444,Math.Min(boss?550:612,ImpactY)):boss?397:519;
+                }else ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102*primary.Scale;
             }
             CrackCrate();
             SmashAlongShot();
@@ -626,10 +632,15 @@ namespace Kommunisty.Games1
             flash=ShotHold;
         }
 
-        void Damage(Foe e,int power=0)
+        void Damage(Foe e,int power=0,bool weapon=false)
         {
             if(WaitingForLastLine(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
+            bool hull=weapon&&e.Kind==LastKind.Medusa;
+            if(hull){
+                power=HullDamage(power==0?RoadPower:power);
+                if(power==0)return;
+            }
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
@@ -643,7 +654,8 @@ namespace Kommunisty.Games1
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
             // Combat starts on the first word. Only a killing blow must wait.
             int floor=Protected(e)?1:0;
-            if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138,floor);
+            if(hull)StyleHit(Math.Min(hit,e.Health-floor),e.Health,e.MaxHealth,e.World,408,false);
+            else if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138,floor);
             e.Health=Math.Max(floor,e.Health-hit);
             if(e.PounceWindup || (e.Health==0 && e.PounceEnabled)){
                 e.CancelPounce();

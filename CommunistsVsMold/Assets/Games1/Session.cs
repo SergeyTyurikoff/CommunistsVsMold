@@ -218,7 +218,7 @@ namespace Kommunisty.Games1
         internal float CutLeft {get;private set;}
         internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
-        public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer,bool repeat=false){
+        public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer,bool repeat=false,bool ram=false){
             Audio=null;
             if(Screen!=null){
                 if(Screen=="home"&&Camera&&dt>0&&dt<1)InkTime=(InkTime+dt)%12;
@@ -263,15 +263,16 @@ namespace Kommunisty.Games1
             g.Point(track,x,y);
             bool used=!string.IsNullOrEmpty(key)&&g.Input(key);
             if(id==g.Id&&!panel&&!g.PanelOpen){
+                if(ram&&g.Mounted&&key!="retry"&&click!="retry")g.Input("fire");
                 if(click=="aim"&&track)g.AimFire(x,y);
-                else if(click=="fire")g.Input("fire");
+                else if(click=="fire"||click=="weapon")g.Input(click);
                 else if(!used&&click!=null&&click!="aim")g.Input(click);
             }else if(panel&&g.PanelOpen&&!used&&click!=null)g.Input(click);
             if(!InMatch&&!InPractice&&!panel&&!g.PanelOpen&&!dead&&!done&&dt>0&&dt<1)
                 playingSeconds+=dt;
             if(done&&!g.Flow.Done)playingSeconds=0;
             // Slow the whole simulation, including its response windows. Menu input stays real-time.
-            bool held=repeat&&road==g.OnRoad&&id==g.Id&&!panel&&(click=="aim"&&track||click=="fire"||key=="fire");
+            bool held=repeat&&road==g.OnRoad&&id==g.Id&&!panel&&(click=="aim"&&track||click=="weapon"||!g.Mounted&&(click=="fire"||key=="fire"));
             g.Tick(Drill?dt*.75f:dt,axis,held,click=="aim"&&track);
             if(!InMatch&&id!=g.Id)g.EnterDialogue();
             if(skipping&&(!g.CanSkip||SliceGame.ChapterOf(id)!=g.Chapter))skipping=false;

@@ -241,18 +241,28 @@ namespace Kommunisty.Games1
             bool stick=rx*rx+ry*ry>.12f;
             bool Press(int n)=>(edge&(1<<n))!=0;
             bool Held(int n)=>(buttons&(1<<n))!=0;
-            bool trigger=fireHeld||mouseHeld||Held(7)||Held(2);
+            bool riding=Game.Mounted;
+            bool trigger=fireHeld||mouseHeld||Held(7)||Held(2)||riding&&Held(5);
             if(!trigger)blockHeldFire=false;
-            else if(!CanAim||key=="pause"||key=="close"||key=="bag"||key=="store")blockHeldFire=true;
+            else if(!CanAim||key=="pause"||click=="pause"||key=="close"||key=="bag"||key=="store")blockHeldFire=true;
             bool sprint=CanAim&&(runHeld||Held(5))&&Game.Chapter!=11;
             if(!sprint||axis!=0)Game.TravelDirection=axis;
             else if(Game.TravelDirection==0)Game.TravelDirection=Game.Facing;
             Game.SprintHeld=sprint;
             bool repeat=CanAim&&trigger&&!blockHeldFire;
+            bool ram=false;
+            if(riding&&CanAim){
+                // A third input lane keeps F/RB independent of jump, switch and trigger.
+                ram=!blockHeldFire&&(fireHeld||Held(5)||key=="fire"||click=="fire");
+                if(key=="fire")key=null;
+                if(click=="fire")click=null;
+                repeat=repeat&&(mouseHeld||Held(7)||Held(2));
+                if(repeat&&mouseHeld&&pointer&&click==null)click="aim";
+            }
             Game.Streaming=repeat;
             if(repeat&&click==null&&key!="fire"){
                 if(mouseHeld&&pointer)click="aim";
-                else if(fireHeld){click="fire";pointer=false;}
+                else if(fireHeld&&!riding){click="fire";pointer=false;}
             }
             if(Screen==null&&Game.PanelOpen&&!Game.StreetOpen&&!Game.CellarOpen&&
                 (key=="up"||key=="down"||key=="left"||key=="right"||key=="next")){
@@ -265,7 +275,7 @@ namespace Kommunisty.Games1
             else if(stick||buttons!=0)padActive=true;
             if(!padActive){
                 if(sprint&&axis==0)axis=Game.TravelDirection;
-                Advance(dt,axis,key,click,x,y,pointer,repeat);return;
+                Advance(dt,axis,key,click,x,y,pointer,repeat,ram);return;
             }
             var g=Game;
             int move=(Held(15)?1:0)-(Held(14)?1:0);
@@ -290,7 +300,7 @@ namespace Kommunisty.Games1
                 if(stick){
                     float length=(float)Math.Sqrt(rx*rx+ry*ry);
                     x=Math.Max(1,Math.Min(1279,g.X+rx/length*280));
-                    y=Math.Max(78,Math.Min(620,446-g.Height+ry/length*280));
+                    y=Math.Max(78,Math.Min(620,(riding?g.LaunchY:446-g.Height)+ry/length*280));
                 }
                 if(Press(9))cmd="pause";
                 else if(Press(3)&&g.CanSkip)cmd="skip";
@@ -303,16 +313,16 @@ namespace Kommunisty.Games1
                 else if(Press(10))cmd="store";
                 else if(Press(6)||g.Id=="03.10"&&confirm)cmd="turbo";
                 else if(Press(3))cmd="switch";
-                else if(Press(5))cmd="dash";
+                else if(!riding&&Press(5))cmd="dash";
                 else if(cancel||Press(13))cmd="slide";
                 else if(confirm)cmd=g.OnRoad||g.Arena?"jump":"next";
                 else if(Press(2)&&(g.Id=="02.09"||g.WhiteMarch))cmd="secret";
-                if(!blockHeldFire&&cmd!="secret"&&(Held(7)||Held(2)&&g.Id!="02.09"&&!g.WhiteMarch)&&cmd!="pause")click=stick?"aim":"fire";
+                if(!blockHeldFire&&cmd!="secret"&&(Held(7)||Held(2)&&g.Id!="02.09"&&!g.WhiteMarch)&&cmd!="pause")click=stick?"aim":riding?"weapon":"fire";
                 if(sprint){
                     if(move!=0)g.TravelDirection=move;
                     else move=g.TravelDirection;
                 }
-                Advance(dt,move,cmd,click,x,y,stick,repeat);
+                Advance(dt,move,cmd,click,x,y,stick,repeat,ram);
                 return;
             }
             Advance(dt,0,cmd,null,0,0,false);

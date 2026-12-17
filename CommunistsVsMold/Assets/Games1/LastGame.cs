@@ -64,7 +64,7 @@ namespace Kommunisty.Games1
             "09.03"=>"Под арку Главного штаба","10.01"=>"Найдите другой подъезд",
             "10.02"=>"S    /    Уклонитесь от семечек","10.03"=>"Прорвитесь через двор",
             "10.05"=>"К работницам рудника","10.08"=>Defeated>0?"Заберите ключ":"Ключ у Гопника",
-            "11.01"=>"D    Разгон    /    W    Прыжок","11.03"=>"F    /    Таран",
+            "11.01"=>"D    Разгон    /    W    Прыжок","11.03"=>"ЛКМ    /    Огонь       F    /    Таран",
             "11.06"=>"F    /    Таран на сближении","12.01"=>"Спуститесь в карьер",
             "12.03"=>"Идите на звук",_=>""
         };
@@ -79,6 +79,15 @@ namespace Kommunisty.Games1
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
         internal float CartOpening;
+        // The hull absorbs long bursts. The reserve is shared across weapons, not rams.
+        float hullReserve, hullTime;
+        int HullDamage(int power){
+            hullReserve=Math.Min(4f,hullReserve+Math.Max(0,Time-hullTime)*4.6f);
+            hullTime=Time;
+            int dealt=Math.Min(power,(int)hullReserve);
+            hullReserve-=dealt;
+            return dealt;
+        }
         internal float Ram, seedSound, mirrorFlash, echoHeight;
         float hoodShotDelay, mirrorRearm;
         internal float MirrorLead, MirrorRecovery, MirrorTarget;
@@ -97,6 +106,7 @@ namespace Kommunisty.Games1
         readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
         int echoHead;
         void ResetLast(){
+            hullReserve=4;hullTime=0;
             MirrorParried=false;guardReset=MirrorLead=MirrorRecovery=MirrorTarget=0;mirrorRearm=1.35f;MirrorPattern=MirrorStrikes=0;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
         }
@@ -163,7 +173,7 @@ namespace Kommunisty.Games1
         bool LastAction(){
             if(Chapter==11){
                 if(Ram>0)return false;
-                Ram=CartRamDelay;flash=.27f;
+                Ram=CartRamDelay;
                 foreach(var e in Enemies){
                     if(!CartRamInRange(e))continue;
                     if(!WaitingForLastLine(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();

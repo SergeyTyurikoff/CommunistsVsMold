@@ -152,6 +152,12 @@ namespace Kommunisty.Games1
                     continue;
                 }
                 if(padActive){
+                    if(Game.Mounted){
+                        if(m.text.StartsWith("R "))m.text="СНАЧАЛА";
+                        else if(m.text.StartsWith("A ТОРМОЗ"))m.text="← ТОРМОЗ  /  → РАЗГОН";
+                        else m.text=m.text.Replace("ЛКМ","RT").Replace("Q ","Y ").Replace("W ","A ")
+                            .Replace("T  /  КРОКОДИЛ","LT  /  КРОКОДИЛ").Replace("F ","RB ");
+                    }
                     if(m.action=="skip")m.text="Пропустить   /   Y";
                     else if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";
                     else if(Game.Training)m.text=m.text switch {

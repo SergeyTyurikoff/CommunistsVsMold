@@ -122,7 +122,7 @@ namespace Kommunisty.Games1
                 e.StrainFlash = .19f;
                 return;
             }
-            Damage(e);
+            Damage(e,weapon:true);
         }
     }
 

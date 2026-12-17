@@ -205,7 +205,7 @@ addEventListener('keydown',e=>{
  }
  if(e.code==='Digit3'&&!['01.01','01.02','01.03'].includes(state.id))key='ammo';
  if(e.code==='Enter'&&!state.menu&&state.done)key='restart';
- if(key==='fire'){pending.mouse??='fire';tracking=false;return}
+ if(key==='fire'){pending.mouse??='fire';if(!state.id?.startsWith('11.'))tracking=false;return}
  const rank=Object.keys(actions).indexOf(e.code);if(key&&rank<pending.rank){pending.key=key;pending.rank=rank}
 });
 addEventListener('keyup',e=>held.delete(e.code));

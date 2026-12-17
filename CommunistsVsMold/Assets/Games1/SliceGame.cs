@@ -46,7 +46,8 @@ namespace Kommunisty.Games1
         internal float RunFactor=>SprintHeld?1.52f:1f;
         int DashDirection=>SprintHeld&&TravelDirection!=0?TravelDirection:Facing;
         internal bool ArmedMold=>OnRoad&&(Chapter==12||Mushroom)||Arena&&Mushroom;
-        internal bool CanUseGear=>Chapter!=11&&(!Mushroom||ArmedMold);
+        internal bool Mounted=>OnRoad&&Chapter==11;
+        internal bool CanUseGear=>Mounted||Chapter!=11&&(!Mushroom||ArmedMold);
         internal bool Automatic=>OnRoad&&CanUseGear&&Flow.Selected=="maxim";
         int falls;
         int RetryFloor=>Exhibition||Difficulty==2||falls<2?0:Difficulty==0?80:60;
@@ -322,12 +323,16 @@ namespace Kommunisty.Games1
                 if(Id=="01.11"&&Beat==0)Emit(400,905,true);
                 return true;
             }
-            if(key=="fire"&&dash<=0&&(!Mushroom||ArmedMold)&&!Flash&&!Switching&&!Sliding){
+            // The original fire command remains the keyboard/HUD ram in chapter XI.
+            // A mounted shot can overlap it, even while the belt is running.
+            if(Mounted&&key=="fire")return LastAction();
+            if((Mounted?key=="weapon":key=="fire")&&dash<=0&&CanUseGear&&!Flash&&!Switching&&!Sliding){
                 if(!OnRoad&&!Arena&&Id!="02.09"&&Id!="03.04")return false;
-                if(OnRoad&&Chapter==11)return LastAction();
+                if(Mounted&&Id=="11.06"&&Enemies[0].Health<=0)return false;
                 if(Duel&&Enemies[0].Health<=0)return false;
                 if(Flow.Selected.Length==0)return false;
                 if(aimed)Facing=aimX<X?-1:1;
+                else if(Mounted)Facing=1;
                 if(Id=="03.04"&&!OnRoad){
                     if(Flow.Selected!="mosin"||trialHit)return false;
                     trialHit=InLine(927,65,390);
@@ -390,7 +395,7 @@ namespace Kommunisty.Games1
                 Step(part,Math.Sign(axis));
                 // Sample a held trigger on the simulation clock. Never bank shots while disabled.
                 if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&!Flash&&!Lost&&!Flow.Done&&!PanelOpen){
-                    bool fired=cursorFire?AimFire(CursorX,CursorY+CameraLift):Input("fire");
+                    bool fired=cursorFire?AimFire(CursorX,CursorY+CameraLift):Input(Mounted?"weapon":"fire");
                     if(fired&&previousLock>0)flash-=Math.Max(0,part-previousLock);
                 }
                 if(Sparring&&Life<=0){
@@ -437,7 +442,8 @@ namespace Kommunisty.Games1
             }
             float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?690:Math.Min(698,RunSpeed*RunFactor*(DoubleEnabled?1.14f:1)));
             if(Chapter==11){
-                dx=axis<0?154:axis>0?483:305;Facing=1;
+                dx=axis<0?154:axis>0?483:305;
+                if(!Tracking&&!Flash)Facing=1;
                 CartSpeed=(dx-154)/329;
                 CartLanding=Math.Max(0,CartLanding-dt/.28f);
             }

@@ -480,7 +480,7 @@ namespace Kommunisty.Games1
             Cutout(x+36,foot-53,length,23,"8F4430E0",0,16,length,0,length*.77f,14,9,23);
             Stroke(x+52,foot-34,x+27+length,foot-50,3,"F0BD76");
         }
-        void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false){
+        void Chariot(float x,float foot,bool green,float phase,float distance,bool pull=true,bool ram=false,SliceGame rider=null){
             if(pull){
                 bool airborne=foot<608;
                 // Draw both lines behind the figures so the long rein never crosses the near dress.
@@ -502,6 +502,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(green)NorthActor(5,x-8,foot-72+3*(float)Math.Sin(phase),210);
+            else if(rider!=null)CartRider(rider,foot);
             else MoldAt(x-16,foot-58,212);
             if(!green&&ram){
                 Stroke(x+5,foot-196,x+123,foot-267,5,Black);Stroke(x+123,foot-267,x+270,foot-208,4,Black);
@@ -531,6 +532,30 @@ namespace Kommunisty.Games1
                 MedusaSplinters(cartX-52,foot-116,1-recoil,75,Cream);
             }
         }
+        void CartRider(SliceGame g,float foot){
+            bool left=g.Facing<0;
+            int d=g.Facing;
+            float x=g.X,y=g.LaunchY;
+            MoldAt(x-16*d,foot-58,212,left);
+            switch(g.Flow.Selected){
+                case "mosin":case "obrez":case "pistol":
+                    Sleeve(g,left,y);
+                    break;
+                case "maxim":
+                    // Rotate the rigid gun about its rear grip. Shot() uses this very muzzle.
+                    bool firing=g.ShotLeft>0&&g.ShotItem=="maxim"&&g.ShotDir==d;
+                    float dx=(firing?g.ImpactX:g.CursorX)-x,dy=(firing?g.ImpactY:g.CursorY)-y;
+                    float angle=firing||g.Tracking?(float)Math.Atan2(dy,Math.Max(1,dx*d))*57.29578f:0;
+                    float kick=firing?5*Unit(g.ShotLeft/SliceGame.ShotDuration):0;
+                    Art("maxim",0,0,85,450,162,1530,708,left,168);
+                    Anchor(.12f,.29f,x-d*kick,y,d*(angle+1.7f));
+                    Tip(.966f,.24f);
+                    break;
+                case "gas":Art("bellows",x+56*d,y+83,99,flip:left,width:110);break;
+                case "conductor":ClubPrint(g,x+27*d,y+58);break;
+                case "special":SpecialPrint(g,x,foot-58,g.AutoMold?GreenPrint:WarmPrint,false);break;
+            }
+        }
         void CartRace(SliceGame g){
             float x=g.X;
             foreach(var stone in g.Stones){
@@ -556,9 +581,10 @@ namespace Kommunisty.Games1
             }
             float foot=612-g.Height;
             float speed=Unit(g.CartSpeed);
+            if(g.Mist>0)LineFight(g);
             CartContact(g,speed);
             if(g.Ram>.25f)CartRamWake(x,foot,speed);
-            Chariot(x,foot,false,g.Time*11,g.CartDistance,true,g.Ram>.25f);
+            Chariot(x,foot,false,g.Time*11,g.CartDistance,true,g.Ram>.25f,g);
             // Shots and obstacle markers must stay legible through the runners.
             LastEffects(g);
             foreach(float stone in g.Stones){
@@ -579,19 +605,46 @@ namespace Kommunisty.Games1
             if(g.Id=="11.03"&&g.Ram>.2f)Box(x+150,291,142,54,Black,"+ "+(5+(int)g.WorldX/120)+" %",27,Lime);
         }
         void CartHud(SliceGame g){
-            Box(13,627,91,90,Gold);Art("hudfaces",58,715,86,890,3,1771,884);
-            Box(111,637,311,40,null,"А    ТОРМОЗ      /      D    РАЗГОН",18);
-            Box(111,681,311,21,DarkBrass);
-            Box(111,681,311*Unit(g.WorldX/g.Length),21,Gold);
-            Box(449,644,199,53,Leaf,"W    ПРЫЖОК",19,Cream,"jump");
+            Box(0,627,1280,90,Soot,key:"panel");
+            Box(0,627,1280,3,Gold);
+            Box(0,630,1280,2,DarkBrass);
+            Box(0,715,1280,2,DarkBrass);
+            Box(13,627,91,90,Gold);
+            Art("hudfaces",58,715,86,890,3,1771,884);
+
+            Box(118,639,260,66,"2A231C");
+            Box(118,640,260,23,null,"A ТОРМОЗ  /  D РАЗГОН",16,Cream);
+            Box(121,665,100,17,null,"СКОРОСТЬ",14,Ivory);
+            Box(121,685,100,17,null,"ПРОГРЕСС",14,Ivory);
+            Box(226,666,146,15,DarkBrass);
+            Box(226,666,146*Unit(g.CartSpeed),15,Leaf);
+            Box(226,686,146,15,DarkBrass);
+            Box(226,686,146*Unit(g.WorldX/g.Length),15,Gold);
+
+            Box(392,639,142,66,Leaf,key:"jump");
+            Box(394,641,138,62,"24352B","W   ПРЫЖОК",18,Cream);
+
             bool duel=g.Id=="11.06"&&g.Enemies.Length>0&&g.Enemies[0].Health>0;
             bool far=duel&&!g.MedusaInReach, cooling=g.Ram>0;
             bool open=duel&&g.CartOpening>0, strike=open&&!far&&!cooling;
             string label=cooling?"F    ОТКАТ":far?"F    СЛИШКОМ ДАЛЕКО":strike?"F    В БОРТ!":"F    ТАРАН";
-            Box(662,644,226,53,strike?Gold:cooling||far?DarkBrass:Red,label,far?15:19,strike?Black:Cream,"fire");
-            if(open)Box(662,697,226*Unit(g.CartOpening/1.05f),5,Gold);
-            if(cooling)Box(662,691,226*Unit(1-g.Ram/SliceGame.CartRamDelay),5,Cream);
-            Box(954,644,296,53,Black,"R    /    СНАЧАЛА",19,Gold,"retry");
+            Box(548,639,226,66,strike?Gold:cooling||far?DarkBrass:Red,label,far?15:19,strike?Black:Cream,"fire");
+            if(open)Box(548,697,226*Unit(g.CartOpening/1.05f),5,Gold);
+            if(cooling)Box(548,691,226*Unit(1-g.Ram/SliceGame.CartRamDelay),5,Cream);
+
+            string item=HeldName(g);
+            Box(788,639,322,37,Brass,key:"switch");
+            Box(789,640,320,35,"2A231C");
+            Box(795,645,94,25,Gold,"Q / СМЕНА",14,Black);
+            Box(893,639,211,37,null,item,19,Cream);
+            string use=g.Flow.Selected switch{
+                "conductor" or "special"=>g.CanSnap?"ЛКМ  /  УДАР      T  /  КРОКОДИЛ":"ЛКМ  /  УДАР",
+                "gas"=>"ЛКМ  /  ОБЛАКО","maxim"=>"ЛКМ  /  ОЧЕРЕДЬ",_=>"ЛКМ  /  ОГОНЬ"
+            };
+            Box(788,678,322,27,"2A231C",use+"     ∞",16,Ivory);
+
+            Box(1124,639,143,66,DarkBrass,key:"retry");
+            Box(1126,641,139,62,Black,"R  /  СНОВА",18,Gold);
         }
         void Quarry(SliceGame g){
             if(g.Id=="12.01"){

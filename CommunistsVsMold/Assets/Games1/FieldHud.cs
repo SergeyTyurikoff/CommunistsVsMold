@@ -89,10 +89,7 @@ namespace Kommunisty.Games1
                 return;
             }
 
-            string item=g.Flow.Selected switch{
-                "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
-                "special"=>g.AutoMold?"Крокодил":g.Chapter==7?"Достоинство":"Член","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
-            };
+            string item=HeldName(g);
             Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
@@ -110,6 +107,11 @@ namespace Kommunisty.Games1
             if(!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
             if(g.Lost)Box(0,598,1280,122,"140B0938",key:"panel");
         }
+
+        static string HeldName(SliceGame g)=>g.Flow.Selected switch{
+                "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
+                "special"=>g.AutoMold?"Крокодил":g.Chapter==7?"Достоинство":"Член","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
+            };
 
         void Gauge(int y,float amount,string label,string color)
         {

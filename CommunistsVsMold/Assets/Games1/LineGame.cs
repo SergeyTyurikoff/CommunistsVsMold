@@ -35,7 +35,7 @@ namespace Kommunisty.Games1
         internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
         internal bool Baggage=>OnRoad&&Id=="07.06";
         internal bool AutoMold=>OnRoad&&Flow.Selected=="special"&&Croc>0;
-        internal bool CanSnap=>OnRoad&&Chapter!=11&&Flow.Selected=="special"&&(Id=="07.03"||Chapter>=8)&&FirstHit&&Croc<=0&&Charge>=1;
+        internal bool CanSnap=>OnRoad&&Flow.Selected=="special"&&(Id=="07.03"||Chapter>=8)&&FirstHit&&Croc<=0&&Charge>=1;
         internal bool Streaming;
         internal float SpecialReach=>AutoMold?368:285;
         int burst;
@@ -104,7 +104,7 @@ namespace Kommunisty.Games1
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||WaitingForLastLine(e)||d< -70||d>SpecialReach||Math.Abs(Height-e.Rise)>158)continue;
-                        Damage(e,AutoMold?7:3);hit=true;
+                        Damage(e,AutoMold?7:3,weapon:true);hit=true;
                     }
                     if(hit&&Mastered)Life=Math.Min(MaxLife,Life+2);
                     if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
@@ -116,8 +116,8 @@ namespace Kommunisty.Games1
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||WaitingForLastLine(e)||e.Dormant||d< -30||d>272*FigureScale+50||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
                         ClubContact=UsedGust=true;
-                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Double)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
-                        Damage(e,Id=="08.01"?9:2+PowerBonus);
+                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Medusa&&e.Kind!=LastKind.Double)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
+                        Damage(e,Id=="08.01"?9:2+PowerBonus,weapon:true);
                     }
                     return true;
                 case "gas":
@@ -129,7 +129,7 @@ namespace Kommunisty.Games1
                         if(e.Walker){
                             if(e.Rising<0){e.Rising=1.05f;UsedFog=true;awakened++;}
                             else if(e.Rising==0)e.Stagger=.23f;
-                        }else Damage(e,2+PowerBonus);
+                        }else Damage(e,2+PowerBonus,weapon:true);
                     }
                     if(awakened>0&&OrderActive){
                         MarkOrder(awakened);
