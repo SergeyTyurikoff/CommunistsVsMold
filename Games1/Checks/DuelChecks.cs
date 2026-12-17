@@ -22,7 +22,7 @@ internal static class DuelChecks
             }
             if(ix==2)s.Advance(1f/fps,0,move,"aim",g.EngineWorld-g.CameraX,542,true);
             else s.Advance(1f/fps,ix==1?1:0,move??(ix==1&&g.Shield?"turbo":"fire"),null,0,0,false);
-            if((ix==3||ix==4)&&g.Enemies[0].Health>0&&g.Enemies[0].World-g.WorldX<279)
+            if((ix==3||ix==4)&&g.Enemies[0].Health>0&&g.Enemies[0].World-g.WorldX<SliceGame.BossGap(g.Enemies[0])-.05f)
                 throw new Exception("overlapping silhouettes "+ix);
             phases|=1<<g.RivalPhase;
             if(s.Audio!=null)cues+=","+s.Audio;

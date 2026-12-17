@@ -34,8 +34,8 @@ namespace Kommunisty.Games1
         public bool Cover=>Math.Abs(WorldX-Luggage)<=115&&Height<22;
         internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
         internal bool Baggage=>OnRoad&&Id=="07.06";
-        internal bool AutoMold=>OnRoad&&Id=="07.03"&&Croc>0;
-        internal bool CanSnap=>OnRoad&&Id=="07.03"&&FirstHit&&Croc<=0&&Charge>=1;
+        internal bool AutoMold=>OnRoad&&Flow.Selected=="special"&&Croc>0;
+        internal bool CanSnap=>OnRoad&&Chapter!=11&&Flow.Selected=="special"&&(Id=="07.03"||Chapter>=8)&&FirstHit&&Croc<=0&&Charge>=1;
         internal bool Streaming;
         internal float SpecialReach=>AutoMold?368:285;
         int burst;
@@ -163,11 +163,9 @@ namespace Kommunisty.Games1
                 aimed=burstAimed;aimX=burstAimX;aimY=burstAimY;
                 RoadShot();aimed=false;flash=.18f*AttackInterval;
             }
-            if(Id=="07.03"){
-                Croc=Math.Max(0,Croc-dt);
-                if(FirstHit&&Croc<=0)Charge=Math.Min(1,Charge+dt/5);
-                if(!FirstHit)next=Math.Min(610,next);
-            }
+            Croc=Math.Max(0,Croc-dt);
+            if(FirstHit&&Croc<=0)Charge=Math.Min(1,Charge+dt/5);
+            if(Id=="07.03"&&!FirstHit)next=Math.Min(610,next);
             if(Baggage&&!Stamp){
                 // First gust after the warning. A miss pushes the player back for another try.
                 next=Math.Min(Luggage+193,next);

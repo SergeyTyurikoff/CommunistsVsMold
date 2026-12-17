@@ -79,10 +79,24 @@ namespace Kommunisty.Games1
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
         internal float Ram, seedSound, mirrorFlash, echoHeight;
-        float hoodShotDelay;
+        float hoodShotDelay, mirrorRearm;
+        internal float MirrorLead, MirrorRecovery, MirrorTarget;
+        internal int MirrorPattern, MirrorStrikes;
+        internal bool MirrorThreat=>Duel&&MirrorLead>0;
+        float guardReset;
+        internal bool MirrorParried;
+        internal int MirrorPower(int raw){
+            // A sustained burst needs gaps. A deliberate shot after the lunge breaks the guard.
+            if(MirrorParried&&MirrorRecovery>0)return 0;
+            if(guardReset>Time)return 1;
+            guardReset=Time+.151f;
+            if(MirrorThreat)return 1;
+            return MirrorRecovery>0?Math.Min(10,raw+2):Math.Min(6,raw);
+        }
         readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
         int echoHead;
         void ResetLast(){
+            MirrorParried=false;guardReset=MirrorLead=MirrorRecovery=MirrorTarget=0;mirrorRearm=1.35f;MirrorPattern=MirrorStrikes=0;
             Hazards.Clear();Stones=Array.Empty<float>();Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
         }
         Canopy[] LastPlatforms(){
@@ -123,7 +137,7 @@ namespace Kommunisty.Games1
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
-                    Add(LastKind.Double,760,100+18*arenaMode);pack[0].NoReward=true;
+                    Add(LastKind.Double,760,216+40*arenaMode);pack[0].NoReward=true;
                     Array.Fill(pastX,origin);Array.Clear(pastH,0,pastH.Length);
                     Array.Clear(pastTime,0,pastTime.Length);Array.Clear(pastSwing,0,pastSwing.Length);
                     break;
@@ -136,7 +150,7 @@ namespace Kommunisty.Games1
                 if(Ram>0)return false;
                 Ram=.62f;flash=.27f;
                 foreach(var e in Enemies){
-                    if(e.Health<=0||Math.Abs(e.World-WorldX)>598)continue;
+                    if(e.Health<=0||Math.Abs(e.World-WorldX)>(e.Kind==LastKind.Medusa?568:598))continue;
                     if(!WaitingForLastLine(e)&&e.Kind==LastKind.Medusa&&Math.Abs(e.World-WorldX)<425)TakeStar();
                     Damage(e,4);
                 }
@@ -147,7 +161,7 @@ namespace Kommunisty.Games1
         // Both the preview marks and the launch sample the same phase data.
         internal static float CartOrbit(int phase,float time){
             float orbit=(float)Math.Cos(time*2.7f);
-            return phase==1?492+162*orbit:phase==2?477+116*orbit:465+84*orbit;
+            return phase==1?445+223*orbit:phase==2?415+194*orbit:395+187*orbit;
         }
         internal static (float x,float y,float dx,float dy,float gravity) CartAttack(int phase,float world)
             =>phase==3?(world-54,587f,-615f,0f,0f):
@@ -164,20 +178,42 @@ namespace Kommunisty.Games1
             if(phase==2)delay+=.11f;
             for(int i=0;i<pastX.Length-1&&pastTime[k]>Time-delay;i++)k=(k+pastX.Length-1)%pastX.Length;
             echoHead=(echoHead+1)%pastX.Length;
+            // Reflect the player between attacks, then commit to the telegraphed lane.
             float target=origin+810-(pastX[k]-origin);
-            if(phase==2&&pastSwing[k]>.09f)target=(target+player)*.5f;
-            float diff=Math.Max(-540*dt,Math.Min(540*dt,target-e.World));
-            e.World+=diff;e.Travel+=Math.Abs(diff);
-            mirrorFlash=pastSwing[k];
-            float rise=phase==3&&mirrorFlash>.09f?Math.Min(pastH[k],72):pastH[k];
-            float riseStep=780*dt;
-            echoHeight=e.Rise=phase==3?e.Rise+Math.Max(-riseStep,Math.Min(riseStep,rise-e.Rise)):rise;
-            // A sustained echo is one counterattack per beat, independent of the player's fire rate.
-            if(e.Cooldown<=0&&mirrorFlash>.19f&&Math.Abs(e.World-player)<298&&Math.Abs(e.Rise-Height)<88){
-                HurtPlayer(5,false);
-                e.Cooldown=1.17f;
+            float speed=310+phase*66;
+            if(MirrorRecovery>0){
+                MirrorRecovery=Math.Max(0,MirrorRecovery-dt);
+                target=player+192;speed=145;
+            }else if(MirrorLead>0){
+                MirrorLead=Math.Max(0,MirrorLead-dt);
+                target=MirrorTarget+117;
+                speed=MirrorLead<.24f?1650:390;
+                if(MirrorLead==0){
+                    MirrorStrikes++;
+                    bool inZone=Math.Abs(player-MirrorTarget)<=MirrorRadius;
+                    bool high=MirrorPattern==1;
+                    float before=Life;
+                    if(inZone&&Height<(high?158:67))HurtPlayer(14+phase*4,high);
+                    MirrorParried=Life<before;
+                    if(!MirrorParried)MarkMove("МИМО",.36f);
+                    MirrorRecovery=MirrorParried?.88f:.84f-.08f*phase;
+                    mirrorRearm=1.02f-.17f*phase;
+                    Tremor=.105f;
+                }
+            }else if((mirrorRearm-=dt)<=0){
+                MirrorPattern=phase==1?0:phase==2?1:MirrorStrikes%2;
+                MirrorTarget=player;
+                MirrorLead=(.87f-.095f*phase)*WarningScale;
             }
+            float gap=MirrorThreat?111:137;
+            target=Math.Max(player+gap,Math.Min(player+485,target));
+            float diff=Math.Max(-speed*dt,Math.Min(speed*dt,target-e.World));
+            e.World+=diff;e.Travel+=Math.Abs(diff);
+            mirrorFlash=MirrorRecovery>.43f?.34f:MirrorThreat?0:pastSwing[k];
+            float rise=MirrorThreat||MirrorRecovery>0?0:pastH[k];
+            e.Rise+=Math.Max(-910*dt,Math.Min(910*dt,rise-e.Rise));echoHeight=e.Rise;
         }
+        internal float MirrorRadius=>MirrorPattern==1?178:144;
 
         void LastHood(Foe e,float diff,float d,float dt){
             int dir=diff>0?1:-1;
@@ -200,7 +236,19 @@ namespace Kommunisty.Games1
                 e.Windup=hoodShotDelay=HoodWindup;
                 return;
             }
-            if(d>288&&e.Stagger==0){e.World+=dir*105*dt;e.Travel+=105*dt;}
+            // Keep a shooter in the second rank. The front man presses during the reload.
+            float space=999;
+            foreach(var mate in Enemies){
+                if(mate==e||mate.Kind!=LastKind.Hood||mate.Health<=0)continue;
+                float ahead=(mate.World-e.World)*dir;
+                if(ahead>0&&ahead<d)space=Math.Min(space,ahead);
+            }
+            if(e.Stagger<=0){
+                bool closing=space>600&&e.Cooldown>0&&d<377;
+                float step=closing&&d>66?240:space<92?-115:d>288&&space>115?132:0;
+                float next=Math.Max(origin,Math.Min(goal-30,e.World+dir*step*dt));
+                e.Travel+=Math.Abs(next-e.World);e.World=next;
+            }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
         }
 
@@ -236,7 +284,7 @@ namespace Kommunisty.Games1
                     if(e.Cooldown<-.49f)e.Cooldown=1.25f;
                     break;
                 case LastKind.King:
-                    approach=d>446?100:0;
+                    approach=d>175&&e.LockedPhase==0?171:0;
                     if(e.Cooldown<=0){
                         e.Cooldown=e.AttackPeriod=3.45f-.26f*arenaMode;
                         HazardAt(0,e.World,584,e.Direction*611);
@@ -251,7 +299,7 @@ namespace Kommunisty.Games1
                     }
                     break;
                 case LastKind.Chief:
-                    approach=d>397?105:0;
+                    approach=d>148&&e.LockedPhase==0?196:0;
                     if(e.Cooldown<=0){
                         seedSound=.15f;e.Cooldown=2.97f-.29f*arenaMode;
                         int phase=e.LockedPhase;
@@ -281,17 +329,24 @@ namespace Kommunisty.Games1
                     return true;
             }
             if(e.LockedPhase!=0&&e.Cooldown>.74f){e.LockedPhase=0;e.Volley++;}
-            if(d>56&&e.Stagger==0){e.World+=e.Direction*approach*dt;e.Travel+=approach*dt;}
+            if(d>56){
+                // Bosses keep advancing through automatic fire. Only regular foes are stun-locked.
+                bool boss=e.Kind==LastKind.King||e.Kind==LastKind.Chief;
+                float step=approach*dt*(e.Stagger<=0?1:boss?.76f:0);
+                if(boss)step=Math.Min(step,Math.Max(0,d-BossGap(e)));
+                e.World+=e.Direction*step;e.Travel+=step;
+            }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
             return true;
         }
+        internal static float BossGap(Foe e)=>e.Kind==LastKind.King?143:e.Kind==LastKind.Chief?118:108;
         internal float CartLimit=>origin+2130;
         float LastStep(float next,float dt){
             if(Enemies.Length==1&&Enemies[0].Health>0){
-                float stop=Id=="11.06"?CartLimit:origin+(Duel?373:514);
-                // Keep both silhouettes visible after a chain of forward slides. Test hazards at the actual position.
-                if(Enemies[0].Kind==LastKind.King||Enemies[0].Kind==LastKind.Chief)
-                    stop=Math.Min(stop,Enemies[0].World-280);
+                var rival=Enemies[0];
+                float stop=Id=="11.06"?CartLimit:origin+745;
+                if(rival.Kind==LastKind.King||rival.Kind==LastKind.Chief||rival.Kind==LastKind.Double)
+                    stop=Math.Min(stop,rival.World-BossGap(rival));
                 next=Math.Min(stop,next);
             }
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);

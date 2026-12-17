@@ -28,7 +28,7 @@ namespace Kommunisty.Games1
         internal const float DistantFireLife=4f;
 
         void PrepareFixtures(){
-            Fixtures.Clear();Crashes=0;Wilhelm=screamDue=false;screamDelay=0;
+            Fixtures.Clear();Ruins.Clear();Crashes=0;Wilhelm=screamDue=false;screamDelay=0;
             if(!OnRoad||Baggage||Duel)return;
             // Keep the silhouettes and exact ground positions of the existing panorama.
             if(Chapter<=3){
@@ -88,6 +88,7 @@ namespace Kommunisty.Games1
             if(p.Kind<=MaterialPrint.Drum){
                 p.FireAge=0;
                 p.FireCamera=CameraX;
+                HitSkyline(p.World,p.Direction);
             }
             Crashes++;
             if(!Wilhelm&&!screamDue&&(Id=="04.01"||Id=="06.01")&&Crashes>=2){
@@ -155,6 +156,142 @@ namespace Kommunisty.Games1
     public sealed partial class SliceStage
     {
         const float BreakPrintLife=.78f, DrumPrintInterval=.08f, DrumPrintStep=19;
+
+        internal void RuinFacade(SliceGame g, float center, float roof, float width, float height,
+            float age, int dir, int seedKey, string art, int l, int t, int r, int b, bool flip){
+            if(!(age>=0&&width>0&&height>0))return;
+
+            float left=center-width*.5f;
+            float ink=Math.Min(width,height);
+            float heat=Unit((3.7f-age)/1.25f);
+            int direction=dir<0?-1:1;
+            uint seed=unchecked((uint)seedKey)^0x62A9D9EDu;
+
+            // The panorama still supplies the standing walls around the collapsed bays.
+            Cutout(left,roof,width,height,"492C2C",width*.16f,height*.34f,width*.24f,height*.24f,
+                width*.28f,height*.12f,width*.44f,height*.21f,width*.52f,height*.10f,
+                width*.62f,height*.24f,width*.76f,height*.17f,width*.79f,height*.33f,
+                width*.88f,height*.44f,width*.80f,height*.56f,width*.85f,height*.74f,
+                width*.71f,height*.88f,width*.28f,height*.93f,width*.17f,height*.76f,
+                width*.23f,height*.62f,width*.12f,height*.51f);
+            Cutout(left,roof,width,height,"241C27",width*.22f,height*.37f,width*.30f,height*.27f,
+                width*.32f,height*.18f,width*.45f,height*.28f,width*.53f,height*.17f,
+                width*.61f,height*.31f,width*.73f,height*.23f,width*.74f,height*.38f,
+                width*.82f,height*.46f,width*.75f,height*.56f,width*.79f,height*.73f,
+                width*.67f,height*.83f,width*.32f,height*.88f,width*.23f,height*.75f,
+                width*.29f,height*.62f,width*.18f,height*.50f);
+            Stroke(left+width*.28f,roof+height*.14f,left+width*.19f,roof+height*.07f,ink*.013f,"63352C");
+            Stroke(left+width*.80f,roof+height*.55f,left+width*.91f,roof+height*.66f,ink*.014f,"63352C");
+            for(int i=0;i<7;i++){
+                float x=left+width*(.23f+i*.088f);
+                float y=roof+height*(.26f+PrintRandom(ref seed)*.045f);
+                Stroke(x,y,x+width*.039f,y-height*.053f,ink*.009f,i%2==0?"BD7951":"815044");
+            }
+
+            for(int i=0;i<3;i++){
+                float x=left+width*(.29f+i*.15f);
+                float y=roof+height*(i==1?.44f:.52f);
+                float w=width*.12f,h=height*.19f;
+                Cutout(x,y,w,h,"110F18",0,h*.22f,w*.31f,0,w,h*.15f,w*.87f,h,w*.14f,h*.88f);
+                if(heat>0){
+                    float hot=h*.83f*heat;
+                    Cutout(x+w*.12f,y+h-hot,w*.74f,hot,"AE462D",0,hot*.23f,w*.24f,0,
+                        w*.74f,hot*.16f,w*.64f,hot,w*.10f,hot*.87f);
+                    Stroke(x+w*.20f,y+h-hot*.25f,x+w*.68f,y+h-hot*.46f,ink*.012f*heat,"F9B459");
+                }
+            }
+            for(int i=0;i<3;i++){
+                float x=left+width*(.13f+i*.21f);
+                float h=height*(.16f+PrintRandom(ref seed)*.11f);
+                float w=width*.30f,y=roof+height*.97f-h;
+                Cutout(x,y,w,h,i%2==0?"684035":"86513A",0,h,w*.16f,h*.49f,w*.37f,h*.53f,
+                    w*.54f,0,w*.71f,h*.37f,w*.84f,h*.29f,w,h*.90f);
+                Stroke(x+w*.19f,y+h*.76f,x+w*.55f,y+h*.23f,ink*.012f,"C98A58");
+            }
+
+            // 20 ruin marks, plus up to 6 for hot openings and 24 for the blast.
+            if(heat<=0)return;
+            DrawFacadeSmoke(center,roof,width,height,age,direction,seed);
+            for(int i=0;i<2;i++){
+                float x=center+width*(i==0?-.065f:.12f);
+                float foot=roof+height*(i==0?.66f:.74f);
+                float sway=(float)Math.Sin(age*13+i*2.7f);
+                float h=height*(.20f+sway*.045f)*heat,w=width*.13f*heat;
+                Cutout(x-w*.5f,foot-h,w,h,"B8432D",0,h,w*.10f,h*.54f,w*(.48f+sway*.18f),0,
+                    w*.67f,h*.52f,w*.90f,h*.36f,w,h*.83f,w*.83f,h);
+                Cutout(x-w*.24f,foot-h*.66f,w*.53f,h*.66f,"FFC468",0,h*.66f,
+                    w*(.22f+sway*.13f),0,w*.53f,h*.61f,w*.37f,h*.66f);
+            }
+
+            float flash=Unit(1-age/.19f);
+            if(flash>0){
+                float w=width*(.42f+.18f*(1-flash))*flash;
+                float h=height*(.45f+.16f*(1-flash))*flash;
+                float x=center-w*.5f,y=roof+height*.43f-h*.5f;
+                Cutout(x,y,w,h,"ED7431",0,h*.53f,w*.32f,h*.36f,w*.22f,0,w*.53f,h*.28f,
+                    w*.84f,h*.06f,w*.73f,h*.41f,w,h*.51f,w*.69f,h*.64f,w*.78f,h,
+                    w*.48f,h*.75f,w*.17f,h*.94f,w*.29f,h*.63f);
+                Cutout(x+w*.23f,y+h*.22f,w*.55f,h*.57f,"FFE6A5",0,h*.29f,w*.18f,h*.19f,
+                    w*.28f,0,w*.35f,h*.18f,w*.55f,h*.24f,w*.36f,h*.37f,w*.28f,h*.57f,w*.19f,h*.38f);
+            }
+            if(age<.64f){
+                float flight=age/.64f;
+                for(int i=0;i<4;i++){
+                    float vx=width*((i-1.5f)*.16f+direction*.10f);
+                    float x=center+vx*(.21f+flight*.80f);
+                    float y=roof+height*(.43f+flight*(flight*.36f-.58f)-i*.035f);
+                    Stroke(x-vx*.15f,y+height*.044f,x,y,ink*.015f*(1-flight),"F7B458");
+                }
+            }
+            DrawFacadeFragments(center,roof,width,height,age,direction,seed,art,l,t,r,b,flip);
+        }
+
+        void DrawFacadeSmoke(float center,float roof,float width,float height,float age,int direction,uint seed){
+            float fade=Unit((3.7f-age)/.9f);
+            for(int i=3;i>=0;i--){
+                float t=age-.06f-i*.24f;
+                float offset=(PrintRandom(ref seed)-.5f)*.16f;
+                if(t<=0)continue;
+                float rise=Unit(t/3);
+                float size=Unit(t*3)*fade;
+                float w=width*(.19f+rise*.17f)*size,h=height*(.10f+rise*.08f)*size;
+                float x=center+width*(offset+direction*rise*.21f)-w*.5f;
+                float y=roof+height*(.46f-rise*.33f+i*.022f)-h*.5f;
+                Cutout(x,y,w,h,i%2==0?"6C566CC8":"947076B8",0,h*.68f,w*.14f,h*.30f,
+                    w*.35f,h*.36f,w*.51f,0,w*.79f,h*.18f,w,h*.59f,w*.83f,h,w*.19f,h*.88f);
+                Stroke(x+w*.18f,y+h*.72f,x+w*.78f,y+h*.37f,Math.Min(w,h)*.07f,"C39B8A");
+            }
+        }
+
+        void DrawFacadeFragments(float center,float roof,float width,float height,float age,int direction,
+            uint seed,string art,int l,int t,int r,int b,bool flip){
+            if(age>=.92f||string.IsNullOrEmpty(art)||l<0||t<0||r<=l||b<=t)return;
+            float flight=age/.92f;
+            float size=Unit((1-flight)/.29f);
+            float w=Math.Min(width*.19f,height*.36f)*size;
+            float h=Math.Min(height*.19f,width*.30f)*size;
+            float left=center-width*.5f;
+            float margin=w*.5f+h;
+            for(int i=0;i<6;i++){
+                int row=i/3,col=i%3,sourceCol=flip?2-col:col;
+                int sl=l+(int)((r-l)*(.215f+sourceCol*.19f));
+                int sr=l+(int)((r-l)*(.215f+(sourceCol+1)*.19f));
+                int st=t+(int)((b-t)*(.20f+row*.19f));
+                int sb=t+(int)((b-t)*(.20f+(row+1)*.19f));
+                float vx=direction*.29f+(col-1)*.39f+(PrintRandom(ref seed)-.5f)*.20f;
+                float lift=.71f+PrintRandom(ref seed)*.31f;
+                float spin=(PrintRandom(ref seed)-.5f)*370;
+                if(sr<=sl||sb<=st)continue;
+                float x=center+width*((col-1)*.19f+vx*flight);
+                float foot=roof+height*(.39f+row*.19f+flight*(1.22f*flight-lift));
+                // Allow for rotation while keeping the pieces inside the facade's screen bounds.
+                x=Math.Max(left+margin,Math.Min(left+width-margin,x));
+                foot=Math.Max(roof+margin,Math.Min(roof+height-margin,foot));
+                int firstMark=marks.Count;
+                Art(art,x,foot,h,sl,st,sr,sb,flip,w);
+                if(marks.Count>firstMark)marks[marks.Count-1].angle=direction*8+(col-1)*15+spin*flight;
+            }
+        }
 
         void DrawFixtures(SliceGame g){
             if(!g.OnRoad)return;

@@ -85,7 +85,7 @@ namespace Kommunisty.Games1
 
             if(life<showHealth){
                 ShowHit=life==0?.58f:.21f;
-                ShowHitX=station?CameraX+BossX:foe.World;
+                ShowHitX=station?CameraX+StationBossX:foe.World;
                 ShowHitY=station?395:fight==ShowFight.Medusa?408:foe.Foot-138;
             }
             showHealth=life;

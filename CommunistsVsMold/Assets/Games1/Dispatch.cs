@@ -179,18 +179,21 @@ namespace Kommunisty.Games1
             return null;
         }
         bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
-        public float ScoreGain => Metal ? .56f : .40f;
+        bool SustainedFire=>Game.Streaming&&Game.ShotLeft>0;
+        public float ScoreGain => (Metal ? .56f : .40f)*(SustainedFire?.82f:1f);
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
             "g1_fx_wilhelm" => speaking ? .044f : .115f,
             "g1_fx_crash" => speaking ? .19f : .49f,
-            "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .23f : .52f,
+            "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .135f : SustainedFire ? .37f : .48f,
+            "g1_pistol" => speaking ? .19f : SustainedFire ? .47f : .61f,
+            "g1_mosin" or "g1_obrez" => speaking ? .21f : SustainedFire ? .52f : .68f,
             "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
             "g1_fx_pile" => speaking ? .18f : .46f,
             "g1_fx_pulse" => speaking ? .44f : .89f,
-            "g1_fx_grunt" or "g1_fx_hurt" or "g1_fx_yell" or "g1_fx_effort" => speaking ? .12f : .46f,
+            "g1_fx_grunt" or "g1_fx_hurt" or "g1_fx_yell" or "g1_fx_effort" => speaking ? .10f : .39f,
             "g1_fx_shatter" or "g1_fx_whistle" or "g1_fx_bell" => speaking ? .18f : .46f,
-            "g1_fx_splat" => speaking ? .22f : .56f,
+            "g1_fx_splat" => speaking ? .16f : .43f,
             "g1_caution" or "g1_player_hit" or "g1_boss_oil" or "g1_turn" => 1,
             _ when speaking => .32f,
             _ when Metal => .54f,

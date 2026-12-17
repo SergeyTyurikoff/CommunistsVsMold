@@ -2,11 +2,91 @@ using System;
 
 namespace Kommunisty.Games1
 {
+    public sealed partial class SliceGame
+    {
+        // Events live in panorama coordinates. Only the camera moves when the player backtracks.
+        internal readonly System.Collections.Generic.List<(float x,float time,int dir)> Ruins=new();
+        internal float SkylineOffset=>Chapter<=4?CameraX*.675f+TrainOffset:
+            Chapter<=8?Math.Min(1,CameraX/(Length-360))*330:
+            Chapter==10&&string.CompareOrdinal(Id,"10.05")<0?WorldX*.35f:Math.Min(1,WorldX/Length)*404;
+        internal void HitSkyline(float world,int dir){
+            if(!OnRoad||Training||Chapter<2||Chapter==5||Chapter==6||Chapter>10||Ruins.Count>=24)return;
+            float x=world-CameraX+SkylineOffset;
+            foreach(var hit in Ruins)if(Math.Abs(hit.x-x)<155)return;
+            Ruins.Add((x,Time,dir));
+        }
+    }
+
     public sealed partial class SliceStage
     {
         private const float RoadFloor = 612f;
         private const int LandmarkSpacing = SliceGame.LandmarkStep;
         private const int LandmarkPhase = SliceGame.LandmarkOrigin;
+
+        // Selected windows on the original prints, in reference coordinates (336 px wide).
+        // Multi-panel panoramas use the vertical offset of the exact source crop.
+        static readonly (string art,int panel,int l,int t,int r,int b)[] Bays={
+            ("square",0,18,53,63,125),("square",0,146,101,224,129),("square",0,272,88,316,128),
+            ("gates",0,89,69,154,136),("gates",0,177,49,221,134),("gates",0,230,60,293,136),
+            ("future",0,50,68,101,105),("future",0,98,29,133,91),("future",0,174,41,227,96),("future",0,270,77,315,111),
+            ("station",0,29,91,99,137),("station",0,123,62,200,138),("station",0,249,75,293,136),
+            ("freight",0,22,68,89,118),("freight",0,145,67,218,122),("freight",0,221,44,260,87),
+            ("vosstanie",0,38,86,117,141),("vosstanie",0,191,99,248,142),("vosstanie",0,256,89,323,142),
+            ("holland",0,8,57,79,128),("holland",0,112,26,214,65),("holland",0,246,56,320,123),
+            ("north",1,16,85,81,151),("north",1,145,78,211,154),("north",1,234,86,313,152),
+            ("north",514,9,47,83,147),("north",514,116,29,216,73),("north",514,251,54,324,148),
+            ("north",1026,5,9,67,124),("north",1026,78,13,141,100),("north",1026,273,17,331,132)
+        };
+        bool Skyline(SliceGame g){
+            if(!g.OnRoad||holding)return false;
+            bool mapped=false;
+            int count=marks.Count;
+            for(int i=0;i<count;i++){
+                var m=marks[i];
+                if(m.art==null||m.w<1280||m.h<640)continue;
+                int tile=(int)Math.Round((m.x+g.SkylineOffset)/1280);
+                float origin=m.x+g.SkylineOffset;
+                float px=m.w/336;
+                float py=m.h/(m.art=="north"?167f:189f);
+                int damaged=0;
+                foreach(var hit in g.Ruins){
+                    float spot=(hit.x-origin)/px;
+                    if(spot<0||spot>=336)continue;
+                    if(m.flip)spot=336-spot;
+                    int picked=-1;float best=130;
+                    for(int j=0;j<Bays.Length;j++){
+                        var a=Bays[j];
+                        if(m.art!=a.art||m.t!=a.panel)continue;
+                        float dx=Math.Abs((a.l+a.r)*.5f-spot);
+                        if(dx<best){picked=j;best=dx;}
+                    }
+                    if(picked<0||(damaged&(1<<picked))!=0)continue;
+                    damaged|=1<<picked;
+                    var bay=Bays[picked];
+                    float cx=(bay.l+bay.r)*.5f;
+                    float left=m.x+(m.flip?336-cx:cx)*px;
+                    if(left< -290||left>1570)continue;
+                    bool panel=m.art=="north";
+                    float sx=(panel?m.r-m.l:1672)/336f, sy=(panel?m.b-m.t:941)/(panel?167f:189f);
+                    RuinFacade(g,left,m.y+bay.t*py,(bay.r-bay.l)*px,(bay.b-bay.t)*py,g.Time-hit.time,hit.dir,
+                        tile*731+picked,m.art,m.l+(int)(bay.l*sx),m.t+(int)(bay.t*sy),
+                        m.l+(int)(bay.r*sx),m.t+(int)(bay.b*sy),m.flip);
+                    mapped=true;
+                }
+                // A background cameo, behind the sill. The head and cap have no collider or prompt.
+                if(m.art=="station"||m.art=="north"&&m.t==1026||m.art=="vosstanie"){
+                    float u=m.art=="station"?72:m.art=="north"?121:88;
+                    float cx=m.x+(m.flip?336-u:u)*px;
+                    if(cx<26||cx>1254)continue;
+                    float sill=m.y+py*(m.art=="station"?120:m.art=="north"?88:126);
+                    float peek=Unit(.7f+.55f*(float)Math.Cos(g.Time*1.83+tile));
+                    int high=(int)(177+390*peek);
+                    Art("ibrahim",cx,sill,high*.102f,395,76,967,76+high,cx>640,58);
+                    Box(cx-33,sill,66,5,"503727");Box(cx-33,sill,66,2,"D7AD71");
+                }
+            }
+            return mapped;
+        }
 
         private void Panorama(SliceGame g)
         {

@@ -208,7 +208,8 @@ namespace Kommunisty.Games1
                 "mosin" when Campaign.Items.Contains("maxim") => "maxim",
                 "maxim" when Campaign.Items.Contains("conductor") => "conductor",
                 "conductor" when Campaign.Items.Contains("gas") => "gas",
-                "pistol" or "mosin" or "maxim" or "conductor" or "gas" => "obrez",
+                "conductor" or "gas" when Campaign.Skills.Contains("special") => "special",
+                "pistol" or "mosin" or "maxim" or "conductor" or "gas" or "special" => "obrez",
                 _ => "pistol"
             };
             return true;

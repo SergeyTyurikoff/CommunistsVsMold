@@ -465,6 +465,10 @@ namespace Kommunisty.Games1
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             int hit=(power==0?RoadPower:power)*(ArmedMold?3:1);
+            if(e.Kind==LastKind.Double){
+                hit=MirrorPower(hit);
+                if(hit==0){e.Stagger=e.HitPulse=0;return;}
+            }
             bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
@@ -483,6 +487,7 @@ namespace Kommunisty.Games1
             if(e.Kind==LastKind.Medusa)AwardRelic(4);
             if(RushActive)fallen++;
             Defeated++; PayVictory(e);DropSpoils(e);VictoryOrder(e);
+            if(Defeated%3==1||ArmedMold)HitSkyline(e.World,e.Knock);
             VictorySpray(e);
         }
     }

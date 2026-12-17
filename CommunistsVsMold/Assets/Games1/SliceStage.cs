@@ -76,7 +76,7 @@ namespace Kommunisty.Games1
             if(game.Talking){
                 // Flying debris and the palace cornice must stay behind the reply, even mid-jump.
                 stage.DrawShow(game);
-                stage.speakerBanner=game.CurrentLine.who!="ЛЕНИН";
+                stage.speakerBanner=false;
             }
             var health=stage.DrawPlayerHealth(game);
             stage.DialogueInk(game);
@@ -86,6 +86,7 @@ namespace Kommunisty.Games1
                 stage.speech=game.CurrentLine.who=="ЛЕНИН"?game.CurrentLine.text:null;
             }
             stage.DrawSpeech(game,stage.speaker==null?health:null);
+            int hudStart=stage.marks.Count;
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
@@ -95,6 +96,7 @@ namespace Kommunisty.Games1
             if(game.Lost)stage.LossPrint(game,game.Attempt);
             if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;
             stage.MandateHud(game);
+            int hudEnd=stage.marks.Count;
             if(game.OnRoad&&!game.Lost)stage.StreetOverlay(game);
             if(!game.PanelOpen&&!game.Lost){
                 stage.DrawIncursion(game);
@@ -106,7 +108,7 @@ namespace Kommunisty.Games1
                 stage.MovePrint(game);
             }
             if(game.CanSkip)stage.Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
-            if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game);
+            if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game,health,hudStart,hudEnd);
             stage.BagOverlay(game);
             return stage.marks;
         }
@@ -121,32 +123,162 @@ namespace Kommunisty.Games1
             Talk(line.who,line.text);
         }
         // Pure display. Even a click directly on the caption aims a shot.
-        void LiveSpeech(SliceGame game){
+        void LiveSpeech(SliceGame game,StageMark health,int hudStart,int hudEnd){
+            const float top=128,bottom=570,edge=18,screenWidth=1280,tailLength=16;
             var line=game.CurrentLine;
-            if(line.who!="ЛЕНИН"){
-                Box(340,92,600,76,Black);
-                Box(340,92,6,76,Red);
-                Box(354,96,572,26,null,line.who,16,Gold);
-                Box(354,121,572,40,null,line.text,22,Cream);
-                marks[marks.Count-1].spokenText=line.text;
-                Box(346,165,594*game.LineLeft/line.seconds,3,Gold);
-            }
             var actor=game.Talker;
+            float actorX=640,actorY=top;
+            float cueX=0,cueY=0,cueHeight=0;
+            bool waiting=actor!=null&&game.WaitingForLastLine(actor);
+
+            bool Overlaps(float x,float y,float right,float lower,StageMark m)
+                =>m!=null&&x<m.x+m.w&&right>m.x&&y<m.y+m.h&&lower>m.y;
+
+            bool Clear(float x,float y,float right,float lower){
+                if(Overlaps(x,y,right,lower,health))return false;
+                for(int i=hudStart;i<hudEnd;i++){
+                    var m=marks[i];
+                    if((m.paper!=null||m.art!=null||!string.IsNullOrEmpty(m.text))&&Overlaps(x,y,right,lower,m))
+                        return false;
+                }
+                return true;
+            }
+
             if(actor!=null){
-                float x=actor.World-game.CameraX;
-                float top=actor.Kind switch{
+                actorX=actor.World-game.CameraX;
+                actorY=game.CameraLift+(actor.Kind switch{
                     LastKind.King=>actor.Foot-342*actor.Scale,
                     LastKind.Medusa=>302,
                     _=>actor.Top
-                };
-                float y=top+game.CameraLift-67;
-                if(x>60&&x<1220&&y>=180&&y<575){
-                    Box(x-54,y,108,27,Black,game.WaitingForLastLine(actor)?"1 ОЗ":"ДИАЛОГ",15,Gold);
-                    if(actor.Kind!=LastKind.Hood)
-                        Box(x-54,y-4,108f*actor.Health/actor.MaxHealth,4,Red);
-                    Cutout(x-7,y+27,14,7,Gold,0,0,14,0,7,7);
+                });
+                cueX=actorX-54;
+                cueY=actorY-71;
+                bool bar=actor.Kind!=LastKind.Hood;
+                if(actorX>60&&actorX<1220&&cueY>=top&&cueY+27<=bottom&&(bar||waiting)){
+                    float height=waiting?27:4;
+                    if(!Clear(cueX,cueY,cueX+108,cueY+height))cueY-=height+6;
+                    if(cueY>=top&&Clear(cueX,cueY,cueX+108,cueY+height)){
+                        cueHeight=height;
+                        if(bar)Box(cueX,cueY,108f*actor.Health/actor.MaxHealth,4,Red);
+                        if(waiting)Box(actorX-24,cueY+7,48,20,Black,"1 ОЗ",14,Gold);
+                    }
                 }
             }
+            if(line.who=="ЛЕНИН")return;
+
+            const int columns=38;
+            var rows=new List<string>();
+            int longest=0;
+            foreach(string paragraph in line.text.Split('\n')){
+                int start=0;
+                while(paragraph.Length-start>columns){
+                    int end=paragraph.LastIndexOf(' ',start+columns,columns+1);
+                    if(end<=start)end=start+columns;
+                    rows.Add(paragraph.Substring(start,end-start));
+                    longest=Math.Max(longest,end-start);
+                    start=paragraph[end]==' '?end+1:end;
+                }
+                rows.Add(paragraph.Substring(start));
+                longest=Math.Max(longest,paragraph.Length-start);
+            }
+
+            float w=Math.Max(164,36+Math.Max(longest*13,Math.Min(columns*13,line.who.Length*11)));
+            float h=47+rows.Count*26;
+            bool offLeft=actorX<0,offRight=actorX>=screenWidth;
+            float x=Math.Max(edge,Math.Min(screenWidth-edge-w-4,actorX-w/2));
+            float tipY=Math.Min(bottom,cueHeight>0?cueY-5:actorY-7);
+            float y=tipY-tailLength-h;
+            bool above=actor!=null&&!offLeft&&!offRight&&actorY>=0&&actorY<720&&y>=top&&
+                (PlaceAbove(x)||PlaceAbove(x-w/3)||PlaceAbove(x+w/3));
+            bool side=false,pointsLeft=false;
+
+            bool Free(float left,float upper,float right,float lower)
+                =>Clear(left,upper,right,lower)&&
+                    (cueHeight==0||right<=cueX||left>=cueX+108||lower<=cueY||upper>=cueY+cueHeight);
+
+            bool PlaceAbove(float left){
+                left=Math.Max(edge,Math.Min(screenWidth-edge-w-4,left));
+                if(!Free(left,y,left+w+4,tipY))return false;
+                x=left;
+                return true;
+            }
+
+            bool Place(float left,bool pointer,bool toLeft){
+                float boundsLeft=left-(pointer&&toLeft?tailLength:0);
+                float boundsRight=left+w+(pointer&&!toLeft?tailLength:4);
+                if(boundsLeft<edge||boundsRight>screenWidth-edge)return false;
+                float last=bottom-h-5;
+                if(last<top)return false;
+                float target=Math.Max(top,Math.Min(last,actor==null?180:actorY-h/2));
+                for(float shift=0;shift<=bottom-top;shift+=8){
+                    float upper=Math.Max(top,target-shift);
+                    float lower=Math.Min(last,target+shift);
+                    if(!Free(boundsLeft,upper,boundsRight,upper+h+5)){
+                        upper=lower;
+                        if(!Free(boundsLeft,upper,boundsRight,upper+h+5))continue;
+                    }
+                    x=left;
+                    y=upper;
+                    side=pointer;
+                    pointsLeft=toLeft;
+                    return true;
+                }
+                return false;
+            }
+
+            if(!above){
+                float leftEdge=edge+tailLength,rightEdge=screenWidth-edge-tailLength-w;
+                if(offLeft||offRight){
+                    float near=offLeft?leftEdge:rightEdge;
+                    for(float offset=0;offset<=screenWidth/4&&!side;offset+=24)
+                        Place(near+(offLeft?offset:-offset),true,offLeft);
+                    if(!side)return;
+                }else if(actor!=null){
+                    float toRight=Math.Max(leftEdge,actorX+28);
+                    float toLeft=Math.Min(rightEdge,actorX-28-w);
+                    bool rightFirst=actorX<screenWidth/2;
+                    if(!(rightFirst?(Place(toRight,true,true)||Place(toLeft,true,false)):
+                        (Place(toLeft,true,false)||Place(toRight,true,true))))return;
+                }else if(!Place(x,false,false)&&!Place(leftEdge,false,false)&&!Place(rightEdge,false,false)){
+                    return;
+                }
+            }
+
+            const string paper="FFF0CA";
+            void Print(float left,float upper,float width,float height,string color){
+                Cutout(left,upper,width,height,color,12,0,width-16,0,width,11,width,height-10,
+                    width-11,height,14,height,0,height-11,0,9);
+            }
+
+            void Tail(string color,float inset){
+                if(above){
+                    float point=Math.Max(0,Math.Min(w,actorX-x));
+                    float root=Math.Max(25,Math.Min(w-25,point));
+                    float length=tipY-y-h+6;
+                    Cutout(x,y+h-6,w,length,color,root-12+inset,0,root+12-inset,0,point,length-inset*1.5f);
+                }else if(side){
+                    float left=pointsLeft?x-tailLength:x+w-6;
+                    float root=pointsLeft?tailLength+6:0;
+                    float tip=pointsLeft?inset:tailLength+6-inset;
+                    float center=Math.Max(24,Math.Min(h-24,actorY-y));
+                    float end=offLeft||offRight?center:Math.Max(3,Math.Min(h-3,actorY-y));
+                    if(pointsLeft)Cutout(left,y,tailLength+6,h,color,root,center+12-inset,tip,end,root,center-12+inset);
+                    else Cutout(left,y,tailLength+6,h,color,root,center-12+inset,tip,end,root,center+12-inset);
+                }
+            }
+
+            int first=marks.Count;
+            Print(x+4,y+5,w,h,Red);
+            Tail(Black,0);
+            Print(x,y,w,h,Black);
+            Tail(paper,4);
+            Print(x+4,y+4,w-8,h-8,paper);
+            for(int i=first;i<marks.Count;i++)marks[i].balloon=true;
+            Box(x+16,y+7,w-32,21,null,line.who,15,Red);
+            Box(x+16,y+28,w-32,h-43,null,string.Join("\n",rows),22,Black);
+            marks[marks.Count-1].spokenText=line.text;
+            float progress=line.seconds>0?Unit(game.LineLeft/line.seconds):0;
+            Box(x+16,y+h-11,(w-32)*progress,3,Gold);
         }
         void Talk(string who,string line){
             if(who=="ЛЕНИН"){speech=line;return;}

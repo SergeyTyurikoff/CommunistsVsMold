@@ -542,6 +542,24 @@ namespace Kommunisty.Games1
             var e=g.Enemies[0];
             float other=e.World-g.CameraX;
             if(e.Health>0){
+                if(g.MirrorThreat){
+                    float cx=g.MirrorTarget-g.CameraX, reach=g.MirrorRadius;
+                    bool high=g.MirrorPattern==1, now=g.MirrorLead<.32f;
+                    string color=now?Red:Gold;
+                    float y=high?495:597;
+                    float start=Math.Max(4,cx-reach),end=Math.Min(1276,cx+reach);
+                    Box(start,y,end-start,12,Black);
+                    Box(start+3,y+3,(end-start-6)*Unit(1-g.MirrorLead),6,color);
+                    Box(cx-89,113,178,38,Black,high?"S   /   ПОДКАТ":"W   /   ПРЫЖОК",19,now?Cream:Gold);
+                    Box(cx-89,151,178,5,color);
+                    Stroke(other-30,465-e.Rise,cx,y,2,"FEC36285");
+                }else if(g.MirrorRecovery>.12f){
+                    Box(other-72,333-e.Rise,144,26,Black,g.MirrorParried?"БЛОК":"БЕЙ!",17,g.MirrorParried?Cream:Gold);
+                    if(g.MirrorParried){
+                        Stroke(other-67,423-e.Rise,other-86,544-e.Rise,7,Gold);
+                        Stroke(other-86,544-e.Rise,other-48,575-e.Rise,7,Gold);
+                    }
+                }
                 bool attack=g.mirrorFlash>.09f;
                 Art("poses",other,612-e.Rise,224,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
                 if(attack)Stroke(other-31,460-e.Rise,other-194,494-e.Rise,6,"FFE4A9A1");
@@ -562,9 +580,9 @@ namespace Kommunisty.Games1
             Meter(728,e.Health,e.MaxHealth,Red,true);
             string item=g.Flow.Selected switch{
                 "mosin"=>"Винтовка","maxim"=>"Максим","pistol"=>"Пистолет",
-                "gas"=>"Газомёт","conductor"=>"Бортпроводница",_=>"Обрез"
+                "gas"=>"Газомёт","special"=>"Член","conductor"=>"Бортпроводница",_=>"Обрез"
             };
-            Box(493,652,294,39,Black,"Q    /    "+item+"   +1",18,Lime,"switch");
+            Box(493,652,294,39,Black,"Q    /    "+item+"   ×3",18,Lime,"switch");
             if(g.Hurt>0)Box(0,0,1280,720,"81232422");
         }
     }

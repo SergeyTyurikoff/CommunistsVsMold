@@ -70,6 +70,37 @@ namespace Kommunisty.Games1
                 g.Damage(e,1);
                 Expect(g.OnRoad&&g.Id==id&&e.Health==0&&g.Defeated==1,"release "+id);
             }
+            foreach(string item in new[]{"maxim","pistol","mosin","obrez","special","conductor","gas"}){
+                var g=new SliceGame(data);
+                Expect(g.Flow.RestoreCheckpoint("12.06",item,false,false),"mirror load");
+                g.ResetStage();g.WorldX=LastStart("12.06");g.StartRoad();
+                var enemy=g.Enemies.Single();
+                var restored=new SliceGame(data);
+                Expect(restored.RestoreCheckpoint(g.Checkpoint())&&restored.Flow.Selected==item,"duel gear save "+item);
+                g.Streaming=true;
+                int phases=0;
+                for(int n=0;n<60*48&&enemy.Health>0&&!g.Lost;n++){
+                    phases|=1<<FightPhase(enemy.Health,enemy.MaxHealth);
+                    if(g.MirrorThreat&&g.MirrorLead<.24f&&g.Grounded&&!g.Sliding)
+                        g.Input(g.MirrorPattern==1?"slide":"jump");
+                    if(!g.Flash)g.Input("fire");
+                    g.Tick(1/60f,1,true,false);
+                }
+                Console.WriteLine($"Mirror {item}: {g.Time:F1}s / strikes {g.MirrorStrikes} / hp {g.Life:F0} / enemy {enemy.Health}");
+                Expect(!g.Lost&&enemy.Health==0&&(phases&14)==14&&g.MirrorStrikes>=3,"full fight "+item);
+            }
+            var spam=new SliceGame(data);
+            spam.Flow.RestoreCheckpoint("12.06","maxim",false,false);
+            spam.ResetStage();spam.WorldX=LastStart("12.06");spam.StartRoad();spam.Streaming=true;
+            var target=spam.Enemies.Single();
+            for(int i=0;i<60*20&&target.Health>0&&!spam.Lost;i++)spam.Tick(1/60f,0,true,false);
+            Expect(spam.Lost&&target.Health>0,"holding Maxim alone must not win the duel: "+target.Health);
+            Console.WriteLine($"Mirror passive Maxim: loss at {spam.Time:F1}s / enemy {target.Health}");
+            var idle=new SliceGame(data);
+            idle.Flow.RestoreCheckpoint("12.06","obrez",false,false);
+            idle.ResetStage();idle.WorldX=LastStart("12.06");idle.StartRoad();
+            for(int i=0;i<60*7;i++)idle.Tick(1/60f,0);
+            Expect(idle.Life<84&&idle.MirrorStrikes>=2,"rival attacks idle player");
             var s=new GameSession(data);
             void K(string key=null)=>s.Advance(.05f,0,key,null,0,0,false);
             K("new");K("skip");
@@ -242,7 +273,8 @@ namespace Kommunisty.Games1
                         }
                     }else{
                         if(g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40)axis=0;
-                        if(id=="10.08"&&DuelChecks.Seeds(g))action="slide";
+                        if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)action=g.MirrorPattern==1?"slide":"jump";
+                        else if(id=="10.08"&&DuelChecks.Seeds(g))action="slide";
                         else if(g.WhiteMarch&&g.NeedFog!=(g.Flow.Selected=="gas"))action="secret";
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
                     }

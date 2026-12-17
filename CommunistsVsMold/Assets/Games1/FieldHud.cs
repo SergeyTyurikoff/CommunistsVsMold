@@ -87,7 +87,7 @@ namespace Kommunisty.Games1
 
             string item=g.Flow.Selected switch{
                 "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
-                "special"=>g.AutoMold?"Крокодил":"Достоинство","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
+                "special"=>g.AutoMold?"Крокодил":g.Chapter==7?"Достоинство":"Член","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
             };
             Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
@@ -98,7 +98,7 @@ namespace Kommunisty.Games1
             string detail=g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
                     "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"F    /    Удар",
-                    "special"=>"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
+                    "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
                     "obrez"=>g.CanSwitch?"Q    /    Веер":"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })
                 +(g.Ammo>0?"    × "+g.Ammo:"");

@@ -114,7 +114,7 @@ namespace Kommunisty.Games1
         float scale;
         AudioSource effects, music, voice;
         string playingScore, spoken;
-        float duck=1;
+        float duck=1, scoreMix=.4f;
         List<StageMark> renderFrame;
         void SyncMusic(List<StageMark> frame){
             if(session.AudioPaused || session.Volume==0){
@@ -134,14 +134,15 @@ namespace Kommunisty.Games1
             }
             voice.volume=session.Volume*.01f;
             voice.UnPause();
-            duck=voice.isPlaying ? .18f:Mathf.MoveTowards(duck,1,Time.unscaledDeltaTime*3);
+            duck=Mathf.MoveTowards(duck,voice.isPlaying?.15f:1,Time.unscaledDeltaTime*(voice.isPlaying?22:1.75f));
+            scoreMix=Mathf.MoveTowards(scoreMix,session.ScoreGain,Time.unscaledDeltaTime*1.1f);
             effects.volume=session.Volume*.01f;
             if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
                 if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,voice.isPlaying));
             }
             string track=session.Music;
-            music.volume=session.Volume*.01f*session.ScoreGain*duck;
+            music.volume=session.Volume*.01f*scoreMix*duck;
             if(track==null){if(music.isPlaying)music.Pause();return;}
             if(track!=playingScore){
                 playingScore=track;

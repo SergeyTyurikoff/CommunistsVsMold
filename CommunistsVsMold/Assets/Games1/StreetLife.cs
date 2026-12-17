@@ -324,7 +324,7 @@ namespace Kommunisty.Games1
                 StreetVendor(x, StreetGround, g.Chapter);
             x = block.CacheX - camera;
             if (StreetInView(x))
-                StreetHidingPlace(x, block.Room, g.StreetCached, g.Chapter==4);
+                StreetHidingPlace(x, g.StreetCached);
         }
 
         static bool StreetInView(float x) => x >= -64 && x <= 1344;
@@ -425,35 +425,50 @@ namespace Kommunisty.Games1
                 Art("stationcast",x,y,size,15,643,486,1250,flip:!road);
         }
 
-        void StreetHidingPlace(float x, bool room, bool taken, bool station)
+        void StreetHidingPlace(float x, bool taken)
         {
             float y = StreetGround;
             ContactShadow(x, 92);
-            if (station)
+
+            if (taken)
             {
-                // A left-luggage case marks the same optional room on the open platform.
-                Box(x-15,y-52,30,12,Black);
-                Box(x-9,y-48,18,6,StreetWood);
-                Box(x-36,y-43,72,43,Black);
-                Box(x-32,y-39,64,35,taken?"463830":"854F30");
-                Box(x-32,y-26,64,3,StreetWood);
-                for(int sign=-1;sign<=1;sign+=2)Box(x+sign*21-2,y-39,4,35,"CCA367");
-                Box(x-5,y-30,10,9,taken?Black:Gold);
+                Cutout(x - 43, y - 68, 83, 39, Black, 0, 0, 75, 8, 83, 39, 9, 31);
+                Cutout(x - 39, y - 64, 74, 31, StreetMetal, 0, 0, 67, 7, 74, 31, 7, 24);
+                Cutout(x - 36, y - 59, 64, 10, "91A280", 0, 0, 64, 7, 64, 10, 1, 2);
+                Cutout(x - 33, y - 51, 53, 9, Black, 0, 0, 53, 6, 53, 9, 1, 2);
             }
-            else if (room)
-            {
-                Box(x - 40, y - 146, 80, 146, Black);
-                Box(x - 34, y - 140, 68, 140, taken ? "332E27" : StreetMetal);
-                Box(x - 32, y - 128, 62, 3, "91A280");
-                Box(x + 16, y - 69, 8, 4, Gold);
-                Box(x - 36, y - 5, 72, 5, StreetWood);
-            }
+
+            Cutout(x - 44, y - 44, 93, 44, Black, 0, 40, 5, 7, 19, 0, 93, 8, 89, 35, 81, 44);
+            if (taken)
+                Cutout(x - 34, y - 42, 78, 10, "AD8656", 0, 3, 7, 0, 78, 8, 74, 10);
             else
             {
-                Cutout(x - 37, y - 36, 74, 36, Black, 0, 36, 7, 8, 53, 0, 74, 18, 74, 36);
-                Box(x - 31, y - 17, 62, 13, taken ? "36332A" : StreetWood);
-                Box(x - 6, y - 18, 12, 9, taken ? Black : Gold);
+                Cutout(x - 42, y - 50, 90, 25, Black, 0, 15, 12, 0, 90, 9, 82, 25);
+                Cutout(x - 38, y - 46, 81, 16, StreetMetal, 0, 10, 9, 0, 81, 8, 76, 16);
+                Cutout(x - 31, y - 44, 32, 8, "91A280", 0, 5, 5, 0, 32, 3, 30, 5);
+                Cutout(x + 5, y - 49, 31, 18, Black, 0, 13, 6, 0, 31, 3, 25, 18);
+                Cutout(x + 7, y - 47, 27, 14, StreetPaper, 0, 10, 5, 0, 27, 3, 22, 14);
+                Cutout(x + 12, y - 46, 19, 7, StreetWood, 0, 0, 19, 2, 7, 7);
             }
+
+            Cutout(x - 40, y - 31, 81, 27, "985D3C", 0, 23, 4, 0, 81, 7, 75, 27);
+            Cutout(x + 39, y - 34, 8, 30, StreetWood, 4, 9, 8, 0, 5, 22, 0, 30);
+            Cutout(x - 34, y - 26, 21, 5, "D39B60", 0, 0, 21, 1, 18, 4, 0, 5);
+            Cutout(x - 36, y - 16, 23, 5, StreetWood, 0, 0, 23, 2, 18, 5, 0, 3);
+            Cutout(x + 16, y - 20, 21, 5, "D39B60", 0, 0, 21, 1, 18, 5, 0, 3);
+            Cutout(x + 14, y - 12, 20, 5, StreetWood, 0, 0, 20, 2, 17, 5, 0, 3);
+            Cutout(x - 13, y - 27, 29, 21, StreetPaper, 0, 2, 27, 0, 29, 17, 25, 21, 2, 19);
+            StreetCacheStar(x + 1, y - 17);
+        }
+
+        void StreetCacheStar(float x, float y)
+        {
+            Cutout(x - 4, y - 3, 8, 7, Red, 2, 0, 6, 0, 8, 4, 4, 7, 0, 4);
+            Cutout(x - 2, y - 9, 4, 6, Red, 2, 0, 4, 6, 0, 6);
+            Cutout(x + 2, y - 3, 7, 4, Red, 0, 0, 7, 0, 2, 4);
+            Cutout(x, y + 1, 6, 7, Red, 4, 0, 6, 7, 0, 3);
+            Cutout(x - 6, y + 1, 6, 7, Red, 2, 0, 6, 3, 0, 7);
+            Cutout(x - 9, y - 3, 7, 4, Red, 0, 0, 7, 0, 5, 4);
         }
 
         void StreetOverlay(SliceGame g)
@@ -467,15 +482,22 @@ namespace Kommunisty.Games1
                 return;
             }
 
-            string hint = g.StreetNearby(block) switch
+            var spot = g.StreetNearby(block);
+            string hint = spot switch
             {
                 SliceGame.StreetSpot.Prop => "E   /   Разбить",
                 SliceGame.StreetSpot.News => $"E   /   Читать газету   ·   {g.StreetNewsCount}/12",
                 SliceGame.StreetSpot.Person => "E   /   Поговорить",
-                SliceGame.StreetSpot.Cache => g.Chapter==4 ? "E   /   Проверить багаж" : block.Room ? "E   /   Приоткрыть дверь" : "E   /   Обыскать тайник",
+                SliceGame.StreetSpot.Cache => g.StreetCached ? "E  ·  Перечитать" : "E  ·  Читать",
                 _ => null
             };
-            if (hint != null)
+            if (spot == SliceGame.StreetSpot.Cache)
+            {
+                Box(552, 152, 176, 34, Black);
+                Box(554, 154, 172, 30, StreetPaper, hint, 18, Black, "secret");
+                Box(554, 154, 4, 30, Red);
+            }
+            else if (hint != null)
             {
                 Box(440, 152, 400, 38, Black, hint, 20, Cream, "secret");
                 Box(440, 152, 4, 38, Gold);

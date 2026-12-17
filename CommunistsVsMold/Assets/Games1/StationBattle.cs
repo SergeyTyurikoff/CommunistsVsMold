@@ -68,9 +68,10 @@ namespace Kommunisty.Games1
             flash=ShotDuration;
         }
 
+        internal float StationBossX { get; private set; }=BossX;
         void ResetArena()
         {
-            Boss=StationCapacity;
+            StationBossX=BossX;Boss=StationCapacity;
             attackWait=TrainOffset=0;
             ClearOil();
             openingOil=true;
@@ -117,14 +118,14 @@ namespace Kommunisty.Games1
         bool BattleShot()
         {
             if(attackWait>0)return false;
-            bool hit=!Shield&&(InLine(BossX,119,276)||(Flow.Selected=="obrez"&&
-                (InLine(BossX,119,276,Spread)||InLine(BossX,119,276,-Spread))));
-            Emit(X,Facing>0?BossX:X-1200,hit);
+            bool hit=!Shield&&(InLine(StationBossX,119,276)||(Flow.Selected=="obrez"&&
+                (InLine(StationBossX,119,276,Spread)||InLine(StationBossX,119,276,-Spread))));
+            Emit(X,Facing>0?StationBossX:X-1200,hit);
             if(hit){
                 int power=Flow.Selected=="pistol"?1:2;
                 power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
                 if(ArmedMold)power*=3;
-                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+BossX,395));
+                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+StationBossX,395));
                 if(Ammo>0)Ammo--;
                 if(Shield){
                     ClearOil();
@@ -160,8 +161,10 @@ namespace Kommunisty.Games1
                 else if(axis!=0)Facing=axis;
             }
             float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?660:RunSpeed*RunFactor);
-            float old=X;
-            float pos=Math.Max(94,Math.Min(Mushroom?905:Math.Max(778,old-420*dt),X+dx*dt));
+            float desired=Shield?BossX:Math.Min(BossX,Math.Max(768,X+163));
+            StationBossX+=Math.Max(-145*dt,Math.Min(368*dt,desired-StationBossX));
+            float edge=Math.Min(Shield&&!Mushroom?778:905,StationBossX-(Mushroom?106:143));
+            float pos=Math.Max(94,Math.Min(Math.Max(edge,X-420*dt),X+dx*dt));
             float next=CameraX+pos;
             float priorVelocity=velocity;
             PlatformStep(next,dt);

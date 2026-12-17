@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "controls"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "controls"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|controls");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -682,6 +682,45 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            IEnumerator Mirror(Guid id){
+                Time.captureFramerate=24;
+                yield return Press(Key.Equals);
+                for(int i=0;i<1700&&!Game.Duel&&!Game.Lost;i++){
+                    var keys=Game.OnRoad ? new KeyboardState(Key.D,Key.F) :
+                        i%5==0?new KeyboardState(Key.Enter):new KeyboardState();
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(Game.Duel,"quarry duel");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                bool warning=false,guard=false,opening=false;
+                for(int i=0;i<225&&Game.Duel&&!Game.Lost;i++){
+                    // Stop inside the first telegraph. Running through it would dodge both attacks.
+                    var keys=Game.MirrorStrikes==0&&Game.MirrorThreat
+                        ?new KeyboardState(Key.F):new KeyboardState(Key.D,Key.F);
+                    if(Game.MirrorThreat&&Game.MirrorStrikes>=1&&Game.MirrorLead<.24f&&Game.Grounded&&!Game.Sliding)
+                        keys.Set(Game.MirrorPattern==1?Key.S:Key.W,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!warning&&Game.MirrorLead>.27f&&Game.MirrorLead<.45f){
+                        warning=true;yield return Hold(.01f,"windup");
+                    }
+                    if(!guard&&Game.MirrorParried&&Game.MirrorRecovery>.3f){
+                        guard=true;yield return Hold(.01f,"guard");
+                    }
+                    if(!opening&&!Game.MirrorParried&&Game.MirrorRecovery>.32f){
+                        opening=true;yield return Hold(.01f,"opening");
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(warning&&guard&&opening&&!Game.Lost,"hit then dodge, block and punish");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Arsenal(Guid id){
                 Time.captureFramerate=24;
                 yield return Press(Key.Digit4);
@@ -755,7 +794,8 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="controls")yield return Controls(id);
+                if(phase=="mirror")yield return Mirror(id);
+                else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
                 else if(phase=="series")yield return Series();
                 else if(phase=="dialogue")yield return Dialogue(id);

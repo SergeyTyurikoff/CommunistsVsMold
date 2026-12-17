@@ -160,6 +160,8 @@ namespace Kommunisty.Games1
 
         private static bool ValidCheckpointSelection(string scene, string selected)
         {
+            // This is a learned skill. Reconstruct availability without adding an inventory slot.
+            if(selected=="special")return string.CompareOrdinal(scene,"07.03")>=0;
             if(ChapterOf(scene)>=9)return selected=="maxim"||selected=="pistol"||selected=="obrez"||selected=="mosin"||selected=="gas"||selected=="conductor";
             if(scene[1]>='6'){
                 if(scene[1]=='6'&&scene[4]>='6'||scene[1]=='7'&&scene[4]<'3')return selected=="";

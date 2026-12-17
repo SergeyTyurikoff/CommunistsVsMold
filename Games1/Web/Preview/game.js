@@ -21,7 +21,7 @@ function flush(now){
  catch{nextWrite=now+2000;storageWarning('Прогресс не записан. Повторяем сохранение…')}
 }
 addEventListener('pagehide',()=>{nextWrite=0;flush(performance.now())});
-let score,playing,voice,spoken,duck=1,lastMix=0;
+let score,playing,voice,spoken,duck=1,lastMix=0,scoreMix=.4;
 function resumeAudio(clip){
  if(!clip||!clip.paused||clip.ended||clip.error||clip.pending||navigator.userActivation?.hasBeenActive===false)return;
  clip.pending=true;
@@ -42,7 +42,9 @@ function music(frame){
   resumeAudio(voice);
  }
  const now=performance.now();
- duck=voice&&!voice.paused&&!voice.ended&&!voice.error ? .18 : Math.min(1,duck+(now-lastMix)*.003);
+ const dt=Math.min(.1,(now-lastMix)*.001),speaking=voice&&!voice.paused&&!voice.ended&&!voice.error;
+ duck=speaking?Math.max(.15,duck-dt*22):Math.min(1,duck+dt*1.75);
+ scoreMix+=Math.max(-dt*1.1,Math.min(dt*1.1,frame.gain-scoreMix));
  lastMix=now;
  if(!frame.music){score?.pause();return}
  if(playing!==frame.music){
@@ -50,7 +52,7 @@ function music(frame){
   score=new Audio('art/'+playing+(playing.startsWith('g1_metal_')?'.ogg':'.wav'));
   score.loop=true;
  }
- score.volume=frame.volume/100*frame.gain*duck;
+ score.volume=frame.volume/100*scoreMix*duck;
  resumeAudio(score);
 }
 let focused=true,neutral=false,padIndex=-1;

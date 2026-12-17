@@ -80,8 +80,7 @@ namespace Kommunisty.Games1
             float walk=g.Running?(float)Math.Sin(13*g.Time):0;
             float y=foot-174;
             Art("poses",x+d*8,y+7,53,253,9,341,98,d<0);
-            string[] palette=g.AutoMold?new[]{"3F6650","8EAF65","CADD97","779954"}:
-                new[]{"AA603E","E79D67","F4C68B","D18552"};
+            string[] palette=g.AutoMold?GreenPrint:WarmPrint;
             void Pixel(int col,int row,int seed){
                 Box(x+col*13-6,y+row*13,14,14,palette[(seed+row*17+col*31+50)&3]);
             }
@@ -100,9 +99,15 @@ namespace Kommunisty.Games1
             if(!armed){
                 Box(x+31*d-9,y+52,18,14,Cream);Box(x+31*d-4,y+55,8,8,Red);return;
             }
-            // The VII print is scaled with its owner. Work backwards from the top of the playfield.
-            float scale=g.FigureScale, length=g.SpecialReach/scale;
-            float lift=Math.Max(36,(foot-g.Height+g.CameraLift-105)/scale-88);
+            SpecialPrint(g,x,foot,palette,true);
+        }
+
+        void SpecialPrint(SliceGame g,float x,float foot,string[] palette,bool local){
+            int d=g.Facing;
+            float y=foot-174;
+            // Later chapters draw the same attachment independently of the clothed body.
+            float scale=local?g.FigureScale:1, length=g.SpecialReach/scale;
+            float lift=Math.Max(36,(foot-(local?g.Height:0)+g.CameraLift-108)/scale-88);
             float t=1-Unit(g.Swing/.38f);
             float strike=Unit(Math.Min(t*5,(1-t)*2.1f));
             // Bend away from the face before the vertical section. Keep the end at the hit range.
@@ -143,6 +148,7 @@ namespace Kommunisty.Games1
             float x=g.X,bob=g.Running?Math.Abs((float)Math.Sin(g.Time*11))*7:0;
             if(g.Chapter==7){Mosaic(g,x,612-bob,true);return true;}
             switch(g.Flow.Selected){
+                case "special":Pose(x,0,d<0);break;
                 case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,-1,d);Tip(.966f,.284f);break;
                 case "conductor":
                     Pose(x,0,d<0);
@@ -161,8 +167,14 @@ namespace Kommunisty.Games1
             }
         }
 
+        static readonly string[] WarmPrint={"AA603E","E79D67","F4C68B","D18552"};
+        static readonly string[] GreenPrint={"3F6650","8EAF65","CADD97","779954"};
         void LineFight(SliceGame g){
-            if(g.AutoMold){
+            if(g.Chapter>=8&&g.Chapter!=11&&g.Flow.Selected=="special"){
+                float foot=612-g.Height+87*(1-g.FigureScale);
+                SpecialPrint(g,g.X,foot,g.AutoMold?GreenPrint:WarmPrint,false);
+            }
+            if(g.AutoMold&&g.Id=="07.03"){
                 float x=850-150*(5-g.Croc);
                 Cutout(x,177,93,110,"263540",0,0,93,0,87,108,58,108,48,41,26,108,0,108);
                 for(int i=0;i<5;i++)Box(x-28+i*26,120+Math.Abs(i-2)*14,51,60,"FFF6DF");

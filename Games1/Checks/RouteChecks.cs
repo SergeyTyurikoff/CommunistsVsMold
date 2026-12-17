@@ -608,13 +608,13 @@ internal static class RouteChecks
                       frame.Any(m=>m.text==$"{(int)Math.Ceiling(g.Life)} / {g.MaxLife}"),"both duel meters");
                 var items=new HashSet<string>();
                 string original=g.Flow.Selected;
-                for(int i=0;i<6;i++){
+                for(int i=0;i<7;i++){
                     Check(g.ArmedMold&&g.Input("switch"),"mold switch");
                     items.Add(g.Flow.Selected);
                     Wait(.16f);
                 }
-                Check(items.SetEquals(new[]{"obrez","pistol","mosin","maxim","conductor","gas"})&&g.Flow.Selected==original,"full mold gear");
-                for(int i=0;i<6&&g.Flow.Selected!="mosin";i++){Press("switch");Wait(.16f);}
+                Check(items.SetEquals(new[]{"obrez","pistol","mosin","maxim","conductor","gas","special"})&&g.Flow.Selected==original,"full mold gear");
+                for(int i=0;i<7&&g.Flow.Selected!="mosin";i++){Press("switch");Wait(.16f);}
                 Check(g.Flow.Selected=="mosin"&&g.Input("fire"),"duel firing");
                 var shot=SliceStage.Compose(g,false);
                 var arm=shot.Single(m=>m.art=="arms");
@@ -631,6 +631,8 @@ internal static class RouteChecks
             }
             for(int tick=0;tick<fps*36&&g.OnRoad&&!g.Lost;tick++){
                 if(road=="10.08"&&DuelChecks.Seeds(g))g.Input("slide");
+                if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)
+                    g.Input(g.MirrorPattern==1?"slide":"jump");
                 if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
                 Frame(1);
             }

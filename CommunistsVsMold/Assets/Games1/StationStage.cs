@@ -233,7 +233,7 @@ namespace Kommunisty.Games1
 
         void Rothschild(SliceGame g)
         {
-            const float x=SliceGame.BossX;
+            float x=g.StationBossX;
             float breath=(float)Math.Sin(g.TrainOffset*.085f);
             float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
             float cast=g.OilFlight>0?Unit(1-g.OilFlight/windup):0;
