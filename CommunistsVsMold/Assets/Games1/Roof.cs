@@ -5,7 +5,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         public const int RoofSchool=2100, RoofPatrol=4750, RoofEnd=8350;
-        const int TrackStart=6900;
+        internal const int TrackStart=6900;
         static int RoofStart(string scene)=>scene switch {
             "05.01"=>220,"05.02"=>RoofSchool,"05.03"=>RoofPatrol,
             "05.04" or "05.05"=>RoofEnd,_=>-1

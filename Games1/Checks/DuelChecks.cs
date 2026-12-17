@@ -33,7 +33,7 @@ internal static class DuelChecks
         Console.WriteLine(report);
         if(g.LongestChain<2||g.StylePoints<1||g.StylePoints>100||g.StyleCoins!=0||g.RelicMask!=0||
            g.RiskReplies>6||!s.Draw().Any(m=>m.text=="РАНГ  "+g.StyleRank)||
-           (phases&14)!=14||stop!=s.RoundMs||s.RoundMs<9500||s.RoundMs>34000||
+           (phases&14)!=14||stop!=s.RoundMs||s.RoundMs<9500||s.RoundMs>(s.Drill?46000:34000)||
            g.CounterHits==0||!cues.Contains("g1_reply")||!cues.Contains("g1_caution")||!cues.Contains("g1_fanfare")||!cues.Contains("g1_turn")||!cues.Contains("g1_coda"))
             throw new Exception(report+" stop "+stop+" cues "+string.Join(",",cues.Split(',').Distinct()));
     }

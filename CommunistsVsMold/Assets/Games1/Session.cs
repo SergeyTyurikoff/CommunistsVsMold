@@ -75,7 +75,7 @@ namespace Kommunisty.Games1
         internal string SavedScene {get;private set;}
         string[] Choices => Screen switch{
             "chapterPause"=>RunPause,"chapterResult"=>RunResults,
-            "bill"=>BillOptions,"ready"=>ReadyOptions,"matchPause"=>MatchPause,
+            "bill"=>BillOptions,"ready"=>Series?SeriesReady:ReadyOptions,"matchPause"=>MatchPause,
             "score"=>Series&&RoundWon&&Bout<5?SeriesScores:Scores,
             "slots"=>SlotKeys,"journal"=>Pages,"keys"=>KeyChoices,"epilogue"=>EndKeys,
             "home"=>Finished?Completed:Home,"records"=>RecordsPage,"pause"=>Paused,"chapters"=>Chapters,"settings"=>Settings,_=>Confirm
@@ -228,14 +228,15 @@ namespace Kommunisty.Games1
             if(!InMatch&&!InPractice&&!panel&&!g.PanelOpen&&!dead&&!done&&dt>0&&dt<1)
                 playingSeconds+=dt;
             if(done&&!g.Flow.Done)playingSeconds=0;
-            g.Tick(dt,axis);
+            // Slow the whole simulation, including its response windows. Menu input stays real-time.
+            g.Tick(Drill?dt*.75f:dt,axis);
             if(!InMatch&&!panel&&!g.PanelOpen){
                 if(dt>0&&dt<1)CutLeft=Math.Max(0,CutLeft-dt);
                 bool boundary=(road||arena)!=(g.OnRoad||g.Arena)||SliceGame.ChapterOf(id)!=g.Chapter;
                 if(boundary&&g.Closing==0&&!g.TwinScene&&!g.Flow.Done&&!g.Lost&&Camera)
                     CutLeft=CutDuration;
             }
-            if(InMatch){MatchStep(dt);if(Screen!=null)return;}
+            if(InMatch){MatchStep(panel||g.PanelOpen?0:dt);if(Screen!=null)return;}
             else if(InPractice){
                 RunStep(dt,previous,dead,panel);
                 if(Screen!=null)return;

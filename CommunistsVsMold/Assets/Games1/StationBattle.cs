@@ -172,9 +172,10 @@ namespace Kommunisty.Games1
                 ClearOil();
                 TurboTime=0;
                 Flow.Signal("battle");
-                int replies=CounterHits;
+                int replies=CounterHits, taken=wounds;
                 Settle(keepScore:true);
                 CounterHits=replies;
+                wounds=taken;
                 if(Id=="04.07"){StationFinish=.48f;EndShowdown();}
                 return;
             }

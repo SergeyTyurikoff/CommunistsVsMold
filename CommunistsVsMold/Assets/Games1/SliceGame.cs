@@ -337,7 +337,13 @@ namespace Kommunisty.Games1
             while(dt>0&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
                 Step(part,Math.Sign(axis));
-                if(Lost)Rescue();
+                if(Sparring&&Life<=0){
+                    Knockdowns++;
+                    Life=MaxLife;
+                    ContactLoss=false;
+                    hitDelay=1.5f;
+                    MarkMove("СНОВА В СТРОЮ",1.2f);
+                }else if(Lost)Rescue();
                 dt-=part;
             }
             // The final physics substep can be a rounding remainder with zero displacement.

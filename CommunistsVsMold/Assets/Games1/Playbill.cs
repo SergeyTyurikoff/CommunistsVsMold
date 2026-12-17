@@ -48,9 +48,11 @@ namespace Kommunisty.Games1
 
         void Scorecard(GameSession s)
         {
+            bool drill = !s.Series && s.Drill;
             bool following = s.Series && s.RoundWon && s.Bout < 5;
             string context = s.Series ? "БОЙ " + s.Bout + " ИЗ 5" : "ОДИНОЧНЫЙ БОЙ";
-            BillPaperwork(s.Series ? "ПРОТОКОЛ СЕРИИ" : "ПРОТОКОЛ БОЯ", context, s.DifficultyName);
+            string title = s.Series ? "ПРОТОКОЛ СЕРИИ" : drill ? "ТРЕНИРОВКА" : "ПРОТОКОЛ БОЯ";
+            BillPaperwork(title, context, s.DifficultyName);
 
             Box(BillLeft + 4, 173, 368, 410, "BBA16F");
             Box(BillLeft, 168, 368, 410, BillInk);
@@ -66,27 +68,43 @@ namespace Kommunisty.Games1
             string resultDye = s.RoundWon ? BillTeal : BillRed;
             Box(panelX + 10, 178, panelWidth - 20, 86, resultDye, result, 48, BillIvory);
 
-            int recordIndex = s.Series ? 6 : s.Bout;
+            bool newBest = s.RoundWon && s.NewBest;
             if (s.Series)
             {
                 for (int bout = 1; bout <= BillNames.Length; bout++)
                 {
                     bool current = bout == s.Bout;
                     string color = current ? resultDye : bout < s.Bout ? "C0C7A1" : BillPaper;
-                    Box(466 + (bout - 1) * 150, 280, 140, 43, color, "0" + bout, 23,
-                        current ? BillIvory : BillInk);
+                    string ink = current ? BillIvory : BillInk;
+                    int x = 466 + (bout - 1) * 150;
+                    int split = bout <= s.Bout ? s.SplitMs(bout) : 0;
+                    Box(x, 280, 140, 67, color);
+                    Box(x, 284, 140, 24, null, "0" + bout, 19, ink);
+                    Box(x, 308, 140, 35, null, GameSession.ClockText(split), 28, ink);
                 }
 
-                BillTime(466, 343, 240, 164, "ВРЕМЯ БОЯ", s.RoundMs);
-                BillTime(716, 343, 240, 164, "ВРЕМЯ СЕРИИ", s.TotalMs);
-                BillTime(966, 343, 240, 164, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД СЕРИИ",
-                    s.BestMs(recordIndex), s.NewBest);
+                BillTime(466, 357, 240, 150, "ВРЕМЯ БОЯ", s.RoundMs);
+                BillTime(716, 357, 240, 150, "ВРЕМЯ СЕРИИ", s.TotalMs);
+                BillTime(966, 357, 240, 150, newBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД СЕРИИ",
+                    s.BestMs(6), newBest);
             }
             else
             {
-                BillTime(466, 280, 365, 227, "ВРЕМЯ БОЯ", s.RoundMs);
-                BillTime(841, 280, 365, 227, s.NewBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД БОЯ",
-                    s.BestMs(recordIndex), s.NewBest);
+                bool compare = !drill && s.RoundWon && s.PriorBestMs > 0;
+                int height = drill || compare ? 164 : 227;
+                BillTime(466, 280, 365, height, "ВРЕМЯ БОЯ", s.RoundMs);
+                if (drill)
+                {
+                    BillStat(841, 280, 365, height, "ПРОПУЩЕНО ПОПАДАНИЙ", s.RoundHits.ToString(), false);
+                    Box(466, 454, 740, 53, BillTeal, "ВНЕ ЗАЧЁТА    /    Нокаутов   " + s.Game.Knockdowns, 25, BillIvory);
+                }
+                else
+                {
+                    BillTime(841, 280, 365, height, newBest ? "НОВЫЙ РЕКОРД" : "РЕКОРД БОЯ",
+                        s.BestMs(s.Bout), newBest);
+                    if (compare)
+                        Box(466, 454, 740, 53, BillPaper, BillRecordComparison(s.RoundMs - s.PriorBestMs), 23, BillInk);
+                }
             }
 
             var g=s.Game;
@@ -94,11 +112,21 @@ namespace Kommunisty.Games1
             Box(556,515,650,46,BillTeal,g.StylePoints+" очк.    /    Серия ×"+g.LongestChain+
                 "    /    Контрудары "+g.CounterHits+"    /    "+(g.StarTaken?"Звезда +15":"Без звезды"),18,BillIvory);
 
-            BillButton(s, BillLeft, following ? 368 : 566, s.Series ? "Начать серию заново" : "Повторить бой",
-                "replay", !following);
+            string replay = s.Series ? "Начать серию заново" : drill ? "Повторить тренировку" : "Повторить бой";
+            BillButton(s, BillLeft, following ? 368 : 566, replay, "replay", !following);
             BillButton(s, following ? 456 : 650, following ? 356 : 566, "К списку боёв", "bill", false);
             if (following)
                 BillButton(s, 836, 380, "Следующий бой", "following", true);
+        }
+
+        static string BillRecordComparison(int differenceMs)
+        {
+            if (differenceMs == 0)
+                return "РАЗНИЦА С ПРЕЖНИМ РЕКОРДОМ   0 с";
+
+            string seconds = (System.Math.Abs(differenceMs) / 1000m)
+                .ToString("0.###", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+            return (differenceMs < 0 ? "БЫСТРЕЕ" : "МЕДЛЕННЕЕ") + " ПРЕЖНЕГО РЕКОРДА НА " + seconds + " с";
         }
 
         void BillPaperwork(string title, string context, string difficulty)
@@ -144,14 +172,18 @@ namespace Kommunisty.Games1
 
         void BillTime(int x, int y, int width, int height, string label, int milliseconds, bool best = false)
         {
+            BillStat(x, y, width, height, label, GameSession.ClockText(milliseconds), best);
+        }
+
+        void BillStat(int x, int y, int width, int height, string label, string value, bool best)
+        {
             string ink = best ? BillInk : BillTeal;
             Box(x, y, width, height, best ? BillGold : BillPaper);
             Box(x, y, width, 4, ink);
             int center = y + height / 2;
             Box(x + 8, center - 67, width - 16, 33, null, label, 19, ink);
             Box(x + 22, center - 28, width - 44, 2, "AE9162");
-            Box(x + 8, center - 12, width - 16, 71, null, GameSession.ClockText(milliseconds),
-                width < 300 ? 40 : 54, BillInk);
+            Box(x + 8, center - 12, width - 16, 71, null, value, width < 300 ? 40 : 54, BillInk);
         }
 
         void BillButton(GameSession s, int x, int width, string label, string key, bool primary)

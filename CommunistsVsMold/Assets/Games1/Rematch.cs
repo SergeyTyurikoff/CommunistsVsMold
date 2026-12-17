@@ -6,6 +6,9 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal bool Exhibition {get;private set;}
+        internal bool Sparring {get;set;}
+        internal int Wounds=>wounds;
+        internal int Knockdowns {get;private set;}
         internal bool WonBout => Exhibition && (Id=="04.07" || (Chapter==5?EngineHP==0:
             Chapter>=9&&Enemies.Length==1&&Enemies[0].Health==0));
 
@@ -31,7 +34,8 @@ namespace Kommunisty.Games1
     public sealed partial class GameSession
     {
         static readonly string[] BillOptions={"bout1","bout2","bout3","bout4","bout5","marathon","close"};
-        static readonly string[] ReadyOptions={"fight","bill"};
+        static readonly string[] ReadyOptions={"fight","drill","bill"};
+        static readonly string[] SeriesReady={"fight","bill"};
         static readonly string[] MatchPause={"resume","replay","bill"};
         static readonly string[] Scores={"replay","bill"};
         static readonly string[] SeriesScores={"following","replay","bill"};
@@ -40,7 +44,15 @@ namespace Kommunisty.Games1
         internal int ClassicMs(int index)=>classic[Difficulty*6+index-1];
         SliceGame parked;
         double roundSeconds;
+        readonly int[] splits=new int[5];
         int previousMs;
+        internal int SplitMs(int bout)=>splits[bout-1];
+        internal int PriorBestMs {get;private set;}
+        internal bool Drill=>InMatch&&Game.Sparring;
+        internal int RoundHits=>Game.Wounds;
+        internal string FightKey(int index)=>padActive ? index switch{
+            0=>"←",1=>"→",2=>"A",3=>"B",4=>"RB",5=>"RT",8=>"LT",_=>""
+        } : KeyName(Bindings[index]);
         internal bool InMatch=>parked!=null;
         internal int Bout {get;private set;}
         internal bool Series {get;private set;}
@@ -71,6 +83,8 @@ namespace Kommunisty.Games1
             if(!InMatch)parked=Game;
             Game=next;
             Bout=index; Series=series;
+            if(!series||index==1)Array.Clear(splits,0,splits.Length);
+            PriorBestMs=BestMs(series?6:index);
             previousMs=bank;roundSeconds=0;
             RoundWon=NewBest=false;
             lastCue=null;sounds=new Soundscape();sounds.Sample(next);
@@ -80,7 +94,11 @@ namespace Kommunisty.Games1
             Game=parked;parked=null;
             Show("bill",Series?"marathon":"bout"+Bout);
         }
-        void RestartBout()=>ReadyBout(Series?1:Bout,Series);
+        void RestartBout(){
+            bool repeat=Drill;
+            ReadyBout(Series?1:Bout,Series);
+            if(repeat){Game.Sparring=true;Show(null);}
+        }
         void MatchStep(float dt){
             if(dt>0&&!float.IsInfinity(dt))roundSeconds+=Math.Min(.25f,dt);
             bool timedOut=RoundMs>=TimeLimit;
@@ -88,7 +106,8 @@ namespace Kommunisty.Games1
             if(RoundWon&&Game.Closing>0)return;
             if(!RoundWon&&!Game.Lost&&!timedOut)return;
             bool next=Series&&RoundWon&&Bout<5;
-            if(RoundWon&&!next){
+            splits[Bout-1]=RoundMs;
+            if(RoundWon&&!next&&!Drill){
                 int index=Series?6:Bout;
                 int ms=Math.Max(1,TotalMs);
                 if(BestMs(index)==0||ms<BestMs(index)){
@@ -111,7 +130,8 @@ namespace Kommunisty.Games1
             }
             if(!InMatch)return false;
             if(k=="bill"||k=="close"&&Screen!="matchPause"){LeaveBout();return true;}
-            if(Screen=="ready"&&k=="fight"||Screen=="matchPause"&&(k=="resume"||k=="close"))Show(null);
+            if(Screen=="ready"&&k=="drill"&&!Series){Game.Sparring=true;Show(null);}
+            else if(Screen=="ready"&&k=="fight"||Screen=="matchPause"&&(k=="resume"||k=="close"))Show(null);
             else if(k=="replay"&&(Screen=="score"||Screen=="matchPause"))RestartBout();
             else if(Screen=="score"&&k=="following"&&Series&&RoundWon&&Bout<5)ReadyBout(Bout+1,true,TotalMs);
             return true;
@@ -141,7 +161,7 @@ namespace Kommunisty.Games1
                 s.Series?"СЕРИЯ   /   БОЙ  "+s.Bout+"  ИЗ  5":"ОДИНОЧНЫЙ БОЙ",23,BillIvory);
             Box(561,226,579,67,null,BillNames[s.Bout-1].ToUpperInvariant(),39,BillGold);
             Box(566,296,569,83,null,BoutAdvice[s.Bout-1],22,BillIvory);
-            string Key(int i)=>GameSession.KeyName(s.Bindings[i]);
+            string Key(int i)=>s.FightKey(i);
             string tip=s.Bout switch{
                 1=>Key(8)+"   Турбо       "+Key(1)+"   Вправо",2=>Key(8)+"   Подскок       "+Key(2)+"   Прыжок",
                 3=>Key(2)+"   Прыжок",4=>Key(3)+"   Подкат",_=>Key(2)+"   Прыжок"};
@@ -150,11 +170,92 @@ namespace Kommunisty.Games1
                 bool hot=s.Selection==action;
                 Box(x,474,w,67,hot?BillGold:"564335",label,20,hot?BillInk:BillIvory,action);
             }
+            if(!pause&&!s.Series){
+                Control(576,166,"fight","Начать бой");
+                Control(752,187,"drill","Тренировка");
+                Control(949,175,"bill","К афише");
+                Box(559,542,582,30,null,"Тренировка   /   Темп 75 %   ·   Автолечение   ·   Вне зачёта",16,BillIvory);
+                return;
+            }
             Control(576,pause?166:311,pause?"resume":"fight",pause?"Продолжить":"Начать бой");
             if(pause)Control(752,187,"replay",s.Series?"Серия заново":"Сначала");
             Control(pause?949:897,pause?175:227,"bill","К афише");
         }
+        // Time to contact is measured in simulation seconds, so the warning slows with the drill.
+        // Match the near edge of a hitbox, not the sprite centre. Ignore receding projectiles.
+        internal static (string prompt,int key,float lead) Lesson(GameSession s){
+            var g=s.Game;
+            const int jump=2, slide=3, attack=5;
+            if(s.Bout==1){
+                if(g.Mushroom)return ("Таран вправо",1,0);
+                if(g.CanTransform)return ("Щит! Включай турбо",8,0);
+                if(g.OilFlight>0&&g.Grounded&&
+                   (Math.Abs(g.WarningX-g.X)<148||g.PairedOil&&Math.Abs(g.SecondOilX-g.X)<148))
+                    return ("Нефть · прыжок",jump,g.OilFlight);
+                if(g.Shield){
+                    float wave=g.WaveWarning>0?g.WaveWarning+(SliceGame.WaveStart-g.X)/960f:(g.WaveX-g.X)/960f;
+                    if(wave>0&&g.Grounded)return ("Волна · прыжок",jump,wave);
+                    return ("Жди заряда турбо",-1,0);
+                }
+            }
+            if(s.Bout==2&&g.Grounded){
+                float t=g.CycleTime;
+                // The engine travels 870 units in 1.2 seconds, then reverses in phase three.
+                float turn=3.6f;
+                float toTrain=(g.EngineWorld-g.WorldX-96)/725f;
+                float toReturn=(g.WorldX-g.EngineWorld-96)/725f;
+                if(t<turn&&toTrain>0&&t>1.5f)return ("Поезд · прыжок",jump,toTrain+Math.Max(0,2.4f-t));
+                if(g.ReturnArmed&&t>=3.02f&&t<4.8f&&toTrain<=0){
+                    float eta=t>=turn?toReturn:turn-t+(g.WorldX-SliceGame.TrackStart+4)/725f;
+                    if(eta>0)return ("Назад! Прыжок",jump,eta);
+                }
+                if(g.PassengerTime>.1f&&g.PassengerTime<1.26f&&g.CanSlide)
+                    return ("Пассажир · подкат",slide,1.26f-g.PassengerTime);
+            }
+            if(s.Bout>=3){
+                float eta=float.MaxValue;
+                int kind=-1;
+                foreach(var h in g.Hazards){
+                    if(h.cleared||h.dx>=0||h.x<=g.WorldX)continue;
+                    float speed=-h.dx+(s.Bout==5?154+329*g.CartSpeed:0);
+                    float left=(h.x-g.WorldX-(h.kind==3?77:49))/speed;
+                    if(left>=0&&left<eta){eta=left;kind=h.kind;}
+                }
+                if(eta<1.25f){
+                    if(kind==0&&g.Grounded)return ("Хвост · прыжок",jump,eta);
+                    if((kind==2||kind==3)&&g.CanSlide)return ("Семечки · подкат",slide,eta);
+                    if(kind==SliceGame.CartSkid&&g.Grounded)return ("Занос · прыжок",jump,eta);
+                    if(kind==4&&g.Ram<=0)return ("Сбей тараном",attack,eta);
+                }
+                if(s.Bout==3)foreach(var h in g.Hazards)
+                    if(h.kind==1&&Math.Abs(h.x-g.WorldX)<65&&h.y<560)
+                        return ("Обвал · в сторону",g.WorldX>h.x?1:0,0);
+                if(s.Bout==5){
+                    if(g.Ram>0)return ("Разгоняйся",1,0);
+                    if(g.Enemies[0].World-g.WorldX>598)return ("Догони колесницу",1,0);
+                    return (g.CounterReady?"Ответный таран":"Таран",attack,0);
+                }
+            }
+            return (g.CounterReady?"Контрудар!":"Атакуй",attack,0);
+        }
+
+        void DrillPanel(GameSession s){
+            var (prompt,key,lead)=Lesson(s);
+            float window=key==3?.22f:.34f;
+            bool waiting=lead>window;
+            Box(92,85,220,38,BillTeal,"ТРЕНИРОВКА    75 %",17,BillIvory);
+            Box(28,127,284,28,BillInk,"Попадания по тебе   "+s.RoundHits+"     /     Ответы   "+s.Game.CounterHits,15,BillIvory);
+            string hue=waiting?BillGold:lead>0?BillRed:BillTeal;
+            Box(28,155,284,44,BillInk);
+            if(key>=0)Box(31,158,56,38,hue,s.FightKey(key),19,waiting?BillInk:BillIvory,literal:true);
+            Box(key<0?28:88,155,key<0?284:224,44,null,prompt,19,BillIvory);
+            if(lead>0)Box(28,199,284*Math.Max(.03f,1-lead/1.5f),5,hue);
+        }
         void MatchWatch(GameSession s){
+            if(s.Drill){
+                if(!s.Game.PanelOpen&&!s.Game.WonBout)DrillPanel(s);
+                return;
+            }
             Box(92,85,220,38,BillInk,s.Series?"БОЙ "+s.Bout+" / 5    "+GameSession.ClockText(s.TotalMs):
                 "ВРЕМЯ    "+GameSession.ClockText(s.RoundMs),18,BillGold);
             if(s.Series)Box(28,130,284,32,BillInk,"Сначала   /   вся серия",16,BillIvory);

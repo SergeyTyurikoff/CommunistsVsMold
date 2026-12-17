@@ -52,6 +52,8 @@ internal static class RematchChecks
         for(int i=0;i<1200&&s.Screen==null;i++)s.Advance(.1f,0,null,null,0,0,false);
         Check(s.Screen=="score"&&!s.RoundWon&&s.BestMs(3)==0&&s.TakeSave()==null,"loss");
         K("bill");K("marathon");
+        Check(!s.Draw().Any(m=>m.action=="drill"),"no series training");
+        K("drill");Check(!s.Drill&&s.Screen=="ready","no hidden series training");
         void Fight(int ix){
             Check(s.Screen=="ready"&&s.Bout==ix,"ready "+ix);
             K("fight");g=s.Game;
@@ -61,14 +63,18 @@ internal static class RematchChecks
         }
         for(int ix=1;ix<=5;ix++){
             Fight(ix);
+            Check(s.SplitMs(ix)==s.RoundMs&&Enumerable.Range(1,5).Sum(s.SplitMs)==s.TotalMs,"individual splits");
+            Check(Enumerable.Range(1,5).All(i=>s.Draw().Any(m=>m.text==GameSession.ClockText(s.SplitMs(i)))),"split strip");
             if(ix<5){Check(s.TakeSave()==null,"partial series");K("following");}
         }
         Check(s.NewBest&&s.BestMs(6)==s.TotalMs&&s.BestMs(3)==0,"series record");
         K("bill");K("bout3");Fight(3);
+        Check(s.SplitMs(1)==0&&s.SplitMs(2)==0,"splits not carried into singles");
         var after=s.TakeSave();
         Check(s.NewBest&&after.Split('|').Take(10).SequenceEqual(before.Split('|').Take(10)),"all slots and statistics");
         var restored=new GameSession(data,after);
         Check(restored.BestMs(6)>0&&restored.BestMs(3)==s.RoundMs,"record reload");
+        DrillChecks(data,after);
         var seasonOne=new GameSession(data,string.Join("|",after.Split('|').Take(10))+"|"+after.Split('~').Last());
         Check(seasonOne.ClassicMs(3)==s.RoundMs&&seasonOne.BestMs(3)==0,"earlier times are separate");
         seasonOne.Advance(.02f,0,"settings",null,0,0,false);
@@ -78,5 +84,37 @@ internal static class RematchChecks
         K("settings");K("difficulty");K("close");Check(s.BestMs(3)==0,"difficulty record");
         K("continue");Check(s.Game.Id=="09.01","resume campaign");
         Console.WriteLine("PASS original poster, keyboard navigation, chapter III reward and rollback, G4/G5, slots, pause, defeat, series and solo");
+    }
+    static void DrillChecks(CampaignData data,string profile){
+        string[] labels={"Нефть","Поезд","Хвост","Семечки","таран"};
+        for(int ix=1;ix<=5;ix++){
+            var s=new GameSession(data,profile);
+            void K(string key)=>s.Advance(.02f,0,key,null,0,0,false);
+            var parked=s.Game;
+            int record=s.BestMs(ix);
+            K("bill");K("bout"+ix);K("right");Check(s.Selection=="drill","keyboard option");K("next");
+            Check(s.Drill&&s.Screen==null,"ready drill "+ix);
+            K(null);Check(Math.Abs(s.Game.Time-.015f)<.001f,"slower simulation");
+            K("pause");int frozen=s.RoundMs;K(null);Check(frozen==s.RoundMs,"frozen practice timer");K("resume");
+            bool cue=false;
+            for(int i=0;i<3200&&!s.Game.WonBout&&s.Game.Knockdowns==0;i++){
+                s.Advance(.05f,0,null,null,0,0,false);
+                if(!cue&&SliceStage.Lesson(s).prompt.Contains(labels[ix-1],StringComparison.OrdinalIgnoreCase))
+                    cue=s.Draw().Any(m=>m.text?.Contains(labels[ix-1],StringComparison.OrdinalIgnoreCase)==true);
+            }
+            Check(cue&&s.RoundHits>0&&s.Game.Knockdowns>0&&s.Screen==null&&!s.Game.Lost,
+                $"drill {ix} warning={cue} hits={s.RoundHits} recoveries={s.Game.Knockdowns} screen={s.Screen}");
+            K("retry");Check(s.Drill&&s.Game.Knockdowns==0&&s.RoundHits==0&&s.RoundMs==0,"reset practice");
+            DuelChecks.Play(s,ix,30);
+            Check(s.Screen=="score"&&s.RoundWon&&s.Drill&&!s.NewBest&&s.TakeSave()==null&&s.BestMs(ix)==record,"unranked "+ix);
+            Check(s.Draw().Any(m=>m.text?.Contains("ВНЕ ЗАЧЁТА")==true),"drill report");
+            K("replay");Check(s.Drill&&s.RoundMs==0&&s.Screen==null,"play again");
+            K("pause");K("bill");Check(!s.Drill&&s.Game==parked&&s.TakeSave()==null,"leave practice");
+            if(ix==3){
+                K("bout3");K("fight");DuelChecks.Play(s,3,30);
+                Check(!s.Drill&&s.PriorBestMs==record&&s.Draw().Any(m=>m.text?.Contains("РЕКОРДА")==true||m.text?.Contains("ПРЕЖНИМ")==true),"record delta");
+            }
+        }
+        Console.WriteLine("PASS 47–49: five drills, alerts, health refill, retry, results, record isolation, splits");
     }
 }

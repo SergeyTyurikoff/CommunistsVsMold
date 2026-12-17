@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -423,6 +423,45 @@ namespace Kommunisty.Games1
                 PlayerPrefs.Save();
             }
 
+            // Use the ordinary menu, virtual devices and the live player camera. No gameplay shortcuts.
+            IEnumerator Drill(Guid id)
+            {
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                Time.captureFramerate=24;
+                yield return Click("bill");
+                var recording=player.StartCoroutine(Capture());
+                yield return Hold(.8f,"poster");
+                yield return Click("bout4");
+                yield return Hold(1.1f,"options");
+                yield return Click("drill");
+                Check(Session.Drill&&Session.Screen==null,"training");
+                bool warned=false;
+                for(int tick=0;tick<1100&&Session.Screen==null;tick++){
+                    var keys=new KeyboardState();
+                    if(tick%4==0)keys.Set(Key.F,true);
+                    if(Game.CanSlide&&Game.Hazards.Any(h=>h.dx<0&&h.x>=Game.WorldX&&h.x-Game.WorldX<115))
+                        keys.Set(Key.S,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!warned&&Game.Time>1.6f&&Session.Draw().Any(m=>m.text=="Семечки · подкат")){
+                        warned=true;
+                        yield return Hold(.05f,"coach");
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(warned&&Session.Screen=="score"&&Session.RoundWon&&Profile==""&&Session.BestMs(4)==0,"unranked win");
+                yield return Hold(1.4f,"training-result");
+                player.StopCoroutine(recording);
+                Debug.Log("G1WIN frames="+frame);
+                yield return Click("replay");
+                Check(Session.Drill&&Session.Screen==null&&Session.RoundHits==0,"training replay");
+                yield return Press(Key.Escape);
+                yield return Click("bill");
+                Check(!Session.InMatch&&Profile=="","return without writing");
+            }
+
             IEnumerator Wide()
             {
                 Check(!Session.Saved && Profile=="","fresh wide");
@@ -448,7 +487,8 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="wide")yield return Wide();
+                if(phase=="drill")yield return Drill(id);
+                else if(phase=="wide")yield return Wide();
                 else if(phase=="save")yield return Save();
                 else yield return Resume(id);
                 InputSystem.onAfterUpdate -= Current;
