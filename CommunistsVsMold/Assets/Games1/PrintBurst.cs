@@ -4,6 +4,17 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceStage
     {
+        private const float PrintMarkTop = 75f;
+        private const float PrintMarkBottom = 621f;
+        private static readonly float[] BurstRows = { .23f, .48f, .73f, 1f };
+        private static readonly float[][] BurstColumns =
+        {
+            new[] { .27f, .73f, 1f },       // Head and its outer edges
+            new[] { .18f, .51f, .81f, 1f }, // Sleeves and shoulders
+            new[] { .35f, .77f, 1f },       // Torso and coat panels
+            new[] { .53f, 1f }              // Legs and lower hems
+        };
+
         private void PrintBurst(float elapsed, int direction, float floor, int seed)
         {
             if (marks.Count == 0)
@@ -23,65 +34,95 @@ namespace Kommunisty.Games1
 
             float scaleX = sprite.w / sourceWidth;
             float scaleY = sprite.h / sourceHeight;
-            float travel = Math.Sign(direction);
+            float facing = sprite.flip ? -1f : 1f;
+            float travel = direction == 0 ? facing : Math.Sign(direction);
             uint grain = unchecked((uint)seed);
             uint motion = grain ^ 0x9E3779B9u;
             int columnsAvailable = Math.Min(10, sourceWidth);
-            int rows = Math.Min(sourceHeight, Math.Max(3, (10 + columnsAvailable - 1) / columnsAvailable));
+            bool useZones = sourceWidth >= 4 && sourceHeight >= BurstRows.Length;
+            int rows = useZones ? BurstRows.Length
+                : Math.Min(sourceHeight, Math.Max(3, (10 + columnsAvailable - 1) / columnsAvailable));
             int parts = Math.Min(10, rows * columnsAvailable);
             int top = 0;
             for (int row = 0; row < rows; row++)
             {
-                int bottom = PrintCut(sourceHeight, top, row + 1, rows, ref grain);
-                int columns = (parts * (row + 1) + rows / 2) / rows - (parts * row + rows / 2) / rows;
+                int bottom = useZones
+                    ? PrintZoneCut(sourceHeight, top, row + 1, rows, BurstRows[row], ref grain)
+                    : PrintCut(sourceHeight, top, row + 1, rows, ref grain);
+                int columns = useZones ? BurstColumns[row].Length
+                    : (parts * (row + 1) + rows / 2) / rows - (parts * row + rows / 2) / rows;
                 int left = 0;
                 for (int column = 0; column < columns; column++)
                 {
-                    int right = PrintCut(sourceWidth, left, column + 1, columns, ref grain);
+                    int right = useZones
+                        ? PrintZoneCut(sourceWidth, left, column + 1, columns, BurstColumns[row][column], ref grain)
+                        : PrintCut(sourceWidth, left, column + 1, columns, ref grain);
                     int displayLeft = sprite.flip ? sourceWidth - right : left;
                     float width = (right - left) * scaleX;
                     float height = (bottom - top) * scaleY;
                     float localX = displayLeft * scaleX + width * .5f;
                     float localY = top * scaleY + height * .5f;
                     float side = 2f * localX / sprite.w - 1f;
-                    float level = 2f * localY / sprite.h - 1f;
-                    float speedX = side * (325f + 245f * PrintRandom(ref motion))
-                        + travel * (142f + 167f * PrintRandom(ref motion))
-                        + (PrintRandom(ref motion) - .5f) * 70f;
-                    float speedY = -235f - 410f * PrintRandom(ref motion) + 90f * level;
-                    float spin = (180f + 440f * PrintRandom(ref motion))
-                        * (PrintRandom(ref motion) < .5f ? -1f : 1f);
-                    float lifetime = .56f + .26f * PrintRandom(ref motion);
-                    float fade = Unit((lifetime - elapsed) / .32f);
-
-                    if (fade > 0f)
+                    float level = localY / sprite.h;
+                    float area = ((right - left) / (float)sourceWidth) * ((bottom - top) / (float)sourceHeight);
+                    float mass = Unit(7.5f * area + .2f * level);
+                    var piece = new StageMark
                     {
-                        float depth = (row+column)%3==0 ? 1f+.95f*Unit(elapsed*3) : 1f;
-                        float scale = fade * (.65f + .35f * fade) * depth;
-                        float startY = sprite.y + localY;
-                        float edge = Math.Max(floor, startY + height * .5f);
-                        var piece = new StageMark
-                        {
-                            art = sprite.art,
-                            l = sprite.l + left,
-                            t = sprite.t + top,
-                            r = sprite.l + right,
-                            b = sprite.t + bottom,
-                            flip = sprite.flip,
-                            w = width * scale,
-                            h = height * scale
-                        };
-                        PrintMark(piece, sprite.x + localX + speedX * elapsed,
-                            PrintFall(startY, speedY, edge - height * .5f, elapsed), spin * elapsed, edge);
-                    }
+                        art = sprite.art,
+                        l = sprite.l + left,
+                        t = sprite.t + top,
+                        r = sprite.l + right,
+                        b = sprite.t + bottom,
+                        flip = sprite.flip,
+                        w = width,
+                        h = height
+                    };
+                    PrintBurstPiece(piece, sprite.x + localX, sprite.y + top * scaleY + height,
+                        side, level, mass, elapsed, travel, facing, floor, ref motion);
                     left = right;
                 }
                 top = bottom;
             }
 
-            uint redSeed=motion^0x523AFF13u;
+            uint redSeed = motion ^ 0x523AFF13u;
             PrintInk(sprite, elapsed, travel, floor, true, ref redSeed);
             PrintInk(sprite, elapsed, travel, floor, false, ref motion);
+        }
+
+        private void PrintBurstPiece(StageMark piece, float startX, float startBottom, float side,
+            float level, float mass, float elapsed, float travel, float facing, float floor, ref uint random)
+        {
+            float lightness = 1f - mass;
+            float speedX = travel * (185f + 145f * lightness + 110f * PrintRandom(ref random))
+                + side * (145f + 115f * lightness) + facing * (PrintRandom(ref random) - .5f) * 80f;
+            float speedY = -155f - 305f * lightness - 85f * PrintRandom(ref random) + 56f * level;
+            float spin = facing * (150f + 260f * lightness + 160f * PrintRandom(ref random))
+                * (PrintRandom(ref random) < .5f ? -1f : 1f);
+            float lifetime = .58f + .24f * PrintRandom(ref random);
+            float fade = Unit((lifetime - elapsed) / .28f);
+            if (fade <= 0f)
+                return;
+
+            float edge = Math.Max(floor, startBottom);
+            float gravity = 910f + 1050f * mass;
+            float impactSpeed = (float)Math.Sqrt(speedY * speedY + 2f * gravity * (edge - startBottom));
+            float impactTime = (impactSpeed - speedY) / gravity;
+            float airTime = Math.Min(elapsed, impactTime);
+            float groundTime = elapsed - airTime;
+            float rebound = (.16f + .18f * lightness) * impactSpeed;
+            float bottom = groundTime > 0f
+                ? edge + Math.Min(0f, groundTime * (.5f * gravity * groundTime - rebound))
+                : startBottom + airTime * (speedY + .5f * gravity * airTime);
+            float slideTime = .10f + .16f * lightness;
+            float slide = groundTime / (1f + groundTime / slideTime);
+            float distance = speedX * (airTime + slide);
+            // Ease the spread at the sides of the playfield so the early burst stays visible.
+            float room = Math.Max(0f, speedX < 0f ? startX : 1280f - startX);
+            float centerX = startX + distance * (room / Math.Max(1f, room + Math.Abs(distance)));
+            float scale = Math.Min(fade * (.65f + .35f * fade), (PrintMarkBottom - PrintMarkTop) / (piece.w + piece.h));
+            piece.w *= scale;
+            piece.h *= scale;
+            PrintMark(piece, centerX, bottom, spin * (airTime + .45f * slide), edge, anchorBottom: true);
         }
 
         private const float BloodPrintTop = 83f;
@@ -235,6 +276,16 @@ namespace Kommunisty.Games1
             return Math.Max(previous + 1, Math.Min(length - (count - index), cut));
         }
 
+        private static int PrintZoneCut(int length, int previous, int index, int count, float fraction, ref uint random)
+        {
+            if (index == count)
+                return length;
+
+            float jitter = (PrintRandom(ref random) - .5f) * .56f / count;
+            int cut = (int)(length * (fraction + jitter) + .5f);
+            return Math.Max(previous + 1, Math.Min(length - (count - index), cut));
+        }
+
         private static float PrintRandom(ref uint random)
         {
             random = unchecked(random * 1664525u + 1013904223u);
@@ -259,32 +310,55 @@ namespace Kommunisty.Games1
             if (opacity <= 0f)
                 return;
 
-            float startX = sprite.x + sprite.w * (.5f + travel * (red ? .09f : -.14f));
-            float startY = sprite.y + sprite.h * (red ? .57f : .42f);
-            float edge = Math.Max(floor, startY);
-            for (int fleck = 0; fleck < 7; fleck++)
+            float originX = sprite.x + sprite.w * (.5f + travel * (red ? .08f : -.13f));
+            float originY = sprite.y + sprite.h * (red ? .56f : .41f);
+            int count = red ? 12 : 7;
+            for (int fleck = 0; fleck < count; fleck++)
             {
-                float scatter = PrintRandom(ref random);
-                float speedX = travel * (red ? 235f : -120f) + (scatter - .5f) * 245f;
-                float speedY = -65f - 210f * PrintRandom(ref random);
-                float width = (fleck == 0 ? 36f : 6f + 20f * PrintRandom(ref random)) * opacity;
-                float height = (fleck == 0 ? 11f : 2f + 5f * PrintRandom(ref random)) * opacity;
+                float startY = originY + sprite.h * .24f * (PrintRandom(ref random) - .5f);
+                float speedX = travel * (red ? 195f + 380f * PrintRandom(ref random)
+                    : 85f - 310f * PrintRandom(ref random));
+                float speedY = (PrintRandom(ref random) - .83f) * (red ? 420f : 285f);
+                float reach = (3f + 17f * PrintRandom(ref random)) * opacity;
+                float width = (1.2f + 4f * PrintRandom(ref random)) * opacity;
+                float radius = reach + width;
+                if (radius < .5f)
+                    continue;
+
+                float x = originX + speedX * elapsed;
+                if (x + radius < 0f || x - radius > 1280f)
+                    continue;
+
+                float edge = Math.Max(floor, startY);
+                float y = Math.Max(BloodPrintTop + radius,
+                    Math.Min(PrintFall(startY, speedY, edge, elapsed), Math.Min(edge, BloodPrintBottom) - radius));
+                float length = (float)Math.Sqrt(speedX * speedX + speedY * speedY);
+                float dx = speedX / Math.Max(1f, length);
+                float dy = speedY / Math.Max(1f, length);
+                float tailX = dx * reach;
+                float tailY = dy * reach;
+                float rimX = -dy * width;
+                float rimY = dx * width;
                 string pigment = red
-                    ? (fleck % 3 == 0 ? "AD3023" : "E45135")
-                    : (fleck % 3 == 0 ? "E5AC4A" : "FFE08A");
-                var drop = new StageMark
-                {
-                    paper = pigment + ((int)(255f * opacity)).ToString("X2"),
-                    w = width,
-                    h = height
-                };
-                float angle = (float)(Math.Atan2(speedY, speedX) * (180.0 / Math.PI));
-                PrintMark(drop, startX + speedX * elapsed,
-                    PrintFall(startY, speedY, edge, elapsed), angle + (scatter - .5f) * 90f * elapsed, edge);
+                    ? (fleck % 3 == 0 ? "700810" : fleck % 3 == 1 ? "AC0B13" : "E45135")
+                    : (fleck % 3 == 0 ? "C58539" : "FFE08A");
+                string ink = pigment + ((int)(255f * opacity)).ToString("X2");
+                Cutout(x - radius, y - radius, 2f * radius, 2f * radius, ink,
+                    radius - tailX, radius - tailY,
+                    radius + rimX, radius + rimY,
+                    radius + .45f * tailX + .65f * rimX, radius + .45f * tailY + .65f * rimY,
+                    radius + .65f * tailX, radius + .65f * tailY,
+                    radius + .45f * tailX - .65f * rimX, radius + .45f * tailY - .65f * rimY,
+                    radius - rimX, radius - rimY);
             }
         }
 
         private void PrintMark(StageMark mark, float centerX, float centerY, float angle, float edge)
+        {
+            PrintMark(mark, centerX, centerY, angle, edge, anchorBottom: false);
+        }
+
+        private void PrintMark(StageMark mark, float centerX, float centerY, float angle, float edge, bool anchorBottom)
         {
             double radians = angle * (Math.PI / 180.0);
             float cosine = (float)Math.Cos(radians);
@@ -292,8 +366,11 @@ namespace Kommunisty.Games1
             float halfWidth = mark.w * .5f;
             float halfHeight = mark.h * .5f;
             float extentY = Math.Abs(sine) * halfWidth + Math.Abs(cosine) * halfHeight;
-            if(centerX < -mark.w-mark.h || centerX>1280+mark.w+mark.h)return;
-            centerY = Math.Max(75f+extentY,Math.Min(centerY, Math.Min(edge, 621f) - extentY));
+            if (anchorBottom)
+                centerY -= extentY;
+            if (centerX < -mark.w - mark.h || centerX > 1280f + mark.w + mark.h)
+                return;
+            centerY = Math.Max(PrintMarkTop + extentY, Math.Min(centerY, Math.Min(edge, PrintMarkBottom) - extentY));
 
             // The renderer rotates around the upper-left corner.
             mark.x = centerX - (cosine * halfWidth - sine * halfHeight);

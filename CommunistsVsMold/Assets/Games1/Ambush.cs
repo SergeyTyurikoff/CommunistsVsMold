@@ -83,7 +83,7 @@ namespace Kommunisty.Games1
                     float target = spore ? e.MarkX - camera : x;
                     float top = spore ? e.MarkY - 12 : e.Top - 82;
                     if (target >= 0 && target < 1280)
-                        Box(target - 12, Math.Max(150, Math.Min(586, top)), 24, 24, Red, "!", 20);
+                        Box(target - 12, Math.Max(94-g.CameraLift, Math.Min(586-g.CameraLift, top)), 24, 24, Red, "!", 20);
                 }
             }
 

@@ -98,17 +98,13 @@ function pressSheet(key,image){
  const sheet=document.createElement('canvas'),w=sheet.width=image.naturalWidth,h=sheet.height=image.naturalHeight;
  const surface=sheet.getContext('2d');
  surface.drawImage(image,0,0);
- const frame=surface.getImageData(0,0,w,h),a=frame.data,rose=key==='snapjaw';
+ const frame=surface.getImageData(0,0,w,h),a=frame.data;
  for(let i=0,y=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
   if(!a[i+3])continue;
   const r=a[i]/255,g=a[i+1]/255,b=a[i+2]/255,l=.27*r+.58*g+.15*b;
   const k=Math.max(0,Math.min(1,(l-.06)*1.12));
   const v=.52*k+.48*Math.round(k*9)/9-((x+2*y)%11===0&&l>.19&&l<.63?.055:0);
-  if(rose&&(l<.74||b<.47)){
-   a[i]=255*(.095+1.48*v);a[i+1]=255*(.035+.61*v);a[i+2]=255*(.075+.91*v)
-  }else{
    a[i]=255*(.047+.953*v+.94*(r-l));a[i+1]=255*(.051+.882*v+.94*(g-l));a[i+2]=255*(.067+.698*v+.94*(b-l))
-  }
  }
  surface.putImageData(frame,0,0);
  return sheet;

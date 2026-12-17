@@ -41,7 +41,7 @@ namespace Kommunisty.Games1
         internal int TravelDirection;
         internal float RunFactor=>SprintHeld?1.52f:1f;
         int DashDirection=>SprintHeld&&TravelDirection!=0?TravelDirection:Facing;
-        internal bool ArmedMold=>OnRoad&&Chapter==12||RoadRam||Arena&&Mushroom;
+        internal bool ArmedMold=>OnRoad&&(Chapter==12||Mushroom)||Arena&&Mushroom;
         internal bool CanUseGear=>Chapter!=11&&(!Mushroom||ArmedMold);
         internal bool Automatic=>OnRoad&&CanUseGear&&Flow.Selected=="maxim";
         int falls;
@@ -297,7 +297,7 @@ namespace Kommunisty.Games1
             if(key=="turbo"&&Chapter==5)return Bounce();
             if(Arena && key=="turbo")return Transform();
             if(key=="switch" && CanUseGear && (Id!="02.06"||Beat>0) && Id!="03.11" && Id!="03.14"
-                && change<=0 && (flash<=0||Automatic) && Flow.Cycle()){
+                && change<=0 && (flash<=0||Automatic||Streaming) && Flow.Cycle()){
                 burst=0;change=.12f;return true;
             }
             if(key=="next"&&!Active){
@@ -368,7 +368,8 @@ namespace Kommunisty.Games1
             if(Id=="01.01")Time=1.61f;
         }
 
-        public void Tick(float dt,int axis)
+        public void Tick(float dt,int axis)=>Tick(dt,axis,false,false);
+        internal void Tick(float dt,int axis,bool held,bool cursorFire)
         {
             if(PanelOpen||!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
             dt=CombatDelta(Math.Min(.25f,dt));
@@ -380,7 +381,13 @@ namespace Kommunisty.Games1
             bool wasRoad=OnRoad;
             while(dt>0&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
+                float previousLock=flash;
                 Step(part,Math.Sign(axis));
+                // Sample a held trigger on the simulation clock. Never bank shots while disabled.
+                if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&!Flash&&!Lost&&!Flow.Done&&!PanelOpen){
+                    bool fired=cursorFire?AimFire(CursorX,CursorY+CameraLift):Input("fire");
+                    if(fired&&previousLock>0)flash-=Math.Max(0,part-previousLock);
+                }
                 if(Sparring&&Life<=0){
                     Knockdowns++;
                     Life=MaxLife;

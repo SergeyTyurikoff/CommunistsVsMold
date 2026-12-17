@@ -93,6 +93,23 @@ namespace Kommunisty.Games1
             }
         }
 
+        static bool Crowded(SliceGame g,SliceGame.Foe e){
+            foreach(var other in g.Enemies)
+                if(other!=e&&other.Health>0&&!other.Dormant&&!g.Hidden(other)&&
+                    Math.Abs(other.World-e.World)<142&&Math.Abs(other.Top-e.Top)<66)return true;
+            return false;
+        }
+        // Keep the closest callout on the silhouette. Lift simultaneous attacks in the same lane.
+        static float WarningBar(SliceGame g,SliceGame.Foe e){
+            int above=0;
+            foreach(var other in g.Enemies){
+                if(other==e||other.Health<=0||g.Hidden(other)||Math.Abs(other.World-e.World)>142||
+                    Math.Abs(other.Top-e.Top)>62||other.Windup<=0&&other.Tactic!=SliceGame.TacticPhase.Windup)continue;
+                float delta=Math.Abs(other.World-g.WorldX)-Math.Abs(e.World-g.WorldX);
+                if(delta<0||delta==0&&other.World<e.World)above++;
+            }
+            return Math.Max(105-g.CameraLift,e.Top-30-46*Math.Min(above,3));
+        }
         void Encounters(SliceGame g,ref string hint)
         {
             foreach(int point in g.Water){
@@ -162,7 +179,8 @@ namespace Kommunisty.Games1
                 if(e.Stagger>0)MoldFlecks(g,e,x);
                 if(e.Dormant)continue;
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
-                float bar=Math.Max(81-g.CameraLift,e.Top-30);
+                bool warning=e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
+                float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);
                 bool showBar=!g.FieldAction||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
                 if(showBar){
                     Box(x-52,bar,104,14,Black);
@@ -176,7 +194,7 @@ namespace Kommunisty.Games1
                         SliceGame.Foe.Courier=>e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",
                         _=>e.Windup>0?(e.WindingWave?"ВОЛНА!":"ПРЫГАЙ!"):"ТРУТОВИК"
                     };
-                    if(e.PackLeader||e.Windup>0||!g.RushActive&&!e.Reinforcement)Box(x-60,bar-26,120,26,e.Windup>0?Red:Black,name,15,e.Windup>0?Cream:Gold);
+                    if(e.Windup>0||!warning&&!Crowded(g,e)&&(e.PackLeader||!g.RushActive&&!e.Reinforcement)&&bar+g.CameraLift>=102)Box(Math.Max(0,Math.Min(1160,x-60)),bar-26,120,26,e.Windup>0?Red:Black,name,15,e.Windup>0?Cream:Gold);
                 }
             }
             if(g.Nearest!=null||g.MustClear){
@@ -196,7 +214,10 @@ namespace Kommunisty.Games1
         // Keep threats in front of both the scenery and the hero.
         void IncomingSpores(SliceGame game)
         {
+            SliceGame.Foe urgent=null;
             foreach(var e in game.Enemies){
+                if(e.Health>0&&e.Lob&&e.Windup>0&&e.Stagger<=0&&e.MarkX>=game.CameraX&&e.MarkX<game.CameraX+1280&&
+                    (urgent==null||e.Windup<urgent.Windup))urgent=e;
                 if(e.WaveLeft>0){
                     float crest=e.Crest-game.CameraX;
                     int dir=Math.Sign(e.WaveSpeed);
@@ -219,6 +240,15 @@ namespace Kommunisty.Games1
                     Box(x-e.OrbSpeed/speed*i*13-5,y-e.OrbVertical/speed*i*13-5,12-i,12-i,e.Returning?Sun:Lime);
                 Spore(x,y,39);
                 if(e.Returning)Burst(x,y,15);
+            }
+            if(urgent!=null){
+                float x=urgent.MarkX-game.CameraX, y=urgent.MarkY;
+                float gap=13+(1-urgent.ChargeUp)*24;
+                for(int side=-1;side<=1;side+=2){
+                    float px=x+side*gap;
+                    Stroke(px,y-14,px,y+14,6,Black);
+                    Stroke(px+1,y-12,px+1,y+12,3,Sun);
+                }
             }
         }
 

@@ -55,11 +55,13 @@ namespace Kommunisty.Games1
             Bounced=true;Pulse=.6f;BounceDelay=2.5f;pulseX=WorldX;
             velocity=858;
             foreach(var e in Enemies){
-                if(e.Health==0||Math.Abs(e.World-WorldX)>460)continue;
-                e.World=Math.Max(origin,Math.Min(goal-100,e.World+(e.World<WorldX?-182:182)));
-                e.Windup=e.Sprint=0;e.Cooldown=.86f;
-                if(Id=="05.02"&&e==Enemies[0]&&Echo>0){counterX=e.World;continue;}
-                Damage(e,2);
+                float distance=Math.Abs(e.World-WorldX);
+                if(e.Health==0||distance>460||Entering(e))continue;
+                if(Id=="05.02"&&e==Enemies[0]&&Echo>0){
+                    counterX=e.World=Math.Min(goal-100,e.World+182);continue;
+                }
+                Damage(e,distance<215?4:2);
+                KickAway(e,WorldX,305-distance*.26f);
             }
             if(EngineAlive&&Math.Abs(EngineWorld-WorldX)<380)DentEngine(3);
             return true;

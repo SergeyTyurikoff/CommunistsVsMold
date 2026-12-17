@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
         internal bool CanSlide => !Mushroom && (!Flash||RivalActive) && Grounded && !Sliding && Height==0;
         internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
-        internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic) && Flow.Campaign.Items.Contains("pistol");
+        internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic||Streaming) && Flow.Campaign.Items.Contains("pistol");
 
         // Resolve keyboard digits here so the introduction and the scripted shop keep their choices.
         private string NumberAction(int digit) => Id=="03.05" ? (digit==1?"drink":"medkit")
@@ -89,7 +89,7 @@ namespace Kommunisty.Games1
                 "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
                 "special"=>g.AutoMold?"Крокодил":"Достоинство","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
             };
-            Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   +1":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
+            Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";

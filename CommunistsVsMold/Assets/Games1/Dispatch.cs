@@ -239,8 +239,9 @@ namespace Kommunisty.Games1
             if(!sprint||axis!=0)Game.TravelDirection=axis;
             else if(Game.TravelDirection==0)Game.TravelDirection=Game.Facing;
             Game.SprintHeld=sprint;
-            Game.Streaming=CanAim&&Game.Automatic&&trigger&&!blockHeldFire;
-            if(Game.Streaming&&click==null&&key!="fire"){
+            bool repeat=CanAim&&trigger&&!blockHeldFire;
+            Game.Streaming=repeat;
+            if(repeat&&click==null&&key!="fire"){
                 if(mouseHeld&&pointer)click="aim";
                 else if(fireHeld){click="fire";pointer=false;}
             }
@@ -255,7 +256,7 @@ namespace Kommunisty.Games1
             else if(stick||buttons!=0)padActive=true;
             if(!padActive){
                 if(sprint&&axis==0)axis=Game.TravelDirection;
-                Advance(dt,axis,key,click,x,y,pointer);return;
+                Advance(dt,axis,key,click,x,y,pointer,repeat);return;
             }
             var g=Game;
             int move=(Held(15)?1:0)-(Held(14)?1:0);
@@ -301,7 +302,7 @@ namespace Kommunisty.Games1
                     if(move!=0)g.TravelDirection=move;
                     else move=g.TravelDirection;
                 }
-                Advance(dt,move,cmd,click,x,y,stick);
+                Advance(dt,move,cmd,click,x,y,stick,repeat);
                 return;
             }
             Advance(dt,0,cmd,null,0,0,false);

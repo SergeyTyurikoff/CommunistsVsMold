@@ -56,20 +56,37 @@ namespace Kommunisty.Games1
             float slow=Math.Min(dt,SlowLeft);SlowLeft-=slow;
             return dt-.62f*slow;
         }
+        // Use the ordinary leap integrator so a displaced enemy cannot snap back to an old jump.
+        void KickAway(Foe e,float from,float distance){
+            if(e.Health<=0||e.Kind!=LastKind.Plain||e.Walker||e.Crew||e.Ceiling)return;
+            int side=e.World==from?Facing:Math.Sign(e.World-from);
+            float target=Math.Max(origin,Math.Min(goal-24,e.World+side*distance));
+            float floor=0;
+            foreach(var roof in ActiveCanopies)
+                if(roof.Contains(target)&&roof.Height<=e.Rise+24)floor=Math.Max(floor,roof.Height);
+            e.Tactic=TacticPhase.Pursue;e.TacticTime=0;
+            e.Windup=e.Sprint=0;e.Cooldown=.78f;e.Stagger=.39f;
+            e.Hop=HopDuration;e.HopFromX=e.World;e.HopFromY=e.Rise;
+            e.HopToX=target;e.HopToY=floor;e.Active=true;
+            SmashAt(target,568-floor,76,side);
+        }
         void LandOnEnemy(float prior,float speed,float next){
             if(!DoubleEnabled)return;
             if(GroundedAt(next))usedBurst=false;
             if(RoadRam||speed>=-80||bounceWait>0||Dashing||Sliding||Height>=prior)return;
             foreach(var e in Enemies){
                 if(e.Health<=0||e.Dormant||e.Crew||e.Kind!=LastKind.Plain||e.Ceiling||e.Walker||
-                    Math.Abs(next-e.World)>e.Width*.74f||Hidden(e))continue;
+                    Math.Abs(next-e.World)>e.Width*.74f||Hidden(e)||Entering(e)||WaitingForLastLine(e)||
+                    Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
                 float crown=612-e.Top;
                 if(crown>410||prior<crown||Height>crown)continue;
                 Height=crown;velocity=560*(HasCard(Spring)?1.2f:1)*(Relic(1)?1.1f:1);
                 usedBurst=airUsed=false;bounceWait=.22f;AirKick=.23f;Stomps++;
-                Damage(e,1);
+                bool crush=speed<=-470||ArmedMold;
+                Damage(e,crush?3:1);
+                KickAway(e,next,crush?278:184);
                 if(HasCard(Solidarity))Life=Math.Min(MaxLife,Life+3);
-                MarkMove("ОТСКОК",.46f);return;
+                MarkMove(e.Health==0?"РАЗДАВЛЕН":"ОТСКОК",.46f);return;
             }
         }
         void HeavyContact(){

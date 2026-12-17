@@ -100,16 +100,41 @@ namespace Kommunisty.Games1
             if(!armed){
                 Box(x+31*d-9,y+52,18,14,Cream);Box(x+31*d-4,y+55,8,8,Red);return;
             }
-            float swing=(float)Math.Sin(g.Swing/.38f*Math.PI);
+            // The VII print is scaled with its owner. Work backwards from the top of the playfield.
+            float scale=g.FigureScale, length=g.SpecialReach/scale;
+            float lift=Math.Max(36,(foot-g.Height+g.CameraLift-105)/scale-88);
+            float t=1-Unit(g.Swing/.38f);
+            float strike=Unit(Math.Min(t*5,(1-t)*2.1f));
+            // Bend away from the face before the vertical section. Keep the end at the hit range.
+            float bend=52*(1-strike);
+            float dx=107+(length-107)*strike-bend,dy=-lift+(lift-24)*strike;
+            float total=(float)Math.Sqrt(dx*dx+dy*dy);
+            float tilt=(float)Math.Atan2(dy,dx)*57.29578f;
+            float root=y+87;
+            if(bend>0){
+                Box(x+(d<0?-bend:0),root-19,bend+1,39,palette[0]);
+                Box(x+(d<0?-bend:0),root-16,bend+1,27,palette[1]);
+                x+=d*bend;
+            }
+            // Keep each band aligned around the same hinge, even when facing left.
+            float shaft=total-(g.AutoMold?81:20);
+            void Band(float offset,float width,float depth,string ink){
+                Box(0,0,depth,width,ink);
+                Anchor(d<0?1:0,.5f,x+d*dx*offset/total,root+dy*offset/total,d*tilt);
+            }
+            Band(-6,55,shaft+11,"432C23");
+            Band(-5,48,shaft+10,palette[0]);
+            for(float i=-4;i<shaft;i+=23){
+                Band(i,38,Math.Min(24,shaft-i+1),palette[1]);
+                Band(i,16,Math.Min(24,shaft-i+1),palette[2+(int)(i/23)%2]);
+            }
             if(g.AutoMold){
-                float reach=192+43*swing;
-                Art("snapjaw",0,0,reach*.50f,flip:d<0,width:reach);
-                Anchor(.04f,.68f,x+d*16,y+85,d*(6-42*swing));
+                Art("snapjaw",0,0,55,flip:d<0,width:116);
+                Anchor(.13f,.5f,x+d*dx*shaft/total,root+dy*shaft/total,d*tilt);
             }else{
-                for(int i=0;i<11;i++){
-                    float cx=x+d*(29+i*13),cy=y+74-i*(3+11*swing);
-                    for(int j=0;j<2;j++)Box(cx-8,cy+13*j,16,16,palette[(i+j*3)&3]);
-                }
+                Band(shaft-9,62,20,"873D38");
+                Band(shaft-5,54,20,"D87568");
+                Band(shaft+12,36,9,"EA9381");
             }
         }
 

@@ -2,7 +2,6 @@ Shader "Games1/Linocut"
 {
     Properties {
         [PerRendererData] _MainTex ("Print", 2D) = "white" {}
-        _Rose ("Rose ink", Float) = 0
     }
     SubShader {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
@@ -15,7 +14,6 @@ Shader "Games1/Linocut"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
-            float _Rose;
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 tint : COLOR; };
             Varyings vert(appdata_full v) {
                 Varyings o;
@@ -37,8 +35,6 @@ Shader "Games1/Linocut"
                 float key = saturate((l-.06)*1.12);
                 float v = lerp(key,floor(key*9+.5)/9,.48)-hatch;
                 float3 ink = lerp(float3(.047,.051,.067),float3(1,.933,.765),v)+(rgb-l)*.94;
-                if(_Rose>.5 && (l<.74 || rgb.b<.47))
-                    ink = float3(.095,.035,.075)+float3(1.48,.61,.91)*v;
                 ink=saturate(ink);
                 #ifndef UNITY_COLORSPACE_GAMMA
                     ink = GammaToLinearSpace(ink);

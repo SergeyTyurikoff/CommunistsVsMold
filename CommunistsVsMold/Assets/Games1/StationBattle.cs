@@ -38,9 +38,10 @@ namespace Kommunisty.Games1
         string startItem;
         private Canopy[] arenaCanopies = Array.Empty<Canopy>();
 
+        internal int ShotNumber { get; private set; }
         void Emit(float x,float target,bool hit)
         {
-            ShotItem=Flow.Selected;
+            ShotNumber++;ShotItem=Flow.Selected;
             ShotLeft=ShotDuration;
             ShotDir=Facing;
             ShotX=x+Facing*FigureScale*(Flow.Selected=="pistol"?99:Flow.Selected=="mosin"?98:91);
@@ -121,7 +122,8 @@ namespace Kommunisty.Games1
             Emit(X,Facing>0?BossX:X-1200,hit);
             if(hit){
                 int power=Flow.Selected=="pistol"?1:2;
-                power+=(ArmedMold?1:0)+PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
+                power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
+                if(ArmedMold)power*=3;
                 Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+BossX,395));
                 if(Ammo>0)Ammo--;
                 if(Shield){
@@ -129,7 +131,7 @@ namespace Kommunisty.Games1
                     nextOil=.2f;
                 }
             }
-            attackWait=(Flow.Selected=="pistol"?(Mastered?.21f:.3f):Flow.Selected=="mosin"?.58f:.47f)*(ArmedMold?.85f:1f);
+            attackWait=(Flow.Selected=="pistol"?(Mastered?.21f:.3f):Flow.Selected=="mosin"?.58f:.47f)*(ArmedMold?.62f:1f);
             flash=ShotHold;
             return true;
         }

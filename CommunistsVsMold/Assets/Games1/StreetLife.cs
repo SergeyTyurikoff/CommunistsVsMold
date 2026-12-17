@@ -264,7 +264,7 @@ namespace Kommunisty.Games1
             switch (Flow.Selected)
             {
                 case "special":
-                    return offset * direction >= -70 && offset * direction <= (AutoMold ? 368 : 240)
+                    return offset * direction >= -70 && offset * direction <= SpecialReach
                         && Height <= 150;
                 case "conductor":
                     return offset * direction >= -65 && offset * direction <= 520 && Height <= 150;

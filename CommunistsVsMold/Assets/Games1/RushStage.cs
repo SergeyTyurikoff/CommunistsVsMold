@@ -9,6 +9,7 @@ namespace Kommunisty.Games1
         SliceGame.Foe pinnedBoss;
 
         void BeginField(SliceGame g){
+            DistantFires(g);
             if(!g.FieldAction)return;
             // Shift the print much less than the playable foreground. Its top stays behind the ticket.
             foreach(var m in marks){

@@ -7,11 +7,14 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal enum MaterialPrint { Pillar, Lamp, Flag, Freight, Drum, Impact, Water }
+        internal enum FreightDetail { None, WagonPanel, WagonWheels, MineTimber, MineChute }
         internal sealed class Fixture
         {
             internal float World, Width, Height, Floor=612;
             internal MaterialPrint Kind;
+            internal FreightDetail Detail;
             internal float Age=-1, Delay;
+            internal float FireAge=-1, FireCamera;
             internal int Direction;
             internal bool Spent=>Age>=0;
         }
@@ -22,6 +25,7 @@ namespace Kommunisty.Games1
         bool screamDue;
         float screamDelay;
         internal const int LandmarkStep=1260, LandmarkOrigin=420;
+        internal const float DistantFireLife=4f;
 
         void PrepareFixtures(){
             Fixtures.Clear();Crashes=0;Wilhelm=screamDue=false;screamDelay=0;
@@ -39,16 +43,31 @@ namespace Kommunisty.Games1
             if(Training||Id=="03.12")return;
             // Clusters occupy gaps in the street. Rewards and route markers stay independent.
             int step=Chapter<=3?2240:Chapter==4?1960:1560;
+            int freightIndex=0;
             for(float center=origin+(RivalActive?485:Chapter==4?1540:995);center<goal-215;center+=step){
                 for(int n=0;n<4;n++){
                     float a=center+(n==0?0:n==1?136:n==2?-136:272);
                     if(a<origin+305||a>goal-180||!FreeSpot(a))continue;
                     Fixtures.Add(new Fixture{World=a,Kind=MaterialPrint.Drum,Height=100,Width=66});
                     float b=FreeSpot(a+132)?a+132:a-132;
-                    if(b>origin+155&&b<goal-95&&FreeSpot(b))
-                        Fixtures.Add(new Fixture{World=b,Kind=MaterialPrint.Freight,Height=97,Width=102});
+                    if(b>origin+155&&b<goal-95&&FreeSpot(b)){
+                        Fixtures.Add(new Fixture{World=b,Kind=MaterialPrint.Freight,Height=97,Width=102,
+                            Detail=DetailForFreight(freightIndex++)});
+                    }
                     break;
                 }
+            }
+        }
+
+        FreightDetail DetailForFreight(int index){
+            if(index%2!=0)return FreightDetail.None;
+            bool first=index%4==0;
+            switch(Id){
+                case "06.01": return first?FreightDetail.WagonPanel:FreightDetail.WagonWheels;
+                case "10.05":
+                case "11.06": return first?FreightDetail.MineTimber:FreightDetail.MineChute;
+                case "10.08": return first?FreightDetail.MineChute:FreightDetail.MineTimber;
+                default: return FreightDetail.None;
             }
         }
 
@@ -66,6 +85,10 @@ namespace Kommunisty.Games1
         void Shatter(Fixture p,int dir){
             if(p.Spent)return;
             p.Age=0;p.Delay=0;p.Direction=dir<0?-1:1;
+            if(p.Kind<=MaterialPrint.Drum){
+                p.FireAge=0;
+                p.FireCamera=CameraX;
+            }
             Crashes++;
             if(!Wilhelm&&!screamDue&&(Id=="04.01"||Id=="06.01")&&Crashes>=2){
                 screamDue=true;screamDelay=.23f;
@@ -117,7 +140,11 @@ namespace Kommunisty.Games1
         void StepFixtures(float next,float dt){
             if(screamDue&&(screamDelay-=dt)<=0){Wilhelm=true;screamDue=false;}
             foreach(var p in Fixtures){
-                if(p.Spent){if(p.Age<.86f)p.Age+=dt;continue;}
+                if(p.Spent){
+                    if(p.Age<.86f)p.Age+=dt;
+                    if(p.FireAge>=0&&p.FireAge<DistantFireLife)p.FireAge+=dt;
+                    continue;
+                }
                 if(p.Delay>0&&(p.Delay-=dt)<=0)Shatter(p,p.Direction);
             }
             if(Dashing||Sliding||Mushroom||Ram>0)
@@ -145,6 +172,10 @@ namespace Kommunisty.Games1
                 if(p.Kind!=SliceGame.MaterialPrint.Freight&&p.Kind!=SliceGame.MaterialPrint.Drum)continue;
                 ContactShadow(x,p.Width);
                 if(p.Kind==SliceGame.MaterialPrint.Freight){
+                    if(p.Detail!=SliceGame.FreightDetail.None){
+                        DrawFreightDetail(p,x);
+                        continue;
+                    }
                     Art("landmarks",x,612,97,590,147,945,477);
                     // Steel bands distinguish scenery from the red-star cash pickup.
                     for(int i=-1;i<=1;i+=2)Stroke(x-45,566+i*41,x+45,566-i*41,7,"453B35");
@@ -163,6 +194,132 @@ namespace Kommunisty.Games1
                     Cutout(x-12,551,24,21,Gold,0,20,12,0,24,20);
                     Box(x-1,559,3,6,Black);Box(x-1,567,3,2,Black);
                 }
+            }
+        }
+
+        void DrawFreightDetail(SliceGame.Fixture p,float x){
+            float y=p.Floor-p.Height;
+            switch(p.Detail){
+                case SliceGame.FreightDetail.WagonPanel:
+                    Cutout(x-51,y,102,97,Black,0,9,83,0,102,13,99,94,5,97);
+                    Cutout(x-46,y+5,91,78,"346166",0,9,78,0,91,10,89,75,3,78);
+                    for(int i=0;i<5;i++){
+                        float seam=x-39+i*18;
+                        Stroke(seam,y+20,seam+3,y+77,3,"1C383A");
+                        Stroke(seam+4,y+22,seam+6,y+58,1.5f,"9CB6A0");
+                    }
+                    Stroke(x-41,y+72,x+38,y+24,8,"B8915E");
+                    Box(x-45,y+84,91,7,"7F4933");
+                    break;
+                case SliceGame.FreightDetail.WagonWheels:
+                    Box(x-47,y+4,94,27,Black);
+                    Box(x-43,y+8,86,14,"7D5040");
+                    Stroke(x-41,y+11,x+40,y+11,2,"D6A973");
+                    Stroke(x-34,y+65,x+34,y+65,10,Black);
+                    for(int i=-1;i<=1;i+=2){
+                        float wheel=x+i*26;
+                        Cutout(wheel-24,y+31,48,66,Black,13,0,35,0,48,16,48,50,35,66,13,66,0,50,0,16);
+                        Cutout(wheel-19,y+36,38,56,"A75A3A",10,0,28,0,38,13,38,42,28,56,10,56,0,42,0,13);
+                        Stroke(wheel-13,y+50,wheel+13,y+78,6,"443439");
+                        Stroke(wheel+13,y+50,wheel-13,y+78,6,"443439");
+                        Box(wheel-5,y+59,10,10,"DFAB70");
+                    }
+                    break;
+                case SliceGame.FreightDetail.MineTimber:
+                    Stroke(x-43,y+92,x-32,y+12,15,Black);
+                    Stroke(x+43,y+92,x+31,y+12,15,Black);
+                    Stroke(x-43,y+92,x-32,y+12,8,"9A602F");
+                    Stroke(x+43,y+92,x+31,y+12,8,"C0894A");
+                    Stroke(x-33,y+82,x+29,y+21,13,Black);
+                    Stroke(x-33,y+82,x+29,y+21,7,"A56C39");
+                    Cutout(x-48,y,96,23,Black,0,4,91,0,96,15,3,23);
+                    Stroke(x-43,y+10,x+43,y+6,5,"DCAC6A");
+                    Stroke(x-38,y+75,x-32,y+40,2,"E9AE63");
+                    Stroke(x+33,y+43,x+38,y+75,2,"704326");
+                    break;
+                case SliceGame.FreightDetail.MineChute:
+                    Stroke(x-33,y+37,x-36,y+94,13,Black);
+                    Stroke(x+26,y+63,x+31,y+94,13,Black);
+                    Stroke(x-32,y+45,x-36,y+93,5,"99603B");
+                    Stroke(x+27,y+66,x+31,y+93,5,"99603B");
+                    Cutout(x-51,y,102,81,Black,0,0,36,3,53,33,102,54,93,81,6,46);
+                    Cutout(x-46,y+5,92,70,"4D5269",0,0,28,2,43,32,92,53,86,70,6,37);
+                    Stroke(x-39,y+15,x+43,y+56,5,"B88154");
+                    for(int i=0;i<5;i++){
+                        float notch=x-35+i*16, row=y+23+i*8;
+                        Stroke(notch,row,notch-5,row+13,2,"A1A7A7");
+                    }
+                    break;
+            }
+        }
+
+        void DistantFires(SliceGame g){
+            if(!g.OnRoad||holding)return;
+            int visible=0;
+            foreach(var p in g.Fixtures){
+                float age=p.FireAge;
+                if(age<0||age>=SliceGame.DistantFireLife)continue;
+                uint seed=(uint)p.World^0x7F4A7C15u;
+                float x=p.World-p.FireCamera-(g.CameraX-p.FireCamera)*.52f;
+                x+=(PrintRandom(ref seed)-.5f)*64;
+                float drift=p.Direction*SmokeDrift(age);
+                if(Math.Max(x,x+drift)< -80||Math.Min(x,x+drift)>1360)continue;
+                float y=407+PrintRandom(ref seed)*43;
+                DrawDistantFire(x,y,age,p.Direction,seed);
+                if(++visible==3)break;
+            }
+        }
+
+        static float SmokeDrift(float age)=>age*(13+4*age);
+
+        void DrawDistantFire(float x,float y,float age,int direction,uint seed){
+            // Rising smoke is printed first so the flames and the initial flash stay legible.
+            float fade=Unit((SliceGame.DistantFireLife-age)/.85f);
+            for(int i=4;i>=0;i--){
+                float delay=.06f+i*.29f;
+                float offset=(PrintRandom(ref seed)-.5f)*22;
+                float t=age-delay;
+                if(t<=0)continue;
+                float w=(26+25*t)*Unit(t*4)*fade;
+                float h=w*.49f;
+                float px=x+offset+direction*SmokeDrift(t), py=y-29-39*t-i*5;
+                Cutout(px-w*.5f,py-h,w,h,i%2==0?"675561":"80656B",
+                    0,h*.72f,w*.15f,h*.28f,w*.43f,h*.37f,w*.61f,0,w*.85f,h*.19f,w,h*.66f,w*.74f,h,w*.17f,h*.91f);
+                Stroke(px-w*.32f,py-h*.27f,px+w*.22f,py-h*.49f,2*fade,"B19083");
+                Stroke(px-w*.21f,py-h*.13f,px+w*.29f,py-h*.30f,1.5f*fade,"B19083");
+            }
+            float flame=Unit((3.45f-age)/.9f);
+            if(flame<=0)return;
+            float flash=Unit(1-age/.33f);
+            if(flash>0){
+                float radius=34+45*(1-flash);
+                Stroke(x-radius,y-27,x-radius*.66f,y-35,3*flash,"E6A656");
+                Stroke(x+radius*.66f,y-35,x+radius,y-27,3*flash,"E6A656");
+            }
+            for(int i=-1;i<=1;i++){
+                float sway=(float)Math.Sin(age*14+i*2.2f);
+                float cx=x+i*20*flame;
+                float h=(43-10*Math.Abs(i)+sway*10+flash*50)*flame;
+                float w=(23+flash*18)*flame;
+                float tip=w*(.54f+sway*.20f);
+                Cutout(cx-w*.5f,y-h,w,h,"8F372F",0,h,w*.11f,h*.54f,tip,0,
+                    w*.72f,h*.47f,w*.93f,h*.34f,w,h*.82f,w*.87f,h);
+                Cutout(cx-w*.28f,y-h*.78f,w*.66f,h*.78f,"E97B35",0,h*.78f,w*.09f,h*.49f,
+                    tip*.68f,0,w*.43f,h*.52f,w*.58f,h*.36f,w*.66f,h*.78f);
+                Stroke(cx-w*.12f,y-4*flame,cx+sway*w*.19f,y-h*.40f,3*flame,"F8C774");
+            }
+            for(int i=0;i<9;i++){
+                float phase=PrintRandom(ref seed)*.72f;
+                float vx=(PrintRandom(ref seed)-.5f)*103;
+                float vy=54+PrintRandom(ref seed)*67;
+                float t=age-phase;
+                if(t<0)continue;
+                t%=.72f;
+                if(t>=.60f)continue;
+                float strength=Unit((.60f-t)*5)*flame;
+                float px=x+t*vx, py=y-22-t*(vy-31*t);
+                Stroke(px-vx*.07f,py+vy*.07f,px,py,(i%3==0?3:2)*strength,
+                    i%3==0?"FFE19A":"ECA648");
             }
         }
 
@@ -251,6 +408,12 @@ namespace Kommunisty.Games1
                 if(drum){
                     Cutout(dx-w*.5f,dy-h,w,h,i%3==0?"62201A":i%3==1?"D5461D":"C3915D",
                         0,h*.12f,w,0,w*.70f,h,w*.09f,h*.75f);
+                }else if(p.Detail!=SliceGame.FreightDetail.None){
+                    string splinter=p.Detail==SliceGame.FreightDetail.MineTimber?"A56C39":
+                        p.Detail==SliceGame.FreightDetail.WagonPanel?"346166":
+                        p.Detail==SliceGame.FreightDetail.WagonWheels?"A75A3A":"4D5269";
+                    Cutout(dx-w*.5f,dy-h,w,h,i%3==0?"332A2C":i%3==1?splinter:"BF8956",
+                        0,h*.18f,w*.87f,0,w,h*.69f,w*.27f,h);
                 }else{
                     Art("landmarks",dx,dy,h,l+(r-l)*col/cols,t+(b-t)*row/rows,
                         l+(r-l)*(col+1)/cols,t+(b-t)*(row+1)/rows,width:w);

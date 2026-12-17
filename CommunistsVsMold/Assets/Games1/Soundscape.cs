@@ -19,8 +19,8 @@ namespace Kommunisty.Games1
             ("g1_boss_victory", .5f), ("g1_player_down", .5f),
             ("g1_fx_pulse", 4.5f), ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f),
             ("g1_fx_wilhelm", 10f), ("g1_fx_crash", .138f),
-            ("g1_fx_roll0", .048f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
-            ("g1_pistol", .12f), ("g1_mosin", .18f), ("g1_obrez", .15f),
+            ("g1_fx_roll0", .032f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
+            ("g1_pistol", .034f), ("g1_mosin", .124f), ("g1_obrez", .082f),
             ("g1_player_hit", .2f),
             ("g1_jump", .13f), ("g1_slide", .2f), ("g1_dash", .15f),
             ("g1_foe_down", .16f), ("g1_brute_slam", .18f),
@@ -38,7 +38,7 @@ namespace Kommunisty.Games1
         private SliceGame game;
         private string scene;
         private SliceGame.Foe[] enemies;
-        private float time, clock, x, height, stepDistance, hurt, water, oil, shotLeft;
+        private float time, clock, x, height, stepDistance, hurt, water, oil;
         private float airKick;
         private int crashes;
         private bool wilhelm;
@@ -48,10 +48,9 @@ namespace Kommunisty.Games1
         private float reactionDelay, chainWindow;
         private int rollIndex, lastWave, impacts;
         private bool crowdRight;
-        private int reaction;
+        private int reaction, quietDeaths=2, shotNumber;
         private static readonly string[] Reactions = { "g1_fx_hurt", "g1_fx_grunt", "g1_fx_yell" };
         private ulong attacking, returning;
-        private (string Item, float X, float Y, float ImpactX, float ImpactY, bool Hit) shot;
 
         internal string Sample(SliceGame g)
         {
@@ -67,7 +66,7 @@ namespace Kommunisty.Games1
                 Array.Clear(readyAt, 0, readyAt.Length);
             }
             clock += elapsed;
-            reactionDelay = continuing ? Math.Max(0, reactionDelay - elapsed) : 0;
+            reactionDelay = sameGame ? Math.Max(0, reactionDelay - elapsed) : 0;
 
             bool onRoad = g.OnRoad;
             bool inField = onRoad || g.Arena;
@@ -113,12 +112,10 @@ namespace Kommunisty.Games1
                 }
             }
             bool inTrial = id == "02.09" || id == "03.04";
-            var currentShot = (Item: g.ShotItem, X: g.ShotX, Y: g.ShotY,
-                ImpactX: g.ImpactX, ImpactY: g.ImpactY, Hit: g.HitTarget);
             if (inField || inTrial)
             {
                 // ShotLeft can expire during a long Tick while the shot details persist.
-                if (g.ShotLeft > (continuing ? shotLeft : 0) || (sameGame && currentShot != shot))
+                if (sameGame ? g.ShotNumber != shotNumber : g.ShotLeft > 0)
                 {
                     switch (g.ShotItem)
                     {
@@ -282,8 +279,7 @@ namespace Kommunisty.Games1
             scattered = g.Scattered;
             lost = g.Lost;
             hurt = g.Hurt;
-            shotLeft = g.ShotLeft;
-            shot = currentShot;
+            shotNumber = g.ShotNumber;
             enemies = foes;
             attacking = attacksNow;
             returning = returnsNow;
@@ -296,10 +292,13 @@ namespace Kommunisty.Games1
             oil = g.OilFlight;
 
             var sample = cues == 0 ? null : SelectCues(cues);
-            if (foeDown && liveFrame && g.Chapter >= 2 && g.Chapter <= 10 && g.Chapter != 9
+            // A volley counts once, even if it takes out the entire line.
+            if (foeDown && liveFrame && quietDeaths>0) quietDeaths--;
+            else if (foeDown && liveFrame && g.Chapter >= 2 && !g.Duel && !g.Wilhelm
                 && !g.Arena && reactionDelay <= 0 && sample != null && sample.Contains("g1_foe_down"))
             {
-                reactionDelay = 2.15f;
+                reactionDelay = 2.9f;
+                quietDeaths = 2 + (reaction*2 + g.ShotNumber)%4;
                 sample = sample.Replace("g1_foe_down", Reactions[reaction]);
                 reaction = (reaction + 1) % Reactions.Length;
             }

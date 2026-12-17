@@ -17,6 +17,16 @@ namespace Kommunisty.Games1
             }
             foreach(int fps in new[]{15,30,60}){
                 var x=Station();
+                var lead=new Foe(650,0){TacticRole=TacticRank.Regular,TacticHome=650,Cooldown=0};
+                var support=new Foe(675,0){TacticRole=TacticRank.Regular,TacticHome=675,Cooldown=0};
+                x.Enemies=new[]{lead,support};
+                x.StepTactics(lead,600,.01f);x.StepTactics(support,600,.01f);
+                Expect(lead.Tactic==TacticPhase.Windup&&support.Tactic==TacticPhase.Pursue&&
+                    support.World>675,"support holds back during lunge");
+                x=Station();
+                x.Enemies=new[]{new Foe(420,0),new Foe(560,0)};
+                Expect(x.Input("turbo")&&x.Input("fire")&&x.Defeated==2,"ram fire pierces the line");
+                x=Station();
                 Expect(x.Input("jump"),"jump");
                 x.Tick(1f/fps,0);
                 Expect(x.Input("dash")&&!x.CanBurst,"one burst");
@@ -30,6 +40,12 @@ namespace Kommunisty.Games1
                 x.Height=612-x.Enemies[0].Top+1;x.velocity=-355;
                 x.Tick(1f/fps,0);
                 Expect(x.Stomps==1&&x.velocity>0&&x.Enemies[0].Health==1,"rebound");
+                Expect(x.Enemies[0].HopToX>350,"light stomp knocks enemy away");
+                x=Station();
+                x.Enemies=new[]{new Foe(220,0){Scale=.72f}};
+                x.Height=612-x.Enemies[0].Top+1;x.velocity=-580;
+                x.Tick(1f/fps,0);
+                Expect(x.Stomps==1&&x.Enemies[0].Health==0&&x.Defeated==1,"hard stomp clears one");
                 x.HeavyContact();clock=x.Time;x.Tick(.02f,0);
                 Expect(x.Time==clock&&x.Tremor>0,"hit stop");
                 x=Station();

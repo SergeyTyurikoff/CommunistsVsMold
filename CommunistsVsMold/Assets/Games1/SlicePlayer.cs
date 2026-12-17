@@ -177,17 +177,14 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
             "action arms bellows boutprints caravan carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
-        Material printInk,roseInk;
+        Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);
-            if(roseInk)Destroy(roseInk);
         }
         void Awake(){
             var press=Resources.Load<Shader>("Games1Linocut");
             if(press&&press.isSupported){
                 printInk=new Material(press);
-                roseInk=new Material(press);
-                roseInk.SetFloat("_Rose",1f);
             }
             var file=Resources.Load<TextAsset>("Games1Campaign");
             if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
@@ -422,7 +419,7 @@ namespace Kommunisty.Games1
                 var picture = Layer(images,ref usedImages,m);
                 picture.Polygon = null;
                 picture.BlendLeft = m.blendLeft;
-                picture.material=m.art=="snapjaw"?roseInk:printed.Contains(m.art)?printInk:null;
+                picture.material=printed.Contains(m.art)?printInk:null;
                 picture.texture = texture;
                 picture.uvRect = uv;
                 picture.color = Color.white;

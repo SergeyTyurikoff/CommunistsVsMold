@@ -37,6 +37,7 @@ namespace Kommunisty.Games1
         internal bool AutoMold=>OnRoad&&Id=="07.03"&&Croc>0;
         internal bool CanSnap=>OnRoad&&Id=="07.03"&&FirstHit&&Croc<=0&&Charge>=1;
         internal bool Streaming;
+        internal float SpecialReach=>AutoMold?368:285;
         int burst;
         float burstGap;
         bool burstAimed;
@@ -98,11 +99,11 @@ namespace Kommunisty.Games1
                     RoadShot();flash=Streaming?burstGap:.375f*AttackInterval;return true;
                 case "special":
                     Swing=.38f;flash=.34f*AttackInterval;
-                    SmashAt(WorldX+Facing*115,553-Height,127,Facing);
+                    SmashAt(WorldX+Facing*SpecialReach*.5f,553-Height,SpecialReach*.5f,Facing);
                     bool hit=false;
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
-                        if(e.Health<=0||WaitingForLastLine(e)||d< -70||d>(AutoMold?368:240)||Math.Abs(Height-e.Rise)>158)continue;
+                        if(e.Health<=0||WaitingForLastLine(e)||d< -70||d>SpecialReach||Math.Abs(Height-e.Rise)>158)continue;
                         Damage(e,AutoMold?7:3);hit=true;
                     }
                     if(hit&&Mastered)Life=Math.Min(MaxLife,Life+2);

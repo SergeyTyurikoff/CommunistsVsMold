@@ -183,7 +183,7 @@ namespace Kommunisty.Games1
         internal float CutLeft {get;private set;}
         internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
-        public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer){
+        public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer,bool repeat=false){
             Audio=null;
             if(Screen!=null){
                 if(Screen=="home"&&Camera&&dt>0&&dt<1)InkTime=(InkTime+dt)%12;
@@ -236,7 +236,8 @@ namespace Kommunisty.Games1
                 playingSeconds+=dt;
             if(done&&!g.Flow.Done)playingSeconds=0;
             // Slow the whole simulation, including its response windows. Menu input stays real-time.
-            g.Tick(Drill?dt*.75f:dt,axis);
+            bool held=repeat&&road==g.OnRoad&&id==g.Id&&!panel&&(click=="aim"&&track||click=="fire"||key=="fire");
+            g.Tick(Drill?dt*.75f:dt,axis,held,click=="aim"&&track);
             if(!InMatch&&id!=g.Id)g.EnterDialogue();
             if(skipping&&(!g.CanSkip||SliceGame.ChapterOf(id)!=g.Chapter))skipping=false;
             if(!InMatch&&!panel&&!g.PanelOpen){

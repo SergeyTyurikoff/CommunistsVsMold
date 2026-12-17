@@ -13,6 +13,7 @@ out.mkdir(parents=True, exist_ok=True)
 subprocess.run(["dotnet", "publish", str(here / "Games1Browser.csproj"),
                 "-c", "Release", "-o", str(out)], check=True)
 site = out / "wwwroot"
+shutil.copyfile(web.parent / "Docs/Audio-64.md", site / "shots.txt")
 art = site / "art"
 art.mkdir(exist_ok=True)
 for cue in (file.name for mask in ("*.wav","g1_metal_*.ogg") for file in resources.glob(mask)):
@@ -34,6 +35,7 @@ body{font-weight:700}
 #game{touch-action:none}
 </style>""")
 page=page.replace('<span><b>Esc</b> Пауза</span>','<span><b>M</b> Журнал</span><span><b>V</b> Мутация</span><span><b>Esc</b> Пауза</span>')
+page += '<a style="color:#caaf89;font-size:12px" target="_blank" href="shots.txt">Выстрелы · Vincent Sevedge · CC BY 3.0</a>'
 page += '<script>const names=' + json.dumps(names) + '</script>\n'
 page += '<script src="_framework/blazor.webassembly.js" autostart="false"></script>\n'
 page += '<script src="game.js"></script></body></html>'

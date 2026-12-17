@@ -117,7 +117,7 @@ namespace Kommunisty.Games1
         void RoadHit(Foe e, Foe aimedNearest)
         {
             // Aimed fire at the nearest target can find a gap in the shield.
-            if (e.Braced && e != aimedNearest && (WorldX - e.World) * e.Direction >= 0)
+            if (!ArmedMold && e.Braced && e != aimedNearest && (WorldX - e.World) * e.Direction >= 0)
             {
                 e.StrainFlash = .19f;
                 return;

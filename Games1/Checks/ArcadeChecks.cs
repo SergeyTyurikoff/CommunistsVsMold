@@ -48,6 +48,28 @@ internal static class ArcadeChecks
             for(int i=0;i<25;i++)Tick();
             Check(hero.ShotLeft==0&&hero.WorldX==end,"release both");
         }
+        foreach(int fps in new[]{15,30,60,144}){
+            var session=new GameSession(data);
+            void Step(string command=null,bool down=false,float y=140)=>
+                session.Frame(1f/fps,0,command,null,930,y,true,0,0,0,0,0,false,false,down);
+            Step("chapters");Step("chapter4");
+            for(int i=0;i<12&&!session.Game.OnRoad;i++)Step("next");
+            var hero=session.Game;
+            for(int w=0;w<3;w++){
+                int start=hero.ShotNumber;
+                for(int i=0;i<fps;i++)Step(down:true);
+                int count=hero.ShotNumber-start;
+                Check(Math.Abs(count-1/hero.ShotHold)<=1.01f,"rate "+fps+" "+hero.Flow.Selected+" "+count);
+                start=hero.ShotNumber;
+                for(int i=0;i<fps/2;i++)Step(down:true,y:692);
+                Check(hero.ShotNumber==start,"stop over HUD");
+                Step("pause",true);Step("close",true);
+                for(int i=0;i<fps/3;i++)Step(down:true);
+                Check(hero.ShotNumber==start,"release after pause");
+                Step();Step("switch");
+                for(int i=0;i<fps/5;i++)Step();
+            }
+        }
         Controls(2,false);Controls(6,false);Controls(6,true);
         var s=new GameSession(data);
         void Key(string key)=>s.Advance(.02f,0,key,null,0,0,false);

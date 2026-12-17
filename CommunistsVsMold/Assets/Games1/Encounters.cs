@@ -17,7 +17,8 @@ namespace Kommunisty.Games1
             internal float Gravity, WaveLeft, Crest, WaveSpeed;
             internal const float WaveReach=562f, WaveRate=530f;
             internal float Prep=>WindingWave?.81f:Style==Brute?.73f:Style==Spitter?(Lob?.79f:.64f):.33f;
-            internal float ChargeUp=>1-Math.Min(1,Windup/Prep);
+            internal float WarningSpan;
+            internal float ChargeUp=>1-Math.Min(1,Windup/Math.Max(Prep,WarningSpan));
             internal float ArcHeight=>Math.Min(132,Math.Abs(MarkX-World)*.29f);
             internal float MouthX=>World+Direction*Math.Min(71*Scale,Math.Abs(MarkX-World)*.55f);
             internal float MouthY=>Foot-102*Scale;
@@ -166,7 +167,7 @@ namespace Kommunisty.Games1
                 if(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
                 if(e.Health>0&&StepArrival(e,next,dt))continue;
                 // Resolve body contact on the same tier. Arrival silhouettes are still safe.
-                if(RoadRam&&e.Health>0&&!e.Dormant&&Math.Abs(next-e.World)<e.Width+40&&
+                if(ArmedMold&&e.Kind==LastKind.Plain&&e.Health>0&&!e.Dormant&&Math.Abs(next-e.World)<e.Width+40&&
                     612-Height>e.Top+6&&612-Height-201*FigureScale<e.Foot){
                     Damage(e,e.Health);
                     if(e.Health==0)Scattered++;
@@ -358,7 +359,7 @@ namespace Kommunisty.Games1
                     e.MarkX=player;
                     e.MarkY=612-102*FigureScale-Height;
                 }
-                e.Windup=e.Prep;
+                e.Windup=e.WarningSpan=e.Prep*WarningScale;
                 return;
             }
             float stop=shooter?range-50:heavy?93:53;
@@ -424,7 +425,7 @@ namespace Kommunisty.Games1
             if(EngineShot())return;
             Foe primary=null;
             Foe aimedNearest=aimed?Nearest:null;
-            bool fan=Flow.Selected=="obrez", pierce=Flow.Selected=="mosin";
+            bool fan=Flow.Selected=="obrez", pierce=ArmedMold||Flow.Selected=="mosin";
             foreach(var e in Enemies){
                 if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e))continue;
                 float center=e.World-CameraX;
@@ -434,13 +435,25 @@ namespace Kommunisty.Games1
                 if(fan||pierce)RoadHit(e,aimedNearest);
             }
             if(primary!=null&&!fan&&!pierce)RoadHit(primary,aimedNearest);
-            Emit(X,primary==null?X+Facing*1300:primary.World-CameraX,primary!=null);
+            float target=primary==null?X+Facing*1300:primary.World-CameraX;
+            bool scattered=false;
+            if(Id=="03.12"){
+                // The three tutorial silhouettes used to react only to body contact.
+                for(int i=0;i<RushPoints.Length;i++){
+                    float cx=RushPoints[i]-CameraX;
+                    if(RushHits[i]>0||cx<0||cx>=1280||!InLine(cx,48,462))continue;
+                    RushHits[i]=Math.Max(.0001f,Time);Scattered++;scattered=true;
+                    if(Math.Abs(cx-X)<Math.Abs(target-X))target=cx;
+                }
+            }
+            Emit(X,target,primary!=null||scattered);
             if(primary!=null){
                 // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
                 ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102*primary.Scale;
             }
             CrackCrate();
             SmashAlongShot();
+            if(ArmedMold&&primary!=null)SmashAt(primary.World,ImpactY,245,Facing);
             flash=ShotHold;
         }
 
@@ -451,7 +464,7 @@ namespace Kommunisty.Games1
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
-            int hit=(power==0?RoadPower:power)+(ArmedMold?1:0);
+            int hit=(power==0?RoadPower:power)*(ArmedMold?3:1);
             bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;

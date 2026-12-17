@@ -24,28 +24,31 @@ namespace Kommunisty.Games1
             var (x,y)=muzzle!=null?Socket(muzzle,tipU,tipV):(g.ShotX,g.ShotY);
             if(g.Id=="01.11"&&stopX.HasValue)x+=LockedX(400)-400;
             float end=x+(g.ImpactX-x)*Unit(.37f+p*3.2f);
-            float start=x+(end-x)*Unit(p*1.35f-.35f);
             float endY=y+(g.ImpactY-y)*Unit(.37f+p*3.2f);
-            float startY=y+(endY-y)*Unit(p*1.35f-.35f);
             bool fan=g.ShotItem=="obrez", pierce=g.ShotItem=="mosin";
-            if(fan){
-                float sy=(endY-y)*SliceGame.Spread, sx=(end-x)*SliceGame.Spread;
-                for(int i=-1;i<=1;i+=2)
-                    Stroke(start,startY,end-i*sy,endY+i*sx,3,Gold);
+            bool belt=g.ShotItem=="maxim";
+            float dx=end-x,dy=endY-y;
+            float distance=Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
+            float ux=dx/distance,uy=dy/distance;
+            float tail=Math.Min(distance,(pierce?222:fan?63:belt?91:110)*(1-p));
+            if(p<.71f){
+                // Short, broken brass tracers. The shot and the spread share a muzzle and direction.
+                for(int i=fan?-1:0;i<=(fan?1:0);i++){
+                    float a=ux-i*uy*SliceGame.Spread,b=uy+i*ux*SliceGame.Spread;
+                    float tx=x+a*distance,ty=y+b*distance;
+                    Stroke(tx-tail*a,ty-tail*b,tx,ty,pierce?4:2,"FFE3A5D4");
+                    Stroke(tx-tail*.32f*a,ty-tail*.32f*b,tx,ty,2,"FFFAD8");
+                }
             }
-            if(pierce&&g.HitTarget&&g.OnRoad){
-                float dx=end-x,dy=endY-y;
-                float ratio=880/Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
-                Stroke(end,endY,end+dx*ratio,endY+dy*ratio,3,"C9F5FFE0");
+            if(p<.52f)Burst(x,y,(fan?68:pierce?58:belt?45:42)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
+            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,(fan?53:37)*(1.3f-p),g.ShotDir>0);
+            if(belt||g.ShotItem=="pistol"){
+                float bx=x-ux*49-g.ShotDir*p*67,by=y-uy*49-42*p+91*p*p;
+                Stroke(bx,by,bx+8*(float)Math.Cos(p*10),by+8*(float)Math.Sin(p*10),4,"F5BE53");
             }
-            Stroke(start,startY-3,end,endY-3,pierce?10:fan?7:5,pierce?"2D90AC":"DF5717");
-            Stroke(start,startY-1,end,endY-1,pierce?5:3,pierce?"F2FDFF":"FFFAC6");
-            if(p<.74f)Burst(x,y,58*(1-.72f*p),g.ShotDir<0);
-            if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,26+43*p,g.ShotDir>0);
-            for(int j=0;j<5;j++){
-                float sx=x+g.ShotDir*(14+110*p+j*8);
-                float sy=y+(j-2)*28*p;
-                Stroke(sx,sy,sx+g.ShotDir*14,sy+(j-2)*2,3,Sun);
+            for(int j=0;j<(fan?6:3);j++){
+                float sx=x+ux*(14+79*p+j*5),sy=y+uy*(14+79*p+j*5)-p*18;
+                Box(sx-8,sy-j*4,7+11*p,6+10*p,p<.52f?"FFF0CF88":"FFECD42A");
             }
         }
 

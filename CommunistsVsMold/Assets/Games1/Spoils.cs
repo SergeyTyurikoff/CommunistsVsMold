@@ -48,7 +48,7 @@ namespace Kommunisty.Games1
         internal int ChainPrize {get;private set;}
         internal float PrizeLeft {get;private set;}
         internal float ComboPulse {get;private set;}
-        float AttackInterval => (ComboBoost ? 1f/1.16f : 1f)*(ArmedMold?.85f:1f);
+        float AttackInterval => (ComboBoost ? 1f/1.16f : 1f)*(ArmedMold?.62f:1f);
         internal float ComboX, ComboY;
         internal int DropCount => spoilsDrops.Count;
         internal float ChainFraction => chainTime / ChainWindow;

@@ -693,14 +693,16 @@ namespace Kommunisty.Games1
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
                 var recording=player.StartCoroutine(Capture());
-                bool warning=false,flight=false,blast=false;
+                bool warning=false,flight=false,blast=false,snapped=false;
                 int trigger=-1,after=0;
                 for(int i=0;i<260&&!Game.Lost&&Game.Id=="04.01";i++){
                     var keys=new KeyboardState();
                     if(lob.OrbTime>0&&lob.Gravity>0&&trigger<0)trigger=i;
                     if(Game.WorldX<865||trigger>=0&&i-trigger>=14)keys.Set(Key.D,true);
                     if(trigger>=0&&i-trigger==14)keys.Set(Key.T,true);
-                    if(Game.WorldX>2000&&i%7==0)keys.Set(Key.F,true);
+                    bool fire=trigger>=0&&i-trigger>=18;
+                    var aim=player.sceneCamera.pixelRect.center+player.scale*new Vector2(427,-192);
+                    InputSystem.QueueStateEvent(mouse,new MouseState{position=aim}.WithButton(MouseButton.Left,fire));
                     InputSystem.QueueStateEvent(keyboard,keys);
                     yield return null;
                     if(!warning&&lob.Windup>.14f&&lob.Windup<.40f){
@@ -712,10 +714,17 @@ namespace Kommunisty.Games1
                     if(!blast&&Game.Fixtures.Any(p=>p.Kind==SliceGame.MaterialPrint.Drum&&p.Spent&&p.Age>.08f)){
                         blast=true;yield return Hold(.01f,"blast");
                     }
-                    if(blast&&++after>36)break;
+                    if(blast&&after>9&&Game.ShotNumber>2&&Game.ShotLeft>.17f&&!snapped){
+                        snapped=true;yield return Hold(.01f,"fire");
+                    }
+                    if(blast&&++after>39)break;
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
-                Debug.Log($"G1WIN arc={warning} flight={flight} blast={blast} crashes={Game.Crashes} frames={frame}");
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                int shots=Game.ShotNumber;
+                for(int n=0;n<10;n++)yield return null;
+                Debug.Log($"G1WIN shots={shots} released={Game.ShotNumber} arc={warning} flight={flight} blast={blast} crashes={Game.Crashes} frames={frame}");
+                Check(shots>=4&&Game.ShotNumber==shots&&snapped,"held mouse and release");
                 Check(warning&&flight&&blast&&Game.Crashes>=2&&!Game.Lost,"lob and chain");
                 player.StopCoroutine(recording);
                 PlayerPrefs.DeleteKey(player.saveKey);
