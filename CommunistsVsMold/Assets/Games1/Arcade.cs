@@ -27,13 +27,12 @@ namespace Kommunisty.Games1
         bool TeaInput(string key){
             if(CellarOpen){
                 if(key=="close"||key=="next"){CellarOpen=false;Time=0;return true;}
-                if(key!="secret"||TeaTaken)return false;
+                if(key!="secret"||TeaTaken||!TryAddWater())return false;
                 TeaTaken=true;
-                Life=Math.Min(MaxLife,Life+25);
                 Reward(8);
                 return true;
             }
-            if(key!="secret"||!IbrahimVisible)return false;
+            if(PanelOpen||key!="secret"||!IbrahimVisible)return false;
             Time=0;
             if(!Flow.FoundSecret)return Flow.Signal("secret");
             CellarOpen=true;
@@ -82,10 +81,14 @@ namespace Kommunisty.Games1
             if(g.TeaTaken){
                 Talk("ЛЕНИН","А чай-то с грибом.");
                 DrawSpeech(g);
-                Box(24,640,760,58,null,"ЧАЙ ВЫПИТ   /   до +25 ОЗ    ·    +8 монет",23,Gold);
+                Box(24,640,760,58,null,"ПАЁК ПОЛУЧЕН   /   +1 порция    ·    +8 монет",23,Gold);
+            }else if(g.Flow.Campaign.ItemsConfiscated){
+                Box(38,645,764,53,null,"Рюкзак изъят",21,Gold);
+            }else if(!g.CanAddWater){
+                Box(38,645,764,53,null,"Рюкзак полон   ·   Рюкзак доступен у киоска",21,Gold);
             }else{
                 Box(38,645,373,53,Red,"E    /    Взять паёк",21,Cream,"secret");
-                Box(416,642,386,58,null,"Кипяток   +25 ОЗ    ·    8 монет",20,Gold);
+                Box(416,642,386,58,null,"Кипяток   +1 порция    ·    +8 монет",20,Gold);
             }
             Button(831,410,"Enter    /    Вернуться к киоску","next","534237");
         }

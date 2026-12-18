@@ -120,7 +120,7 @@ namespace Kommunisty.Games1
             else if (scene == "04.07"){
                 Boss = 0;
                 // The old I–IV demo ended here. Keep the same inventory and start on the roof.
-                if(done){Flow.Next();WorldX=220;Life=Math.Max(36,Life);ResetArena();ResetRoof();}
+                if(done){Flow.Next();WorldX=220;ResetArena();ResetRoof();}
             }
 
             return true;

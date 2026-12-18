@@ -92,9 +92,9 @@ internal static class ArcadeChecks
         Check(g.Input("retry")&&g.Coins==cash&&g.BrokenCrates==0,"crate rollback");
         g.Enemies[0]=new SliceGame.Foe(500,0){Health=1};
         g.Enemies[1]=new SliceGame.Foe(625,1){Health=1};
-        Check(g.Input("fire")&&g.Chain==2&&g.DropCount==2&&g.Coins==cash+5,"double kill");
+        Check(g.Input("fire")&&g.Chain==2&&g.DropCount==2&&g.Coins==cash+2,"double kill");
         for(int i=0;i<180&&g.WorldX<620;i++)g.Tick(1f/60,1);
-        Check(g.DropCount==0&&g.Drinks==1&&g.Medkits==1,"collect drops");
+        Check(g.DropCount==0&&g.Drinks==1&&g.Medkits==0,"collect kettle and coin, not medkit");
         for(int i=0;i<250;i++)g.Tick(1f/60,0);
         Check(g.Chain==0&&g.Input("retry")&&g.Drinks==0&&g.Medkits==0,"chain expiry and rollback");
 
@@ -105,7 +105,7 @@ internal static class ArcadeChecks
         float before=g.Life,x=g.WorldX;
         g.Tick(.2f,1);
         Check(x==g.WorldX&&!g.Input("jump")&&!g.Input("fire"),"stats freeze");
-        Check(g.Input("vitality")&&g.MaxLife==110&&g.Life==before+10&&g.Points==0&&!g.Input("speed"),"spend once");
+        Check(g.Input("vitality")&&g.MaxLife==110&&g.Life==before&&g.Points==0&&!g.Input("speed"),"vitality increases maximum without healing");
         Check(g.Input("close")&&g.Input("retry")&&g.Level==1&&g.MaxLife==100&&g.LevelXP==0,"rank rollback");
 
         string Signed(string record){

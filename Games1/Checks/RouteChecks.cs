@@ -15,7 +15,7 @@ internal static class RouteChecks
         OrderChecks.Run(data);
         RushChecks.Run(data);
         SliceGame.StyleChecks(data);
-        foreach (var run in new[] { (30,"drink"), (60,"medkit"), (15,"ammo") })
+        foreach (var run in new[] { (30,"drink"), (60,"drink"), (15,"ammo") })
         {
             Session(data,run.Item1);
             CheckActions(data,run.Item1);
@@ -314,6 +314,7 @@ internal static class RouteChecks
             }
             for(int i=0;i<fps*32&&g.Id==id&&!g.Lost;i++){
                 int axis=1;
+                if(g.Life<45&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
                 if(g.CanHit&&!g.Flash){
                     var e=g.Nearest;
                     int hp=e.Health;
@@ -333,9 +334,8 @@ internal static class RouteChecks
         Check(Hit(433,675)=="panel"&&!g.Input("one")&&!g.Input("two"),"empty shortcuts");
         Check(Hit(588,675)=="bag"&&Hit(660,675)=="store"&&Hit(750,675)=="jump","field controls");
         Check(SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"normal portrait");
-        Press("store");Press("buyMedkit");Check(!g.Input("two")&&Hit(510,668)=="panel"&&Hit(1140,78)=="close"&&Hit(10,10)=="close","modal guard");
-        Press("close");Check(Hit(510,668)=="quickMedkit","medkit slot");
-        Press("two");Check(g.Medkits==0&&g.Life==100&&!g.Input("quickMedkit"),"first aid");
+        Press("store");Check(!g.Input("buyMedkit")&&!g.Input("two")&&Hit(510,668)=="panel"&&Hit(1140,78)=="close"&&Hit(10,10)=="close","modal guard and no medkits");
+        Press("close");Check(Hit(510,668)!="quickMedkit"&&!g.Input("quickMedkit"),"no medkit slot");
         Press("retry");Press("store");Press("buyWater");Press("close");
         Check(Hit(433,675)=="quickWater","cup slot");Press("one");
         Check(g.Drinks==0&&!g.PanelOpen&&g.Life==100,"quick drink");Press("retry");
@@ -346,8 +346,9 @@ internal static class RouteChecks
         Press("bag");Press("useWater");
         Check(!g.PanelOpen&&g.Life>frozen&&g.Drinks==0&&!g.Input("useWater"),"one dose");
         Press("retry");Check(g.Coins==cash&&g.Drinks==0,"inventory rollback");
+        float lifeBeforePickup=g.Life;
         while(g.WorldX<2420&&g.Training&&!g.Lost)Frame(1);
-        Check(g.Water.Count(p=>p==0)==2&&g.Life>90,"two extra cups");
+        Check(g.Water.Count(p=>p==0)==2&&g.Drinks==2&&g.Life==lifeBeforePickup,"two cups collected without healing");
         Press("jump");
         for(int i=0;i<fps&&g.WorldX<2670;i++)Frame(1);
         Check(g.Grounded&&g.Height>90&&g.Coins==cash+3,"upper route");
@@ -368,7 +369,7 @@ internal static class RouteChecks
         Wait(.3f);
         Check(g.AimFire(first.World-g.CameraX,515)&&first.Health>0&&first.Health<first.MaxHealth,"first hit");
         Wait(.3f);
-        Check(g.AimFire(first.World-g.CameraX,515)&&first.Health==0&&g.Coins==cash+2,"reward");
+        Check(g.AimFire(first.World-g.CameraX,515)&&first.Health==0&&g.Coins==cash+1,"reward");
         Press("retry");Check(g.Coins==cash&&g.Nearest.Health==2,"no farming");
         Press("restart");
         Frame();Until("01.03");Wait(7);Check(!g.Input("next"),"decision");Press("sleep");Frame();
@@ -394,6 +395,7 @@ internal static class RouteChecks
         Until("02.08");Next();Walk();
         if(supply!="ammo")Press("secret");
         if(supply=="drink"){
+            if(g.Drinks>=SliceGame.WaterLimit)Press("quickWater");
             Press("secret");
             Check(g.CellarOpen&&SliceStage.Compose(g).Any(m=>m.art=="cellar"),"hidden tea room");
             int stash=g.Coins;
@@ -410,8 +412,10 @@ internal static class RouteChecks
         Press("switch");Wait(.2f);Check(!g.Input("fire")&&!g.OnRoad,"equipment gate");
         Press("switch");Wait(.2f);Press("switch");Wait(.2f);Press("fire");Wait(.4f);Walk();
         var life=g.Life;Wait(3);Check(g.Life==life&&!g.Input("next"),"safe shop");
+        if(supply=="drink"&&g.Drinks>=SliceGame.WaterLimit){Press("quickWater");life=g.Life;}
+        int stock=g.Drinks;
         Press(supply);Check(!g.Input(supply)&&g.Supply==supply,"one choice");
-        Check(supply=="ammo"?g.Ammo==6:g.Life==Math.Min(100,life+(supply=="drink"?16:32)),"supply effect");
+        Check(supply=="ammo"?g.Ammo==6:g.Life==life&&g.Drinks==stock+1,"supply is collected, not consumed");
         Until("03.07");Next();Walk();
         life=g.Life;Wait(4);Check(!g.Flow.Campaign.ThirstActive&&life==g.Life,"cure");
         Until("03.10");Check(!g.Input("next"),"turbo gate");Wait(6);
@@ -489,12 +493,13 @@ internal static class RouteChecks
         Frame(-1);Press("fire");Wait(.65f);Check(g.Boss==g.StationCapacity,"shot away");
         Frame(1);
         for(int tick=0;tick<fps*32&&!g.Shield&&!g.Lost;tick++){
+            if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
             if(DuelChecks.Oil(g))g.Input("jump");
             g.Input("fire");
             Frame(1);
         }
         Wait(.38f);
-        Check(g.Shield&&!g.Lost&&g.Ammo==0,$"last phase hp={g.Boss} life={g.Life} ammo={g.Ammo}");
+        Check(g.Shield&&!g.Lost&&g.Ammo==0,$"last phase hp={g.Boss} life={g.Life} ammo={g.Ammo} drinks={g.Drinks}");
         Check(g.BossPhase==3&&(g.WaveWarning>0||g.WaveX>0),"wave warning");
         float beforeTurbo=g.Life;
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
@@ -533,6 +538,7 @@ internal static class RouteChecks
         Wait(1.76f);Check(g.Height>0&&g.Echo>0,"imitator returned pulse");
         Wait(.6f);Walk();Check(g.Id=="05.03","reach train");Next();
         for(int i=0;i<fps*32&&g.Id=="05.03"&&!g.Lost;i++){
+            if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
             if(!g.EngineAlive&&g.EngineHP>0&&g.CanHit&&!g.Flash)g.AimFire(g.Nearest.World-g.CameraX,g.Nearest.Foot-90);
             if(g.EngineAlive&&g.EngineTime>3.7f&&!g.Flash)
                 g.AimFire(g.EngineWorld-g.CameraX,542);
@@ -577,6 +583,9 @@ internal static class RouteChecks
             }
             if(road=="07.03")Check(!g.BagAvailable&&!g.Input("switch"),"seized equipment");
             for(int tick=0;tick<fps*45&&g.OnRoad&&!g.Lost;tick++){
+                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
+                if(road=="06.01"&&g.WorldX>g.Goal-800&&g.Life<=g.MaxLife-18&&g.Drinks>0&&g.BagAvailable)g.Input("quickWater");
+                if(road=="07.03"&&g.Grounded&&g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<160))g.Input("jump");
                 bool stay=g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40;
                 if(!g.Flash&&!g.Switching&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<800)){
                     if(g.WhiteMarch&&g.NeedFog!=(g.Flow.Selected=="gas"))Press(auto?"secret":"switch");
@@ -630,6 +639,7 @@ internal static class RouteChecks
                 Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");
             }
             for(int tick=0;tick<fps*36&&g.OnRoad&&!g.Lost;tick++){
+                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
                 if(road=="10.08"&&DuelChecks.Seeds(g))g.Input("slide");
                 if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)
                     g.Input(g.MirrorPattern==1?"slide":"jump");

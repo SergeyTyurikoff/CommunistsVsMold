@@ -31,7 +31,7 @@ namespace Kommunisty.Games1
             string hint="";
             string objective=g.Chapter>=9?g.LastObjective:g.Chapter>=6?g.LineObjective:g.Id switch{
                 "01.05"=>"Следуйте за военным","01.06"=>"Догоните военного","01.08"=>"Пройдите к выходу",
-                "02.02"=>"Найдите кипяток","02.03" when g.MustClear=>"Заражённые    "+g.Defeated+" / "+g.ClearGoal,
+                "02.02"=>"Дойдите до чайника","02.03" when g.MustClear=>"Заражённые    "+g.Defeated+" / "+g.ClearGoal,
                 "02.03"=>"Найдите киоск","02.08"=>"К выставке проектов",
                 "03.01"=>"В подземный переход","03.03"=>"Выйдите из тоннеля","03.04"=>"К лавке",
                 "03.07"=>"Пройдите стройку","03.12"=>"Преодолейте стройку","03.13"=>"К вокзалу",
@@ -52,14 +52,20 @@ namespace Kommunisty.Games1
                     Art("officer",target+451,607,230*g.FigureScale,767,10,1295,714);
             }
 
-            if(g.Training){
-                if(target<1400)Art("props",target,612,80,695,634,1214,1210);
-            }
+            if(g.Training&&target<1400)Art("props",target,612,80,695,634,1214,1210);
             if(g.Id=="02.03"&&target<1140)Art("squarecast",target+680,612,411,68,642,532,1230);
             Street(g);
             DrawFixtures(g);
             DrawBreakables(g);
             Crates(g);
+            if(g.StorePresent){
+                float shopX=g.StoreWorld-g.CameraX;
+                if(shopX> -170&&shopX<1450){
+                    Art("fungus",shopX,612,180,640,638,1244,1238);
+                    if(g.StoreAvailable&&!g.PanelOpen&&!holding)
+                        Box(shopX-110,400,220,35,Black,"E   /   МАГАЗИН",17,Gold,"store");
+                }
+            }
             if(!holding&&g.Chapter==4&&g.Id=="04.03"&&target<840)Carriage(target+620);
             Encounters(g,ref hint);
             if(holding){worldEnd=marks.Count;return;}
@@ -119,10 +125,14 @@ namespace Kommunisty.Games1
                 if(point==0||x< -65||x>1340)continue;
                 ContactShadow(x,52);
                 Art("props",x,612,80,695,634,1214,1210);
-                if(Math.Abs(x-g.X)<195&&g.Life<g.MaxLife)
-                    Box(x-26,505,52,22,Black,g.HasCard(SliceGame.Clinic)?"+28":"+22",16,Lime);
+                if(!holding&&Math.Abs(x-g.X)<195){
+                    string pickup=g.CanAddWater?"+1 в рюкзак":g.Flow.Campaign.ItemsConfiscated?"Рюкзак изъят":"Рюкзак полон";
+                    Box(x-76,505,152,22,Black,pickup,16,Lime);
+                }
             }
-            if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
+            if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
+            if(g.Training&&g.Flow.Campaign.ThirstActive&&g.Time<12)
+                Box(290,85,700,37,Black,"ЖАЖДА: здоровье убывает. Подбери кипяток и нажми 1.",18,Gold);
             List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){
                 if(holding&&(e.Health<=0||g.ArrivalWarning(e)))continue;
@@ -574,17 +584,21 @@ namespace Kommunisty.Games1
                     Button(758,212,"Q   /   Смена","switch","584131");return;
                 case "03.05":
                     Shop(896);
-                    Talk("СО СВОЕЙ КРУЖКОЙ","Возьмите один предмет.");
-                    Button(42,380,"1    /    Кипяток   +16","drink","325D6D");
-                    Button(450,380,"2    /    Аптечка   +32","medkit",Leaf);
-                    Button(859,380,"3    /    В запас   +6 патронов","ammo");return;
+                    Talk("СО СВОЕЙ КРУЖКОЙ",g.CanAddWater?"Возьмите один предмет.":"Возьмите патроны, чтобы продолжить.");
+                    if(g.CanAddWater)
+                        Button(240,380,"1    /    Кипяток в рюкзак","one","325D6D");
+                    else
+                        Box(240,380,386,58,Black,g.Flow.Campaign.ItemsConfiscated?"Кипяток   /   Рюкзак изъят":"Кипяток   /   Рюкзак полон",20,Gold);
+                    Button(650,380,"2    /    В запас   +6 патронов","two");return;
                 case "03.06":case "03.07":
                     Art("fungus",726,562,306,145,648,483,1242);
                     Box(800,302,395,118,Cream);
                     Box(805,315,385,40,null,"ДЛЯ УВЕЛИЧЕНИЯ ЧЛЕНА",22,Black);
                     Box(805,358,385,44,null,"на водной основе",id=="03.06"?15:24,Leaf);
                     if(id=="03.07")StoryLine("03.07",0);
-                    footer=g.Supply=="medkit"?"АПТЕЧКА    /    +32":g.Supply=="drink"?"КИПЯТОК    /    +16":"ПАТРОНЫ    /    +6 В ЗАПАС";
+                    if(g.Supply=="drink")footer="КИПЯТОК    /    +1 ПОРЦИЯ В РЮКЗАКЕ";
+                    else if(g.Supply=="ammo")footer="ПАТРОНЫ    /    +6 В ЗАПАС";
+                    else if(g.Supply=="medkit")footer="ПРИПАСЫ ИЗ СТАРОГО СОХРАНЕНИЯ";
                     break;
                 case "03.08":Talk("ЖАЖДА ПРОШЛА","Здоровье больше не убывает.");break;
                 case "03.09":Talk("ЛЕНИН","А что это за кнопка выросла?");break;

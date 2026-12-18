@@ -72,7 +72,6 @@ namespace Kommunisty.Games1
             {
                 case "vitality" when Vitality < StatCap:
                     growth.vitality++;
-                    Life = Math.Min(MaxLife, Life + 10);
                     return true;
                 case "speed" when Speed < StatCap: growth.speed++; return true;
                 case "defense" when Defense < StatCap: growth.defense++; return true;

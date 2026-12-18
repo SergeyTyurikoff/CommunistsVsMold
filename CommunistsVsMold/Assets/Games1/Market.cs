@@ -30,7 +30,7 @@ namespace Kommunisty.Games1
 
         private static readonly MarketRare[] marketRares =
         {
-            new MarketRare(RareHerbs, 20, "Травяной сбор", $"+{HerbHealing} ОЗ от расходников", "buyRareHerbs", HerbsForgeShift),
+            new MarketRare(RareHerbs, 20, "Травяной сбор", $"+{HerbHealing} ОЗ от кипятка", "buyRareHerbs", HerbsForgeShift),
             new MarketRare(RareTag, 24, "Счётная бирка", $"+{TagIncome} монеты за победу", "buyRareTag", TagForgeShift),
             new MarketRare(RareInsoles, 26, "Лёгкие стельки", $"+{InsoleSpeedPercent}% к скорости бега", "buyRareInsoles", InsolesForgeShift),
             new MarketRare(RareCharm, 30, "Медный оберег", $"−{CharmGuardPercent}% входящего урона", "buyRareCharm", CharmForgeShift)
@@ -120,10 +120,7 @@ namespace Kommunisty.Games1
 
             MarketPoster(g, shop, accent);
             MarketHeading(MarketCenter, 142, "РАСХОДНИКИ", accent);
-            MarketSupply(g, 182, 4, "Кипяток", g.Drinks, SliceGame.WaterLimit,
-                SliceGame.WaterHealing, SliceGame.WaterPrice, "buyWater", "Выпить", "useWater");
-            MarketSupply(g, 270, 5, "Аптечка", g.Medkits, SliceGame.MedkitLimit,
-                SliceGame.MedkitHealing, SliceGame.MedkitPrice, "buyMedkit", "Применить", "useMedkit");
+            MarketWater(g);
 
             MarketHeading(MarketCenter, 360, "ПЕЧАТИ", accent);
             MarketPrint(g, 400, SliceGame.PowerPrint, "Печать силы", "+1 к урону оружия", "buyPower");
@@ -215,9 +212,9 @@ namespace Kommunisty.Games1
             }
             else
             {
-                int count = g.Drinks + g.Medkits;
+                int count = g.Drinks;
                 string status = count == 0 ? "Расходников нет" : g.Life < g.MaxLife ? "Можно лечиться" : "Здоровье полное";
-                Box(62, 505, 236, 42, null, $"Припасы   {count} / {SliceGame.WaterLimit + SliceGame.MedkitLimit}", 23, MarketIvory);
+                Box(62, 505, 236, 42, null, $"Кипяток   {count} / {SliceGame.WaterLimit}", 23, MarketIvory);
                 Box(62, 550, 236, 29, null, status, 18, MarketGold);
             }
         }
@@ -241,21 +238,22 @@ namespace Kommunisty.Games1
             }
         }
 
-        private void MarketSupply(SliceGame g, int y, int icon, string name, int count, int limit,
-            int healing, int price, string buyKey, string useLabel, string useKey)
+        private void MarketWater(SliceGame g)
         {
+            const int y = 182;
             bool shop = g.StoreOpen;
+            int count = g.Drinks, limit = SliceGame.WaterLimit, price = SliceGame.WaterPrice;
             string unavailable;
             if (shop)
                 unavailable = count >= limit ? "Рюкзак полон" : MarketShortfall(g, price);
             else
                 unavailable = count == 0 ? "Нет запаса" : g.Life >= g.MaxLife ? "Здоровье полное" : null;
 
-            string label = shop ? MarketBuyLabel(price) : useLabel;
-            string key = unavailable == null ? (shop ? buyKey : useKey) : null;
-            string detail = $"{count} / {limit}   ·   до +{healing + g.HealBonus} ОЗ";
-            MarketSlot(MarketCenter, y, 76, name, detail, unavailable ?? label, key, shop ? MarketPine : MarketBrick);
-            HudIcon(icon, MarketCenter + 36, y + 68, 60);
+            string label = shop ? MarketBuyLabel(price) : "Выпить";
+            string key = unavailable == null ? (shop ? "buyWater" : "useWater") : null;
+            string detail = $"{count} / {limit}   ·   до +{SliceGame.WaterHealing + g.HealBonus} ОЗ";
+            MarketSlot(MarketCenter, y, 76, "Кипяток", detail, unavailable ?? label, key, shop ? MarketPine : MarketBrick);
+            HudIcon(4, MarketCenter + 36, y + 68, 60);
         }
 
         private void MarketPrint(SliceGame g, int y, int print, string name, string effect, string buyKey)

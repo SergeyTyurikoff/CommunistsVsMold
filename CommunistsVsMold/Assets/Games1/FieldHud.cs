@@ -15,8 +15,8 @@ namespace Kommunisty.Games1
         internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic||Streaming) && Flow.Campaign.Items.Contains("pistol");
 
         // Resolve keyboard digits here so the introduction and the scripted shop keep their choices.
-        private string NumberAction(int digit) => Id=="03.05" ? (digit==1?"drink":"medkit")
-            : OnRoad||Arena ? (digit==1?"quickWater":"quickMedkit") : (digit==1?"wake":"sleep");
+        private string NumberAction(int digit) => Id=="03.05" ? (digit==1?"drink":"ammo")
+            : OnRoad||Arena ? (digit==1?"quickWater":"unused") : (digit==1?"wake":"sleep");
     }
 
     public sealed partial class SliceStage
@@ -50,7 +50,7 @@ namespace Kommunisty.Games1
             float duration=g.Arena?3:g.MoldRoad?SliceGame.RamDuration:6;
             if(g.Chapter==12)Gauge(685,1,"Плесень",Leaf);
             else if(g.Chapter>=6)Gauge(685,g.AutoMold?g.Croc/5:g.Id=="07.03"?g.Charge:1,
-                g.Id=="07.03"?(g.AutoMold?"Крокодил   "+Math.Ceiling(g.Croc)+" с":g.CanSnap?"T    /    Крокодил":g.Mastered?"Второе дыхание  ·  +2 ОЗ":"Достоинство"):g.Baggage?"Без багажа":g.WhiteMarch?"Газомёт    /    E":"Смена    /    Q",Leaf);
+                g.Id=="07.03"?(g.AutoMold?"Крокодил   "+Math.Ceiling(g.Croc)+" с":g.CanSnap?"T    /    Крокодил":g.Mastered?"Второе дыхание  ·  +1 к удару":"Достоинство"):g.Baggage?"Без багажа":g.WhiteMarch?"Газомёт    /    E":"Смена    /    Q",Leaf);
             else if(g.Chapter==5)Gauge(685,g.BounceKnown?1-g.BounceDelay/2.5f:0,!g.BounceKnown?"Подскок    /    скоро":g.BounceDelay>0?"Подскок    "+g.BounceDelay.ToString("0.0")+" с":"Т    /    Подскок",Leaf);
             else if(g.Arena&&!g.Shield)Gauge(685,0,"Таран    /    финал боя","236356");
             else if(g.CanRam)Gauge(685,1,"T    /    Грибной таран",Leaf);
@@ -64,7 +64,6 @@ namespace Kommunisty.Games1
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
-            Slot(479,5,"2","quickMedkit",heal&&g.Medkits>0,count:g.Medkits);
             Slot(555,6,"I","bag",g.BagAvailable);
             Slot(631,7,"B","store",g.StoreAvailable);
 

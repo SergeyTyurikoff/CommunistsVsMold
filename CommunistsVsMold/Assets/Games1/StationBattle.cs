@@ -99,11 +99,11 @@ namespace Kommunisty.Games1
             HeldWorld=null;
             if(!retry){
                 Attempt=1;
-                Life=Math.Max(65,Life);checkpointLife=Life; SaveBag();
+                checkpointLife=Life; SaveBag();
                 startAmmo=Ammo;
                 startItem=Flow.Selected;
             }else{
-                Life=Math.Max(48,checkpointLife);
+                Life=checkpointLife;
                 Ammo=startAmmo; RestoreBag();
                 Flow.RestoreSelection(startItem);
             }

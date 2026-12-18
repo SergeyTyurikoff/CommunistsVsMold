@@ -158,8 +158,17 @@ namespace Kommunisty.Games1
                 for(int i=0;i<3;i++)g.Input("retry");
                 Expect(g.Life==35,"manual repeat");
                 for(int i=0;i<2;i++){g.Life=0;g.Input("retry");}
-                Expect(g.Life==(mode==0?80:mode==1?60:35),"floor by difficulty");
+                Expect(g.Life==35,"retry restores checkpoint health without extra healing");
             }
+            var fragile=new SliceGame(data);
+            Expect(fragile.Flow.Campaign.JumpToScene("03.12"),"low health rush scene");
+            fragile.WorldX=9900;fragile.Life=.5f;fragile.StartRoad();
+            for(int i=0;i<60*6&&fragile.Id=="03.12"&&!fragile.Lost;i++)fragile.Tick(1f/60,1);
+            Expect(!fragile.Lost&&fragile.Id!="03.12"&&fragile.Life>0&&fragile.Life<=.5f,"low health rush remains passable without healing");
+            var full=new SliceGame(data);
+            Expect(full.Flow.Campaign.JumpToScene("03.05"),"full bag supply scene");
+            full.drinks=WaterLimit;
+            Expect(!full.Input("one")&&full.Input("two")&&full.Supply=="ammo"&&full.Ammo==6,"full bag still allows ammo and progression");
             var st=new GameSession(data);
             st.Advance(0,0,"chapter9",null,0,0,false);
             Expect(st.Game.Flow.Campaign.JumpToScene("09.04"),"cameo");
@@ -171,7 +180,7 @@ namespace Kommunisty.Games1
                 else Expect(st.Music==null,"cut");
             }
             Expect(cues.Contains("g1_plate_hit")&&cues.Contains("g1_crunch")&&cues.Contains("g1_stamp"),"foley");
-            Console.WriteLine("PASS 25-30: tutorial, jump buffer, timer, three retry floors and cameo cue sequence");
+            Console.WriteLine("PASS 25-30: tutorial, jump buffer, timer, checkpoint retry and cameo cue sequence");
         }
 
         internal void PaceSeed(bool reset,int seed){

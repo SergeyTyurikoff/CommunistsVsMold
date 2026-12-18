@@ -8,7 +8,8 @@ namespace Kommunisty.Games1
 
         private const int StartingCoins = 14, CoinLimit = 999;
         internal const int WaterPrice = 8, WaterLimit = 3, WaterHealing = 18;
-        internal const int MedkitPrice = 14, MedkitLimit = 2, MedkitHealing = 36;
+        // Legacy checkpoint limit. Keep the saved stock readable without exposing medkits in play.
+        internal const int MedkitLimit = 2;
 
         private SupplyPanel supplyPanel;
         private int drinks, medkits;
@@ -19,9 +20,12 @@ namespace Kommunisty.Games1
         public bool PanelOpen => StreetOpen || CellarOpen || BagOpen || StoreOpen || StatsOpen;
 
         internal int Medkits => medkits;
-        internal bool BagAvailable => !Exhibition&&Chapter!=11&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12" && Id != "03.05"
-            && (OnRoad || Arena);
-        internal bool StoreAvailable => BagAvailable && OnRoad && !Arena;
+        internal bool CanAddWater => !Flow.Campaign.ItemsConfiscated && drinks < WaterLimit;
+        internal bool BagAvailable => !Exhibition&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12"
+            && (OnRoad || Arena || Id == "03.05" || Id == "02.09" && !CellarOpen);
+        internal float StoreWorld => origin + Math.Min(100f, Math.Max(0, goal-origin)*.15f);
+        internal bool StorePresent => OnRoad && !Arena && !Mounted && !Exhibition && !TwinScene && Chapter>=2 && !Flow.Campaign.ItemsConfiscated;
+        internal bool StoreAvailable => BagAvailable && StorePresent && Math.Abs(WorldX-StoreWorld)<=160f;
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
         private bool BagOpen => supplyPanel == SupplyPanel.Bag && BagAvailable;
 
@@ -79,37 +83,34 @@ namespace Kommunisty.Games1
                 case "buyDash":return BuyPrint(LongDash);
                 case "buyGuard":return BuyPrint(GuardPrint);
                 case "buyWater" when StoreOpen:
-                    return BuySupply(ref drinks, WaterPrice, WaterLimit);
-                case "buyMedkit" when StoreOpen:
-                    return BuySupply(ref medkits, MedkitPrice, MedkitLimit);
+                    if (Coins < WaterPrice || !TryAddWater())
+                        return false;
+                    Coins -= WaterPrice;
+                    return true;
                 case "useWater" when BagOpen:
                 case "quickWater" when BagAvailable && !PanelOpen:
-                    return UseSupply(ref drinks, WaterHealing);
-                case "useMedkit" when BagOpen:
-                case "quickMedkit" when BagAvailable && !PanelOpen:
-                    return UseSupply(ref medkits, MedkitHealing);
+                    return UseWater();
                 default:
                     return false;
             }
         }
 
-        private bool BuySupply(ref int stock, int price, int limit)
+        private bool TryAddWater()
         {
-            if (Coins < price || stock >= limit)
+            if (!CanAddWater)
                 return false;
 
-            Coins -= price;
-            stock++;
+            drinks++;
             return true;
         }
 
-        private bool UseSupply(ref int stock, int healing)
+        private bool UseWater()
         {
-            if (stock <= 0 || Life >= MaxLife)
+            if (drinks <= 0 || Life >= MaxLife)
                 return false;
 
-            stock--;
-            Life = Math.Min(MaxLife, Life + healing + HealBonus);
+            drinks--;
+            Life = Math.Min(MaxLife, Life + WaterHealing + HealBonus);
             // Close after a dose so a repeated click cannot spend the next item.
             supplyPanel = SupplyPanel.Closed;
             return true;

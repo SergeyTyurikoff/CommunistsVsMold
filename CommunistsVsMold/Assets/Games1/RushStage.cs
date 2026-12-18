@@ -42,7 +42,7 @@ namespace Kommunisty.Games1
             for(int i=roadStart;i<marks.Count;i++)marks[i].y+=lift;
             if(hasHead)headY+=lift;
             if(pinnedBoss!=null)LastBar(pinnedBoss);
-            if(g.WaterFlash>0&&!g.RushActive)Box(933,84,334,36,Leaf,"КИПЯТОК   /   "+(int)Math.Ceiling(g.Life)+" ОЗ",17);
+            if(g.WaterFlash>0&&!g.RushActive)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             if(lift>95){
                 foreach(var e in g.Enemies){
                     if(!e.Active||e.Health<=0||g.Hidden(e)||e.Top+lift<617||!g.Visible(e))continue;
@@ -56,7 +56,7 @@ namespace Kommunisty.Games1
         void DrawIncursion(SliceGame g){
             if(!g.FieldAction||g.RushSeed==0)return;
             if(g.RushGift>0){
-                Box(22,134,296,33,g.Payday?Black:Leaf,g.Payday?"АВАНС    +2 мон. за победу":"САНЧАСТЬ    +3 ОЗ за победу",16,Cream);
+                Box(22,134,296,33,g.Payday?Black:Leaf,g.Payday?"АВАНС    +2 мон. за победу":"ДЕРЖАТЬ ОБОРОНУ",16,Cream);
                 Box(22,167,296*g.RushGift/2.2f,3,Gold);
             }
             var elite=g.RushElite;

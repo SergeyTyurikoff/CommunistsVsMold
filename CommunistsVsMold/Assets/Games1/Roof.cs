@@ -86,7 +86,6 @@ namespace Kommunisty.Games1
                 }
             }
             if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
-            if(EngineTime==0)Life=Math.Max(52,Life);
             EngineTime+=dt*EngineRate;
             EngineFlash=Math.Max(0,EngineFlash-dt);
             float t=CycleTime;

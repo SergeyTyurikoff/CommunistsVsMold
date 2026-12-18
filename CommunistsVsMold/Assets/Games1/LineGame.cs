@@ -55,7 +55,6 @@ namespace Kommunisty.Games1
         void BoardLine(){
             ResetArena();ResetRoof();ResetLine();
             Charge=TurboTime=0;
-            Life=Math.Max(54,Life);
         }
         void ResetLine(){
             Gust=Mist=Swing=Reversal=GateLift=Croc=Recoil=FogX=0;
@@ -106,9 +105,8 @@ namespace Kommunisty.Games1
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||WaitingForLastLine(e)||d< -70||d>SpecialReach||Math.Abs(Height-e.Rise)>158)continue;
-                        Damage(e,AutoMold?7:3,weapon:true);hit=true;
+                        Damage(e,(AutoMold?7:3)+(Mastered?1:0),weapon:true);hit=true;
                     }
-                    if(hit&&Mastered)Life=Math.Min(MaxLife,Life+2);
                     if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
                     return true;
                 case "conductor":

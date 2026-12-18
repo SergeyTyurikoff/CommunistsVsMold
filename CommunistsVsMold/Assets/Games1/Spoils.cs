@@ -84,7 +84,7 @@ namespace Kommunisty.Games1
             var kind = e.Style switch
             {
                 Foe.Courier or 0 => SpoilsKind.Water,
-                Foe.Brute or 1 => SpoilsKind.Medkit,
+                Foe.Brute or 1 => SpoilsKind.Coin,
                 _ => SpoilsKind.Coin
             };
             spoilsDrops.Add(new SpoilsDrop(e.World, kind, deck));
@@ -94,10 +94,10 @@ namespace Kommunisty.Games1
 
             chainTime = ChainWindow;
             Chain++;
-            if (Chain >= 2) Reward(1);
-            if (!ComboBoost || Chain%5!=0) return;
+            if (Chain >= 3 && Chain%3==0) Reward(1);
+            if (!ComboBoost || Chain%8!=0) return;
             // A milestone is paid once through the same deduplicated defeat path.
-            ChainPrize=Math.Min(9,3*(Chain/5));
+            ChainPrize=Math.Min(6,2*(Chain/8));
             Reward(ChainPrize);
             PrizeLeft=1.35f;
             ComboPulse=.34f; ComboX=WorldX; ComboY=Height;
@@ -133,16 +133,15 @@ namespace Kommunisty.Games1
                     continue;
                 }
 
+                if (drop.Kind == SpoilsKind.Water && !CanAddWater) continue;
                 spoilsDrops.RemoveAt(i);
                 switch (drop.Kind)
                 {
                     case SpoilsKind.Water:
-                        if (drinks < WaterLimit) drinks++;
-                        else Reward(WaterPrice / 4);
+                        TryAddWater();
                         break;
                     case SpoilsKind.Medkit:
-                        if (medkits < MedkitLimit) medkits++;
-                        else Reward(MedkitPrice / 4);
+                        Reward(1);
                         break;
                     case SpoilsKind.Coin:
                         Reward(1);

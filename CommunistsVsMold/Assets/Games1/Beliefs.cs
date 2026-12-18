@@ -64,7 +64,7 @@ namespace Kommunisty.Games1
 
         static readonly string[] MasterIds={"obrez","pistol","mosin","maxim","conductor","gas","special"};
         static readonly string[] Names={"Конфискация","Сверхурочная","Красная нить","Стахановец","Попутный ветер","Густой туман","Второе дыхание"};
-        static readonly string[] Effects={"Дольше оглушает","Быстрее готов снова","+1 к силе удара","Ещё один импульс","Сильнее отталкивает","Шире облако","Возвращает 2 ОЗ за удар"};
+        static readonly string[] Effects={"Дольше оглушает","Быстрее готов снова","+1 к силе удара","Ещё один импульс","Сильнее отталкивает","Шире облако","+1 к силе удара"};
         int MasterIndex=>Array.IndexOf(MasterIds,Flow.Selected);
         internal int MasterBit=>MasterIndex<0||Chapter==11?0:1<<MasterIndex;
         internal bool Mastered=>(MasterMask&MasterBit)!=0;
@@ -104,18 +104,14 @@ namespace Kommunisty.Games1
         }
         internal float Exposure=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+
             (Capital?.16f:Commune?-.12f:0)+Deals*.035f+Stains*.12f+(Capital?.04f*CountBits(run.branch):0)+(Mutant?.22f:0)));
-        internal int HealBonus=>RareHealing+(Commune?5:0)+ForgeHeal+(HasCard(Clinic)?6:0)+(Relic(3)?5:0);
+        internal int HealBonus=>RareHealing+(Commune?5:0)+(Gift(1)?2+(Commune&&Major(0)?2:0):0)+ForgeHeal+(HasCard(Clinic)?6:0)+(HasCard(Reserve)?8:0)+(Relic(3)?5:0);
         void PayVictory(Foe e){
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
-            Reward(((e.Reinforcement?1:2)+RareIncome+elite+BonusCash+(Capital?1:0))*(Mutant&&Capital?2:1));
-            if(RushGift>0){
-                if(Payday)Reward(2);
-                else Life=Math.Min(MaxLife,Life+3);
-            }
+            Reward(((e.Reinforcement?0:1)+RareIncome+elite+BonusCash+(Capital?1:0))*(Mutant&&Capital?2:1));
+            if(RushGift>0&&Payday)Reward(2);
             e.Paid=Coins-cash;
-            if(Gift(1))Life=Math.Min(MaxLife,Life+2+(Commune&&Major(0)?2:0));
             if(HasCard(FiveYears)&&Wins%3==0)EarnVictory();
             EarnVictory();
             if(elite>0||Plus&&run.wins%3==0)EarnVictory();
@@ -132,7 +128,7 @@ namespace Kommunisty.Games1
             Box(652,60,280,48,Black,g.PathName.ToUpperInvariant(),20,Ivory);
             Box(939,60,315,48,Black,"Плесень    "+(int)(100*g.Infection)+" %",20,Lime);
             string[] title={"Коммунист","Взаимопомощь","Солидарность","Капиталист","Скидка акционера","Монополия"};
-            string[] note={"+5 ОЗ к лечению  ·  −12% плесени","+2 ОЗ за победу","−10% входящего урона","+1 монета за победу  ·  +16% плесени","Мастерство дешевле на 4","+1 к силе при 30 монетах"};
+            string[] note={"+5 ОЗ от кипятка  ·  −12% плесени","+2 ОЗ от кипятка","−10% входящего урона","+1 монета за победу  ·  +16% плесени","Мастерство дешевле на 4","+1 к силе при 30 монетах"};
             for(int i=0;i<6;i++){
                 int x=28+i%3*416,y=121+i/3*95;
                 bool own=g.Gift(i), can=g.CanLearn(i);

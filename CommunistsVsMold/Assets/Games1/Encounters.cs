@@ -148,7 +148,7 @@ namespace Kommunisty.Games1
                 "06.01"=>new[]{960,2090,3110,4020,5150,6520,7670,8580,9760},"07.03"=>new[]{875,1770,2450,3210,4420,5410,6640,7630},
                 "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},"08.03"=>new[]{4210,5200,6250,7580,9330},
                 "05.01"=>new[]{610,1850}, "05.02"=>new[]{2900,4480}, "05.03"=>new[]{5080,6170,7030},
-                "02.02"=>new[]{780,1660,3120},
+                "02.02"=>new[]{780,1660,3120,Kettle},
                 "02.03"=>new[]{4680,5650,7420,8740,9660},
                 "02.08"=>new[]{10430,12150,13370},
                 "03.01"=>new[]{690,1860,2940},
@@ -171,7 +171,7 @@ namespace Kommunisty.Games1
             sprayDelay=Math.Max(0,sprayDelay-dt);
             for(int i=0;i<Water.Length;i++){
                 if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135)continue;
-                Life=Math.Min(MaxLife,Life+22+(HasCard(Clinic)?6:0));
+                if(!TryAddWater())continue;
                 Water[i]=0; WaterFlash=.9f;
             }
             CrateStep(dt);

@@ -72,6 +72,11 @@ namespace Kommunisty.Games1
             Expect(shop.Input("guest1")&&shop.Guest==1&&shop.Input("buyRareHerbs")&&shop.Input("buyRareCharm"),"herbalist");
             Expect(shop.Input("forge2RareHerbs")&&shop.Input("forge2RareCharm")&&shop.HerbalSynergy,"pair");
             Expect(shop.Input("guest0")&&!shop.MerchantStocks(RareHerbs),"back to regular merchant");
+            var kiosk=Station();
+            Expect(kiosk.StoreAvailable&&kiosk.Input("secret")&&kiosk.StoreOpen,"action opens nearby shop");
+            kiosk.Input("close");kiosk.WorldX=kiosk.StoreWorld+250;
+            Expect(!kiosk.StoreAvailable&&!kiosk.Input("store")&&!kiosk.StoreOpen,"shop unavailable away from kiosk");
+            kiosk.Input("secret");Expect(!kiosk.StoreOpen,"action elsewhere cannot open shop");
             var watch=new SliceGame(data);watch.Input("chapter6");
             for(int i=0;i<6&&!watch.OnRoad;i++)watch.Input("next");
             watch.run.wins=8;
@@ -81,7 +86,7 @@ namespace Kommunisty.Games1
                 wave.CrowdStep(220,.02f);
                 Expect(wave.RushGift>0,"event trigger");
                 wave.PayVictory(new Foe(0,0));
-                Expect(wave.Life==(payday?84:87)&&wave.Coins==(payday?18:16),"rush reward");
+                Expect(wave.Life==84&&wave.Coins==(payday?17:15),"rush reward does not heal");
             }
             var g=Station();g.growth.xp=FloorXP(10);g.Coins=36;g.run.seed=421;g.SaveBag();
             string before=g.Checkpoint();
@@ -112,8 +117,15 @@ namespace Kommunisty.Games1
             Expect(!RunLog.Read(log.Pack(),2,true,true,out _),"no resurrection without card");
             log.cards=1<<Reserve;
             Expect(!RunLog.Read(log.Pack(),1,true,true,out _),"level budget");
-            g=Station();g.run.cards=1<<Reserve;g.Life=0;
-            Expect(g.Rescue()&&g.Life==36,"revive");g.Life=0;Expect(!g.Rescue(),"no second revive");
+            var cup=Station();cup.Life=30;cup.Water=new[]{(int)cup.WorldX};
+            cup.EncounterStep(.01f,cup.WorldX);
+            Expect(cup.drinks==1&&cup.Life==30&&cup.Water[0]==0,"pickup stores kettle without healing");
+            Expect(cup.Input("quickWater")&&cup.Life==48&&cup.drinks==0,"only explicit use heals");
+            cup.drinks=WaterLimit;cup.Water=new[]{(int)cup.WorldX};cup.EncounterStep(.01f,cup.WorldX);
+            Expect(cup.drinks==WaterLimit&&cup.Water[0]!=0&&cup.Life==48,"full bag leaves kettle in place");
+            g=Station();g.run.cards=1<<Reserve;g.Life=10;g.drinks=1;
+            Expect(g.Input("quickWater")&&g.Life==36&&g.drinks==0,"reserve improves the kettle");
+            g.Life=0;g.Tick(.02f,0);Expect(g.Lost&&g.Life==0,"no automatic revival");
             Expect(Grade(6,0,2,10,12)=="S"&&Grade(0,5,0,99,10)=="D","rank bounds");
             for(int i=1;i<=5;i++){
                 var fight=new SliceGame(data);fight.EnterBout(i);
@@ -126,7 +138,7 @@ namespace Kommunisty.Games1
                 Expect(fight.ShowPhase>=2&&fight.ShowBreakLeft[0]>0,"arena "+i);
                 fight.AwardRelic(i-1);Expect(fight.RelicMask==0,"no trophies from rematches");
             }
-            Console.WriteLine("PASS 13–15: lift, collapse, rescue, perfect dodge, bounce, stop, draft, v6 rollback, shop, rank and boss phases");
+            Console.WriteLine("PASS 13–15: lift, collapse, kettle, perfect dodge, bounce, stop, draft, v6 rollback, shop, rank and boss phases");
         }
     }
 }

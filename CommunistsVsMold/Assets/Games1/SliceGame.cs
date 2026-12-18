@@ -49,8 +49,6 @@ namespace Kommunisty.Games1
         internal bool Mounted=>OnRoad&&Chapter==11;
         internal bool CanUseGear=>Mounted||Chapter!=11&&(!Mushroom||ArmedMold);
         internal bool Automatic=>OnRoad&&CanUseGear&&Flow.Selected=="maxim";
-        int falls;
-        int RetryFloor=>Exhibition||Difficulty==2||falls<2?0:Difficulty==0?80:60;
         void Learn(string action){
             if(Training&&Flow.Signal(action))LessonPulse=1;
         }
@@ -165,7 +163,7 @@ namespace Kommunisty.Games1
             EndDialogue();
             if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
-            falls=0;CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
+            CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
@@ -188,7 +186,6 @@ namespace Kommunisty.Games1
             HeldWorld=null;Settle();
             Attempt=1;
             goal=Destination; origin=WorldX;
-            if(FightShow!=ShowFight.None)Life=Math.Max(Life,Duel?84:72);
             entryCharge=Charge;
             TurboTime=0;
             if(MoldRoad)Scattered=0;
@@ -219,7 +216,6 @@ namespace Kommunisty.Games1
             switch(Id)
             {
                 case "02.02":
-                    Life=Math.Min(MaxLife,Life+31);
                     Flow.FinishTraining();
                     StartRoad();
                     return;
@@ -230,25 +226,18 @@ namespace Kommunisty.Games1
             }
         }
         internal int Attempt {get;private set;}=1;
-        // Local to the current road. Relief cannot be banked by manual restarts.
-        void ApplyRelief(int losses){
-            falls=losses;
-            Life=Math.Max(Life,Math.Min(MaxLife,RetryFloor));
-        }
         bool Retry()
         {
             if(!OnRoad&&!Arena)return false;
-            int losses=falls+(Lost?1:0);
-            if(Arena){Attempt++;BeginBattle(true);ApplyRelief(losses);return true;}
+            if(Arena){Attempt++;BeginBattle(true);return true;}
             int nextAttempt=Attempt+1;
             if(MoldRoad||HasStationPit)Charge=entryCharge;
             WorldX=origin;RestoreBag();
             if(Chapter>=6)Flow.RestoreSelection(lineSelection);
-            Life=Math.Max(checkpointLife,Id=="03.12"?35:24);
+            Life=checkpointLife;
             ContactLoss=TimedOut=false;
             if(Training)Flow.RetryTraining();
             StartRoad();Attempt=nextAttempt;
-            ApplyRelief(losses);
             return true;
         }
 
@@ -260,9 +249,13 @@ namespace Kommunisty.Games1
             if(DraftInput(key))return true;
             if(DraftOpen&&key!="close"&&key!="stats")return false;
             if(PolicyInput(key)||MarketInput(key))return true;
-            if(key=="one"||key=="two")key=NumberAction(key=="one"?1:2);
+            if(Id!="03.05"&&(key=="one"||key=="two"))key=NumberAction(key=="one"?1:2);
             if(key=="secret"&&WhiteMarch&&!PanelOpen)return QuickFog();
-            if(CellarOpen||key=="secret")return TeaInput(key);
+            if(CellarOpen)return TeaInput(key);
+            if(key=="secret"){
+                if(TeaInput(key))return true;
+                return !PanelOpen&&StoreAvailable&&BagInput("store");
+            }
             if(BagInput(key))return true;
             if(PanelOpen)return false;
             if(key=="chapter2"&&AtIntro){Flow.StartSquare();ResetStage();return true;}
@@ -283,12 +276,16 @@ namespace Kommunisty.Games1
                 Settle();return Flow.Choose(key=="wake");
             }
             if(Id=="03.05"){
-                if(key!="drink"&&key!="medkit"&&key!="ammo")return false;
+                key=key switch { "one"=>"drink", "two"=>"ammo", _=>key };
+                if(key!="drink"&&key!="ammo")return false;
+                bool takingWater=key=="drink";
+                if(takingWater&&!CanAddWater)return false;
+                if(!Flow.Signal("supply"))return false;
                 Supply=key;
-                if(key=="ammo")Ammo=6;
-                else Life=Math.Min(MaxLife,Life+(key=="drink"?16:32));
+                if(takingWater)drinks++;
+                else Ammo=6;
                 Settle();
-                return Flow.Signal("supply");
+                return true;
             }
             if(Id=="03.10"){
                 if(key!="turbo")return false;
@@ -314,7 +311,7 @@ namespace Kommunisty.Games1
                     int chapter=Chapter;
                     Flow.Next();Settle();
                     if(Chapter!=chapter){HeldWorld=null;WorldX=220;Defeated=0;
-                        if(Chapter==5){ResetArena();ResetRoof();Life=Math.Max(36,Life);}
+                        if(Chapter==5){ResetArena();ResetRoof();}
                         if(Chapter>=6)BoardLine();}
                     if(Training){StartRoad();}
                     if(Id=="03.12")StartRoad();
@@ -400,12 +397,14 @@ namespace Kommunisty.Games1
                     if(fired&&previousLock>0)flash-=Math.Max(0,part-previousLock);
                 }
                 if(Sparring&&Life<=0){
+                    // A knockdown ends the sparring round before the next one starts at full health.
                     Knockdowns++;
                     Life=MaxLife;
                     ContactLoss=false;
                     hitDelay=1.5f;
                     MarkMove("СНОВА В СТРОЮ",1.2f);
-                }else if(Lost)Rescue();
+                    break;
+                }
                 dt-=part;
             }
             // The final physics substep can be a rounding remainder with zero displacement.
@@ -433,7 +432,8 @@ namespace Kommunisty.Games1
             if(Flow.Campaign.ThirstActive&&(!Training||Time>12))Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
             if(Id=="03.12"){
                 TurboTime=Math.Max(0,TurboTime-dt);
-                Life=Math.Max(0,Life-dt*4);
+                // This timed, inventory-locked sequence must remain retryable at low health.
+                Life=Math.Max(Math.Min(1,Life),Life-dt*4);
                 TimedOut=TurboTime<=0;
             }
             if(Lost){Running=false;return;}

@@ -141,7 +141,7 @@ namespace Kommunisty.Games1
             }
             else
             {
-                Box(52, 638, 484, 40, null, "1  /  Кипяток     ·     2  /  Аптечка   при закрытом рюкзаке", 17, MarketIvory);
+                Box(52, 638, 484, 40, null, "1  /  Выпить кипяток при закрытом рюкзаке", 17, MarketIvory);
                 Box(538, 638, 241, 40, null, $"Редкости в рюкзаке   {rareCount} / {SliceGame.MarketRares.Count}", 15, MarketGold);
             }
 

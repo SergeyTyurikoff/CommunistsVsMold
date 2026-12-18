@@ -36,8 +36,7 @@ namespace Kommunisty.Games1
             if(dash<=0&&!(low&&Sliding))return false;
             if(RivalActive)DodgeReply();
             if(DoubleEnabled&&dodgeWindow>0&&SlowLeft<=0){
-                dodgeWindow=0;SlowLeft=.39f;PerfectCount++;
-                if(HasCard(Strike))Life=Math.Min(MaxLife,Life+4);
+                dodgeWindow=0;SlowLeft=HasCard(Strike)?.53f:.39f;PerfectCount++;
                 MarkMove("В ПОСЛЕДНИЙ МИГ",.75f);
             }
             return true;
@@ -160,12 +159,11 @@ namespace Kommunisty.Games1
                     Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0))continue;
                 float crown=612-e.Top;
                 if(crown>410||prior<crown||Height>crown)continue;
-                Height=crown;velocity=560*(HasCard(Spring)?1.2f:1)*(Relic(1)?1.1f:1);
+                Height=crown;velocity=560*(HasCard(Spring)?1.2f:1)*(Relic(1)?1.1f:1)*(HasCard(Solidarity)?1.1f:1);
                 usedBurst=airUsed=false;bounceWait=.22f;AirKick=.23f;Stomps++;
                 bool crush=speed<=-470||ArmedMold;
                 Damage(e,crush?3:1);
                 KickAway(e,next,crush?278:184);
-                if(HasCard(Solidarity))Life=Math.Min(MaxLife,Life+3);
                 MarkMove(e.Health==0?"РАЗДАВЛЕН":"ОТСКОК",.46f);return;
             }
         }
