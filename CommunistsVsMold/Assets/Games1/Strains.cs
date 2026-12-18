@@ -15,6 +15,9 @@ namespace Kommunisty.Games1
         }
 
         internal const float BlastRadius = 158f, BlastFuse = .72f, BlastFlash = .29f;
+        const float FloatingNear = 240f, FloatingFar = 340f, FloatingReach = 420f;
+        const float FloatingRetreatSpeed = 210f, FloatingApproachSpeed = 286f;
+        const float FloatingWindup = .64f, FloatingCooldown = 1.88f, FloatingShotSpeed = 435f;
         const float CompanionDuration = 3.2f;
         internal const int CompanionCount = 2;
 
@@ -31,16 +34,15 @@ namespace Kommunisty.Games1
             if (e.Strain == FoeStrain.FloatingSpore) e.Hover = 78;
         }
 
-        // A windup or a raised shield holds the host in place.
+        // Return true when the strain takes over the regular encounter behavior.
         bool StepStrain(Foe e, float player, float delta, float distance, float dt)
         {
             e.StrainFlash = Math.Max(0, e.StrainFlash - dt);
             switch (e.Strain)
             {
                 case FoeStrain.FloatingSpore:
-                    float target = 78 + 59 * (float)Math.Sin(Time * 4);
-                    e.Hover += (target - e.Hover) * dt * 12;
-                    return false;
+                    StepFloatingSpore(e, player, delta, distance, dt);
+                    return true;
                 case FoeStrain.Explosive:
                     return StepBlast(e, distance, dt);
                 case FoeStrain.Guarded:
@@ -59,6 +61,51 @@ namespace Kommunisty.Games1
                 default:
                     return false;
             }
+        }
+
+        void StepFloatingSpore(Foe e, float player, float delta, float distance, float dt)
+        {
+            if (dt <= 0) return;
+
+            if (e.Windup > 0)
+            {
+                e.Windup = Math.Max(0, e.Windup - dt);
+                if (e.Windup > 0) return;
+
+                e.OrbX = e.MouthX;
+                e.OrbY = e.MouthY;
+                e.Returning = false;
+                LaunchSpore(e, e.MarkX, e.MarkY, FloatingShotSpeed);
+                e.Cooldown = FloatingCooldown;
+                return;
+            }
+
+            // A reflected spore aims at the position sampled when it was deflected.
+            if (e.Returning && e.OrbTime > 0) return;
+
+            float target = 78 + 59 * (float)Math.Sin(Time * 4);
+            e.Hover += (target - e.Hover) * Math.Min(1, dt * 12);
+
+            int side = Math.Sign(delta);
+            if (side == 0) side = goal - e.World >= e.World - origin ? -1 : 1;
+
+            float move = 0;
+            if (distance < FloatingNear)
+                move = -side * Math.Min(FloatingNear - distance, FloatingRetreatSpeed * dt);
+            else if (distance > FloatingFar)
+                move = side * Math.Min(distance - FloatingFar, FloatingApproachSpeed * dt);
+
+            float next = Math.Max(origin, Math.Min(goal, e.World + move));
+            e.Travel += Math.Abs(next - e.World);
+            e.World = next;
+            e.Direction = player == next ? side : Math.Sign(player - next);
+
+            if (e.Cooldown > 0 || e.OrbTime > 0 || Math.Abs(player - next) > FloatingReach ||
+                !Visible(e) || Hidden(e)) return;
+
+            e.MarkX = player;
+            e.MarkY = 612 - 102 * FigureScale - Height;
+            e.Windup = e.WarningSpan = FloatingWindup * WarningScale;
         }
 
         bool StepBlast(Foe e, float distance, float dt)
@@ -135,8 +182,10 @@ namespace Kommunisty.Games1
             switch (e.Strain)
             {
                 case FoeStrain.FloatingSpore:
+                    warning = e.Windup > 0;
                     Spore(x, e.Foot - 17, 44);
-                    label = "ПАРЯЩАЯ СПОРА";
+                    if (warning) DrawFloatingAim(g, e);
+                    label = warning ? "ВЫСТРЕЛ!" : "ПАРЯЩАЯ СПОРА";
                     break;
                 case FoeStrain.Explosive:
                     DrawBlast(e, e.World - g.CameraX);
@@ -159,6 +208,21 @@ namespace Kommunisty.Games1
                     return;
             }
             Box(Math.Max(6, Math.Min(1102, x - 86)), bar - 26, 172, 26, warning ? Red : Black, label, 15, warning ? Cream : Gold);
+        }
+
+        void DrawFloatingAim(SliceGame g, SliceGame.Foe e)
+        {
+            float mouthX = e.MouthX - g.CameraX, mouthY = e.MouthY;
+            float dx = e.MarkX - e.MouthX, dy = e.MarkY - mouthY;
+            float charge = e.ChargeUp;
+            for (int i = 1; i < 9; i++)
+            {
+                float fraction = i / 9f;
+                float x = mouthX + dx * fraction, y = mouthY + dy * fraction;
+                Box(x - 5, y - 5, 10, 10, Black);
+                Box(x - 3, y - 3, 6, 6, fraction <= charge ? Sun : Lime);
+            }
+            Spore(mouthX, mouthY, 23 + 21 * charge);
         }
 
         void DrawBlast(SliceGame.Foe e, float x)

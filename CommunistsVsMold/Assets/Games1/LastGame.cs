@@ -17,7 +17,7 @@ namespace Kommunisty.Games1
                 ? (i-2)*(Alternate?176:138)+(Alternate?82:0)
                 : (Alternate?-1:1)*(93+i*95));
             internal float SeedLane=>Alternate?526:493;
-            internal bool NoReward;
+            internal bool NoReward, LowBounce;
         }
         // Every pair is also the save point on entry and the exact boundary on exit.
         static int LastStart(string scene)=>scene switch {
@@ -71,7 +71,7 @@ namespace Kommunisty.Games1
         internal sealed class Hazard
         {
             internal float x,y,dx,dy,gravity,age;
-            internal int kind, bounces;
+            internal int kind, bounces, attackBonus;
             internal bool cleared, hoodSeed;
         }
         public sealed partial class Foe{
@@ -124,6 +124,7 @@ namespace Kommunisty.Games1
             var pack=new List<Foe>();
             void Add(LastKind kind,int distance,int life){
                 var e=new Foe((int)origin+distance,0){Kind=kind,MaxHealth=life,Health=life,Cooldown=.95f+pack.Count*.09f};
+                e.LowBounce=kind==LastKind.Dumpling&&life==2;
                 pack.Add(e);
             }
             switch(Id){
@@ -197,8 +198,8 @@ namespace Kommunisty.Games1
         internal static (float x,float y,float dx,float dy,float gravity) CartAttack(int phase,float world)
             =>phase==3?(world-54,587f,-615f,0f,0f):
               phase==2?(world-42,402f,-515f,-205f,610f):(world,388f,-405f,-153f,473f);
-        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0,bool hoodSeed=false){
-            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces,hoodSeed=hoodSeed});
+        void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0,bool hoodSeed=false,int attackBonus=0){
+            Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces,hoodSeed=hoodSeed,attackBonus=attackBonus});
         }
         void Mirror(Foe e,float player,float dt){
             // Sample by simulation time so the lag doesn't depend on display frame rate.
@@ -257,7 +258,8 @@ namespace Kommunisty.Games1
                     e.Cooldown=HoodReload+.13f*e.HoodPose;
                     hoodShotDelay=HoodShotGap;
                     seedSound=.15f;
-                    HazardAt(2,e.World+dir*HoodMouthOffset*e.Scale,e.Foot-HoodMouthHeight*e.Scale,dir*560,hoodSeed:true);
+                    HazardAt(2,e.World+dir*HoodMouthOffset*e.Scale,e.Foot-HoodMouthHeight*e.Scale,dir*560,
+                        hoodSeed:true,attackBonus:e.AttackBonus);
                 }
                 return;
             }
@@ -281,7 +283,7 @@ namespace Kommunisty.Games1
                 float next=Math.Max(origin,Math.Min(goal-30,e.World+dir*step*dt));
                 e.Travel+=Math.Abs(next-e.World);e.World=next;
             }
-            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
+            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
         }
 
         bool LastEnemy(Foe e,float player,float dt){
@@ -301,7 +303,7 @@ namespace Kommunisty.Games1
             e.Direction=diff>0?1:-1;
             if(e.Kind==LastKind.Double){Mirror(e,player,dt);return true;}
             if(Chapter==11&&e.Kind==LastKind.Hood){
-                if(d<145&&Height<112){if(Ram<=0)HurtPlayer(6,false);Damage(e,9);}
+                if(d<145&&Height<112){if(Ram<=0)HurtPlayer(e,6,false);Damage(e,9);}
                 return true;
             }
             float approach=0;
@@ -317,7 +319,7 @@ namespace Kommunisty.Games1
             }
             switch(e.Kind){
                 case LastKind.Dumpling:
-                    e.Rise=Math.Abs((float)Math.Sin(Time*(e.MaxHealth==2?3.5:5.2)+e.MaxHealth))*(e.MaxHealth==2?90:182);
+                    e.Rise=Math.Abs((float)Math.Sin(Time*(e.LowBounce?3.5:5.2)+(e.LowBounce?2:3)))*(e.LowBounce?90:182);
                     approach=239;break;
                 case LastKind.Lizard:
                     approach=e.Cooldown<0?430:119;
@@ -378,7 +380,7 @@ namespace Kommunisty.Games1
                 if(boss)step=Math.Min(step,Math.Max(0,d-BossGap(e)));
                 e.World+=e.Direction*step;e.Travel+=step;
             }
-            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(7,true);
+            if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
             return true;
         }
         internal static float BossGap(Foe e)=>e.Kind==LastKind.King?143:e.Kind==LastKind.Chief?118:108;
@@ -400,7 +402,7 @@ namespace Kommunisty.Games1
                 if(p.hoodSeed){
                     float heroFoot=612-Height,heroTop=heroFoot-(Sliding?62:140);
                     if(Math.Abs(p.x-next)<34&&p.y+6>=heroTop&&p.y-6<=heroFoot){
-                        HurtPlayer(7,true);
+                        HurtPlayer(7,true,p.attackBonus);
                         Hazards.RemoveAt(i);
                     }else if(p.age>1.16f||p.x<CameraX||p.x>CameraX+1280)Hazards.RemoveAt(i);
                     continue;

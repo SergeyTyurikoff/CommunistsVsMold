@@ -37,6 +37,7 @@ namespace Kommunisty.Games1
             var oldMinSdk = PlayerSettings.Android.minSdkVersion;
             var oldArchitectures = PlayerSettings.Android.targetArchitectures;
             bool oldCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+            string oldApplicationId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             Action restoreExternalTools = () => { };
 
             try
@@ -52,6 +53,8 @@ namespace Kommunisty.Games1
                 // Force the standard local debug signature. A release upload should
                 // be signed separately and must never reuse this throwaway build.
                 PlayerSettings.Android.useCustomKeystore = false;
+                // Keep the native build separate from the existing WebView prototype.
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "ru.iskria.games1.unity");
 
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -74,7 +77,9 @@ namespace Kommunisty.Games1
                 PlayerSettings.Android.minSdkVersion = oldMinSdk;
                 PlayerSettings.Android.targetArchitectures = oldArchitectures;
                 PlayerSettings.Android.useCustomKeystore = oldCustomKeystore;
-                restoreExternalTools();
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, oldApplicationId);
+                if (Environment.GetEnvironmentVariable("G1_ANDROID_KEEP_TOOLS") != "1")
+                    restoreExternalTools();
             }
         }
 
@@ -128,7 +133,17 @@ namespace Kommunisty.Games1
             return () =>
             {
                 for (int i = 0; i < accessors.Length; i++)
-                    accessors[i].SetValue(null, previous[i], null);
+                {
+                    // Unity rejects restoration of a default embedded tool path when
+                    // that optional tool is not installed. Keep the valid override.
+                    if (string.IsNullOrEmpty(previous[i]) || !Directory.Exists(previous[i]))
+                    {
+                        Debug.LogWarning("Previous Android tool path is unavailable: " + properties[i]);
+                        continue;
+                    }
+                    try { accessors[i].SetValue(null, previous[i], null); }
+                    catch (Exception ex) { Debug.LogWarning("Could not restore " + properties[i] + ": " + ex.Message); }
+                }
             };
         }
     }

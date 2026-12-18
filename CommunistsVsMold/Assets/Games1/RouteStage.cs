@@ -134,7 +134,8 @@ namespace Kommunisty.Games1
                 float fall=.82f-e.Fall;
                 if(e.Health>0&&e.Hop<=0)x+=sign*e.Stagger*83;
                 bool fallingIn=g.ArrivalWarning(e);
-                if(e.Rise==0&&e.Health>0&&!fallingIn)ContactShadow(x,84*e.Scale);
+                float floor=g.RoadSupport(e.World);
+                if(e.Rise==floor&&e.Health>0&&!fallingIn)ContactShadow(x,84*e.Scale,612-floor);
                 int start=marks.Count;
                 if(e.Kind!=LastKind.Plain){LastActor(g,e,x,left);}
                 else if(e.Ceiling){
@@ -185,11 +186,15 @@ namespace Kommunisty.Games1
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
                 bool warning=e.PounceWindup||e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
                 float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);
-                bool showBar=!g.FieldAction||e.PounceWindup||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
-                if(showBar){
+                bool showBar=e.Level>0||!g.FieldAction||e.PounceWindup||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
+                if(showBar&&e.MaxHealth>0){
                     Box(x-52,bar,104,14,Black);
+                    float pipWidth=e.Level>0?56f/e.MaxHealth:96/e.MaxHealth;
+                    float pipGap=e.Level>0?1:2;
                     for(int j=0;j<e.MaxHealth;j++)
-                        Box(x-48+j*96/e.MaxHealth,bar+3,96/e.MaxHealth-2,8,j<e.Health?(e.Stagger>0?Cream:Red):"534237");
+                        Box(x-48+(e.Level>0?j*pipWidth:j*96/e.MaxHealth),bar+3,pipWidth-pipGap,8,
+                            j<e.Health?(e.Stagger>0?Cream:Red):"534237");
+                    if(e.Level>0)Box(x+11,bar,41,14,null,"УР. "+e.Level,11,Gold);
                 }
                 StrainMarks(g,e,x,bar);TacticMarks(g,e,x,bar);RankSeal(e,x,bar);
                 bool lessonHop=g.Training&&e.Style==SliceGame.Foe.Courier&&e.Hop>0&&!e.PounceWindup;
@@ -337,15 +342,20 @@ namespace Kommunisty.Games1
                     float x=e.World-game.CameraX;
                     int dir=e.Direction;
                     // When the camera follows a jump, keep the direction above the inventory.
-                    float lane=590-game.CameraLift;
+                    float floor=game.RoadSupport(e.World);
+                    float lane=590-game.CameraLift-floor;
                     for(int i=1;i<=4;i++){
                         float tip=x+dir*SliceGame.Foe.WaveReach*i/5;
+                        float tipFloor=game.RoadSupport(tip+game.CameraX);
+                        if(tipFloor>floor)break;
+                        floor=tipFloor;
+                        float tipY=590-game.CameraLift-tipFloor;
                         float back=tip-14*dir;
-                        Stroke(back,lane-10,tip,lane,9,Black);
-                        Stroke(back,lane+10,tip,lane,9,Black);
+                        Stroke(back,tipY-10,tip,tipY,9,Black);
+                        Stroke(back,tipY+10,tip,tipY,9,Black);
                         string cue=charge*5>=i?Sun:Red;
-                        Stroke(back,lane-10,tip,lane,5,cue);
-                        Stroke(back,lane+10,tip,lane,5,cue);
+                        Stroke(back,tipY-10,tip,tipY,5,cue);
+                        Stroke(back,tipY+10,tip,tipY,5,cue);
                     }
                     Box(x-20,lane-6,40,12,Black);
                     float fill=6+28*charge;
@@ -358,7 +368,7 @@ namespace Kommunisty.Games1
                     int dir=Math.Sign(e.WaveSpeed);
                     // The marker follows the actual crest, including after the attacker's death.
                     if(game.CameraLift>20&&crest>=0&&crest<1280){
-                        float top=571-game.CameraLift;
+                        float top=571-game.CameraLift-game.RoadSupport(e.Crest);
                         float nose=dir>0?40:0;
                         Cutout(crest-20,top,40,30,Black,40-nose,0,nose,15,40-nose,30);
                         Cutout(crest-14,top+6,28,18,Sun,28-.7f*nose,0,.7f*nose,9,28-.7f*nose,18);
@@ -371,13 +381,14 @@ namespace Kommunisty.Games1
                         if(tip< -50||tip>1330||h<7)continue;
                         // Torn triangular plates lift from the road behind the leading edge.
                         float tx=dir>0?32:2;
-                        Cutout(tip-17,612-h,34,h,Black,0,h,tx,0,34,h);
-                        Cutout(tip-14,618-h,28,h-6,i==0?Sun:Red,0,h-6,tx*.82f,0,28,h-6);
+                        float floor=game.RoadSupport(tip+game.CameraX);
+                        Cutout(tip-17,612-floor-h,34,h,Black,0,h,tx,0,34,h);
+                        Cutout(tip-14,618-floor-h,28,h-6,i==0?Sun:Red,0,h-6,tx*.82f,0,28,h-6);
                     }
                 }
                 if(e.OrbTime<=0)continue;
                 float x=e.OrbX-game.CameraX, y=e.OrbY;
-                if(x< -40||x>1320||y<79||y>600)continue;
+                if(x< -40||x>1320||y<79||y>600-game.RoadSupport(e.OrbX))continue;
                 float speed=Math.Max(1,(float)Math.Sqrt(e.OrbSpeed*e.OrbSpeed+e.OrbVertical*e.OrbVertical));
                 for(int i=1;i<=5;i++)
                     Box(x-e.OrbSpeed/speed*i*13-5,y-e.OrbVertical/speed*i*13-5,12-i,12-i,e.Returning?Sun:Lime);
@@ -493,7 +504,7 @@ namespace Kommunisty.Games1
             bool left=g.Facing<0;
             if(!g.Grounded)Art("moldlenin",g.X,bottom,228,1232,12,2069,682,left);
             else{
-                if(g.Height==0)ContactShadow(g.X,105);
+                if(g.Height==g.RoadSupport(g.WorldX))ContactShadow(g.X,105,bottom);
                 if(!g.Running)Art("moldrest",g.X+(left?12:-12),bottom,236,1050,5,1550,865,left);
                 else MoldStride(g.X,bottom,left,(int)(g.Stride/60));
             }

@@ -70,6 +70,24 @@ namespace Kommunisty.Games1
             for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
             if(g.Stomps!=1||heavy.Health>=15||heavy.World<g.origin+380||g.Input("pounce"))
                 throw new Exception($"strike {fps} stomps={g.Stomps} foe={heavy.World-g.origin} hp={heavy.Health}");
+            if(!g.StationPitOpen||g.RoadSupport(StationPitLeft+100)!=StationPitBottom)
+                throw new Exception("pounce did not open station pit");
+            g.Enemies=Array.Empty<Foe>();g.WorldX=StationPitRight-35;g.Height=StationPitBottom;g.velocity=0;
+            if(!g.Input("jump"))throw new Exception("cannot jump from pit");
+            for(int i=0;i<fps;i++)g.Tick(1f/fps,1);
+            if(g.WorldX<=StationPitRight||g.Height<0)throw new Exception($"cannot leave pit at {fps} fps");
+            g.WorldX=StationPitLeft-200;g.Height=0;g.velocity=0;
+            var trapped=new Foe((int)(StationPitLeft+StationPitRight)/2,Foe.Courier){Active=true};
+            g.Enemies=new[]{trapped};
+            bool touchedBottom=false;
+            for(int i=0;i<fps*5&&trapped.World>=StationPitLeft;i++){
+                g.EnemyStep(trapped,g.WorldX,1f/fps);
+                touchedBottom|=trapped.Rise==StationPitBottom;
+            }
+            if(!touchedBottom||trapped.World>=StationPitLeft)
+                throw new Exception($"foe cannot leave pit at {fps} fps: bottom={touchedBottom} x={trapped.World} y={trapped.Rise}");
+            // Test attack arbitration on intact ground; a pounce can open the station pit.
+            g.WorldX=g.origin+50;
             var lob=new Foe((int)g.WorldX+355,Foe.Spitter){Active=true,Lob=true};
             var slam=new Foe((int)g.WorldX+118,Foe.Brute){Active=true};
             g.Enemies=new[]{lob,slam};

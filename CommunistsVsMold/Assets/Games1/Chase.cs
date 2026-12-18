@@ -15,6 +15,7 @@ namespace Kommunisty.Games1
             internal Canopy DeckSupport;
             internal bool DeckFalling;
             internal float DeckFallSpeed;
+            internal float StationFallSpeed;
         }
 
         internal readonly struct ChaseHop
@@ -33,6 +34,39 @@ namespace Kommunisty.Games1
 
         const float ChaseRise = 170f, ChaseReach = 398f, ChaseLocal = 950f;
         const float ChaseInset = 13f, ChaseSide = 56f, ChaseArc = 372f;
+
+        bool StepStationPitFoe(Foe e,float player,float dt)
+        {
+            if(!HasStationPit||!WithinStationPit(e.World)||e.Crew||e.Walker||e.Ceiling||e.Kind!=LastKind.Plain)return false;
+            if(e.Hop>0f||e.PounceFlight){
+                e.StationFallSpeed=0f;
+                return false;
+            }
+
+            float floor=RoadSupport(e.World);
+            bool changed=StationPitOpen;
+            foreach(var deck in ActiveCanopies){
+                changed|=deck.StationBrokenAt>=0f;
+                if(deck.Height<=e.Rise&&deck.Height>floor&&deck.Contains(e.World))floor=deck.Height;
+            }
+            if(!changed)return false;
+
+            if(e.Rise!=floor){
+                e.Rise=Math.Max(floor,RoadHeightAt(e.Rise,e.StationFallSpeed,dt));
+                e.StationFallSpeed=e.Rise==floor?0f:e.StationFallSpeed-RoadGravity*dt;
+                e.ChaseHasHop=false;
+                e.ChaseRetry=0f;
+                e.Windup=e.Sprint=0f;
+                e.WindingWave=false;
+                if(e.PounceEnabled)e.CancelPounce();
+                return true;
+            }
+
+            if(floor!=StationPitBottom||e.Health<=0||!e.Active||e.Stagger>0f||e.HopWait>0f||WithinStationPit(player))
+                return false;
+            float exit=player<StationPitLeft?StationPitLeft-64f:StationPitRight+64f;
+            return StartChaseHop(e,new ChaseHop(e.World,Math.Max(origin,Math.Min(goal,exit))));
+        }
 
         static void StepDeckFoe(Foe e, Canopy[] roofs, Canopy lift, Canopy fragile, float dt)
         {
@@ -74,6 +108,7 @@ namespace Kommunisty.Games1
 
         bool ChaseTier(Foe e, float player, float dt)
         {
+            if (e.Rise < 0 && RoadSupport(e.World) < 0) return false;
             if (!e.Pursuer || !OnRoad || Arena || string.CompareOrdinal(Id, "02.03") < 0 ||
                 e.Style < 0 || e.Style > Foe.Spitter || e.Strain != FoeStrain.None || e.Crew ||
                 e.Walker || e.Ceiling || e.Kind != LastKind.Plain || Entering(e) ||

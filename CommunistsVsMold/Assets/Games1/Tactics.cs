@@ -300,7 +300,7 @@ namespace Kommunisty.Games1
             e.TacticTime = TacticImpactTime;
             e.Cooldown = attack.Recovery;
             if (player >= e.TacticLeft && player <= e.TacticRight && Height < attack.HeightLimit)
-                HurtPlayer(attack.Damage, attack.CanSlide);
+                HurtPlayer(e, attack.Damage, attack.CanSlide);
         }
     }
 

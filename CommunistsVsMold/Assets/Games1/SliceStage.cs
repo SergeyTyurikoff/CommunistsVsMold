@@ -20,6 +20,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceStage
     {
         const string Black="211D19", Red="AD3023", Cream="F6E7C4", Gold="E5AC4A";
+        const float OfficerBurstStart=.09f, OfficerBurstEnd=.91f;
         readonly List<StageMark> marks=new List<StageMark>();
         int worldEnd;
         bool holding,playerGroup;
@@ -53,10 +54,16 @@ namespace Kommunisty.Games1
             var stage=new SliceStage();
             if(game.Flow.Campaign.Blackout){
                 stage.Box(0,0,1280,720,"000000");
-                stage.Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");
+                stage.GameTitle();
                 return stage.marks;
             }
             if(game.CellarOpen){stage.Cellar(game);return stage.marks;}
+            // Let the fragments finish, then carry the title into the existing poster beat.
+            if(game.Id=="01.11"&&!game.PanelOpen&&!game.Lost&&
+                ((game.Beat==0&&game.Time>=OfficerBurstEnd)||game.Beat==1)){
+                stage.BloodTitle();
+                return stage.marks;
+            }
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
             stage.HazardSignals(game);
@@ -70,8 +77,8 @@ namespace Kommunisty.Games1
             if(motion&&!game.Lost&&!game.PanelOpen){
                 if(game.OnRoad&&game.SprayLeft>0)
                     stage.BloodPrint(SliceGame.SprayDuration-game.SprayLeft,game.SprayX,game.SprayY,game.SpraySeed);
-                else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=.09f&&game.Time<1.23f)
-                    stage.BloodPrint(game.Time-.09f,stage.CastX(907),stage.CastY(482),17);
+                else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=OfficerBurstStart&&game.Time<1.23f)
+                    stage.BloodPrint(game.Time-OfficerBurstStart,stage.CastX(907),stage.CastY(482),17);
             }
             if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
@@ -116,6 +123,18 @@ namespace Kommunisty.Games1
             stage.DrawSpeech(game,stage.speaker==null?health:null);
             return stage.marks;
         }
+        void GameTitle()=>Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");
+
+        void BloodTitle(){
+            Box(0,0,1280,720,"850A14");
+            Blot(108,124,104,"65070F");
+            Blot(228,185,26,"A30E1A");
+            Blot(1138,487,126,"65070F");
+            Blot(998,548,42,"A30E1A");
+            Blot(1177,638,27,"65070F");
+            GameTitle();
+        }
+
         void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null,bool literal=false)
             =>marks.Add(new StageMark{x=x,y=y,w=w,h=h,paper=paper,text=text,size=size,ink=ink,action=key,literalText=literal});
         void Art(string art,float cx,float foot,float height,int l=0,int t=0,int r=0,int b=0,bool flip=false,float width=0){
@@ -551,9 +570,9 @@ namespace Kommunisty.Games1
                     break;
                 case "01.11":
                     Pose(400,g.ShotLeft>0?4:2);
-                    if(g.Time<.91f){
+                    if(g.Time<OfficerBurstEnd){
                         Art("officer",907,612,230,1518,83,2081,708);
-                        if(g.Time>=.09f)PrintBurst(g.Time-.09f,1,612,17);
+                        if(g.Time>=OfficerBurstStart)PrintBurst(g.Time-OfficerBurstStart,1,612,17);
                     }
                     break;
             }

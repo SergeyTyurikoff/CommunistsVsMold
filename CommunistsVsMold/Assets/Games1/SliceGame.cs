@@ -204,6 +204,7 @@ namespace Kommunisty.Games1
             if(Chapter>=9)BeginLast();
             PrepareTactics();
             ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();ResetBreakables();PrepareFixtures();
+            PrepareFoeLevels();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
         void Arrive()
@@ -240,7 +241,7 @@ namespace Kommunisty.Games1
             int losses=falls+(Lost?1:0);
             if(Arena){Attempt++;BeginBattle(true);ApplyRelief(losses);return true;}
             int nextAttempt=Attempt+1;
-            if(MoldRoad)Charge=entryCharge;
+            if(MoldRoad||HasStationPit)Charge=entryCharge;
             WorldX=origin;RestoreBag();
             if(Chapter>=6)Flow.RestoreSelection(lineSelection);
             Life=Math.Max(checkpointLife,Id=="03.12"?35:24);
@@ -348,7 +349,7 @@ namespace Kommunisty.Games1
             if(!OnRoad&&!Arena)return false;
             if(key=="pounce")return StartPounce();
             if(key=="jump"){
-                if(CanJump){
+                if(CanJump||(Height==StationPitBottom&&Grounded&&!Sliding)){
                     jumpBuffer=0;
                     strikeTarget=null;LaunchJump();
                     Learn(key);

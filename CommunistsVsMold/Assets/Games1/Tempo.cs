@@ -285,10 +285,13 @@ namespace Kommunisty.Games1
                 e.PackLeader=true;e.MaxHealth=e.Health=4+Difficulty;e.Scale=.72f;
                 if(RushSeed!=0)RushElite=e;
             }
+            int offset=Id=="02.03"?0:LateSurge||leader?1:-1;
+            SetFoeLevel(e,Level+offset);
             e.Active=true;e.Direction=behind?1:-1;
             e.Cooldown=.24f;
             if(!leader && (role==1||role==3)){
                 foreach(var roof in ActiveCanopies){
+                    if(roof.StationBreakable&&!roof.Solid)continue;
                     if(roof.Center-next<445||roof.Center-next>880||roof.Height<105||roof.Height>305)continue;
                     e.World=roof.Center;e.Rise=roof.Height;break;
                 }

@@ -27,6 +27,42 @@ namespace Kommunisty.Games1
         internal const int LandmarkStep=1260, LandmarkOrigin=420;
         internal const float DistantFireLife=4f;
 
+        internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
+        internal bool HasStationPit=>Id=="04.02"&&OnRoad&&!Arena&&origin<StationPitLeft&&goal>StationPitRight;
+        internal bool StationPitOpen {get;private set;}
+        internal float StationPitAge=>Time-stationPitBrokenAt;
+        float stationPitBrokenAt;
+        internal static bool WithinStationPit(float x)=>x>=StationPitLeft&&x<=StationPitRight;
+        internal float RoadSupport(float x)=>StationPitOpen&&HasStationPit&&WithinStationPit(x)?StationPitBottom:0f;
+
+        bool TryStationPitExit(float from,float to,out float edge){
+            edge=to<from?StationPitLeft:StationPitRight;
+            return StationPitOpen&&HasStationPit&&WithinStationPit(from)&&
+                (to<from?to<=edge:to>from&&to>=edge);
+        }
+
+        float KeepBelowRoad(float from,float to,float height,float rise,float curve=0f){
+            if(!TryStationPitExit(from,to,out float edge))return to;
+            // The coefficients describe the height over the normalized movement step.
+            float t=(edge-from)/(to-from);
+            return height+t*(rise+t*curve)<0f?edge:to;
+        }
+
+        void SmashStationSupports(float world,float y,float radius,int direction){
+            if(!HasStationPit)return;
+            if(!StationPitOpen&&world+radius>=StationPitLeft&&world-radius<=StationPitRight&&Math.Abs(y-612f)<=radius){
+                StationPitOpen=true;
+                stationPitBrokenAt=Time;
+            }
+            foreach(var deck in ActiveCanopies){
+                if(!deck.StationBreakable||!deck.Solid||world+radius<deck.Left||world-radius>deck.Right)continue;
+                float top=612f-deck.Height;
+                if(y+radius<top||y-radius>top+18f)continue;
+                deck.StationBrokenAt=Time;
+                deck.StationBreakDirection=direction<0?-1:1;
+            }
+        }
+
         void PrepareFixtures(){
             Fixtures.Clear();Ruins.Clear();Crashes=0;Wilhelm=screamDue=false;screamDelay=0;
             if(!OnRoad||Baggage||Duel)return;
@@ -113,6 +149,7 @@ namespace Kommunisty.Games1
         }
         // World space, so camera motion and parallax never move the collision volumes.
         internal void SmashAt(float world,float y,float radius,int direction,bool includeStreet=true){
+            SmashStationSupports(world,y,radius,direction);
             foreach(var p in Fixtures){
                 if(p.Spent||p.Delay>0||Math.Abs(world-p.World)>radius+p.Width*.5f||
                     y<p.Floor-p.Height-radius||y>p.Floor+radius)continue;

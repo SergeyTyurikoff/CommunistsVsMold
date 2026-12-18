@@ -38,6 +38,8 @@ namespace Kommunisty.Games1
             public float Width=>Scale*(Style==Brute?96:58);
             public float Top=>Foot-Scale*(Style==Brute?261:Style==Courier?190:221);
             public readonly int Style;
+            public int Level { get; internal set; }
+            internal int AttackBonus;
             public int MaxHealth;
             public int Health;
             public float Stagger, Fall;
@@ -200,22 +202,27 @@ namespace Kommunisty.Games1
                         e.Direction=next>e.World?1:-1;
                         e.Windup=e.Cooldown<.95f?.95f-e.Cooldown:0;
                         if(e.Cooldown>=.95f&&e.Cooldown<1.54f&&Height<79&&Math.Abs(next-e.World)<835)
-                            HurtPlayer(9,true);
+                            HurtPlayer(e,9,true);
                     }
                     continue;
                 }
+                float previous=e.World, rise=e.Rise;
+                bool hopping=e.Hop>0f;
                 EnemyStep(e,next,dt);
+                if(!hopping)e.World=KeepBelowRoad(previous,e.World,rise,e.Rise-rise);
             }
         }
 
-        // Each live attack belongs to a route enemy. Retrying creates fresh enemies and clears the lane.
-        void HurtPlayer(int amount,bool canSlide)
+        void HurtPlayer(Foe e,int amount,bool canSlide) => HurtPlayer(amount,canSlide,e.AttackBonus);
+        void HurtPlayer(int amount,bool canSlide) => HurtPlayer(amount,canSlide,0);
+
+        void HurtPlayer(int amount,bool canSlide,int attackBonus)
         {
             if(hitDelay>0||Lost||RoadRam||Evaded(canSlide))return;
             DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
-            Life=Math.Max(0,Life-Incoming(amount));
+            Life=Math.Max(0,Life-Incoming(amount+attackBonus));
             ContactLoss=Lost;
             hitDelay=1;
             if(Life<=35||amount>=12)Splatter=.44f;
@@ -229,6 +236,7 @@ namespace Kommunisty.Games1
             float dx=player-e.World;
             Canopy landing=null;
             foreach(var roof in ActiveCanopies){
+                if(roof.StationBreakable&&!roof.Solid)continue;
                 float ahead=(roof.Center-e.World)*e.Direction;
                 if(ahead< -30 || ahead>410 || ahead>Math.Abs(dx)+55 ||
                    roof.Height>e.Rise+155 || (roof.Height==e.Rise&&roof.Contains(e.World)))continue;
@@ -255,11 +263,14 @@ namespace Kommunisty.Games1
             e.ReturnFlash=Math.Max(0,e.ReturnFlash-dt);
             if(e.OrbTime<=0)return;
             e.OrbTime=Math.Max(0,e.OrbTime-dt);
-            e.OrbX+=dt*e.OrbSpeed;
-            e.OrbY+=dt*(e.OrbVertical+.5f*e.Gravity*dt);
+            float next=e.OrbX+dt*e.OrbSpeed;
+            if(e.Gravity>0f&&SporeHitsStationEdge(e,next,dt))return;
+            e.OrbX=next;
+            e.OrbY=SporeYAt(e,dt);
             e.OrbVertical+=e.Gravity*dt;
-            if(e.Gravity>0&&e.OrbY>=611){
-                SmashAt(e.OrbX,601,46,Math.Sign(e.OrbSpeed));
+            float floor=RoadSupport(e.OrbX);
+            if(e.Gravity>0&&e.OrbY>=611-floor){
+                SmashAt(e.OrbX,601-floor,46,Math.Sign(e.OrbSpeed));
                 e.OrbTime=0;
                 return;
             }
@@ -278,8 +289,42 @@ namespace Kommunisty.Games1
                 LaunchSpore(e,e.World,e.Foot-102*e.Scale,780);
             }else{
                 e.OrbTime=0;
-                HurtPlayer(8,true);
+                HurtPlayer(e,8,true);
             }
+        }
+
+        static float SporeYAt(Foe e,float time)=>e.OrbY+time*(e.OrbVertical+.5f*e.Gravity*time);
+
+        static bool SporeGroundContact(Foe e,float start,float end,float floor,out float time){
+            time=start;
+            float ground=611f-floor, above=ground-SporeYAt(e,start);
+            if(above<=0f)return true;
+            if(SporeYAt(e,end)<ground)return false;
+            float speed=e.OrbVertical+e.Gravity*start;
+            float impactSpeed=(float)Math.Sqrt(speed*speed+2f*e.Gravity*above);
+            float fallTime=speed>=0f?2f*above/(impactSpeed+speed):(impactSpeed-speed)/e.Gravity;
+            time=Math.Min(end,start+fallTime);
+            return true;
+        }
+
+        bool SporeHitsStationEdge(Foe e,float next,float dt){
+            bool leaving=TryStationPitExit(e.OrbX,next,out float edge);
+            if(!leaving&&(RoadSupport(e.OrbX)<0f||!TryStationPitExit(next,e.OrbX,out edge)))return false;
+
+            float edgeTime=dt*(edge-e.OrbX)/(next-e.OrbX);
+            float floor=leaving?StationPitBottom:0f;
+            float impactY=601f-floor;
+            if(!SporeGroundContact(e,0f,edgeTime,floor,out float impactTime)){
+                floor=leaving?0f:StationPitBottom;
+                if(!SporeGroundContact(e,edgeTime,dt,floor,out impactTime))return false;
+                // A spore below the upper road strikes the vertical face at its current height.
+                impactY=impactTime==edgeTime?SporeYAt(e,edgeTime):601f-floor;
+            }
+            e.OrbX=impactTime==edgeTime?edge:e.OrbX+e.OrbSpeed*impactTime;
+            e.OrbY=SporeYAt(e,impactTime);
+            SmashAt(e.OrbX,impactY,46,Math.Sign(e.OrbSpeed));
+            e.OrbTime=0f;
+            return true;
         }
 
         static void LaunchSpore(Foe e,float x,float y,float speed)
@@ -429,7 +474,7 @@ namespace Kommunisty.Games1
             e.PounceImpact=PounceRecoveryTime;
             e.Cooldown=1.25f;
             if(Math.Abs(player-e.PounceX)<=PounceRadius && Height==0 && GroundedAt(player))
-                HurtPlayer(8,false);
+                HurtPlayer(e,8,false);
         }
 
         void EnemyStep(Foe e,float player,float dt)
@@ -437,16 +482,8 @@ namespace Kommunisty.Games1
             e.Fall=Math.Max(0,e.Fall-dt);
             StepSpore(e,player,dt);
             // Once launched, a ground wave can outlive its owner. Sweep even at 15 fps.
-            if(e.WaveLeft>0){
-                float old=e.Crest;
-                e.Crest+=e.WaveSpeed*Math.Min(dt,e.WaveLeft);
-                e.WaveLeft=Math.Max(0,e.WaveLeft-dt);
-                SmashAt(e.Crest,590,46,Math.Sign(e.WaveSpeed));
-                if(Height<55&&player>=Math.Min(old,e.Crest)-39&&player<=Math.Max(old,e.Crest)+39){
-                    e.WaveLeft=0;
-                    HurtPlayer(10,false);
-                }
-            }
+            if(e.WaveLeft>0)StepGroundWave(e,player,dt);
+            if(StepStationPitFoe(e,player,dt))return;
             if(e.Health==0){
                 if(e.PounceEnabled)e.CancelPounce();
                 return;
@@ -459,9 +496,13 @@ namespace Kommunisty.Games1
             e.HopWait=Math.Max(0,e.HopWait-dt);
             if(e.Hop>0){
                 if(e.PounceEnabled)e.CancelPounce();
+                float start=1-e.Hop/HopDuration;
                 e.Hop=Math.Max(0,e.Hop-dt);
                 float t=1-e.Hop/HopDuration;
-                e.World=e.HopFromX+(e.HopToX-e.HopFromX)*t;
+                float next=e.HopFromX+(e.HopToX-e.HopFromX)*t;
+                float progress=t-start;
+                float rise=(e.HopToY-e.HopFromY+372f*(1f-2f*start))*progress;
+                e.World=KeepBelowRoad(e.World,next,e.Rise,rise,-372f*progress*progress);
                 e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+372*t*(1-t);
                 if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;}
                 return;
@@ -494,7 +535,7 @@ namespace Kommunisty.Games1
                         e.WaveLeft=Foe.WaveReach/Foe.WaveRate;
                         e.Crest=e.World;
                         e.WaveSpeed=e.Direction*Foe.WaveRate;
-                    }else if(distance<=Foe.Radius&&Math.Abs(Height-e.Rise)<49)HurtPlayer(16,false);
+                    }else if(distance<=Foe.Radius&&Math.Abs(Height-e.Rise)<49)HurtPlayer(e,16,false);
                     e.Cooldown=1.6f;
                 }else{
                     e.Sprint=.46f;
@@ -506,9 +547,10 @@ namespace Kommunisty.Games1
             if(e.Sprint>0){
                 SmashAt(e.World,e.Foot-45,37,e.Direction);
                 e.Sprint=Math.Max(0,e.Sprint-dt);
-                e.World=Math.Max(origin,Math.Min(goal,e.World+e.Direction*610*dt));
+                float next=Math.Max(origin,Math.Min(goal,e.World+e.Direction*610*dt));
+                e.World=KeepBelowRoad(e.World,next,e.Rise,0f);
                 e.Travel+=610*dt;
-                if(Math.Abs(player-e.World)<63&&Math.Abs(Height-e.Rise)<67)HurtPlayer(12,true);
+                if(Math.Abs(player-e.World)<63&&Math.Abs(Height-e.Rise)<67)HurtPlayer(e,12,true);
                 return;
             }
             e.Direction=d>0?1:-1;
@@ -516,10 +558,12 @@ namespace Kommunisty.Games1
             // Keep ranged enemies on screen when passed, including on the mandatory clear route.
             if(!e.Pursuer && fast && TryHop(e,player))return;
             float range=d>0?240:e.Rise>0?800:655;
-            bool wave=e.Breaker&&e.Rise==0&&distance>210&&distance<510&&Visible(e);
+            bool onRoadFloor=e.Rise==RoadSupport(e.World);
+            bool pitLeader=HasStationPit&&e.PackLeader&&WithinStationPit(e.World);
+            bool wave=(e.Breaker||pitLeader)&&onRoadFloor&&distance>210&&distance<510&&Visible(e);
             if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&!e.PounceEnabled&&e.Rise==0&&distance<355))){
                 TierStrike strike=shooter&&e.Lob?TierStrike.Lob:
-                    heavy&&e.Rise==0?(wave?TierStrike.Wave:TierStrike.Slam):TierStrike.None;
+                    heavy&&onRoadFloor?(wave?TierStrike.Wave:TierStrike.Slam):TierStrike.None;
                 if(CanStartTierStrike(strike,player) && !PounceBlocksTierStrike(e,player,wave)){
                     e.CrossTierStrike=strike;
                     e.WindingWave=wave;
@@ -533,7 +577,7 @@ namespace Kommunisty.Games1
             }
             float stop=shooter?range-50:heavy?93:53;
             if(e.Rise>0){
-                if(!shooter&&!heavy&&distance<68&&Math.Abs(Height-e.Rise)<62)HurtPlayer(8,true);
+                if(!shooter&&!heavy&&distance<68&&Math.Abs(Height-e.Rise)<62)HurtPlayer(e,8,true);
                 return;
             }
             if(distance>stop){
@@ -543,7 +587,31 @@ namespace Kommunisty.Games1
                 e.Travel+=speed*dt;
             }
             if(!heavy&&!shooter&&distance<68&&Math.Abs(Height-e.Rise-e.Hover)<62)
-                HurtPlayer(fast?8:10,true);
+                HurtPlayer(e,fast?8:10,true);
+        }
+
+        void StepGroundWave(Foe e,float player,float dt){
+            float old=e.Crest;
+            float next=old+e.WaveSpeed*Math.Min(dt,e.WaveLeft);
+            e.WaveLeft=Math.Max(0,e.WaveLeft-dt);
+            bool wall=TryStationPitExit(old,next,out float edge);
+            e.Crest=wall?edge:next;
+            SmashAt(e.Crest,590-RoadSupport(e.Crest),46,Math.Sign(e.WaveSpeed));
+
+            float floor=RoadSupport(e.Crest);
+            float playerFloor=RoadSupport(player);
+            float from=old,to=e.Crest;
+            if(RoadSupport(old)==0f&&TryStationPitExit(e.Crest,old,out edge)){
+                if(playerFloor==0f){
+                    to=edge;
+                    floor=0f;
+                }else from=edge;
+            }
+            if(playerFloor==floor&&Height-floor<55&&player>=Math.Min(from,to)-39&&player<=Math.Max(from,to)+39){
+                e.WaveLeft=0f;
+                HurtPlayer(e,10,false);
+            }
+            if(wall)e.WaveLeft=0f;
         }
 
         public bool AimFire(float x,float y)

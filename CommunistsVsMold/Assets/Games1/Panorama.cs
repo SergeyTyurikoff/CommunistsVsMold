@@ -113,6 +113,7 @@ namespace Kommunisty.Games1
             Atmosphere(g);
             if(g.Chapter==4)Box(0,0,1280,720,g.Id=="04.01"&&g.OnRoad?"26363680":"20303959");
             BeginField(g);
+            if(g.HasStationPit)DrawStationPit(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
             // These props use world coordinates, independently of the vistas.
@@ -144,10 +145,41 @@ namespace Kommunisty.Games1
             Art("landmarks", x, foot, height, left, top, right, bottom);
         }
 
-        private void ContactShadow(float x, float width)
+        private void ContactShadow(float x, float width, float floor=RoadFloor)
         {
-            Box(x - width / 2, RoadFloor - 2, width, 5, "211D192D");
-            Box(x - width * .35f, RoadFloor - 1, width * .7f, 3, "211D1959");
+            Box(x - width / 2, floor - 2, width, 5, "211D192D");
+            Box(x - width * .35f, floor - 1, width * .7f, 3, "211D1959");
+        }
+
+        private void DrawStationPit(SliceGame g)
+        {
+            float left=SliceGame.StationPitLeft-g.CameraX, right=SliceGame.StationPitRight-g.CameraX;
+            if(right<0||left>Tile)return;
+            float depth=-SliceGame.StationPitBottom;
+            if(g.StationPitOpen){
+                Box(left,RoadFloor,right-left,depth,"262A2A");
+                Box(left,RoadFloor,8,depth,"5F4F40");
+                Box(right-8,RoadFloor,8,depth,"4A4036");
+                Box(left,RoadFloor+depth,right-left,18,"3F4844");
+                Box(left,RoadFloor+depth,right-left,4,"9D9E7A");
+                if(g.StationPitAge<.45f)
+                    DrawStationFragments(left,RoadFloor,right-left,g.StationPitAge,1,depth);
+                return;
+            }
+            Box(left,RoadFloor,right-left,13,"685747");
+            Box(left,RoadFloor,right-left,3,"C8A375");
+            for(float x=left+10;x<right-16;x+=35)
+                Stroke(x,RoadFloor+2,x+10,RoadFloor+12,2,"312A25");
+        }
+
+        private void DrawStationFragments(float x,float y,float width,float age,int direction,float depth)
+        {
+            for(int i=0;i<8;i++){
+                float part=x+width*(i+.5f)/8f;
+                float drop=age*(360*age-62-i*11);
+                float size=12-17*age;
+                Box(part+direction*age*(30+i*8),y+Math.Min(depth,drop),size,5,i%2==0?"B28C65":"6D6855");
+            }
         }
 
         private void DrawCanopy(SliceGame g, SliceGame.Canopy canopy)
@@ -163,6 +195,12 @@ namespace Kommunisty.Games1
             float y = RoadFloor - canopy.Height;
             float width = canopy.Right - canopy.Left;
             float center = canopy.Center - g.CameraX;
+
+            if(canopy.StationBrokenAt>=0f){
+                float age=g.Time-canopy.StationBrokenAt;
+                if(age<.45f)DrawStationFragments(x,y,width,age,canopy.StationBreakDirection,180f);
+                return;
+            }
 
             if (canopy.LiftRange > 0) DrawLift(canopy, center, y, width);
             if (!canopy.Solid)
@@ -207,6 +245,9 @@ namespace Kommunisty.Games1
             }else if(g.Chapter==4 || canopy.Link)
                 Box(x+2,y,width-4,4,"F1C06F");
             else Ledge(g.Chapter,center,y,width);
+            if(canopy.StationBreakable)
+                for(float seam=x+20;seam<x+width-10;seam+=27)
+                    Stroke(seam,y+1,seam+6,y+12,2,frame);
             if(canopy.Sweep>0)DrawTrolley(g,canopy,y);
             if (canopy.Fragile) DrawFragileCanopy(canopy, center, y, width);
             if (!canopy.Link && !canopy.CoinTaken)
@@ -248,7 +289,10 @@ namespace Kommunisty.Games1
             internal float Sweep, Delta;
             internal float LiftRange, WarningLeft, RepairLeft;
             internal bool Fragile, Link;
-            internal bool Solid => RepairLeft == 0f;
+            internal bool StationBreakable;
+            internal float StationBrokenAt=-1f;
+            internal int StationBreakDirection;
+            internal bool Solid => RepairLeft == 0f && StationBrokenAt < 0f;
 
             internal void MoveLift(float time)
             {
@@ -289,7 +333,7 @@ namespace Kommunisty.Games1
         bool GroundedAt(float at)
         {
             if (velocity != 0) return false;
-            if (Height == 0) return true;
+            if (Height == RoadSupport(at)) return true;
             foreach (var canopy in ActiveCanopies)
                 if (Height == canopy.Height && canopy.Contains(at)) return true;
             return false;
@@ -298,6 +342,8 @@ namespace Kommunisty.Games1
         private void ResetPlatforms()
         {
             liftDropThrough = null;
+            StationPitOpen = false;
+            stationPitBrokenAt = 0f;
             roadCanopies = Id switch
             {
                 _ when Chapter>=9=>LastPlatforms(),
@@ -337,7 +383,7 @@ namespace Kommunisty.Games1
                 "03.13" => new[] { new Canopy(12860, 216, 98), new Canopy(13120, 156, 148), new Canopy(13370, 144, 198) },
                 "04.01" => new[] { new Canopy(775, 212, 106), new Canopy(1530, 216, 100), new Canopy(1790, 156, 149) },
                 "04.02" => new[] {
-                    new Canopy(3730, 216, 100), new Canopy(3990, 156, 150),
+                    new Canopy(3730, 216, 100), new Canopy(3990, 156, 150){StationBreakable=HasStationPit},
                     new Canopy(6000, 340, 116), new Canopy(6260, 152, 164), new Canopy(6510, 144, 214) },
                 "04.03" => new[] {
                     new Canopy(7700, 216, 98), new Canopy(7960, 156, 150),
@@ -357,9 +403,11 @@ namespace Kommunisty.Games1
             StepSpecialDecks(canopies, dt);
             float endHeight = RoadHeightAt(Height, velocity, dt);
             float endVelocity = velocity - RoadGravity * dt;
+            float airEnd = KeepBelowRoad(WorldX, next, Height, velocity * dt, -RoadGravity * .5f * dt * dt);
+            float airTravelTime = airEnd == next ? dt : dt * (airEnd - WorldX) / (next - WorldX);
             Canopy roof = null;
             float landingTime = dt;
-            float landingX = next;
+            float landingX = airEnd;
             foreach (var canopy in canopies)
             {
                 canopy.Feedback = Math.Max(0f, canopy.Feedback - dt);
@@ -391,7 +439,7 @@ namespace Kommunisty.Games1
                 }
                 if (contactTime > landingTime) continue;
 
-                float contactX = WorldX + (next - WorldX) * (contactTime / dt);
+                float contactX = WorldX + (next - WorldX) * (Math.Min(contactTime, airTravelTime) / dt);
                 // Test against the moving edge at the instant the soles cross it.
                 if (!canopy.Contains(contactX + canopy.Delta * (1f - contactTime/dt))) continue;
                 roof = canopy;
@@ -399,9 +447,10 @@ namespace Kommunisty.Games1
                 landingX = contactX;
             }
 
-            CollectAirborneCanopyCoins(canopies, landingX, landingTime, dt);
+            CollectAirborneCanopyCoins(canopies, landingX, Math.Min(landingTime, airTravelTime), dt);
             if (roof != null)
             {
+                if (landingTime > airTravelTime) next = airEnd;
                 if (roof.Fragile && roof.WarningLeft == 0f) roof.WarningLeft = DeckWarningDuration;
                 float carry = roof.Delta * (1f - landingTime / dt);
                 next += carry;
@@ -418,9 +467,25 @@ namespace Kommunisty.Games1
                 endHeight = RoadHeightAt(roof.Height - roof.LiftDelta * fallTime / dt, 0f, fallTime);
                 endVelocity = -RoadGravity * fallTime;
             }
+            else
+            {
+                next = airEnd;
+                if (RoadSupport(WorldX) == 0f && TryStationPitExit(next, WorldX, out float edge))
+                {
+                    float edgeTime = dt * (edge - WorldX) / (next - WorldX);
+                    if (RoadHeightAt(Height, velocity, edgeTime) <= 0f && velocity - RoadGravity * edgeTime <= 0f)
+                    {
+                        // The road supports the player up to the lip.
+                        float fallTime = dt - edgeTime;
+                        endHeight = RoadHeightAt(0f, 0f, fallTime);
+                        endVelocity = -RoadGravity * fallTime;
+                    }
+                }
+            }
 
-            Height = Math.Max(0f, endHeight);
-            velocity = Height > 0 ? endVelocity : 0f;
+            float floor = RoadSupport(next);
+            Height = Math.Max(floor, endHeight);
+            velocity = Height > floor ? endVelocity : 0f;
             return next;
         }
 

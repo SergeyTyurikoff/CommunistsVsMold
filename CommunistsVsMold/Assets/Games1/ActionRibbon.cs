@@ -76,11 +76,22 @@ namespace Kommunisty.Games1
                 Box(1014, 44, 60, 19, null, "ПРЫЖОК", 12, Cream);
             }
 
-            if (g.Points > 0 || g.Unclaimed > 0)
+            int points = g.Points;
+            if (points > 0 || g.Unclaimed > 0)
             {
                 bool canInspect = g.CanInspect && !g.PanelOpen;
-                RibbonButton(1080, 96, "C", "УЛУЧШИТЬ", canInspect ? Gold : "AA9273", Black,
-                    canInspect ? "stats" : null);
+                string paper = canInspect ? Gold : "AA9273";
+                string statsKey = canInspect ? "stats" : null;
+                if (points > 0)
+                {
+                    Box(1080, 16, 96, 52, paper, key: statsKey);
+                    Box(1088, 21, 24, 23, Black, "C", 17, paper);
+                    Box(1114, 17, 54, 29, null, "+" + points, 24, Black);
+                    Box(1090, 45, 76, 1, Black);
+                    Box(1080, 47, 96, 17, null, "УЛУЧШИТЬ", 12, Black);
+                }
+                else
+                    RibbonButton(1080, 96, "C", "УЛУЧШИТЬ", paper, Black, statsKey);
             }
             RibbonButton(1183, 70, "R", "СНОВА", Red, Cream, g.PanelOpen ? null : "retry");
         }

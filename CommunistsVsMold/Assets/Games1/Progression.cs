@@ -34,6 +34,32 @@ namespace Kommunisty.Games1
         internal bool CanInspect => BagAvailable && !Mushroom;
         internal bool StatsOpen => supplyPanel == SupplyPanel.Stats;
 
+        void PrepareFoeLevels()
+        {
+            int entryLevel = Level;
+            float length = Math.Max(1, goal - origin);
+            foreach (var foe in Enemies)
+            {
+                float progress = (foe.World - origin) / length;
+                int offset = Id == "02.03" ? 0 : progress < .33f ? -1 : progress >= .67f ? 1 : 0;
+                SetFoeLevel(foe, entryLevel + offset);
+            }
+        }
+
+        void SetFoeLevel(Foe foe, int level)
+        {
+            if (foe.Kind is not (LastKind.Plain or LastKind.Dumpling or LastKind.Lizard or LastKind.Hood)) return;
+
+            foe.Level = Training || Exhibition ? 1 : Math.Max(1, Math.Min(LevelCap, level));
+            // The first mandatory clear is balanced around the starting weapons and rush quota.
+            bool firstClear = Id == "02.03";
+            foe.AttackBonus = firstClear ? Math.Min(1, foe.Level / 4) : (foe.Level + 1) / 3;
+            int extraHealth = firstClear ? 0 : foe.Level / 4;
+            if (foe.Wave) extraHealth = Math.Min(1, extraHealth);
+            foe.MaxHealth += extraHealth;
+            if (foe.Health > 0) foe.Health += extraHealth;
+        }
+
         void EarnVictory(){
             growth.xp = Math.Min(FloorXP(LevelCap), growth.xp + 10);
             if(Level>1&&run.seed==0)run.seed=1+(int)(CheckpointChecksum(Id+"."+CycleNumber+"."+savedRun.wins)%65535);

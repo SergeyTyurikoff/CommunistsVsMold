@@ -1,23 +1,106 @@
-body.app { margin: 0; display: grid; place-items: center; width: 100vw; height: 100dvh; overflow: hidden; background: #171411; }
+body.app {
+    display: grid;
+    place-items: center;
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    background: #171411;
+}
+
 body.app header, body.app footer { display: none; }
-body.app main { width: min(100vw, 177.77dvh); padding: 0; margin: 0; }
-body.app #screen { width: min(100vw, 177.77dvh); background: #171411; border: 0; }
-body.app canvas { width: 100%; touch-action: none; }
-#touch-game { position: absolute; inset: 0; pointer-events: none; }
-#touch-game[hidden] { display: none; }
-#touch-game button { position: absolute; pointer-events: auto; touch-action: none; font-size: clamp(8px,2.4dvh,16px);
-    height: 10%; border: 1px solid #e6be83; background: #241e19b8; color: #f7e6bf; border-radius: 6px; min-width: 6.5%; padding: 0 .45em; }
-#touch-game button:active { background: #923629; }
-#touch-game [data-control="left"] { left: 2%; bottom: 17%; }
-#touch-game [data-control="right"] { left: 9.5%; bottom: 17%; }
-#touch-game [data-control="run"] { left: 2%; bottom: 28%; }
-#touch-game [data-control="slide"] { left: 2%; bottom: 39%; }
-#touch-game [data-control="jump"] { right: 2%; bottom: 17%; }
-#touch-game [data-control="fire"] { right: 11%; bottom: 17%; }
-#touch-game [data-control="switch"] { right: 2%; bottom: 28%; }
-#touch-game [data-control="act"] { right: 2%; bottom: 39%; }
-#touch-game [data-control="turbo"], #touch-game [data-control="ram"] { right: 11%; bottom: 28%; }
-#touch-game [data-control="pause"] { right: 2%; top: 11%; }
-#touch-game:not(.cart) [data-control="ram"], #touch-game.cart [data-control="turbo"],
-#touch-game.cart [data-control="run"], #touch-game.cart [data-control="slide"] { display: none; }
-#touch-game.scene button:not([data-control="act"]):not([data-control="pause"]) { display: none; }
+body.app main { width: min(100vw, 177.7778dvh); padding: 0; margin: 0; }
+body.app #screen {
+    position: relative;
+    width: min(100vw, 177.7778dvh);
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    background: #171411;
+    border: 0;
+}
+body.app #screen canvas { display: block; width: 100%; height: auto; touch-action: none; }
+
+#touch-game {
+    --button-width: clamp(min(54px, 16.875cqw), 11cqw, 96px);
+    --button-height: clamp(min(44px, 13.75cqw), 6.75cqw, 64px);
+    --stick-size: clamp(min(68px, 21.25cqw), 14.625cqw, 144px);
+    --gap: clamp(min(4px, 1.25cqw), .8cqw, 10px);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    gap: var(--gap);
+    padding: var(--gap);
+    pointer-events: none;
+    user-select: none;
+}
+
+#touch-game .touch-left, #touch-game .touch-right {
+    align-self: end;
+    display: grid;
+    grid-template-columns: repeat(2, var(--button-width));
+    grid-template-rows: var(--button-height) var(--stick-size) var(--button-height);
+    gap: var(--gap);
+}
+#touch-game .touch-left { grid-area: 1 / 1; }
+#touch-game .touch-right { grid-area: 1 / 3; }
+#touch-game .touch-center {
+    grid-area: 1 / 2;
+    align-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap);
+}
+
+#touch-game button, #touch-game .touch-stick {
+    box-sizing: border-box;
+    pointer-events: auto;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    border: 1px solid #e6be83;
+    background: #241e19b8;
+}
+
+#touch-game button {
+    flex: none;
+    width: var(--button-width);
+    height: var(--button-height);
+    margin: 0;
+    padding: 0 .2em;
+    border-radius: 6px;
+    color: #f7e6bf;
+    font: 700 clamp(min(9px, 2.8125cqw), 1.45cqw, 15px) / 1 system-ui, sans-serif;
+}
+#touch-game button[data-pressed] { background: #923629; }
+
+#touch-game .touch-stick {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: center;
+    width: var(--stick-size);
+    height: var(--stick-size);
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+}
+#touch-game .touch-stick::after {
+    content: "";
+    box-sizing: border-box;
+    width: 32%;
+    aspect-ratio: 1;
+    border: 1px solid #e6be83;
+    border-radius: 50%;
+    background: #e6be8370;
+    transform: translate(var(--stick-x, 0), var(--stick-y, 0));
+}
+#touch-game [data-control="move"][data-pressed]::after,
+#touch-game [data-control="aim"][data-firing]::after { background: #d65b47; }
+#touch-game [data-control="aim"][data-firing] { border-color: #ff916f; }
+
+#touch-game [data-control="run"], #touch-game [data-control="pounce"],
+#touch-game [data-control="ram"] { grid-area: 1 / 1; }
+#touch-game [data-control="slide"], #touch-game [data-control="jump"] { grid-area: 1 / 2; }
+#touch-game [data-control="left"] { grid-area: 3 / 1; }
+#touch-game [data-control="right"], #touch-game [data-control="switch"] { grid-area: 3 / 2; }
+
+#touch-game[hidden], #touch-game [hidden] { display: none; }

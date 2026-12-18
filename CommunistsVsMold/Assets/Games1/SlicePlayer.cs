@@ -70,6 +70,9 @@ namespace Kommunisty.Games1
             unfocused=!focus;
             if(focus)return;
             tracking=false;holdAim=false;waitNeutral=true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ResetAndroidControls();
+#endif
             session?.Pause();
             if(effects)effects.Stop();
             if(music)music.Pause();
@@ -320,33 +323,46 @@ namespace Kommunisty.Games1
             mouseHeld=Input.GetMouseButton(0);
             point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
 #endif
-            bool touchPointer=false,touchMouseHeld=false,touchRunHeld=false,touchFireHeld=false;
+            bool touchGameplay=false;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            SampleAndroidTouch(ref axis,ref key,ref point,ref click,ref touchPointer,ref touchMouseHeld,
-                ref touchRunHeld,ref touchFireHeld);
-            mouseHeld|=touchMouseHeld;
-            fireHeld|=touchFireHeld;
-            runHeld|=touchRunHeld;
+            touchGameplay=SampleAndroidTouch(ref axis,ref key,ref point,ref click,ref runHeld,out var touchAim);
+            if(touchGameplay){
+                // Legacy input can also report a touch as a mouse press.
+                click=false;mouseHeld=false;tracking=false;
+            }
 #endif
             var local=Local(point);
             bool inside=OnCanvas(local);
-            bool moved=point!=cursor&&inside;
+            bool moved=point!=cursor&&inside&&!touchGameplay;
             if(!inside)tracking=false;
             else if(moved||click)tracking=session.CanAim;
             if(fire&&!game.Mounted)tracking=false;
             cursor=point;
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
             if(click)holdAim=action=="aim";
-            if(touchPointer){tracking=true;holdAim=true;action="aim";}
             if(!mouseHeld||!inside||!session.CanAim)holdAim=false;
             int mask=Controller(out var left,out var right);
             if(waitNeutral){
                 waitNeutral=mask!=0||left.sqrMagnitude>.12f||right.sqrMagnitude>.12f;
                 mask=0;left=right=Vector2.zero;
             }
+            bool pointer=session.Screen!=null?moved:tracking,aimHeld=holdAim;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(touchAim!=Vector2.zero){
+                local=AndroidAimPoint(touchAim);
+                pointer=aimHeld=true;
+                action="aim";
+                right=Vector2.zero;
+                fireHeld|=game.Mounted;
+            }
+            string touchScene=game.Id;
+#endif
             if(moved)session.MouseMoved();
-            session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,session.Screen!=null?moved:tracking,
-                mask,left.x,-left.y,right.x,-right.y,runHeld,fireHeld,holdAim);
+            session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,pointer,
+                mask,left.x,-left.y,right.x,-right.y,runHeld,fireHeld,aimHeld);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(!session.CanAim||game!=session.Game||touchScene!=session.Game.Id)ResetAndroidControls();
+#endif
             game=session.Game;
             renderFrame=session.Draw();
             SyncMusic(renderFrame);
@@ -358,52 +374,177 @@ namespace Kommunisty.Games1
             FlushSave();
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
-        // The touch HUD uses the game's 1280x720 logical canvas. Actions are sampled
-        // here so several fingers can move, jump and keep firing without stealing aim.
-        void SampleAndroidTouch(ref int axis,ref string key,ref Vector2 point,ref bool click,
-            ref bool pointer,ref bool mouseHeld,ref bool runHeld,ref bool fireHeld){
-            int touchAxis=0;
-            bool directionTouched=false;
+        const float StickRadius=68f, StickKnobRadius=23f, StickDeadZone=.22f;
+        const float JumpThreshold=.58f, JumpReset=.26f;
+        static readonly Rect MoveArea=new Rect(16,488,248,224);
+        static readonly Rect AimArea=new Rect(1016,488,248,224);
+        static readonly Rect RunButton=new Rect(310,632,152,76);
+        static readonly Rect ActionButton=new Rect(478,632,152,76);
+        static readonly Rect SwitchButton=new Rect(646,632,152,76);
+        static readonly Rect PauseButton=new Rect(814,632,152,76);
+        static readonly Rect PounceButton=new Rect(310,544,152,70);
+        static readonly Rect BagButton=new Rect(478,544,152,70);
+        static readonly Rect StatsButton=new Rect(646,544,152,70);
+        static readonly Rect TurboButton=new Rect(814,544,152,70);
+        static readonly float[] StickBase=TouchDisc(StickRadius);
+        static readonly float[] StickKnob=TouchDisc(StickKnobRadius);
+
+        struct AndroidContact
+        {
+            public int Id;
+            public bool Began;
+            public Vector2 Position, Start;
+        }
+
+        struct AndroidStick
+        {
+            public int? Finger;
+            public Vector2 Origin, Offset;
+        }
+
+        readonly List<AndroidContact> androidContacts=new List<AndroidContact>();
+        AndroidStick moveStick, aimStick;
+        int? runFinger;
+        bool jumpLatched, jumpPending;
+
+        void ResetAndroidControls(){
+            moveStick=aimStick=default;
+            runFinger=null;
+            jumpLatched=jumpPending=false;
+        }
+
+        void OnDisable()=>ResetAndroidControls();
+
+        void OnApplicationPause(bool paused){
+            if(paused)ResetAndroidControls();
+        }
+
+        bool ReadAndroidContacts(bool gameplay){
+            androidContacts.Clear();
+            bool touched=false;
 #if ENABLE_INPUT_SYSTEM
             var screen=Touchscreen.current;
-            if(screen==null)return;
+            if(screen==null)return false;
             foreach(var touch in screen.touches){
                 var phase=touch.phase.ReadValue();
-                if(phase==UnityEngine.InputSystem.TouchPhase.None||phase==UnityEngine.InputSystem.TouchPhase.Ended||phase==UnityEngine.InputSystem.TouchPhase.Canceled)continue;
-                Vector2 local=Local(touch.position.ReadValue());
-                if(OnCanvas(local))SampleAndroidTouchPoint(local,phase==UnityEngine.InputSystem.TouchPhase.Began,
-                    ref touchAxis,ref directionTouched,ref key,ref point,ref click,ref pointer,ref mouseHeld,ref runHeld,ref fireHeld);
+                if(phase==UnityEngine.InputSystem.TouchPhase.None||
+                    phase==UnityEngine.InputSystem.TouchPhase.Ended||phase==UnityEngine.InputSystem.TouchPhase.Canceled){
+                    touched|=touch.press.wasReleasedThisFrame;
+                    continue;
+                }
+                touched=true;
+                androidContacts.Add(new AndroidContact{
+                    Id=touch.touchId.ReadValue(),
+                    Began=gameplay?touch.press.wasPressedThisFrame:phase==UnityEngine.InputSystem.TouchPhase.Began,
+                    Position=Local(touch.position.ReadValue()),
+                    Start=Local(touch.startPosition.ReadValue())
+                });
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
             for(int i=0;i<Input.touchCount;i++){
                 var touch=Input.GetTouch(i);
+                touched=true;
                 if(touch.phase==UnityEngine.TouchPhase.Ended||touch.phase==UnityEngine.TouchPhase.Canceled)continue;
                 Vector2 local=Local(touch.position);
-                if(OnCanvas(local))SampleAndroidTouchPoint(local,touch.phase==UnityEngine.TouchPhase.Began,
-                    ref touchAxis,ref directionTouched,ref key,ref point,ref click,ref pointer,ref mouseHeld,ref runHeld,ref fireHeld);
+                androidContacts.Add(new AndroidContact{
+                    Id=touch.fingerId,Began=touch.phase==UnityEngine.TouchPhase.Began,Position=local,Start=local
+                });
             }
 #endif
-            if(directionTouched)axis=Math.Sign(touchAxis);
+            return touched;
         }
-        void SampleAndroidTouchPoint(Vector2 p,bool began,ref int touchAxis,ref bool directionTouched,ref string key,ref Vector2 point,
-            ref bool click,ref bool pointer,ref bool mouseHeld,ref bool runHeld,ref bool fireHeld){
-            if(session.Screen!=null||!session.CanAim){
-                if(began){point=ScreenPoint(p);click=true;}
-                return;
+
+        bool ReadAndroidControl(Rect area,ref int? finger,out AndroidContact contact,out bool captured){
+            captured=false;
+            if(finger.HasValue){
+                foreach(var candidate in androidContacts){
+                    if(candidate.Id!=finger.Value||candidate.Began||!area.Contains(candidate.Position))continue;
+                    contact=candidate;
+                    return true;
+                }
+                finger=null;
             }
-            if(p.y>=628){
-                if(p.x<282){directionTouched=true;touchAxis+=p.x<151?-1:1;return;}
-                if(p.x<420){runHeld=true;return;}
-                if(p.x<558){if(began)key="jump";return;}
-                if(p.x<716){if(began)key="secret";return;}
-                if(p.x>=1110){if(began)key="pause";return;}
-                if(p.x>=978){if(began)key="switch";return;}
-                if(p.x>=820){fireHeld=true;return;}
-                return;
+            // A finger can acquire a control only where it began.
+            foreach(var candidate in androidContacts){
+                if(!candidate.Began||!area.Contains(candidate.Start)||!area.Contains(candidate.Position))continue;
+                finger=candidate.Id;
+                contact=candidate;
+                captured=true;
+                return true;
             }
-            point=ScreenPoint(p);
-            pointer=true;mouseHeld=true;
+            contact=default;
+            return false;
         }
+
+        bool ReadAndroidStick(Rect area,ref AndroidStick stick,out bool captured){
+            if(!ReadAndroidControl(area,ref stick.Finger,out var contact,out captured)){
+                stick=default;
+                return false;
+            }
+            if(captured)stick.Origin=contact.Start;
+            stick.Offset=(contact.Position-stick.Origin)/StickRadius;
+            return true;
+        }
+
+        bool AndroidButtonPressed(Rect area){
+            foreach(var contact in androidContacts)
+                if(contact.Began&&area.Contains(contact.Start)&&area.Contains(contact.Position))return true;
+            return false;
+        }
+
+        bool SampleAndroidTouch(ref int axis,ref string key,ref Vector2 point,ref bool click,ref bool runHeld,out Vector2 aim){
+            bool gameplay=session.CanAim;
+            bool touched=ReadAndroidContacts(gameplay);
+            aim=Vector2.zero;
+            if(!gameplay){
+                ResetAndroidControls();
+                foreach(var contact in androidContacts){
+                    if(!contact.Began||!OnCanvas(contact.Position))continue;
+                    point=ScreenPoint(contact.Position);
+                    click=true;
+                }
+                return false;
+            }
+
+            if(ReadAndroidStick(MoveArea,ref moveStick,out bool captured)){
+                if(captured)jumpLatched=jumpPending=false;
+                float horizontal=moveStick.Offset.x;
+                axis=Mathf.Abs(horizontal)>StickDeadZone?Math.Sign(horizontal):0;
+                float up=-moveStick.Offset.y;
+                if(up<=JumpReset)jumpLatched=false;
+                else if(up>=JumpThreshold&&!jumpLatched)jumpLatched=jumpPending=true;
+            }else jumpLatched=jumpPending=false;
+
+            if(ReadAndroidStick(AimArea,ref aimStick,out _)&&aimStick.Offset.sqrMagnitude>StickDeadZone*StickDeadZone)
+                aim=aimStick.Offset.normalized;
+            runHeld|=ReadAndroidControl(RunButton,ref runFinger,out _,out _);
+
+            if(AndroidButtonPressed(PauseButton))key="pause";
+            else if(AndroidButtonPressed(PounceButton))key="pounce";
+            else if(AndroidButtonPressed(BagButton))key="bag";
+            else if(AndroidButtonPressed(StatsButton))key="stats";
+            else if(AndroidButtonPressed(TurboButton))key="turbo";
+            else if(AndroidButtonPressed(ActionButton))key="secret";
+            else if(AndroidButtonPressed(SwitchButton))key="switch";
+            else if(jumpPending){
+                key="jump";
+                jumpPending=false;
+            }
+            return touched;
+        }
+
+        Vector2 AndroidAimPoint(Vector2 direction){
+            // Keep the stick ray inside the vertical aiming band accepted by GameSession.
+            var origin=new Vector2(Mathf.Clamp(game.X,1f,1278f),
+                Mathf.Clamp(612f-game.Height-135f*game.FigureScale-game.CameraLift,77f,620f));
+            float distance=360f;
+            if(direction.x>0)distance=Mathf.Min(distance,(1279.5f-origin.x)/direction.x);
+            if(direction.x<0)distance=Mathf.Min(distance,(.5f-origin.x)/direction.x);
+            if(direction.y>0)distance=Mathf.Min(distance,(621.5f-origin.y)/direction.y);
+            if(direction.y<0)distance=Mathf.Min(distance,(76.5f-origin.y)/direction.y);
+            return origin+direction*distance;
+        }
+
         Vector2 ScreenPoint(Vector2 local){
             var center=sceneCamera.targetTexture
                 ?new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
@@ -412,17 +553,42 @@ namespace Kommunisty.Games1
         }
         void DrawAndroidTouchControls(){
             if(session==null||!session.CanAim)return;
-            TouchButton(18,632,132,76,"◀");TouchButton(154,632,132,76,"▶");
-            TouchButton(292,632,124,76,"БЕГ");TouchButton(422,632,132,76,"ПРЫЖОК");
-            TouchButton(560,632,152,76,"ДЕЙСТВИЕ");TouchButton(816,632,154,76,"ОГОНЬ");
-            TouchButton(974,632,132,76,"СМЕНА");TouchButton(1110,632,152,76,"ПАУЗА");
-            Draw(new StageMark{x=294,y=574,w=690,h=40,paper="211D19B8",ink="F6E7C4",size=17,
-                text="КАСАНИЕ В ИГРОВОЙ ЗОНЕ — ЦЕЛИТЬСЯ И СТРЕЛЯТЬ"});
+            TouchStick(MoveArea.center,moveStick);
+            TouchStick(AimArea.center,aimStick);
+            TouchButton(RunButton,"БЕГ");
+            TouchButton(ActionButton,"ДЕЙСТВИЕ");
+            TouchButton(SwitchButton,"СМЕНА");
+            TouchButton(PauseButton,"ПАУЗА");
+            TouchButton(PounceButton,"НАСКОК");
+            TouchButton(BagButton,"РЮКЗАК");
+            TouchButton(StatsButton,"НАВЫКИ");
+            TouchButton(TurboButton,"ТУРБО");
         }
-        void TouchButton(float x,float y,float w,float h,string label){
-            Draw(new StageMark{x=x,y=y,w=w,h=h,paper="211D19D9"});
-            Draw(new StageMark{x=x,y=y,w=w,h=4,paper="E5AC4A"});
-            Draw(new StageMark{x=x+5,y=y+5,w=w-10,h=h-10,ink="F6E7C4",size=17,text=label});
+
+        static float[] TouchDisc(float radius){
+            const int segments=24;
+            var polygon=new float[2*(segments+2)];
+            polygon[0]=polygon[1]=radius;
+            for(int i=0;i<=segments;i++){
+                float angle=i*(2f*Mathf.PI/segments);
+                polygon[2*i+2]=radius+Mathf.Cos(angle)*radius;
+                polygon[2*i+3]=radius+Mathf.Sin(angle)*radius;
+            }
+            return polygon;
+        }
+
+        void TouchStick(Vector2 center,AndroidStick stick){
+            Draw(new StageMark{x=center.x-StickRadius,y=center.y-StickRadius,w=2f*StickRadius,h=2f*StickRadius,
+                paper="211D19B8",polygon=StickBase});
+            Vector2 knob=center+Vector2.ClampMagnitude(stick.Offset,1f)*StickRadius;
+            Draw(new StageMark{x=knob.x-StickKnobRadius,y=knob.y-StickKnobRadius,w=2f*StickKnobRadius,h=2f*StickKnobRadius,
+                paper=stick.Finger.HasValue?"E5AC4A":"F6E7C4",polygon=StickKnob});
+        }
+
+        void TouchButton(Rect area,string label){
+            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=area.height,paper="211D19D9"});
+            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=4,paper="E5AC4A"});
+            Draw(new StageMark{x=area.x+5,y=area.y+5,w=area.width-10,h=area.height-10,ink="F6E7C4",size=17,text=label});
         }
 #endif
         void Resize()
