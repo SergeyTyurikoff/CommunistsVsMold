@@ -32,6 +32,11 @@ namespace Kommunisty.Games1
             float hurt=field&&!mold&&!g.Lost?g.Hurt:0;
             // Hurt starts at .37 s. Reserve the first .13 s for the pain frame.
             bool impact=hurt>0, pain=hurt>.24f;
+            if(g.StunLeft>0){
+                float x=Math.Max(10,Math.Min(1090,g.X-90));
+                Box(x,156,180,30,Soot,"ОГЛУШЕНИЕ",16,Gold);
+                Box(x,186,180*g.StunLeft/1.6f,5,Gold);
+            }
             Box(0,622,1280,98,sick?"162619":g.Capital?"342411":Soot,key:"panel");
             Box(0,622,1280,3,sick?Leaf:g.Capital?Gold:Red);
             Box(0,625,1280,2,"443020");
@@ -81,7 +86,8 @@ namespace Kommunisty.Games1
             Slot(953,3,"T","turbo",g.CanSnap||g.CanBounce||tutorial||g.CanRam||g.CanTransform,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
             Divider(1033);
 
-            if(!field){
+            int capacity=g.MagazineCapacity;
+            if(!field&&capacity==0){
                 Box(1046,627,220,24,null,tutorial?"НОВЫЙ НАВЫК":"ПРЕВРАЩЕНИЕ",16,accent);
                 Box(1047,653,219,59,tutorial?Leaf:Black,tutorial?"T    /    Турбо":g.Mushroom?"ПЛЕСЕНЬ":"ОБЫЧНАЯ ФОРМА",
                     18,Cream,tutorial?"turbo":null);
@@ -89,21 +95,32 @@ namespace Kommunisty.Games1
             }
 
             string item=HeldName(g);
-            Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
+            if(capacity>0){
+                int rounds=g.MagazineRounds;
+                Box(1046,627,g.Ammo>0?136:220,24,null,$"МАГАЗИН   {rounds} / {capacity}",16,rounds==0?"E76A49":Gold);
+                if(g.Ammo>0)Box(1182,627,84,24,null,"Бонус ×"+g.Ammo,14,accent);
+            }else Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";
             if(companion)Art("inspector",1068,683,29,430,0,767,310);
-            Box(companion?1085:1055,655,companion?174:205,29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
+            Box(companion?1085:1055,655,companion?174:205,capacity>0?20:29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
             string detail=g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
                     "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"F    /    Удар",
                     "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
                     "obrez"=>g.CanSwitch?"Q    /    Веер":"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })
-                +(g.Ammo>0?"    × "+g.Ammo:"");
-            Box(1055,683,205,24,null,detail,16,accent);
-            if(!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
+                +(capacity==0&&g.Ammo>0?"    × "+g.Ammo:"");
+            Box(1055,capacity>0?675:683,205,capacity>0?17:24,null,detail,16,accent);
+            if(g.Reloading){
+                Box(1055,693,205,17,"3D3125",key:"panel");
+                Box(1055,693,205*Unit(g.ReloadProgress),17,"655340");
+                Box(1055,693,205,17,null,"Перезарядка",14,Cream);
+            }else if(g.CanReload){
+                Box(1055,693,205,17,DarkBrass,"Перезарядить",14,Cream,"reload");
+            }
+            if(field&&!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
             if(g.Lost)Box(0,598,1280,122,"140B0938",key:"panel");
         }
 

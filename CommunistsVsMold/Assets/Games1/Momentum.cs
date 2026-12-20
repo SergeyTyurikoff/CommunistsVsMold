@@ -99,7 +99,8 @@ namespace Kommunisty.Games1
             foreach(var e in Enemies){
                 float dx=e.World-WorldX;
                 if(Math.Abs(dx)>445||Math.Abs(e.Rise-Height)>150||!StrikeEligible(e))continue;
-                float cost=Math.Abs(dx)+(dx*Facing<0?480:0);
+                float cost=Tracking?Math.Abs(e.World-CameraX-CursorX)+Math.Abs((e.Top+e.Foot)*.5f-CursorY)
+                    :Math.Abs(dx)+(dx*Facing<0?480:0);
                 if(cost>=best)continue;
                 best=cost;strikeTarget=e;
             }

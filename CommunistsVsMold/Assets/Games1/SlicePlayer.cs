@@ -188,6 +188,7 @@ namespace Kommunisty.Games1
         }
         void Awake(){
 #if UNITY_ANDROID && !UNITY_EDITOR
+            LoadLayout();
             // Games1 is authored for a wide, 16:9 canvas. Keep the phone in landscape
             // so the stage and its touch controls retain the same comfortable layout.
             Screen.autorotateToPortrait=false;
@@ -203,7 +204,11 @@ namespace Kommunisty.Games1
             var file=Resources.Load<TextAsset>("Games1Campaign");
             if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
             ConfigureWindowsCheck();
-            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),PlayerPrefs.GetString(saveKey));
+            string profile=PlayerPrefs.GetString(saveKey);
+#if UNITY_EDITOR
+            if(UnityEditor.SessionState.GetBool("G1.Batch",false)){profile=null;isolatedCheck=true;}
+#endif
+            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),profile);
             game=session.Game;
             effects=gameObject.AddComponent<AudioSource>();
             effects.playOnAwake=false;
@@ -245,6 +250,7 @@ namespace Kommunisty.Games1
                 else if((session.Screen!=null||game.PanelOpen)&&k.leftArrowKey.wasPressedThisFrame)key="left";
                 else if((session.Screen!=null||game.PanelOpen)&&k.rightArrowKey.wasPressedThisFrame)key="right";
                 else if(k.escapeKey.wasPressedThisFrame)key="close";
+                else if(k.tabKey.wasPressedThisFrame && session.Screen==null)key="reload";
                 else if(k.digit1Key.wasPressedThisFrame)key="one";
                 else if(k.digit2Key.wasPressedThisFrame)key="two";
                 else if(k.digit3Key.wasPressedThisFrame)key=game.AtIntro?"chapter3":"ammo";
@@ -374,20 +380,51 @@ namespace Kommunisty.Games1
             FlushSave();
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
-        const float StickRadius=68f, StickKnobRadius=23f, StickDeadZone=.22f;
-        const float JumpThreshold=.58f, JumpReset=.26f;
-        static readonly Rect MoveArea=new Rect(16,488,248,224);
-        static readonly Rect AimArea=new Rect(1016,488,248,224);
-        static readonly Rect RunButton=new Rect(310,632,152,76);
-        static readonly Rect ActionButton=new Rect(478,632,152,76);
-        static readonly Rect SwitchButton=new Rect(646,632,152,76);
-        static readonly Rect PauseButton=new Rect(814,632,152,76);
-        static readonly Rect PounceButton=new Rect(310,544,152,70);
-        static readonly Rect BagButton=new Rect(478,544,152,70);
-        static readonly Rect StatsButton=new Rect(646,544,152,70);
-        static readonly Rect TurboButton=new Rect(814,544,152,70);
-        static readonly float[] StickBase=TouchDisc(StickRadius);
-        static readonly float[] StickKnob=TouchDisc(StickKnobRadius);
+        const float StickDeadZone=.22f, JumpThreshold=.58f, JumpReset=.26f;
+        const string TouchKey="games1.touch.";
+        readonly int[] layout=new int[4];
+        float StickRadius=>68f*ButtonScale;
+        float StickKnobRadius=>23f*ButtonScale;
+        float ButtonScale=>1f+.09f*(layout[0]-1);
+        float Raise=>layout[1]*36f;
+        float Sensitivity=>1f+.3f*(layout[3]-1);
+        string ButtonPaper=>layout[2]==0?"211D1959":layout[2]==1?"211D19AE":"211D19EC";
+        float[] StickBase,StickKnob;
+        Rect MoveArea=>new Rect(16,488-Raise,248,224);
+        Rect AimArea=>new Rect(1016,488-Raise,248,224);
+        Rect PadRect(int col,int row){
+            float w=132*ButtonScale,h=72*ButtonScale;
+            return new Rect(348+146*col-w/2,582+84*row-Raise-h/2,w,h);
+        }
+        Rect RunButton=>PadRect(0,1);
+        Rect ActionButton=>PadRect(1,1);
+        Rect SwitchButton=>PadRect(2,1);
+        Rect PauseButton=>PadRect(4,1);
+        Rect PounceButton=>PadRect(0,0);
+        Rect BagButton=>PadRect(1,0);
+        Rect StatsButton=>PadRect(2,0);
+        Rect TurboButton=>PadRect(3,0);
+        Rect SlideButton=>PadRect(3,1);
+        Rect ReloadButton=>PadRect(4,0);
+        bool TouchSettings=>session.Screen=="pause"||session.Screen=="chapterPause"||session.Screen=="matchPause";
+        static Rect OptionRect(int i)=>new Rect(26,212+76*i,272,62);
+        void LoadLayout(){
+            for(int i=0;i<layout.Length;i++)
+                layout[i]=Mathf.Clamp(PlayerPrefs.GetInt(TouchKey+i,i==1?0:1),0,2);
+            StickBase=TouchDisc(StickRadius);
+            StickKnob=TouchDisc(StickKnobRadius);
+            ResetAndroidControls();
+        }
+        bool ChangeLayout(Vector2 tap){
+            for(int i=0;i<layout.Length;i++){
+                if(!OptionRect(i).Contains(tap))continue;
+                PlayerPrefs.SetInt(TouchKey+i,(layout[i]+1)%3);
+                PlayerPrefs.Save();
+                LoadLayout();
+                return true;
+            }
+            return false;
+        }
 
         struct AndroidContact
         {
@@ -482,7 +519,7 @@ namespace Kommunisty.Games1
                 return false;
             }
             if(captured)stick.Origin=contact.Start;
-            stick.Offset=(contact.Position-stick.Origin)/StickRadius;
+            stick.Offset=(contact.Position-stick.Origin)*Sensitivity/StickRadius;
             return true;
         }
 
@@ -500,6 +537,7 @@ namespace Kommunisty.Games1
                 ResetAndroidControls();
                 foreach(var contact in androidContacts){
                     if(!contact.Began||!OnCanvas(contact.Position))continue;
+                    if(TouchSettings&&ChangeLayout(contact.Position)){click=false;return true;}
                     point=ScreenPoint(contact.Position);
                     click=true;
                 }
@@ -520,6 +558,8 @@ namespace Kommunisty.Games1
             runHeld|=ReadAndroidControl(RunButton,ref runFinger,out _,out _);
 
             if(AndroidButtonPressed(PauseButton))key="pause";
+            else if(AndroidButtonPressed(SlideButton))key="slide";
+            else if(AndroidButtonPressed(ReloadButton))key="reload";
             else if(AndroidButtonPressed(PounceButton))key="pounce";
             else if(AndroidButtonPressed(BagButton))key="bag";
             else if(AndroidButtonPressed(StatsButton))key="stats";
@@ -536,7 +576,7 @@ namespace Kommunisty.Games1
         Vector2 AndroidAimPoint(Vector2 direction){
             // Keep the stick ray inside the vertical aiming band accepted by GameSession.
             var origin=new Vector2(Mathf.Clamp(game.X,1f,1278f),
-                Mathf.Clamp(612f-game.Height-135f*game.FigureScale-game.CameraLift,77f,620f));
+                Mathf.Clamp(game.StickAimY,77f,620f));
             float distance=360f;
             if(direction.x>0)distance=Mathf.Min(distance,(1279.5f-origin.x)/direction.x);
             if(direction.x<0)distance=Mathf.Min(distance,(.5f-origin.x)/direction.x);
@@ -552,7 +592,15 @@ namespace Kommunisty.Games1
             return new Vector2(center.x+(local.x-640)*scale,center.y-(local.y-360)*scale);
         }
         void DrawAndroidTouchControls(){
-            if(session==null||!session.CanAim)return;
+            if(session==null)return;
+            if(TouchSettings){
+                TouchButton(OptionRect(0),"РАЗМЕР   "+Mathf.RoundToInt(ButtonScale*100)+"%");
+                TouchButton(OptionRect(1),"ВЫСОТА   "+(layout[1]+1)+" / 3");
+                TouchButton(OptionRect(2),"ВИДИМОСТЬ   "+(layout[2]+1)+" / 3");
+                TouchButton(OptionRect(3),"ЧУВСТВИТЕЛЬНОСТЬ   "+Mathf.RoundToInt(Sensitivity*100)+"%");
+                return;
+            }
+            if(!session.CanAim)return;
             TouchStick(MoveArea.center,moveStick);
             TouchStick(AimArea.center,aimStick);
             TouchButton(RunButton,"БЕГ");
@@ -563,6 +611,8 @@ namespace Kommunisty.Games1
             TouchButton(BagButton,"РЮКЗАК");
             TouchButton(StatsButton,"НАВЫКИ");
             TouchButton(TurboButton,"ТУРБО");
+            TouchButton(SlideButton,"ПОДКАТ");
+            TouchButton(ReloadButton,game.Reloading?"ЗАРЯЖАЮ":"ЗАРЯДИТЬ");
         }
 
         static float[] TouchDisc(float radius){
@@ -579,14 +629,14 @@ namespace Kommunisty.Games1
 
         void TouchStick(Vector2 center,AndroidStick stick){
             Draw(new StageMark{x=center.x-StickRadius,y=center.y-StickRadius,w=2f*StickRadius,h=2f*StickRadius,
-                paper="211D19B8",polygon=StickBase});
+                paper=ButtonPaper,polygon=StickBase});
             Vector2 knob=center+Vector2.ClampMagnitude(stick.Offset,1f)*StickRadius;
             Draw(new StageMark{x=knob.x-StickKnobRadius,y=knob.y-StickKnobRadius,w=2f*StickKnobRadius,h=2f*StickKnobRadius,
                 paper=stick.Finger.HasValue?"E5AC4A":"F6E7C4",polygon=StickKnob});
         }
 
         void TouchButton(Rect area,string label){
-            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=area.height,paper="211D19D9"});
+            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=area.height,paper=TouchSettings?"211D19EC":ButtonPaper});
             Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=4,paper="E5AC4A"});
             Draw(new StageMark{x=area.x+5,y=area.y+5,w=area.width-10,h=area.height-10,ink="F6E7C4",size=17,text=label});
         }

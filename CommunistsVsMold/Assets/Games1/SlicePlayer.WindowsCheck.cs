@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "controls"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -512,6 +512,59 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            IEnumerator Feast(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Press(Key.Digit9);
+                if(!Game.OnRoad)yield return Press(Key.Backspace);
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                Coroutine recording=null;
+                bool street=false,opening=false,meal=false;
+                int phases=0;
+                string last=null;
+                for(int i=0;i<24*220&&Game.Chapter==9&&!Game.Lost;i++){
+                    var g=Game;
+                    if(last!=g.Id){
+                        last=g.Id;
+                        Debug.Log($"G1WIN route {last} hp={g.Life} gear={g.Flow.Selected}");
+                    }
+                    var keys=new KeyboardState();
+                    if(g.OnRoad){
+                        bool feast=g.ShawarmaFight;
+                        if(!feast)keys.Set(Key.D,true);
+                        if(g.Height<0&&g.Grounded)keys.Set(Key.W,true);
+                        if(g.Flow.Selected!="maxim"&&i%8==0&&g.CanSwitch)keys.Set(Key.Q,true);
+                        else if(g.Enemies.Any(e=>e.Health>0&&e.World>=g.WorldX&&e.World-g.WorldX<786))keys.Set(Key.F,true);
+                        if(g.Life<60&&g.Drinks>0&&i%12==1)keys.Set(Key.Digit1,true);
+                        if(g.Id=="09.02"||feast){
+                            var e=g.Enemies[0];
+                            if(g.Grounded&&g.Hazards.Any(h=>h.kind==(feast?SliceGame.ShawarmaWave:0)&&
+                                h.x>g.WorldX&&h.x-g.WorldX<170))keys.Set(Key.W,true);
+                            if(feast){
+                                if(e.LockedPhase>0)phases|=1<<e.LockedPhase;
+                                if(SliceGame.ShawarmaColumnAttack(e)&&Math.Abs(g.WorldX-e.DropOrigin)<126)
+                                    keys.Set(e.DropOrigin<g.CameraX+400?Key.D:Key.A,true);
+                            }
+                        }
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    if(recording==null&&g.Id=="09.03"&&g.OnRoad)
+                        recording=player.StartCoroutine(Capture(true));
+                    yield return null;
+                    if(recording==null)continue;
+                    if(!street&&g.Id=="09.03"&&g.Time>1.3f){street=true;yield return Hold(.01f,"street");}
+                    if(!opening&&g.ShawarmaFight&&g.Time>2.1f&&g.Flash){opening=true;yield return Hold(.01f,"feast");}
+                    if(!meal&&g.Id=="09.05"&&g.Time>1.19f){meal=true;yield return Hold(.01f,"sauce");}
+                    if(meal&&g.Id=="09.05"&&g.Beat==1&&g.Time>1.5f)break;
+                }
+                if(recording!=null)player.StopCoroutine(recording);
+                liveMix?.Dispose();
+                PlayerPrefs.DeleteKey(player.saveKey);
+                Check(!Game.Lost&&street&&opening&&meal&&phases==14,$"feast phases={phases} life={Game.Life}");
+            }
+
             IEnumerator Dialogue(Guid id)
             {
                 Time.captureFramerate=24;
@@ -975,6 +1028,7 @@ namespace Kommunisty.Games1
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
                 else if(phase=="series")yield return Series();
+                else if(phase=="feast")yield return Feast(id);
                 else if(phase=="dialogue")yield return Dialogue(id);
                 else if(phase=="street")yield return Street(id);
                 else if(phase=="drill")yield return Drill(id);

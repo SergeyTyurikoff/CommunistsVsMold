@@ -64,7 +64,7 @@ namespace Kommunisty.Games1
 
             if(floor!=StationPitBottom||e.Health<=0||!e.Active||e.Stagger>0f||e.HopWait>0f||WithinStationPit(player))
                 return false;
-            float exit=player<StationPitLeft?StationPitLeft-64f:StationPitRight+64f;
+            float exit=player<PitLeft?PitLeft-64f:PitRight+64f;
             return StartChaseHop(e,new ChaseHop(e.World,Math.Max(origin,Math.Min(goal,exit))));
         }
 

@@ -59,11 +59,11 @@ namespace Kommunisty.Games1
             DrawBreakables(g);
             Crates(g);
             if(g.StorePresent){
-                float shopX=g.StoreWorld-g.CameraX;
+                float shopX=g.ShawarmaFight?78:g.StoreWorld-g.CameraX;
                 if(shopX> -170&&shopX<1450){
-                    Art("fungus",shopX,612,180,640,638,1244,1238);
+                    Art("fungus",shopX,612,g.ShawarmaFight?114:180,640,638,1244,1238);
                     if(g.StoreAvailable&&!g.PanelOpen&&!holding)
-                        Box(shopX-110,400,220,35,Black,"E   /   МАГАЗИН",17,Gold,"store");
+                        Box(g.ShawarmaFight?10:shopX-110,g.ShawarmaFight?461:400,g.ShawarmaFight?146:220,35,Black,"E   /   МАГАЗИН",g.ShawarmaFight?15:17,Gold,"store");
                 }
             }
             if(!holding&&g.Chapter==4&&g.Id=="04.03"&&target<840)Carriage(target+620);
@@ -193,6 +193,7 @@ namespace Kommunisty.Games1
                 }
                 if(e.Stagger>0)MoldFlecks(g,e,x);
                 if(e.Dormant)continue;
+                if(e.Kind==LastKind.Shawarma)continue; // Dedicated phase meter.
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
                 bool warning=e.PounceWindup||e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
                 float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);

@@ -57,6 +57,51 @@ namespace Kommunisty.Games1
             g.Input("retry");
             if(mix.Sample(g)?.Contains("g1_coin")==true)throw new Exception("retry played pickup");
         }
+        static void RouteExpansionChecks(CampaignData data,int fps){
+            void Expect(bool ok,string part){if(!ok)throw new Exception($"Route check at {fps} fps: {part}");}
+            var g=new SliceGame(data);
+            g.Input("chapter4");g.Input("next");g.Input("next");
+            g.Enemies=Array.Empty<Foe>();
+            g.WorldX=g.origin+310;
+            float initial=g.WorldX;
+            g.HurtPlayer(16,false);
+            for(int i=0;i<fps*3/2;i++)g.Tick(1f/fps,0);
+            Expect(g.WorldX<initial-48&&g.StunLeft==0,"first impact");
+            g.HurtPlayer(16,false);
+            Expect(g.StunLeft>1&&!g.Input("jump")&&!g.Input("fire"),"heavy stun");
+            for(int i=0;i<fps*2;i++)g.Tick(1f/fps,0);
+            Expect(g.StunLeft==0&&g.Input("slide")&&g.Input("fire"),"slide fire");
+            for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
+            string gun=g.Flow.Selected;
+            int left=g.MagazineRounds;
+            Expect(left==g.MagazineCapacity-1&&g.Input("reload")&&g.Input("jump"),"manual reload");
+            initial=g.WorldX;
+            g.Tick(.10f,1);
+            Expect(g.Reloading&&g.WorldX>initial&&g.Height>0&&!g.Input("fire"),"move during reload");
+            Expect(g.Input("switch")&&!g.Reloading,"cancel on switch");
+            for(int i=0;i<7&&g.Flow.Selected!=gun;i++){g.Tick(.2f,0);g.Input("switch");}
+            g.Tick(.2f,0);
+            Expect(g.Flow.Selected==gun&&g.MagazineRounds==left,"saved partial magazine");
+            Expect(g.Input("reload")&&g.Input("retry")&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"retry magazine");
+            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","09.03"}){
+                foreach(int dir in new[]{-1,1}){
+                    g=new SliceGame(data);
+                    Expect(g.Flow.Campaign.JumpToScene(id),"scene "+id);
+                    g.WorldX=id switch {"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"09.03"=>4660,_=>220};
+                    g.StartRoad();g.Enemies=Array.Empty<Foe>();
+                    Expect(g.HasStationPit,"supports "+id);
+                    g.WorldX=(g.PitLeft+g.PitRight)*.5f;
+                    g.SmashStationSupports(g.WorldX,612,105,dir);
+                    for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
+                    Expect(g.Height==StationPitBottom&&g.Input("jump"),"pit fall "+id);
+                    for(int i=0;i<fps*2/3;i++)g.Tick(1f/fps,dir);
+                    Expect((dir<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight)&&g.Height>=0,$"pit exit {id} dir={dir} x={g.WorldX} y={g.Height} left={g.PitLeft} panel={g.PanelOpen} time={g.Time} life={g.Life}");
+                    Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"pit reset "+id);
+                }
+            }
+            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 7 pit resets and 14 exits");
+        }
+
         static void StrikeChecks(CampaignData data,int fps){
             var g=new SliceGame(data);
             g.Input("chapter4");g.Input("next");g.Input("next");
@@ -346,7 +391,7 @@ namespace Kommunisty.Games1
         }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);
-            foreach(int fps in new[]{15,30,60}){StrikeChecks(data,fps);PounceChecks(data,fps);}
+            foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);
             foreach(int fps in new[]{15,30,60})HazardChecks(data,fps);

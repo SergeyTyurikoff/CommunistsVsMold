@@ -8,6 +8,8 @@ namespace Kommunisty.Games1
         private const string Training = "02.02";
         private const string Clear = "02.03";
         private const string Finale = "12.08";
+        internal const string Shawarma = "09.04";
+        internal const string ShawarmaMeal = "09.05";
 
         internal int LessonMask { get; private set; }
         internal int LessonStep {
@@ -45,10 +47,10 @@ namespace Kommunisty.Games1
 
         public bool Next()
         {
-            if (Done || Pending.Length != 0)
+            if (Done || Scene == Shawarma || Pending.Length != 0)
                 return false;
 
-            if (Scene == Finale || Scene == LastPracticeScene)
+            if (Scene == Finale || Scene == LastPracticeScene || Scene == ShawarmaMeal && LastPracticeScene == Shawarma)
             {
                 completed = true;
                 return true;
@@ -56,6 +58,8 @@ namespace Kommunisty.Games1
 
             return Advance();
         }
+
+        internal bool FinishShawarma() => !Done && Scene == Shawarma && Advance();
 
         private bool Advance()
         {

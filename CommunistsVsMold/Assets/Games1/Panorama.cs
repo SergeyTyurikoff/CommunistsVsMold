@@ -10,7 +10,7 @@ namespace Kommunisty.Games1
             Chapter<=8?Math.Min(1,CameraX/(Length-360))*330:
             Chapter==10&&string.CompareOrdinal(Id,"10.05")<0?WorldX*.35f:Math.Min(1,WorldX/Length)*404;
         internal void HitSkyline(float world,int dir){
-            if(!OnRoad||Training||Chapter<2||Chapter==5||Chapter==6||Chapter>10||Ruins.Count>=24)return;
+            if(!OnRoad||Training||ShawarmaFight||Chapter<2||Chapter==5||Chapter==6||Chapter>10||Ruins.Count>=24)return;
             float x=world-CameraX+SkylineOffset;
             foreach(var hit in Ruins)if(Math.Abs(hit.x-x)<155)return;
             Ruins.Add((x,Time,dir));
@@ -153,7 +153,7 @@ namespace Kommunisty.Games1
 
         private void DrawStationPit(SliceGame g)
         {
-            float left=SliceGame.StationPitLeft-g.CameraX, right=SliceGame.StationPitRight-g.CameraX;
+            float left=g.PitLeft-g.CameraX, right=g.PitRight-g.CameraX;
             if(right<0||left>Tile)return;
             float depth=-SliceGame.StationPitBottom;
             if(g.StationPitOpen){

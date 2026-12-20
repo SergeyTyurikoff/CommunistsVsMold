@@ -23,12 +23,12 @@ namespace Kommunisty.Games1
         // Limit sustained damage, not the opening shot. A pause banks one clean hit.
         // Counters still bypass the armour, even during a continuous burst.
         int Armour(int power){
-            if(!LiveScore||Chapter==11)return power;
-            float rate=Arena?6.6f:EngineAlive?11f:13.6f;
+            if(!ShawarmaFight&&(!LiveScore||Chapter==11))return power;
+            float rate=ShawarmaFight?7f:Arena?6.6f:EngineAlive?11f:13.6f;
             float reserve=Arena?5:7;
             burstBudget=Math.Min(reserve,burstBudget+Math.Max(0,Time-lastImpact)*rate);
             lastImpact=Time;
-            int dealt=Math.Max(1,Math.Min(power,(int)burstBudget));
+            int dealt=Math.Max(ShawarmaFight?0:1,Math.Min(power,(int)burstBudget));
             burstBudget=Math.Max(0,burstBudget-dealt);
             return dealt;
         }
@@ -53,9 +53,10 @@ namespace Kommunisty.Games1
         }
         // A slide interrupts several attacks during the long seed volley.
         // Price the reply for the whole dodge, not for each individual seed.
-        internal int ReplyBonus=>Id=="10.08"?13:Id=="09.02"?6:4;
+        internal int ReplyBonus=>Id=="10.08"?8:ShawarmaFight?8:Id=="09.02"?6:4;
         int ReplyDamage(int power,int before,int capacity,float x,float y,int floor=0){
             power=Armour(power);
+            if(power==0&&!CounterReady)return 0;
             StyleHit(Math.Min(before-floor,power+(CounterReady?ReplyBonus:0)),before,capacity,x,y);
             if(!CounterReady)return power;
             Riposte=0;RiposteHit=.33f;CounterHits++;
@@ -92,7 +93,8 @@ namespace Kommunisty.Games1
             }
             bool warning=Arena?(WaveWarning>0||OilFlight>0):
                 EngineAlive?CycleTime>1.55f&&CycleTime<2.35f:
-                Enemies.Length==1&&Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f;
+                Enemies.Length==1&&Enemies[0].Health>0&&
+                    (ShawarmaFight?Enemies[0].LockedPhase!=0:Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f);
             if(warning&&!warned&&cueDelay<=0){
                 SoundMark("g1_caution");cueDelay=.85f;
             }

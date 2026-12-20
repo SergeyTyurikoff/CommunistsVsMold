@@ -106,7 +106,8 @@ namespace Kommunisty.Games1
             if(!FieldAction||Exhibition)return;
             SetTrolleys();
             if(DoubleEnabled)ConnectSkyways();
-            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Chief?.77f:e.Crew?1:FigureScale;
+            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Shawarma||e.Crew?1:
+                e.Kind==LastKind.Chief?.77f:FigureScale;
             if(!DoubleEnabled)return;
             // No waves in tutorials, single duels or scripted puzzle encounters.
             int trigger=Id switch{

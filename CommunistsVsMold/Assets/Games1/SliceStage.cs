@@ -170,13 +170,14 @@ namespace Kommunisty.Games1
             if(actor!=null){
                 actorX=actor.World-game.CameraX;
                 actorY=game.CameraLift+(actor.Kind switch{
-                    LastKind.King=>actor.Foot-342*actor.Scale,
+                    LastKind.King=>actor.Foot-450*actor.Scale,
+                    LastKind.Shawarma=>actor.Foot-304,
                     LastKind.Medusa=>302,
                     _=>actor.Top
                 });
                 cueX=actorX-54;
                 cueY=actorY-71;
-                bool bar=actor.Kind!=LastKind.Hood;
+                bool bar=actor.Kind!=LastKind.Hood&&actor.Kind!=LastKind.Shawarma;
                 if(actorX>60&&actorX<1220&&cueY>=top&&cueY+27<=bottom&&(bar||waiting)){
                     float height=waiting?27:4;
                     if(!Clear(cueX,cueY,cueX+108,cueY+height))cueY-=height+6;
@@ -211,7 +212,7 @@ namespace Kommunisty.Games1
             float x=Math.Max(edge,Math.Min(screenWidth-edge-w-4,actorX-w/2));
             float tipY=Math.Min(bottom,cueHeight>0?cueY-5:actorY-7);
             float y=tipY-tailLength-h;
-            bool above=actor!=null&&!offLeft&&!offRight&&actorY>=0&&actorY<720&&y>=top&&
+            bool above=actor!=null&&actor.Kind!=LastKind.Shawarma&&!offLeft&&!offRight&&actorY>=0&&actorY<720&&y>=top&&
                 (PlaceAbove(x)||PlaceAbove(x-w/3)||PlaceAbove(x+w/3));
             bool side=false,pointsLeft=false;
 
@@ -258,7 +259,7 @@ namespace Kommunisty.Games1
                     if(!side)return;
                 }else if(actor!=null){
                     float toRight=Math.Max(leftEdge,actorX+28);
-                    float toLeft=Math.Min(rightEdge,actorX-28-w);
+                    float toLeft=Math.Min(rightEdge,actorX-(actor.Kind==LastKind.Shawarma?112:28)-w);
                     bool rightFirst=actorX<screenWidth/2;
                     if(!(rightFirst?(Place(toRight,true,true)||Place(toLeft,true,false)):
                         (Place(toLeft,true,false)||Place(toRight,true,true))))return;
@@ -328,7 +329,7 @@ namespace Kommunisty.Games1
                 return null;
 
             const float width=76,height=22,gap=8;
-            float top=headY-height-gap;
+            float top=Math.Min(488,headY-height-gap);
             float center=headX;
             if(top<FieldOverlayTop){
                 // At the ceiling, keep the bar beside the head and clear of the HUD.

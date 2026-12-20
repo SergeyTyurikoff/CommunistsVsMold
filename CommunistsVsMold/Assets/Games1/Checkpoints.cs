@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
         {
             bool activeSegment = OnRoad || Arena;
             var (coins, water, medicine) = activeSegment ? bagCheckpoint : (Coins, drinks, medkits);
-            float position = OnRoad ? origin : Arena ? StationEnd : WorldX;
+            float position = OnRoad ? origin : Arena ? StationEnd : Id==SliceFlow.ShawarmaMeal ? LastStart(Id) : WorldX;
             float life = activeSegment ? checkpointLife : Life;
             int ammo = Arena ? startAmmo : Ammo;
             float charge = Arena ? 1 : Id == "03.12" ? 0 : MoldRoad ? entryCharge : Charge;
@@ -73,6 +73,8 @@ namespace Kommunisty.Games1
             bool tea=(flags & CheckpointTea)!=0;
             bool foundSecret = (flags & CheckpointSecret) != 0;
             int chapter=ChapterOf(scene);
+            if((scene==SliceFlow.Shawarma||scene==SliceFlow.ShawarmaMeal)&&position==6860)
+                position=LastStart(scene);
             // Old saves store the exact boundary, never an arbitrary mid-level position.
             if(chapter>=6&&chapter<=8){
                 int boundary=LineStart(scene);

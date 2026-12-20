@@ -59,7 +59,8 @@ internal static class ArcadeChecks
                 int start=hero.ShotNumber;
                 for(int i=0;i<fps;i++)Step(down:true);
                 int count=hero.ShotNumber-start;
-                Check(Math.Abs(count-1/hero.ShotHold)<=1.01f,"rate "+fps+" "+hero.Flow.Selected+" "+count);
+                if(hero.MagazineCapacity==2)Check(count==2&&hero.Reloading&&hero.MagazineRounds==0,"double barrel spent");
+                Check(Math.Abs(count-Math.Min(hero.MagazineCapacity,1/hero.ShotHold))<=1.01f,"rate "+fps+" "+hero.Flow.Selected+" "+count);
                 start=hero.ShotNumber;
                 for(int i=0;i<fps/2;i++)Step(down:true,y:692);
                 Check(hero.ShotNumber==start,"stop over HUD");

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
-    internal enum LastKind { Plain, Dumpling, Lizard, King, Hood, Chief, Medusa, Double }
+    internal enum LastKind { Plain, Dumpling, Lizard, King, Hood, Chief, Medusa, Double, Shawarma }
     public sealed partial class SliceGame
     {
         public sealed partial class Foe
@@ -22,7 +22,7 @@ namespace Kommunisty.Games1
         // Every pair is also the save point on entry and the exact boundary on exit.
         static int LastStart(string scene)=>scene switch {
             "09.01" or "10.01" or "11.01" or "12.01"=>220,
-            "09.02"=>3200,"09.03"=>4660,"09.04" or "09.05"=>6860,
+            "09.02"=>3200,"09.03"=>4660,SliceFlow.Shawarma or SliceFlow.ShawarmaMeal=>9060,
             "10.02"=>2080,"10.03"=>3830,"10.04" or "10.05"=>5330,
             "10.06" or "10.07" or "10.08"=>6930,
             _ when scene.StartsWith("10.",StringComparison.Ordinal)=>8500,
@@ -31,24 +31,27 @@ namespace Kommunisty.Games1
             "12.07" or "12.08"=>4930,_=>-1
         };
         static int LastDestination(string scene)=>scene switch{
-            "09.01"=>3200,"09.02"=>4660,"09.03"=>6860,
+            "09.01"=>3200,"09.02"=>4660,"09.03"=>9060,
+            SliceFlow.Shawarma=>9980,
             "10.01"=>2080,"10.02"=>3830,"10.03"=>5330,"10.05"=>6930,"10.08"=>8500,
             "11.01"=>2840,"11.03"=>5100,"11.06"=>7820,
             "12.01"=>2120,"12.03"=>3650,"12.06"=>4930,_=>0
         };
-        internal int LastEnd=>Chapter==9?6860:Chapter==10?8500:Chapter==11?7820:4930;
+        internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:9060):Chapter==10?8500:Chapter==11?7820:4930;
         internal bool Duel=>Id=="12.06"&&OnRoad;
         internal bool TwinScene=>Chapter==12&&string.CompareOrdinal(Id,"12.04")>=0;
         internal bool LockedFace=>Flow.Campaign.Form!=CampaignForm.Normal;
         // These are reversible visual symptoms. The campaign owns both forced changes of face.
         internal float Infection=>LockedFace?1:Exposure;
         internal bool Flicker=>OnRoad&&Chapter>=3&&Chapter<=10&&Time>1.3f&&(Time+Chapter*.17f)%6.4f<Infection*.55f;
-        internal string LastMusic=>Flow.Done||Id=="09.05"||Id=="09.03"&&OnRoad&&WorldX>goal-650||TwinScene?null:
-            Id=="09.04"?"g1_rock":"g1_music"+Chapter;
+        internal string LastMusic=>Flow.Done||Id==SliceFlow.ShawarmaMeal||
+            Id=="09.03"&&OnRoad&&WorldX>goal-650||TwinScene?null:
+            Id==SliceFlow.Shawarma?(Lost||ShawarmaWon?null:"g1_rock"):
+            "g1_music"+Chapter;
         internal string LastSound=>Flow.Done?null:Id switch{
-            "09.04" when Time>=1.12f&&Time<1.46f=>"g1_plate_hit",
-            "09.05" when Beat==0&&Time>=.68f&&Time<1.02f=>"g1_crunch",
-            "09.05" when Beat==0&&Time>=1.05f&&Time<1.32f=>"g1_stamp",
+            SliceFlow.Shawarma when ShawarmaImpact>0=>"g1_plate_hit",
+            SliceFlow.ShawarmaMeal when Beat==0&&Time>=.68f&&Time<1.02f=>"g1_crunch",
+            SliceFlow.ShawarmaMeal when Beat==0&&Time>=1.05f&&Time<1.32f=>"g1_stamp",
             "10.10" or "10.11" or "10.16"=>"g1_strange",
             _ when Chapter==11&&OnRoad&&CartLanding>.65f=>"g1_plate_hit",
             "11.04" when Time>1=>"g1_strange",
@@ -82,6 +85,17 @@ namespace Kommunisty.Games1
         internal readonly List<Hazard> Hazards=new List<Hazard>();
         internal float[] Stones=Array.Empty<float>();
         internal float CartOpening;
+        internal const float ShawarmaHeight=460, ShawarmaHalfWidth=226, ShawarmaCenter=660;
+        internal const float ShawarmaWarning=.85f, ShawarmaImpactTime=.34f;
+        internal const int ShawarmaWave=6;
+        internal bool ShawarmaFight=>Id==SliceFlow.Shawarma&&OnRoad;
+        internal bool ShawarmaWon=>ShawarmaFight&&Enemies.Length==1&&Enemies[0].Health==0;
+        internal float ShawarmaBattleTime {get;private set;}
+        internal float ShawarmaImpact {get;private set;}
+        internal bool ShawarmaColumns {get;private set;}
+        internal static float ShawarmaLaneWidth(int phase)=>phase==3?87:116;
+        internal static float ShawarmaLaneX(Foe e,int lane)=>e.DropOrigin+lane*235;
+        internal static bool ShawarmaColumnAttack(Foe e)=>e.LockedPhase>=2&&e.Alternate;
         // The hull absorbs long bursts. The reserve is shared across weapons, not rams.
         float hullReserve, hullTime;
         int HullDamage(int power){
@@ -109,12 +123,14 @@ namespace Kommunisty.Games1
         readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
         int echoHead;
         void ResetLast(){
+            ShawarmaBattleTime=ShawarmaImpact=0;ShawarmaColumns=false;
+
             hullReserve=4;hullTime=0;
             MirrorParried=false;guardReset=MirrorLead=MirrorRecovery=MirrorTarget=0;mirrorRearm=1.35f;MirrorPattern=MirrorStrikes=0;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
         }
         Canopy[] LastPlatforms(){
-            if(Chapter>=11)return Array.Empty<Canopy>();
+            if(Chapter>=11||ShawarmaFight)return Array.Empty<Canopy>();
             float length=goal-origin;
             return new[]{new Canopy(origin+length*.26f,205,107),new Canopy(origin+length*.57f,191,155),
                 new Canopy(origin+length*.78f,172,111)};
@@ -135,6 +151,12 @@ namespace Kommunisty.Games1
                 case "09.02":Add(LastKind.King,803,105+24*arenaMode);break;
                 case "09.03":
                     for(int i=0;i<8;i++)Add((LastKind)(i%3),436+i*158,3);
+                    for(int i=0;i<8;i++)Add((LastKind)((i+1)%3),2420+i*211,i%3==0?4:3);
+                    break;
+                case SliceFlow.Shawarma:
+                    Add(LastKind.Shawarma,(int)ShawarmaCenter,192+28*arenaMode);
+                    pack[0].Active=true;
+                    pack[0].Cooldown=1.85f;
                     break;
                 case "10.01":case "10.02":case "10.03":
                     for(int i=0;i<5;i++){
@@ -159,8 +181,31 @@ namespace Kommunisty.Games1
                     break;
             }
             Enemies=pack.ToArray();
-            Water=Chapter>=11?Array.Empty<int>():new[]{(int)origin+355,(int)goal-225};
+            Water=Chapter>=11?Array.Empty<int>():Id=="09.03"?new[]{(int)origin+355,(int)origin+2110,(int)goal-225}:new[]{(int)origin+355,(int)goal-225};
         }
+#if UNITY_EDITOR
+        // The editor driver consumes the same cues as the player without changing simulation state.
+        public (int direction,bool jump,bool slide) BatchDodge(){
+            int direction=ShawarmaFight?0:1;
+            if(ShawarmaFight&&Enemies.Length>0&&ShawarmaColumnAttack(Enemies[0])){
+                float lane=Enemies[0].DropOrigin;
+                if(Math.Abs(WorldX-lane)<126)direction=lane<CameraX+400?1:-1;
+            }
+            bool jump=false,slide=false;
+            if(Grounded&&!Sliding){
+                if(MirrorThreat&&MirrorLead<.23f){
+                    slide=MirrorPattern==1;
+                    jump=!slide;
+                }
+                foreach(var h in Hazards){
+                    if(h.dx>=0||h.x<WorldX)continue;
+                    if(Id=="10.08"&&h.x-WorldX<116)slide=true;
+                    if((ShawarmaFight&&h.kind==ShawarmaWave||Id=="09.02"&&h.kind==0)&&h.x-WorldX<155)jump=true;
+                }
+            }
+            return (direction,jump,slide);
+        }
+#endif
         internal const float CartRamDelay=.62f;
         internal bool CartRamInRange(Foe e)
             =>e.Health>0&&Math.Abs(e.World-WorldX)<=(e.Kind==LastKind.Medusa?568:598);
@@ -288,6 +333,7 @@ namespace Kommunisty.Games1
 
         bool LastEnemy(Foe e,float player,float dt){
             if(e.Kind==LastKind.Plain)return false;
+            if(e.Kind==LastKind.Shawarma){ShawarmaStep(e,player,dt);return true;}
             if(e.Health>0&&e.Hop>0){
                 EnemyStep(e,player,dt);
                 return true;
@@ -309,8 +355,8 @@ namespace Kommunisty.Games1
             float approach=0;
             // A new pattern arrives sooner under pressure, with the full warning intact.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&e.LockedPhase==0&&
-               e.Volley>0&&burstBudget<2&&FightPhase(e.Health,e.MaxHealth)>e.LastVolleyPhase)
-                e.Cooldown=Math.Min(e.Cooldown,1.26f);
+               e.Volley>0&&(e.Kind==LastKind.Chief||burstBudget<2)&&FightPhase(e.Health,e.MaxHealth)>e.LastVolleyPhase)
+                e.Cooldown=Math.Min(e.Cooldown,e.Kind==LastKind.Chief?.83f:1.26f);
             // Once telegraphed, the attack survives a phase change unchanged.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa)&&
                 e.Cooldown<=.74f&&e.LockedPhase==0){
@@ -326,7 +372,8 @@ namespace Kommunisty.Games1
                     if(e.Cooldown<-.49f)e.Cooldown=1.25f;
                     break;
                 case LastKind.King:
-                    approach=d>175&&e.LockedPhase==0?171:0;
+                    // Keep a safe lane for dodging the columns at the entrance.
+                    approach=d>175&&e.World>origin+BossGap(e)+145&&e.LockedPhase==0?171:0;
                     if(e.Cooldown<=0){
                         e.Cooldown=e.AttackPeriod=3.45f-.26f*arenaMode;
                         HazardAt(0,e.World,584,e.Direction*611);
@@ -385,8 +432,47 @@ namespace Kommunisty.Games1
         }
         internal static float BossGap(Foe e)=>e.Kind==LastKind.King?143:e.Kind==LastKind.Chief?118:108;
         internal float CartLimit=>origin+2130;
+        void ShawarmaStep(Foe e,float player,float dt){
+            e.Cooldown-=dt;
+            e.Stagger=Math.Max(0,e.Stagger-dt);
+            ShawarmaImpact=Math.Max(0,ShawarmaImpact-dt);
+            if(e.LockedPhase==0&&e.Cooldown<=ShawarmaWarning){
+                e.LockedPhase=FightPhase(e.Health,e.MaxHealth);
+                e.DropOrigin=Math.Max(origin+100,Math.Min(goal-100,player));
+            }
+            if(e.Cooldown<=0){
+                int phase=e.LockedPhase;
+                ShawarmaImpact=ShawarmaImpactTime;
+                ShawarmaColumns=ShawarmaColumnAttack(e);
+                e.LastVolleyPhase=phase;
+                if(ShawarmaColumns){
+                    int side=phase==3?1:0;
+                    bool hit=false;
+                    for(int i=-side;i<=side;i++)
+                        hit|=Math.Abs(player-ShawarmaLaneX(e,i))<=ShawarmaLaneWidth(phase);
+                    if(hit)HurtPlayer(phase==3?24:19,false);
+                    else DodgeReply();
+                }else{
+                    for(int dir=-1;dir<=1;dir+=2){
+                        HazardAt(ShawarmaWave,e.World+dir*148,583,dir*(445+65*phase));
+                        if(phase==3)HazardAt(ShawarmaWave,e.World,583,dir*375);
+                    }
+                }
+                e.Cooldown=3.35f-.31f*phase-.13f*arenaMode;
+                e.LockedPhase=0;
+                e.Volley++;
+            }
+            if(Math.Abs(player-e.World)<131)HurtPlayer(12,false);
+        }
+
+        void DefeatShawarma(){
+            ShawarmaBattleTime=Time;
+            ShawarmaImpact=0;
+            EndShowdown();
+        }
+
         float LastStep(float next,float dt){
-            if(Enemies.Length==1&&Enemies[0].Health>0){
+            if(!ShawarmaFight&&Enemies.Length==1&&Enemies[0].Health>0){
                 var rival=Enemies[0];
                 float stop=Id=="11.06"?CartLimit:origin+745;
                 if(rival.Kind==LastKind.King||rival.Kind==LastKind.Chief||rival.Kind==LastKind.Double)
@@ -427,7 +513,8 @@ namespace Kommunisty.Games1
                 if(near&&p.y>=head-(p.kind==3?24:8)&&p.y<=614-Height){
                     if(Id=="10.08"&&Sliding&&(p.kind==2||p.kind==3))TakeStar();
                     if(Id=="11.06"&&Ram>.26f)DodgeReply();
-                    else if(Ram<=0||Id=="11.06")HurtPlayer(p.kind==3?10:7,p.kind==2||p.kind==3);
+                    else if(Ram<=0||Id=="11.06")
+                        HurtPlayer(p.kind==ShawarmaWave?16:p.kind==3?10:7,p.kind==2||p.kind==3);
                     Hazards.RemoveAt(i);
                 }else if(p.y>653||p.age>3.2f)Hazards.RemoveAt(i);
             }

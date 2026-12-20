@@ -66,7 +66,7 @@ namespace Kommunisty.Games1
             }
         }
         static string LastPlace(SliceGame g)=>g.Chapter switch{
-            9=>g.Id=="09.03"?"АРКА ГЛАВНОГО ШТАБА":"ДВОРЦОВАЯ ПЛОЩАДЬ",
+            9=>g.Id=="09.03"||g.Id==SliceFlow.Shawarma||g.Id==SliceFlow.ShawarmaMeal?"АРКА ГЛАВНОГО ШТАБА":"ДВОРЦОВАЯ ПЛОЩАДЬ",
             10=>string.CompareOrdinal(g.Id,"10.05")<0?"МУРИНО":"РУДНИК",
             11=>"ДОРОГА К КАРЬЕРУ",_=>"ОКНО ОВЕРТОНА"
         };
@@ -102,12 +102,7 @@ namespace Kommunisty.Games1
             BeginField(g);
             if(g.Chapter==11)CartRoad(g);
             if(g.Chapter==12)Quarry(g);
-            if(g.Id=="09.03"&&g.OnRoad&&g.WorldX>g.Goal-880){
-                float x=g.Goal-g.CameraX+250;
-                Box(x-129,147,258,307,Black);
-                Box(x-123,153,246,48,Cream,"ИСКРИЯ",28,Red);
-                Art("iskria",x,448,246,width:246);
-            }
+            if(g.Id==SliceFlow.Shawarma)ShawarmaCover();
             if(g.Chapter>=11&&holding){DrawFixtures(g);worldEnd=marks.Count;return;}
             RestoreWorld(g);
             if(!g.FieldAction){Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
@@ -122,9 +117,12 @@ namespace Kommunisty.Games1
                         Box(440,20,400,44,Black,g.LastObjective,20,Gold);
                     }
                 }else{
+                    var shawarma=g.ShawarmaFight&&g.Enemies.Length==1?g.Enemies[0]:null;
+                    if(shawarma!=null)ShawarmaAttackPrint(g,shawarma);
                     foreach(var roof in g.ActiveCanopies)
                         if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
                     Route(g);
+                    if(shawarma!=null)ShawarmaMeter(g,shawarma);
                 }
                 return;
             }
@@ -139,11 +137,74 @@ namespace Kommunisty.Games1
                 case LastKind.Dumpling:NorthActor(0,x,e.Foot,e.MaxHealth==2?93:122,flip);break;
                 case LastKind.Lizard:NorthActor(1,x,e.Foot-hop,213,flip);break;
                 case LastKind.King:case LastKind.Chief:LastGroundBoss(g,e,x,flip);break;
+                case LastKind.Shawarma:ShawarmaActor(g,e,x);break;
                 case LastKind.Hood:
                     if(g.Chapter==10&&e.Health>0)LastHoodActor(e,x,hop,flip);
                     else NorthActor(3,x,e.Foot-hop,179,flip);
                     break;
             }
+        }
+
+        void ShawarmaCover(){
+            Box(1057,194,201,294,Black);
+            Box(1063,200,189,282,Cream);
+            Box(1069,208,177,49,null,"ИСКРИЯ",30,Red);
+            Art("iskria",1157,475,177,width:177);
+        }
+
+        void ShawarmaActor(SliceGame g,SliceGame.Foe e,float x){
+            float warning=e.LockedPhase==0?0:Unit(1-e.Cooldown/SliceGame.ShawarmaWarning);
+            float squash=g.ShawarmaWon?Unit(1-g.Closing/SliceGame.FinishTime)*.44f:warning*.055f;
+            float recoil=Unit(e.HitPulse/.14f);
+            ContactShadow(x,316);
+            Art("plate",x,624,103,width:331);
+            Art("shawarma",x,610-9*recoil,SliceGame.ShawarmaHeight*(1-squash),
+                width:2*SliceGame.ShawarmaHalfWidth*(1+squash*.32f));
+            if(!g.ShawarmaWon&&recoil>0)ShowFragments(x,383+g.CameraLift,1-recoil,Gold,5);
+        }
+
+        void ShawarmaAttackPrint(SliceGame g,SliceGame.Foe e){
+            if(g.ShawarmaWon)return;
+            bool impact=g.ShawarmaImpact>0;
+            int phase=impact?e.LastVolleyPhase:e.LockedPhase;
+            bool columns=impact?g.ShawarmaColumns:SliceGame.ShawarmaColumnAttack(e);
+            if(phase==0)return;
+            if(!columns){
+                if(!impact){
+                    float x=e.World-g.CameraX;
+                    float charge=Unit(1-e.Cooldown/SliceGame.ShawarmaWarning);
+                    Box(x-207,596,414,23,"97312498");
+                    Box(x-207,615,414*charge,4,Gold);
+                }
+                return;
+            }
+            int side=phase==3?1:0;
+            float half=SliceGame.ShawarmaLaneWidth(phase);
+            for(int i=-side;i<=side;i++){
+                float x=SliceGame.ShawarmaLaneX(e,i)-g.CameraX;
+                Box(x-half,167,2*half,453,impact?"B52F36A0":"B52F3640");
+                Box(x-half,601,2*half,17,impact?Red:Gold);
+                if(!impact)Box(x-half,616,2*half*Unit(1-e.Cooldown/SliceGame.ShawarmaWarning),4,Red);
+            }
+        }
+
+        void ShawarmaMeter(SliceGame g,SliceGame.Foe e){
+            int phase=e.Health==0?4:LastBossPhase(e);
+            string label=phase switch{
+                1=>"ВОЛНА",2=>"КРАСНЫЙ СОУС",3=>"ДВОЙНАЯ ПОДАЧА",_=>"ПОВЕРЖЕНА"
+            };
+            Box(400,82,480,71,Black);
+            Box(408,84,464,28,null,"БОЛЬШАЯ ШАУРМА",22,Gold);
+            Box(408,114,464,11,"50332D");
+            Box(408,114,464*Unit(e.Health/(float)e.MaxHealth),11,e.HitPulse>0?Cream:Red);
+            for(int i=1;i<=2;i++)Box(408+464*i/3f,114,2,11,Black);
+            Box(408,127,464,22,null,label+"   "+e.Health+" / "+e.MaxHealth,16,Gold);
+            if(g.Lost||g.ShawarmaWon)return;
+            if(e.LockedPhase!=0){
+                string hint=SliceGame.ShawarmaColumnAttack(e)?"Выйдите из красной зоны":"Перепрыгните волну";
+                Box(456,156,368,27,Black,hint,17,Cream);
+            }else if(g.Time<3.6f)
+                Box(387,156,506,27,Black,"A / D  Движение    W  Прыжок    ЛКМ / F  Огонь",16,Cream);
         }
         void LastHoodActor(SliceGame.Foe e,float x,float hop,bool flip){
             float warning=Unit(e.Windup/SliceGame.HoodWindup);
@@ -180,7 +241,7 @@ namespace Kommunisty.Games1
         void LastGroundBoss(SliceGame g,SliceGame.Foe e,float x,bool flip){
             bool king=e.Kind==LastKind.King;
             if(e.Health<=0){
-                NorthActor(king?2:4,x,e.Foot,king?342:311,flip);
+                NorthActor(king?2:4,x,e.Foot,king?450:311,flip);
                 return;
             }
             int phase=LastBossPhase(e);
@@ -228,7 +289,7 @@ namespace Kommunisty.Games1
             float load=PrintFightEase(warning);
             float bodyX=x+dir*((king?-19:-12)*load+(king?28:17)*release-15*kick);
             float bodyFoot=foot-step*(king?3:6)*Math.Abs(stride)-5*release;
-            float height=(king?342:311)-(king?12:9)*load+4*release-5*kick;
+            float height=(king?450:311)-(king?12:9)*load+4*release-5*kick;
             ContactShadow(x,king?203:185);
             NorthActor(king?2:4,bodyX,bodyFoot,height,flip);
             TiltPrint(dir*(4.4f*release-2.8f*load-2.6f*kick+step*stride*1.1f),.5f,.98f);
@@ -292,6 +353,14 @@ namespace Kommunisty.Games1
                         Cutout(x-19*s,y-9*s,38*s,18*s,Black,0,8*s,26*s,0,38*s,10*s,28*s,18*s);
                         Stroke(x-13*s,y,x+12*s,y-3*s,2*s,Cream);break;
                     case 4:LastMedusaShot(p,x,y);break;
+                    case SliceGame.ShawarmaWave:
+                        float sign=Math.Sign(p.dx);
+                        for(int i=0;i<4;i++){
+                            float px=x-sign*i*18;
+                            Stroke(px-sign*20,y+26,px+sign*11,y-7+i*5,9-i,Red);
+                            Stroke(px+sign*11,y-7+i*5,px+sign*23,y+18,5-i,Gold);
+                        }
+                        break;
                     case SliceGame.CartSkid:
                         // DrawShow supplies the leading skid mark.
                         if(g.Id=="11.06"){

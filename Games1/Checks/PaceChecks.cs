@@ -169,16 +169,73 @@ namespace Kommunisty.Games1
             Expect(full.Flow.Campaign.JumpToScene("03.05"),"full bag supply scene");
             full.drinks=WaterLimit;
             Expect(!full.Input("one")&&full.Input("two")&&full.Supply=="ammo"&&full.Ammo==6,"full bag still allows ammo and progression");
+            var range=new GameSession(data);
+            range.Advance(0,0,"chapter9",null,0,0,false);
+            var shooter=range.Game;
+            for(int i=0;i<8&&!shooter.OnRoad;i++)range.Advance(.02f,0,"next",null,0,0,false);
+            for(int i=0;i<8&&shooter.Flow.Selected!="maxim";i++)range.Advance(.17f,0,"switch",null,0,0,false);
+            Expect(shooter.OnRoad&&shooter.MagazineCapacity==24,"Maxim range");
+            shooter.Enemies=Array.Empty<Foe>();
+            shooter.Streaming=false;
+            for(int i=0;i<8;i++){
+                Expect(shooter.Input("fire"),"burst "+i);
+                shooter.Tick(.24f,0);shooter.Tick(.24f,0);
+                Expect(shooter.MagazineRounds==21-3*i,"count burst "+i);
+            }
+            Expect(shooter.Reloading&&shooter.burst==0&&!shooter.Input("fire"),"empty belt");
+            range.Advance(.02f,0,"pause",null,0,0,false);
+            float progress=shooter.ReloadProgress;
+            for(int i=0;i<20;i++)range.Advance(.2f,1,null,null,0,0,false);
+            Expect(shooter.Reloading&&shooter.ReloadProgress==progress,"pause froze reload");
+            range.Advance(.02f,0,"resume",null,0,0,false);
+            for(int i=0;i<12;i++)range.Advance(.2f,0,null,null,0,0,false);
+            Expect(!shooter.Reloading&&shooter.MagazineRounds==24,"resume reload");
+            Console.WriteLine("PASS 105: 8 Maxim bursts, last shot, pause and automatic belt replacement");
             var st=new GameSession(data);
             st.Advance(0,0,"chapter9",null,0,0,false);
             Expect(st.Game.Flow.Campaign.JumpToScene("09.04"),"cameo");
             var cues=new HashSet<string>();
-            for(int i=0;i<90;i++){
-                st.Advance(1f/10,0,null,null,0,0,false);
-                if(st.Audio!=null)foreach(var name in st.Audio.Split(','))cues.Add(name);
-                if(st.Game.Id=="09.04")Expect(st.Music=="g1_rock","music");
-                else Expect(st.Music==null,"cut");
+            var bossRun=st.Game;
+            bossRun.WorldX=LastStart(SliceFlow.Shawarma);
+            st.Advance(.02f,0,null,null,0,0,false);
+            void VerifyOldGate(string scene){
+                var current=bossRun.Checkpoint();
+                string body=current.Substring(0,current.LastIndexOf('|')).Replace("|9060|","|6860|");
+                var old=new SliceGame(data);
+                Expect(body.Contains("|6860|")&&old.RestoreCheckpoint(body+"|"+CheckpointChecksum(body).ToString("X8"))
+                    &&old.Id==scene&&old.Checkpoint()==current,"legacy gate "+scene);
+                old.Tick(.03f,0);
+                Expect(old.ShawarmaFight==(scene==SliceFlow.Shawarma)&&old.Id==scene,"legacy resume "+scene);
             }
+            VerifyOldGate(SliceFlow.Shawarma);
+            var bossSave=bossRun.Checkpoint();
+            var resumed=new SliceGame(data);
+            Expect(resumed.RestoreCheckpoint(bossSave)&&resumed.ShawarmaFight&&
+                resumed.Enemies.Length==1&&!resumed.Input("next"),"boss resume");
+            for(int i=0;i<2400&&!bossRun.Lost;i++)st.Advance(.05f,0,null,null,0,0,false);
+            Expect(bossRun.Lost&&bossRun.Input("retry")&&bossRun.Time==0,"death and retry");
+            int phases=0;
+            for(int i=0;i<3600&&!bossRun.Lost;i++){
+                string action=null;
+                int axis=0;
+                if(bossRun.ShawarmaFight){
+                    var e=bossRun.Enemies.Single();
+                    if(e.LockedPhase>0)phases|=1<<e.LockedPhase;
+                    if(ShawarmaColumnAttack(e)&&Math.Abs(bossRun.WorldX-e.DropOrigin)<126)
+                        axis=e.DropOrigin<bossRun.CameraX+400?1:-1;
+                    if(bossRun.Grounded&&bossRun.Hazards.Any(h=>h.kind==ShawarmaWave&&h.x>bossRun.WorldX&&h.x-bossRun.WorldX<165))action="jump";
+                    else if(bossRun.Flow.Selected!="maxim"&&bossRun.CanSwitch)action="switch";
+                    else action="fire";
+                }
+                st.Advance(1f/30,axis,action,null,0,0,false,true);
+                if(st.Audio!=null)foreach(var name in st.Audio.Split(','))cues.Add(name);
+                if(bossRun.ShawarmaFight&&!bossRun.ShawarmaWon&&!bossRun.Lost)Expect(st.Music=="g1_rock","music");
+                else Expect(st.Music==null,"cut");
+                if(bossRun.Id==SliceFlow.ShawarmaMeal&&bossRun.Time>1.5f)break;
+            }
+            Expect(phases==14&&bossRun.Id==SliceFlow.ShawarmaMeal&&bossRun.ShawarmaBattleTime>15,
+                $"victory {phases} {bossRun.Id} {bossRun.Time} {bossRun.Life}");
+            VerifyOldGate(SliceFlow.ShawarmaMeal);
             Expect(cues.Contains("g1_plate_hit")&&cues.Contains("g1_crunch")&&cues.Contains("g1_stamp"),"foley");
             Console.WriteLine("PASS 25-30: tutorial, jump buffer, timer, checkpoint retry and cameo cue sequence");
         }

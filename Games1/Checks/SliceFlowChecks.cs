@@ -128,7 +128,9 @@ namespace Kommunisty.Games1
 
         private static void Step(SliceFlow flow, string scene)
         {
-            Check(flow.Next(), "advance to " + scene);
+            if(scene==SliceFlow.ShawarmaMeal)
+                Check(!flow.Next() && flow.FinishShawarma() && !flow.FinishShawarma(), "single shawarma victory");
+            else Check(flow.Next(), "advance to " + scene);
             At(flow, scene);
         }
 

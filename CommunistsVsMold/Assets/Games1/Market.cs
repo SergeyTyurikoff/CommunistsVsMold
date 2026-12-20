@@ -251,7 +251,10 @@ namespace Kommunisty.Games1
 
             string label = shop ? MarketBuyLabel(price) : "Выпить";
             string key = unavailable == null ? (shop ? "buyWater" : "useWater") : null;
-            string detail = $"{count} / {limit}   ·   до +{SliceGame.WaterHealing + g.HealBonus} ОЗ";
+            int heal = SliceGame.WaterHealing + g.HealBonus;
+            int restored = Math.Min(heal, Math.Max(0, g.MaxLife-(int)Math.Ceiling(g.Life)));
+            string detail = shop ? $"{count} / {limit}   ·   до +{heal} ОЗ" :
+                $"{count} / {limit}   ·   сейчас +{(count>0?restored:0)} ОЗ";
             MarketSlot(MarketCenter, y, 76, "Кипяток", detail, unavailable ?? label, key, shop ? MarketPine : MarketBrick);
             HudIcon(4, MarketCenter + 36, y + 68, 60);
         }

@@ -28,15 +28,20 @@ namespace Kommunisty.Games1
         internal const float DistantFireLife=4f;
 
         internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
-        internal bool HasStationPit=>Id=="04.02"&&OnRoad&&!Arena&&origin<StationPitLeft&&goal>StationPitRight;
+        internal float PitLeft=>Id switch{
+            "02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
+            "04.03"=>8410f,"06.01"=>3720f,"09.03"=>origin+2180f,_=>-1f
+        };
+        internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:210f);
+        internal bool HasStationPit=>OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
         internal bool StationPitOpen {get;private set;}
         internal float StationPitAge=>Time-stationPitBrokenAt;
         float stationPitBrokenAt;
-        internal static bool WithinStationPit(float x)=>x>=StationPitLeft&&x<=StationPitRight;
+        internal bool WithinStationPit(float x)=>x>=PitLeft&&x<=PitRight;
         internal float RoadSupport(float x)=>StationPitOpen&&HasStationPit&&WithinStationPit(x)?StationPitBottom:0f;
 
         bool TryStationPitExit(float from,float to,out float edge){
-            edge=to<from?StationPitLeft:StationPitRight;
+            edge=to<from?PitLeft:PitRight;
             return StationPitOpen&&HasStationPit&&WithinStationPit(from)&&
                 (to<from?to<=edge:to>from&&to>=edge);
         }
@@ -50,7 +55,7 @@ namespace Kommunisty.Games1
 
         void SmashStationSupports(float world,float y,float radius,int direction){
             if(!HasStationPit)return;
-            if(!StationPitOpen&&world+radius>=StationPitLeft&&world-radius<=StationPitRight&&Math.Abs(y-612f)<=radius){
+            if(!StationPitOpen&&world+radius>=PitLeft&&world-radius<=PitRight&&Math.Abs(y-612f)<=radius){
                 StationPitOpen=true;
                 stationPitBrokenAt=Time;
             }

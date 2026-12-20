@@ -349,11 +349,11 @@ internal static class OrderChecks
                 // Jump the ground wave and step sideways out of the falling columns.
                 var wave = g.Hazards.FirstOrDefault(p => p.kind == 0 &&
                     (p.x - g.WorldX) * p.dx < 0 && Math.Abs(p.x - g.WorldX) < 155);
-                if (wave != null && g.Grounded) g.Input("jump");
+                if (wave != null && (g.Grounded || g.CanKick && g.Height > 86)) g.Input("jump");
                 var column = g.Hazards.FirstOrDefault(p => p.kind == 1 && Math.Abs(p.x - g.WorldX) < 60);
                 int axis = column == null ? 0 : column.x < entryX + 65 ? 1 : -1;
 
-                if (!g.Flash)
+                if (!g.Flash && !g.Reloading)
                 {
                     int coins = g.Coins;
                     Check(g, g.AimFire(target.World - g.CameraX, target.Foot - 90), "shoot the king");

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
@@ -35,8 +36,8 @@ namespace Kommunisty.Games1
             internal int Paid;
             public float Foot=>612-Rise-Hover;
             public int Direction=-1;
-            public float Width=>Scale*(Style==Brute?96:58);
-            public float Top=>Foot-Scale*(Style==Brute?261:Style==Courier?190:221);
+            public float Width=>Kind==LastKind.Shawarma?ShawarmaHalfWidth:Scale*(Style==Brute?96:58);
+            public float Top=>Foot-(Kind==LastKind.Shawarma?ShawarmaHeight:Scale*(Style==Brute?261:Style==Courier?190:221));
             public readonly int Style;
             public int Level { get; internal set; }
             internal int AttackBonus;
@@ -79,7 +80,7 @@ namespace Kommunisty.Games1
         }
         public float ImpactY { get; private set; }
         public static readonly int[] RushPoints={10600,11400,12100};
-        public bool MustClear => Id=="02.03" && Defeated<ClearGoal;
+        public bool MustClear => ShawarmaFight&&!ShawarmaWon || Id=="02.03" && Defeated<ClearGoal;
         bool aimed;
         float aimX,aimY;
 
@@ -213,10 +214,13 @@ namespace Kommunisty.Games1
             }
         }
 
-        void HurtPlayer(Foe e,int amount,bool canSlide) => HurtPlayer(amount,canSlide,e.AttackBonus);
+        float kickTime,kickSign;
+        int heavyHits;
+        internal float StunLeft { get; private set; }
+        void HurtPlayer(Foe e,int amount,bool canSlide) => HurtPlayer(amount,canSlide,e.AttackBonus,e.World);
         void HurtPlayer(int amount,bool canSlide) => HurtPlayer(amount,canSlide,0);
 
-        void HurtPlayer(int amount,bool canSlide,int attackBonus)
+        void HurtPlayer(int amount,bool canSlide,int attackBonus,float source=float.NaN)
         {
             if(hitDelay>0||Lost||RoadRam||Evaded(canSlide))return;
             DropStyle();wounds++;if(amount>=12)HeavyContact();
@@ -225,6 +229,16 @@ namespace Kommunisty.Games1
             Life=Math.Max(0,Life-Incoming(amount+attackBonus));
             ContactLoss=Lost;
             hitDelay=1;
+            if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&Chapter<=4&&!Training&&Id!="03.12"){
+                kickTime=.23f;
+                kickSign=float.IsNaN(source)?-Facing:source<WorldX?1:-1;
+                dash=slide=jumpBuffer=0;
+                strikeTarget=null;
+                if(++heavyHits%2==0){
+                    StunLeft=1.6f;
+                    hitDelay=StunLeft+.55f;
+                }
+            }
             if(Life<=35||amount>=12)Splatter=.44f;
         }
 
@@ -622,6 +636,7 @@ namespace Kommunisty.Games1
             finally{aimed=false;}
         }
 
+        internal float StickAimY => (Mounted?407:612-166*FigureScale)-Height+CameraLift;
         internal float LaunchY => Mounted?407-Height:612-Height-FigureScale*(Tracking?166:Flow.Selected=="pistol"?198:Flow.Selected=="mosin"?162:157);
         // Intersect the cursor ray with a character's on-screen silhouette.
         bool InLine(float center,float halfWidth,float top,float slope=0,float bottom=612)
@@ -648,7 +663,7 @@ namespace Kommunisty.Games1
         public bool CanHit{
             get {
                 var e=Nearest;
-                return OnRoad&&e!=null&&e.World>=CameraX&&Math.Abs(e.World-WorldX)<800&&
+                return StunLeft<=0&&OnRoad&&e!=null&&e.World>=CameraX&&Math.Abs(e.World-WorldX)<800&&
                     e.Foot-99*e.Scale+CameraLift>=76&&e.Foot-99*e.Scale+CameraLift<622;
             }
         }
@@ -657,9 +672,70 @@ namespace Kommunisty.Games1
         public float ShotHold => (Flow.Selected=="pistol"?(Mastered?.09f:.125f):Flow.Selected=="mosin"?.31f:.205f)*AttackInterval;
         public const float Spread=.14f;
 
+        // Checkpoints restore the start of the encounter, including full magazines.
+        // Ammo is the separate station supply bonus.
+        readonly Dictionary<string,int> magazineRounds=new Dictionary<string,int>(StringComparer.Ordinal);
+        string reloadItem;
+        float reloadLeft;
+        internal int MagazineCapacity => CanUseGear&&!Mounted&&!ArmedMold&&
+            (OnRoad||Arena||Id=="02.09"||Id=="03.04"&&Flow.Selected=="mosin")
+            ? Flow.Selected switch { "obrez"=>2, "pistol"=>8, "mosin"=>5, "maxim"=>24, _=>0 }
+            : 0;
+        internal int MagazineRounds => MagazineCapacity==0?0:
+            magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
+        float ReloadTime => Flow.Selected switch { "pistol"=>.9f, "mosin"=>.76f, "maxim"=>1.8f, _=>.85f };
+        public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
+        internal float ReloadProgress => Reloading?1-reloadLeft/ReloadTime:0;
+        internal bool CanReload => !Lost&&!Flow.Done&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
+        bool RoundReady => MagazineCapacity==0||(!Reloading&&MagazineRounds>0);
+
+        void StartReload()
+        {
+            reloadItem=Flow.Selected;
+            reloadLeft=ReloadTime;
+            burst=0;
+        }
+
+        void CancelReload()
+        {
+            reloadItem=null;
+            reloadLeft=0;
+        }
+
+        void ReloadStep(float dt)
+        {
+            if(!Reloading){
+                CancelReload();
+                if(!Switching&&MagazineCapacity>0&&MagazineRounds==0)StartReload();
+                return;
+            }
+            AdvanceReload(dt);
+        }
+
+        void AdvanceReload(float dt)
+        {
+            reloadLeft-=dt;
+            if(reloadLeft>0)return;
+            magazineRounds[reloadItem]=MagazineCapacity;
+            CancelReload();
+        }
+
+        void SpendRound()
+        {
+            if(MagazineCapacity==0)return;
+            int remaining=MagazineRounds-1;
+            magazineRounds[Flow.Selected]=remaining;
+            if(remaining==0)StartReload();
+        }
+
         void RoadShot()
         {
-            if(EngineShot())return;
+            // Both the opening shot and each queued shot in a burst use this path.
+            if(!RoundReady)return;
+            if(EngineShot()){
+                SpendRound();
+                return;
+            }
             Foe primary=null;
             Foe aimedNearest=aimed?Nearest:null;
             bool fan=Flow.Selected=="obrez", pierce=ArmedMold||Flow.Selected=="mosin";
@@ -687,6 +763,7 @@ namespace Kommunisty.Games1
                 }
             }
             Emit(X,target,primary!=null||scattered);
+            SpendRound();
             if(primary!=null){
                 // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
                 if(Mounted){
@@ -717,13 +794,14 @@ namespace Kommunisty.Games1
                 hit=MirrorPower(hit);
                 if(hit==0){e.Stagger=e.HitPulse=0;return;}
             }
-            bool rival=e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
+            bool shawarma=e.Kind==LastKind.Shawarma;
+            bool rival=shawarma||e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa;
             // Keep the starting loadout viable when fighting the two street bosses up close.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&Flow.Selected=="obrez"&&Math.Abs(e.World-WorldX)<350)hit++;
             // Combat starts on the first word. Only a killing blow must wait.
             int floor=Protected(e)?1:0;
             if(hull)StyleHit(Math.Min(hit,e.Health-floor),e.Health,e.MaxHealth,e.World,408,false);
-            else if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,e.Kind==LastKind.Medusa?408:e.Foot-138,floor);
+            else if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,shawarma?e.Foot-ShawarmaHeight*.5f:e.Foot-138,floor);
             e.Health=Math.Max(floor,e.Health-hit);
             if(e.PounceWindup || (e.Health==0 && e.PounceEnabled)){
                 e.CancelPounce();
@@ -734,7 +812,8 @@ namespace Kommunisty.Games1
             e.Knock=e.World>=WorldX?1:-1;
             e.Sprint=e.Windup=0;
             if(e.NoReward)return;
-            if(rival)EndShowdown();
+            if(shawarma)DefeatShawarma();
+            else if(rival)EndShowdown();
             if(e.Kind==LastKind.King)AwardRelic(2);
             if(e.Kind==LastKind.Chief)AwardRelic(3);
             if(e.Kind==LastKind.Medusa)AwardRelic(4);

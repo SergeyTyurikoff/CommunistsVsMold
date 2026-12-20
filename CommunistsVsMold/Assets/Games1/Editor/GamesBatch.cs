@@ -37,7 +37,7 @@ public static class GamesBatch
     static int height=720;
     static readonly HashSet<string> visited=new HashSet<string>();
     static GamesBatch(){
-        if (Application.isBatchMode && Environment.GetCommandLineArgs().Contains("GamesBatch.Run"))
+        if (Application.isBatchMode && Environment.GetCommandLineArgs().Any(a=>a=="GamesBatch.Run"||a=="GamesBatch.Check"))
         // An old, local one-time installer rewrites Sandbox on Editor load.
         // Skip it only for the isolated chapter run.
             SessionState.SetBool("CommunistsVsMold.InstallMoscowParallaxTemp.Done.v1",true);
@@ -240,6 +240,9 @@ public static class GamesBatch
             if(!g.Training&&!snapped && (g.WorldX-start>1160 || (id=="03.12"&&g.Height>135))){
                 snap="route-"+id;snapped=true;
             }
+            if(g.Grounded&&g.Height<0){yield return K(Key.W,Key.D);continue;}
+            if(g.Life<45&&g.Drinks>0&&i%9==0){yield return K(Key.Digit1);continue;}
+            if(g.CanHit&&g.Reloading){yield return null;continue;}
             if(g.CanHit&&!g.Flash&&!g.Sliding&&!g.Switching){
                 var foe=g.Nearest;
                 int hp=foe.Health;
@@ -248,8 +251,11 @@ public static class GamesBatch
                 Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),
                     $"aim and damage at {x},{y} hp={hp}->{foe.Health} hit={g.HitTarget} flash={g.Flash}");
                 if(g.Defeated==0)snap="battle";
-                yield return K(Key.S);yield return null;
-                Require(!g.Sliding,"input lock");
+                // A pistol shot may already have ended during the four-frame mouse click.
+                if(g.Flash){
+                    yield return K(Key.S);yield return null;
+                    Require(!g.Sliding,"input lock");
+                }
                 continue;
             }
             if(g.Training&&g.WorldX>=2410&&g.WorldX<2440&&g.Grounded)yield return K(Key.W,Key.D);
@@ -363,8 +369,8 @@ public static class GamesBatch
         snap="shop";yield return null;
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="03.05","shop choice");
-        foreach(var k in ClickAction("medkit"))yield return k;
-        Require(g.Supply=="medkit"&&g.Id=="03.06","medkit click");
+        foreach(var k in ClickAction("ammo"))yield return k;
+        Require(g.Supply=="ammo"&&g.Id=="03.06","ammo click");
         snap="bottle";yield return null;
         foreach(var k in Until("03.07"))yield return k;
         foreach(var k in Pulse(Key.Enter))yield return k;
@@ -379,12 +385,12 @@ public static class GamesBatch
         foreach(var k in Pulse(Key.Enter))yield return k;
         float life=g.Life;
         foreach(var k in Travel())yield return k;
-        Require(g.Scattered==3&&g.Life<life&&!g.Mushroom&&g.Height==0,"landing");
+        Require(g.Scattered==3&&(life>1?g.Life<life:g.Life==life)&&!g.Mushroom&&g.Height==0,"landing");
         foreach(var k in Pulse(Key.Enter))yield return k;
         foreach(var k in Travel())yield return k;
         Require(g.Id=="03.14"&&g.WorldX>=14200,"long exhibition");
         foreach(var k in Auto("04.01"))yield return k;
-        Require(g.Supply=="medkit"&&g.Flow.FoundSecret&&!g.Flow.Campaign.ThirstActive,"station continuation");
+        Require(g.Supply=="ammo"&&g.Flow.FoundSecret&&!g.Flow.Campaign.ThirstActive,"station continuation");
         record=true;
         foreach(var k in Auto("04.01",true))yield return k;
         for(int i=0;i<77;i++)yield return K(Key.D);
@@ -414,7 +420,7 @@ public static class GamesBatch
             yield return K(Key.F);yield return null;
             Require(g.HitTarget&&g.ShotLeft>0&&g.Boss<old,"boss hit "+i);
             if(i==1)snap="boss-shot";
-            for(int j=0;j<17;j++){
+            for(int j=0;j<17||j<90&&g.Reloading;j++){
                 if(g.OilFlight>0&&g.OilFlight<.34f&&g.Height==0)yield return K(Key.Space);
                 else yield return j>=12&&i<5?K(Key.D):null;
                 if(i==2&&j==9)snap="dodge";
@@ -443,6 +449,19 @@ public static class GamesBatch
         Require(g.Id=="06.01"&&!g.Flow.Done,"enter carriage");
         for(int i=0;i<22000&&!g.Flow.Done&&!g.Lost;i++){
             if(!g.OnRoad){yield return null;continue;}
+            if(g.Grounded&&g.Height<0){yield return K(Key.W,Key.D);continue;}
+            if(g.Life<54&&g.Drinks>0&&i%15==1){yield return K(Key.Digit1);continue;}
+            if(g.Id=="09.02"||g.Id=="09.04"||g.Id=="10.08"||g.Id=="12.06"){
+                var keys=new List<Key>();
+                var (direction,jump,slide)=g.BatchDodge();
+                if(direction!=0)keys.Add(direction>0?Key.D:Key.A);
+                if(jump)keys.Add(Key.W);
+                if(slide)keys.Add(Key.S);
+                if(g.Flow.Selected!="maxim"&&g.Flow.Selected!="mosin"&&i%9==0)keys.Add(Key.Q);
+                else if(g.Enemies.Any(e=>e.Health>0))keys.Add(Key.F);
+                yield return keys.ToArray();
+                continue;
+            }
             bool cover=g.Id=="07.06"&&g.Cover&&!g.Stamp;
             if(cover){yield return null;continue;}
             if((g.Id=="08.02"||g.Id=="08.03")&&g.NeedFog!=(g.Flow.Selected=="gas")&&!g.Flash&&!g.Switching)yield return K(Key.D,Key.E);

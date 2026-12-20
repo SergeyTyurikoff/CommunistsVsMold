@@ -143,7 +143,7 @@ internal static class RushChecks
                 if(g.RushResult>0){bonus=g.RushBonus>0; rushKills=g.RushKills;}
             }
             Check(!g.Lost&&!g.RushActive&&leader&&bonus&&rushKills>=g.RushQuota,"wave payout "+rushKills);
-            Check(warning&&g.Formations==2&&pulse&&boost,"pincer and combo "+g.Formations);
+            Check(warning&&g.Formations==2&&pulse&&boost,"pincer and combo "+g.Formations+" pulse="+pulse+" boost="+boost+" kills="+rushKills+" HP="+g.Life);
             Console.WriteLine($"PASS {fps} fps, rush kills {rushKills}, life {g.Life:F0}");
         }
         var defendedMs=new int[6];

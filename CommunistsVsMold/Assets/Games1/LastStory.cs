@@ -30,69 +30,38 @@ namespace Kommunisty.Games1
                     Pose(253,0);
                     for(int i=0;i<4;i++)NorthActor(i%2,653+151*i,610,i%2==0?94:202);
                     break;
-                case "09.04":
+                case SliceFlow.Shawarma:
                     Pose(276,0);
-                    Box(278,452,21,18,Red);
-                    Box(806,123,338,411,Black);
-                    Box(813,130,324,397,"F9E8BF");
-                    Box(819,142,312,80,null,"ИСКРИЯ",55,"862E1C");
-                    Art("iskria",975,518,303,width:303);
-                    // The lacquered seal breaks into rays on the first guitar accent.
-                    float reveal=Unit((t-.53f)/.5f);
-                    if(reveal>0){
-                        for(int j=0;j<20;j++){
-                            double a=j*Math.PI/10+.065*Math.Sin(4*t);
-                            float dx=(float)Math.Cos(a),dy=(float)Math.Sin(a);
-                            float r=137+reveal*(j%2==0?83:57)+7*(float)Math.Sin(7*t+j);
-                            Stroke(757+dx*139,416+dy*139,757+dx*r,416+dy*r,6,j%2==0?Gold:Cream);
-                        }
-                    }
-                    float enter=Unit(t/1.12f);
-                    float bob=54*(1-enter)+18*(float)Math.Sin(enter*Math.PI);
-                    ContactShadow(757,166*enter);
-                    Art("shawarma",757+240*(1-enter)*(1-enter),593-bob,322,width:352);
-                    if(t>1.12f&&t<1.43f){
-                        float pulse=(t-1.12f)/.31f;
-                        for(int side=-1;side<=1;side+=2)
-                            Stroke(757+side*(135+pulse*100),561,757+side*(161+pulse*119),539,5,Gold);
-                    }
-                    Art("plate",737,620,148,width:296);
-                    Box(370,46,540,65,Black);Box(380,49,520,36,null,"БОЛЬШАЯ ШАУРМА",22,Gold);
-                    Box(380,88,520*Unit(t/2.1f),15,Red);
-                    if(t>1.12f){
-                        float stamp=Unit((t-1.12f)/.22f);
-                        Box(493,103,294,34,Black);
-                        Box(496,106,288,28,Gold,"БОСС   /   ВТОРАЯ ПОДАЧА",17,Black);
-                        if(stamp<1)Box(496+288*stamp,106,288*(1-stamp),28,Red);
-                    }
-                    if(t>4.22f){Head(300,373);Talk("ЛЕНИН","О, красный соус!");}
+                    Art("plate",880,624,103,width:331);
+                    Art("shawarma",880,610,SliceGame.ShawarmaHeight,width:2*SliceGame.ShawarmaHalfWidth);
                     break;
-                case "09.05":
-                    float f=g.Beat==0?Unit(t/.74f):1;
-                    Pose(288+235*f,3);
+                case SliceFlow.ShawarmaMeal:
+                    float approach=g.Beat==0?Unit(t/.55f):1;
+                    float f=g.Beat==0?Unit((t-.57f)/.26f):1;
+                    Pose(288+235*approach,3);
+                    Art("plate",743,624,103,width:331);
                     if(f<1){
-                        Art("shawarma",745-157*f,586-124*f,322*(1-f),width:352*(1-f));
-                        Box(370,52,540,35,Black);Box(380,60,520,19,Red);
+                        Art("shawarma",745-201*f,605-193*f,278*(1-f),width:388*(1-f));
                     }
-                    Art("plate",743,620,148,width:296);
                     if(g.Beat==0&&t>.68f){
                         float bite=Unit((t-.68f)/.56f);
                         if(bite<1)for(int j=0;j<12;j++){
-                            float dx=(j-5.5f)*26,px=586+dx*bite;
+                            float dx=(j-5.5f)*26,px=544+dx*bite;
                             float py=367-(130+21*(j%4))*bite+320*bite*bite;
                             Stroke(px,py,px+dx*.045f,py+5,5-j%3,j%3==0?Red:Gold);
                         }
-                        float paid=Unit((t-.68f)/.13f);
-                        Box(370,52,540,35,Black);
-                        Box(380,60,520*(1-paid),19,Red);
                         if(t>1.05f){
-                            Box(809,195,330,96,Black);
-                            Box(814,200,320,86,Cream);
+                            bool timed=g.ShawarmaBattleTime>0;
+                            Box(809,195,330,timed?96:62,Black);
+                            Box(814,200,320,timed?86:52,Cream);
                             Box(820,204,308,46,Red,"СЪЕДЕНО",28,Cream);
-                            Box(820,251,308,32,null,"ВРЕМЯ БОЯ    0,00 С",17,Black);
+                            if(timed){
+                                string duration=g.ShawarmaBattleTime.ToString("0.00",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+                                Box(820,251,308,32,null,"ВРЕМЯ БОЯ    "+duration+" С",17,Black);
+                            }
                         }
                     }
-                    if(g.Beat==0&&f>=1){Head(743,491);Talk("ЛЕНИН","Спасибо.");}
+                    if(g.Beat==0&&f>=1){Head(743,540);speech="Спасибо.";}
                     if(g.Beat==1){
                         float scale=.4f+.6f*Unit(t/.82f);
                         Box(274-224*scale,154,448*scale,109,Cream);

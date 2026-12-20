@@ -116,7 +116,7 @@ namespace Kommunisty.Games1
                         float d=(e.World-WorldX)*Facing;
                         if(e.Health<=0||WaitingForLastLine(e)||e.Dormant||d< -30||d>272*FigureScale+50||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
                         ClubContact=UsedGust=true;
-                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Medusa&&e.Kind!=LastKind.Double)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
+                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Medusa&&e.Kind!=LastKind.Double&&e.Kind!=LastKind.Shawarma)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
                         Damage(e,Id=="08.01"?9:2+PowerBonus,weapon:true);
                     }
                     return true;
@@ -130,7 +130,7 @@ namespace Kommunisty.Games1
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
                         if(e.Walker){
                             if(e.Rising<0){e.Rising=1.05f;UsedFog=true;awakened++;}
-                            else if(e.Rising==0)e.Stagger=.23f;
+                            else if(e.Rising==0){Damage(e,2+PowerBonus,weapon:true);e.Stagger=.23f;}
                         }else Damage(e,2+PowerBonus,weapon:true);
                     }
                     if(awakened>0&&OrderActive){
@@ -152,7 +152,11 @@ namespace Kommunisty.Games1
                 return true;
             }
             if(e.Dormant){
-                if(e.Rising>0)e.Rising=Math.Max(0,e.Rising-dt);
+                if(e.Rising>0){
+                    e.Rising=Math.Max(0,e.Rising-dt);
+                    // The initial gas attack takes effect once the walker is above ground.
+                    if(e.Rising==0)Damage(e,1+PowerBonus,weapon:true);
+                }
                 return true;
             }
             return false;

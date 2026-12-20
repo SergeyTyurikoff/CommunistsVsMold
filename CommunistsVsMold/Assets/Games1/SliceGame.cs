@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
         public int Beat { get; private set; }
         public float Time { get; private set; }
         public float WorldX { get; private set; }
-        public float CameraX => Arena ? StationEnd-360 : Math.Max(0,WorldX-360);
+        public float CameraX => Arena ? StationEnd-360 : ShawarmaFight ? origin-220 : Math.Max(0,WorldX-360);
         public float X => WorldX-CameraX;
         public float Height { get; private set; }
         public float Life { get; private set; }
@@ -65,7 +65,7 @@ namespace Kommunisty.Games1
         float entryCharge;
         public int Scattered { get; private set; }
         public bool OnRoad => goal>0;
-        public bool Active => !Lost && !Flow.Done && (OnRoad || Flow.Pending.Length>0);
+        public bool Active => !Lost && !Flow.Done && (OnRoad || Id==SliceFlow.Shawarma || Flow.Pending.Length>0);
         public float Goal => goal;
         public int Length => Chapter>=9?LastEnd:Chapter>=6?LineEnd:Chapter==1 ? HallEnd : Chapter==2 ? 13700 : Chapter==3 ? 14500 : Chapter==5 ? RoofEnd : StationEnd;
         float goal, origin, checkpointLife;
@@ -87,7 +87,7 @@ namespace Kommunisty.Games1
             "01.08" or "01.10" or "06.03" or "07.02"=>3.75f,
             "04.07" when Beat==0=>4.1f,
             "12.07" when Beat==1=>1.35f,"12.07" when Beat==0=>4.8f,
-            "09.04"=>5.94f,"09.05" when Beat==0=>2.16f,
+            SliceFlow.ShawarmaMeal when Beat==0=>2.16f,
             "11.07"=>3.25f,
             _ when Chapter>=9=>3.6f,
             "06.01" or "06.02" or "07.01" or "08.01"=>3.45f,
@@ -100,7 +100,7 @@ namespace Kommunisty.Games1
             "05.01"=>2.55f,"05.02"=>2.4f,"05.04"=>2.1f,"05.05"=>4.5f,"04.07"=>2.55f, _=>2.9f
         };
         public int Beats => Id switch {
-            "09.02" or "09.05" or "10.12" or "10.14" or "10.15" or "10.16" or "11.06" or "12.07"=>2,
+            "09.02" or SliceFlow.ShawarmaMeal or "10.12" or "10.14" or "10.15" or "10.16" or "11.06" or "12.07"=>2,
             "11.07"=>3,"12.05"=>7,
             "06.01"=>2,"06.06"=>3,"07.08"=>2,"08.01"=>2,
             "01.02"=>3,"01.05"=>3,"01.06"=>3,"01.07"=>2,
@@ -124,6 +124,7 @@ namespace Kommunisty.Games1
             ("07.06",0)=>("КОНТРОЛЁР","Повторный проезд — повторная оплата.",2.25f),
             ("09.02",0)=>("ЯЩЕРОГОЛОВЫЙ","Русы! Мы ждали вас тысячу лет!",3f),
             ("09.02",1)=>("ЛЕНИН","А покороче? У меня уже двадцать восьмой.",2.8f),
+            (SliceFlow.Shawarma,0)=>("БОЛЬШАЯ ШАУРМА","О, красный соус!",2.65f),
             ("10.02",0)=>("ГОПНИК","Деньги есть? А если найду?",2.45f),
             ("10.03",0)=>("ГОПНИК","Гоп-стоп",1.15f),
             ("11.06",0)=>("МЕДУЗА-ГОРГОНА","Ты понимаешь, кем ты стал?",2.6f),
@@ -146,7 +147,7 @@ namespace Kommunisty.Games1
                 StartRoad();
             }
             LineLeft=CurrentLine.seconds;
-            if(Id=="09.02"||Id=="10.02"||Id=="10.03"||Id=="11.06")
+            if(Id=="09.02"||ShawarmaFight||Id=="10.02"||Id=="10.03"||Id=="11.06")
                 Talker=Enemies.FirstOrDefault(e=>e.Health>0&&!e.Dormant);
         }
         void EndDialogue(){
@@ -161,11 +162,13 @@ namespace Kommunisty.Games1
         void Settle(bool keepScore=false)
         {
             EndDialogue();
+            magazineRounds.Clear();CancelReload();
             if(!keepScore)ClearStyle();
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
+            StunLeft=kickTime=0;heavyHits=0;
             ShotLeft=0;
         }
         // Presentation only. Never serialize or re-apply the departed encounter.
@@ -185,6 +188,10 @@ namespace Kommunisty.Games1
         {
             HeldWorld=null;Settle();
             Attempt=1;
+            if(Id==SliceFlow.Shawarma){
+                WorldX=LastStart(Id);
+                if(string.IsNullOrEmpty(Flow.Selected))Flow.RestoreSelection("obrez");
+            }
             goal=Destination; origin=WorldX;
             entryCharge=Charge;
             TurboTime=0;
@@ -206,6 +213,9 @@ namespace Kommunisty.Games1
         }
         void Arrive()
         {
+            bool shawarma=ShawarmaFight;
+            if(shawarma&&!ShawarmaWon)return;
+            float battleTime=ShawarmaBattleTime;
             if(!Training)HeldWorld=SliceStage.Hold(this);
             TurboTime=0;
             FileReport();
@@ -222,8 +232,13 @@ namespace Kommunisty.Games1
                 case "02.03":Flow.Signal("clear");break;
                 case "03.04":Flow.Signal("target");break;
                 case "03.12":Flow.Signal("cross");TurboTime=0;break;
+                case SliceFlow.Shawarma:
+                    Flow.FinishShawarma();
+                    ShawarmaBattleTime=battleTime;
+                    break;
                 default:Flow.Next();break;
             }
+            if(Id==SliceFlow.Shawarma)StartRoad();
         }
         internal int Attempt {get;private set;}=1;
         bool Retry()
@@ -250,7 +265,10 @@ namespace Kommunisty.Games1
             if(DraftOpen&&key!="close"&&key!="stats")return false;
             if(PolicyInput(key)||MarketInput(key))return true;
             if(Id!="03.05"&&(key=="one"||key=="two"))key=NumberAction(key=="one"?1:2);
-            if(key=="secret"&&WhiteMarch&&!PanelOpen)return QuickFog();
+            if(key=="secret"&&WhiteMarch&&!PanelOpen){
+                if(!QuickFog())return false;
+                CancelReload();burst=0;return true;
+            }
             if(CellarOpen)return TeaInput(key);
             if(key=="secret"){
                 if(TeaInput(key))return true;
@@ -270,7 +288,9 @@ namespace Kommunisty.Games1
             if(key=="chapter4"&&AtIntro){Flow.StartStation();ResetStage();Charge=1;return true;}
             if(key=="chapter3"&&AtIntro){Flow.StartExhibition();ResetStage();return true;}
             if(key=="retry")return Retry();
-            if(Flow.Done||Lost)return false;
+            if(Flow.Done||Lost||StunLeft>0)return false;
+            if(Id==SliceFlow.Shawarma&&!OnRoad)StartRoad();
+            if(ShawarmaWon)return false;
             if(Flow.Campaign.NeedsIntroChoice){
                 if(key!="sleep"&&key!="wake")return false;
                 Settle();return Flow.Choose(key=="wake");
@@ -294,18 +314,24 @@ namespace Kommunisty.Games1
             }
             if(key=="turbo"&&CanRam){
                 Charge=0;Stride=0;Scattered=0;TurboTime=RamDuration;
+                CancelReload();
                 return true;
             }
             if(key=="turbo"&&Chapter>=6)return LineSkill();
             if(key=="turbo"&&Chapter==5)return Bounce();
             if(Arena && key=="turbo")return Transform();
-            if(key=="switch" && CanUseGear && (Id!="02.06"||Beat>0) && Id!="03.11" && Id!="03.14"
-                && change<=0 && (flash<=0||Automatic||Streaming) && Flow.Cycle()){
-                burst=0;change=.12f;return true;
+            if(key=="reload"){
+                if(!CanReload)return false;
+                StartReload();return true;
+            }
+            if(key=="switch" && CanSwitch && (Id!="02.06"||Beat>0) && Id!="03.11" && Id!="03.14"
+                && Flow.Cycle()){
+                CancelReload();burst=0;change=.12f;return true;
             }
             if(key=="next"&&!Active){
                 if(change>0 || flash>0 || (Id=="01.11"&&Beat==1&&Time<.75f) ||
-                    (Id=="03.11"&&Time<.52f))return false;
+                    (Id=="03.11"&&Time<.52f) ||
+                    (Id==SliceFlow.ShawarmaMeal&&Beat==0&&Time<1.32f))return false;
                 if(++Beat>=Beats) {
                     if(Destination>0){StartRoad();return true;}
                     int chapter=Chapter;
@@ -324,23 +350,28 @@ namespace Kommunisty.Games1
             // The original fire command remains the keyboard/HUD ram in chapter XI.
             // A mounted shot can overlap it, even while the belt is running.
             if(Mounted&&key=="fire")return LastAction();
-            if((Mounted?key=="weapon":key=="fire")&&dash<=0&&CanUseGear&&!Flash&&!Switching&&!Sliding){
+            if((Mounted?key=="weapon":key=="fire")&&dash<=0&&CanUseGear&&!Flash&&!Switching){
                 if(!OnRoad&&!Arena&&Id!="02.09"&&Id!="03.04")return false;
                 if(Mounted&&Id=="11.06"&&Enemies[0].Health<=0)return false;
                 if(Duel&&Enemies[0].Health<=0)return false;
                 if(Flow.Selected.Length==0)return false;
+                if(!RoundReady)return false;
                 if(aimed)Facing=aimX<X?-1:1;
                 else if(Mounted)Facing=1;
                 if(Id=="03.04"&&!OnRoad){
                     if(Flow.Selected!="mosin"||trialHit)return false;
                     trialHit=InLine(927,65,390);
-                    Emit(X,927,trialHit);flash=.32f;return true;
+                    Emit(X,927,trialHit);SpendRound();flash=.32f;return true;
                 }
-                if(Arena)return BattleShot();
+                if(Arena){
+                    if(!BattleShot())return false;
+                    SpendRound();return true;
+                }
                 if(Duel)Swing=.32f;
+                // LineAction fires the Maxim through RoadShot. Its other actions use no rounds.
                 if(Chapter>=6&&OnRoad&&LineAction())return true;
                 if(OnRoad)RoadShot();
-                else Emit(X,X+Facing*1190,false);
+                else {Emit(X,X+Facing*1190,false);SpendRound();}
                 return true;
             }
             if(!OnRoad&&!Arena)return false;
@@ -380,6 +411,7 @@ namespace Kommunisty.Games1
         internal void Tick(float dt,int axis,bool held,bool cursorFire)
         {
             if(PanelOpen||!(dt>0)||float.IsInfinity(dt)||Flow.Done||Lost)return;
+            if(Id==SliceFlow.Shawarma&&!OnRoad)StartRoad();
             dt=CombatDelta(Math.Min(.25f,dt));
             if(dt<=0)return;
             // A new segment starts at its exact checkpoint, even on a long frame.
@@ -387,14 +419,20 @@ namespace Kommunisty.Games1
             float previous=WorldX;
             passiveTravel=0;
             bool wasRoad=OnRoad;
-            while(dt>0&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
+            while(dt>0&&!PanelOpen&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
-                float previousLock=flash;
+                float previousLock=Math.Max(Math.Max(flash,change),dash);
+                if(Reloading)previousLock=Math.Max(previousLock,reloadLeft);
+                if(Arena)previousLock=Math.Max(previousLock,attackWait);
                 Step(part,Math.Sign(axis));
                 // Sample a held trigger on the simulation clock. Never bank shots while disabled.
-                if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&!Flash&&!Lost&&!Flow.Done&&!PanelOpen){
+                if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&!Flash&&!Reloading&&!Lost&&!Flow.Done&&!PanelOpen){
                     bool fired=cursorFire?AimFire(CursorX,CursorY+CameraLift):Input(Mounted?"weapon":"fire");
-                    if(fired&&previousLock>0)flash-=Math.Max(0,part-previousLock);
+                    if(fired&&previousLock>0){
+                        float remaining=Math.Max(0,part-previousLock);
+                        flash-=remaining;
+                        if(Reloading)AdvanceReload(remaining);
+                    }
                 }
                 if(Sparring&&Life<=0){
                     // A knockdown ends the sparring round before the next one starts at full health.
@@ -418,16 +456,23 @@ namespace Kommunisty.Games1
         {
             if(Chapter==5)TrainOffset+=dt*41;
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
+            ReloadStep(dt);
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);
             if(Talking&&(LineLeft-=dt)<=0)NextLine();
             ShowStep(dt);ScoreBeat(dt);
+            if(ShawarmaWon){
+                if(Closing<=0)Arrive();
+                return;
+            }
             if(Arena){BattleStep(dt,axis);return;}
             if(Cinematic&&Time>=BeatDuration){Input("next");return;}
             if(RoadRam)TurboTime=Math.Max(0,TurboTime-dt);
             else if(Id=="03.13"||Id=="03.14"||Chapter==4)Charge=Math.Min(1,Charge+dt/7);
             if(!OnRoad)return;
-            StreetTick(dt);PolicyTick(dt);OrderFlash=Math.Max(0,OrderFlash-dt);
+            StreetTick(dt);PolicyTick(dt);
+            if(PanelOpen)return;
+            OrderFlash=Math.Max(0,OrderFlash-dt);
             if(LessonPulse>0)LessonPulse=Math.Max(0,LessonPulse-dt/.4f);
             if(Flow.Campaign.ThirstActive&&(!Training||Time>12))Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
             if(Id=="03.12"){
@@ -448,11 +493,22 @@ namespace Kommunisty.Games1
                 CartSpeed=(dx-154)/329;
                 CartLanding=Math.Max(0,CartLanding-dt/.28f);
             }
+            if(StunLeft>0){StunLeft=Math.Max(0,StunLeft-dt);dx=0;}
+            if(kickTime>0){
+                dx=kickSign*640f*kickTime/.23f;
+                kickTime=Math.Max(0,kickTime-dt);
+            }
             dx=ChaseStrike(dt,dx);
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
             if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             if(Chapter==5)next=RoofStep(next,dt);
-            if(Chapter>=6)next=LineStep(next,dt);
+            if(Chapter>=6){
+                // A queued shot fires when its gap expires inside this substep.
+                float untilBurst=burstGap;
+                bool wasReloading=Reloading;
+                next=LineStep(next,dt);
+                if(!wasReloading&&Reloading)AdvanceReload(Math.Max(0,dt-Math.Max(0,untilBurst)));
+            }
             if(Chapter>=9)next=LastStep(next,dt);
             float lastVy=velocity,prior=Height;
             MoveTrolleys();
@@ -479,7 +535,7 @@ namespace Kommunisty.Games1
             if(Id=="11.06"&&next==CartLimit&&Enemies.Length==1&&Enemies[0].Health>0)
                 CartScroll+=Math.Max(0,dx*dt-(next-WorldX));
             WorldX=next;
-            if(!Lost&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
+            if(!Lost&&!ShawarmaFight&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }
     }
 }

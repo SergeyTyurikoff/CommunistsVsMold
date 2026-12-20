@@ -2,7 +2,7 @@ using System;
 
 namespace Kommunisty.Games1
 {
-    internal enum ShowFight { None, Station, King, Chief, Medusa, Mirror }
+    internal enum ShowFight { None, Station, King, Chief, Medusa, Mirror, Shawarma }
 
     public sealed partial class SliceGame
     {
@@ -10,6 +10,7 @@ namespace Kommunisty.Games1
         internal ShowFight FightShow=>Id switch{
             "04.06"=>ShowFight.Station,
             "09.02" when OnRoad=>ShowFight.King,
+            SliceFlow.Shawarma when OnRoad=>ShowFight.Shawarma,
             "10.08" when OnRoad=>ShowFight.Chief,
             "11.06" when OnRoad=>ShowFight.Medusa,
             "12.06" when Duel=>ShowFight.Mirror,
@@ -29,7 +30,7 @@ namespace Kommunisty.Games1
         // A fast burst can change phase during the opening exchange. Play the
         // existing takes in sequence without delaying attacks or health changes.
         void BattleVoice(ShowFight fight,int phase,float dt){
-            if(Talking||phase>3||fight==ShowFight.Mirror)return;
+            if(Talking||phase>3||fight==ShowFight.Mirror||fight==ShowFight.Shawarma)return;
             voiceHold=Math.Max(0,voiceHold-dt);
             if(VoicePhase>=phase||voiceHold>0)return;
             VoicePhase++;
@@ -112,7 +113,7 @@ namespace Kommunisty.Games1
 
             var fight=g.FightShow;
             int phase=g.ShowPhase;
-            if(fight==ShowFight.None||phase==0)return;
+            if(fight==ShowFight.None||fight==ShowFight.Shawarma||phase==0)return;
             bool mirror=fight==ShowFight.Mirror;
             string color=fight switch{
                 ShowFight.Station=>"E8AC52",ShowFight.King=>"DFAD5D",ShowFight.Chief=>"6FCDB6",

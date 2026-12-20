@@ -300,7 +300,7 @@ namespace Kommunisty.Games1
                 if(stick){
                     float length=(float)Math.Sqrt(rx*rx+ry*ry);
                     x=Math.Max(1,Math.Min(1279,g.X+rx/length*280));
-                    y=Math.Max(78,Math.Min(620,(riding?g.LaunchY:446-g.Height)+ry/length*280));
+                    y=Math.Max(78,Math.Min(620,g.StickAimY+ry/length*280));
                 }
                 if(Press(9))cmd="pause";
                 else if(Press(3)&&g.CanSkip)cmd="skip";
