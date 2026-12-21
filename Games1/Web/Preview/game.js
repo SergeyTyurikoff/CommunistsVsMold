@@ -95,7 +95,7 @@ $('#expand').onclick=async()=>{if(document.fullscreenElement)await document.exit
 document.addEventListener('fullscreenchange',()=>canvas.focus());
 const progress=n=>{$('#bar span').style.width=n+'%';$('#status').textContent='Загрузка игры · '+n+'%'};
 // Equivalent to Games1Linocut in sRGB. Press each source once, never during a frame.
-const printed=new Set('action arms bellows boutprints caravan racers carry courier enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
+const printed=new Set('action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
 function pressSheet(key,image){
  if(!printed.has(key))return image;
  const sheet=document.createElement('canvas'),w=sheet.width=image.naturalWidth,h=sheet.height=image.naturalHeight;

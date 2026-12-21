@@ -58,7 +58,7 @@ namespace Kommunisty.Games1
                     Box(86, 179, 537, 57, null, "зачем-то шахта", 35, Red);
                     MineProfit(t);
                     Pose(319, 0);
-                    MineCrew(752, 1101, false);
+                    MineCrew(752, 1101, false, working:true);
                     break;
 
                 case "10.06":
@@ -213,10 +213,10 @@ namespace Kommunisty.Games1
             for(int j=first;j<marks.Count;j++)marks[j].fixedSize=true;
         }
 
-        void MineCrew(float anna, float vera, bool renamed)
+        void MineCrew(float anna, float vera, bool renamed,bool working=false)
         {
-            Worker(0, anna, MineFloor, 214);
-            Worker(1, vera, MineFloor, 214);
+            Worker(0, anna, MineFloor, 214,working:working);
+            Worker(1, vera, MineFloor, 214,working:working);
             string paper = renamed ? MineShade : "785438";
             MinePlate(anna - 53, 558, 106, 34, paper);
             MinePlate(vera - 61, 558, 122, 34, paper);

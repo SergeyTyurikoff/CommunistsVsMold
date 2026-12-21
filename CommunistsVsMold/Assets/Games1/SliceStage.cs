@@ -590,7 +590,10 @@ namespace Kommunisty.Games1
                 Player(g);return;
             }
             if(!stopX.HasValue)Art("squarecast",1040,597,411,68,642,532,1230);
-            Art("squarecast",750,609,182,605,800,1236,1148);
+            if (id == "02.04" || id == "02.05")
+                Art("bender", 750, 609, 180, width: 360);
+            else
+                Art("squarecast",750,609,182,605,800,1236,1148);
             Player(g);
             if(id=="02.04")Talk("ИЗ-ЗА КИОСКА","Хр-р-р…");
             if(id=="02.05")Talk("СО СКАМЬИ","Я дам вам парабеллум.");

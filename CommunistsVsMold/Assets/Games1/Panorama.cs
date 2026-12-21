@@ -113,6 +113,7 @@ namespace Kommunisty.Games1
             Atmosphere(g);
             if(g.Chapter==4)Box(0,0,1280,720,g.Id=="04.01"&&g.OnRoad?"26363680":"20303959");
             BeginField(g);
+            if (g.OnRoad) DrawRoadCharacters(g);
             if(g.HasStationPit)DrawStationPit(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
@@ -135,6 +136,55 @@ namespace Kommunisty.Games1
             foreach (var canopy in g.ActiveCanopies)
                 if (canopy.Right - g.CameraX > -8 && canopy.Left - g.CameraX < Tile + 8)
                     DrawCanopy(g, canopy);
+        }
+
+        private void DrawRoadCharacters(SliceGame g)
+        {
+            switch (g.Id)
+            {
+                case "02.03":
+                    DrawRoadMusician(g, 5420f, 0);
+                    DrawCloudpants(g, 6700f);
+                    break;
+                case "02.08":
+                    DrawCloudpants(g, 12200f);
+                    break;
+                case "06.01":
+                    DrawRoadMusician(g, 6600f, 1);
+                    DrawCloudpants(g, 8250f);
+                    break;
+                case "03.07":
+                    DrawCloudpants(g, 9250f);
+                    break;
+                case "10.01":
+                    DrawRoadMusician(g, 1270f, 2);
+                    break;
+                case "10.05":
+                    DrawCloudpants(g, 6230f);
+                    break;
+            }
+        }
+
+        private void DrawCloudpants(SliceGame g, float worldX)
+        {
+            const float width = 148f;
+            float x = worldX - g.CameraX + 12f * (float)Math.Sin(g.Time * .7f);
+            if (x + width / 2f <= 0f || x - width / 2f >= Tile) return;
+
+            float foot = 455f + 5f * (float)Math.Cos(g.Time * .9f);
+            Art("cloudpants", x, foot, 154f, width: width);
+        }
+
+        private void DrawRoadMusician(SliceGame g, float worldX, int cell)
+        {
+            const int cellWidth = 512, cellHeight = 1024;
+            const float height = 138f;
+            const float width = height * cellWidth / cellHeight;
+            float x = worldX - g.CameraX;
+            if (x + width / 2f <= 0f || x - width / 2f >= Tile) return;
+
+            int left = cell * cellWidth;
+            Art("iskriapeople", x, RoadFloor - 55f, height, left, 0, left + cellWidth, cellHeight);
         }
 
         private void RoadLandmark(float x, float height, int left, int top, int right, int bottom,

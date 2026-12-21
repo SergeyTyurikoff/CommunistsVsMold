@@ -230,6 +230,19 @@ namespace Kommunisty.Games1
 
     public sealed partial class SliceStage
     {
+        bool StrainActor(SliceGame.Foe e,float x,bool flip)
+        {
+            int cell=e.Strain switch {
+                FoeStrain.Explosive=>0,FoeStrain.Sapper=>1,FoeStrain.Medic=>2,
+                FoeStrain.Climber=>3,FoeStrain.Guarded=>4,FoeStrain.Summoner=>5,_=>-1
+            };
+            if(cell<0)return false;
+            int left=cell%3*512,top=cell/3*512;
+            float height=e.Style==SliceGame.Foe.Brute?261:e.Style==SliceGame.Foe.Courier?190:221;
+            Art("newfoes",x,e.Foot+2,height,left,top,left+512,top+512,flip);
+            return true;
+        }
+
         void StrainMarks(SliceGame g, SliceGame.Foe e, float x, float bar)
         {
             bool warning = e.StrainTime > 0;
@@ -244,6 +257,14 @@ namespace Kommunisty.Games1
                     break;
                 case FoeStrain.Explosive:
                     DrawBlast(e, e.World - g.CameraX, SliceGame.BlastFuse);
+                    if(warning){
+                        float pulse=Unit(1-e.StrainTime/SliceGame.BlastFuse);
+                        for(int i=0;i<5;i++){
+                            float y=e.Foot-24-i*27,extent=30+i*3+12*pulse;
+                            Stroke(x-extent,y,x-extent-9,y-7,3,"EC432B");
+                            Stroke(x+extent,y,x+extent+9,y-7,3,"EC432B");
+                        }
+                    }
                     label = warning ? "ВЗРЫВ! ПРЫГАЙ!" : "ВЗРЫВНОЙ";
                     break;
                 case FoeStrain.Sapper:
@@ -258,7 +279,7 @@ namespace Kommunisty.Games1
                     label = warning ? "ЗАРЯД! ПРЫГАЙ!" : "САПЁР";
                     break;
                 case FoeStrain.Medic:
-                    DrawMedic(e, x, e.World - g.CameraX);
+                    DrawMedic(e, e.World - g.CameraX);
                     label = warning ? "ГАЗ! ПРЫГАЙ!" : "САНИТАР";
                     break;
                 case FoeStrain.Climber:
@@ -272,7 +293,6 @@ namespace Kommunisty.Games1
                     label = warning ? "В ОБХОД ЩИТА!" : "ЩИТОНОСЕЦ";
                     break;
                 case FoeStrain.Summoner:
-                    DrawBanner(e, x);
                     if (warning)
                     {
                         Spore(x - 58, e.Foot - 98, 25);
@@ -322,19 +342,13 @@ namespace Kommunisty.Games1
         void DrawShield(SliceGame.Foe e, float edge)
         {
             float top = e.ShieldTop + (e.Braced ? 0 : 35);
-            Cutout(edge - 24, top, 48, 119, Black, 0, 12, 24, 0, 48, 12, 44, 94, 24, 119, 4, 94);
-            Cutout(edge - 19, top + 6, 38, 104, Gold, 0, 10, 19, 0, 38, 10, 35, 83, 19, 104, 3, 83);
-            Box(edge - 3, top + 18, 6, 65, Cream);
+            if(e.Braced)Stroke(edge+e.Direction*12,top+16,edge+e.Direction*12,top+100,3,Gold);
             if (e.StrainFlash > 0) Burst(edge, top + 52, 23);
         }
 
-        void DrawMedic(SliceGame.Foe e, float x, float jetX)
+        void DrawMedic(SliceGame.Foe e, float jetX)
         {
-            float tank = x - e.Direction * 48, top = e.Foot - 153;
-            Box(tank - 16, top, 32, 79, Black);
-            Box(tank - 12, top + 5, 24, 69, "406951");
-            Box(tank - 12, top + 16, 24, 8, Cream);
-            Box(tank - 7, top - 8, 14, 10, Black);
+            // The cylinder is now part of the medic's dedicated sprite.
             if (e.StrainTime <= 0 && e.StrainFlash <= 0) return;
 
             // The jet is anchored to the same lane used by the damage check.
@@ -344,17 +358,6 @@ namespace Kommunisty.Games1
             if (e.StrainFlash <= 0) return;
             for (int i = 0; i < 5; i++)
                 Spore(jetX + e.Direction * (32 + i * 42), e.Foot - 43 - i % 2 * 16, 35 + i * 4);
-        }
-
-        void DrawBanner(SliceGame.Foe e, float x)
-        {
-            float pole = x - e.Direction * 46, top = e.Foot - 205;
-            Box(pole - 4, top, 8, 136, Black);
-            float sign = pole + (e.Direction < 0 ? 0 : -77);
-            Box(sign, top, 77, 52, Black);
-            Box(sign + 4, top + 4, 69, 44, Red);
-            Box(sign + 12, top + 17, 53, 5, Cream);
-            Box(sign + 12, top + 30, 34, 5, Cream);
         }
 
         void DrawCompanions(SliceGame g, SliceGame.Foe e)

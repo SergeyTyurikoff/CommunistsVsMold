@@ -170,10 +170,12 @@ namespace Kommunisty.Games1
                         }
                     }
                     Cell(5,0,x,e.Foot,181,left);
-                }else if(e.Style>=SliceGame.Foe.Courier)SpecialFoe(e,x,left);
-                else {
-                    bool squat=g.Id=="05.02"&&e==g.Enemies[0]&&g.Echo>.88f&&g.Echo<1.3f;
-                    EnemyFrame(e,x,left,squat?154:e.Style==2?231:e.Style==1?204:217);
+                }else if(!StrainActor(e,x,left)){
+                    if(e.Style>=SliceGame.Foe.Courier)SpecialFoe(e,x,left);
+                    else{
+                        bool squat=g.Id=="05.02"&&e==g.Enemies[0]&&g.Echo>.88f&&g.Echo<1.3f;
+                        EnemyFrame(e,x,left,squat?154:e.Style==2?231:e.Style==1?204:217);
+                    }
                 }
                 ScaleArt(start,x,e.Foot,e.Scale);
                 if(holding)continue;

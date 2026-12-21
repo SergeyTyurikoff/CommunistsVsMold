@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace Kommunisty.Games1
 {
     internal enum LastKind { Plain, Dumpling, Lizard, King, Hood, Chief, Medusa, Double, Shawarma }
+    internal enum MirrorWeapon { Special, Obrez, Pistol, Mosin, Maxim, Conductor, Gas }
     public sealed partial class SliceGame
     {
         public sealed partial class Foe
@@ -105,29 +106,60 @@ namespace Kommunisty.Games1
             hullReserve-=dealt;
             return dealt;
         }
-        internal float Ram, seedSound, mirrorFlash, echoHeight;
-        float hoodShotDelay, mirrorRearm;
-        internal float MirrorLead, MirrorRecovery, MirrorTarget;
-        internal int MirrorPattern, MirrorStrikes;
+        readonly struct MirrorAttack
+        {
+            internal readonly float Warning, Gap, Standoff, Range, Width, Clearance;
+            internal readonly int Damage, Pulses;
+            internal readonly bool High;
+
+            internal MirrorAttack(float warning,float gap,float standoff,float range,float width,float clearance,
+                int damage,int pulses=1,bool high=false){
+                Warning=warning;Gap=gap;Standoff=standoff;Range=range;Width=width;Clearance=clearance;
+                Damage=damage;Pulses=pulses;High=high;
+            }
+        }
+        static readonly MirrorAttack[] MirrorArsenal={
+            new MirrorAttack(.76f,0,139,285,112,68,22),                       // Special: short lunge
+            new MirrorAttack(.60f,0,177,365,153,80,20),                       // Obrez: low fan
+            new MirrorAttack(.57f,.10f,210,535,88,158,13,2,high:true),          // Pistol: double tap
+            new MirrorAttack(.90f,0,246,780,304,158,25,high:true),              // Mosin: long shot
+            new MirrorAttack(.69f,.05f,224,640,133,67,18,3),                   // Maxim: sweeping burst
+            new MirrorAttack(.73f,0,142,324,148,158,19,high:true),             // Conductor: high swing
+            new MirrorAttack(.82f,.06f,183,490,108,53,19,3)                    // Gas: expanding cloud
+        };
+        internal float Ram, seedSound;
+        float hoodShotDelay, mirrorRearm, mirrorTarget;
+        int mirrorPulse;
+        internal float MirrorLead, MirrorSpan, MirrorRecovery, MirrorFlash;
+        internal int MirrorStrikes;
+        int mirrorMove;
+        MirrorAttack CurrentMirrorAttack=>MirrorArsenal[mirrorMove];
+        internal MirrorWeapon MirrorItem=>(MirrorWeapon)mirrorMove;
+        internal int MirrorPattern=>CurrentMirrorAttack.High?1:0;
+        internal (float left,float right) MirrorImpactZone;
         internal bool MirrorThreat=>Duel&&MirrorLead>0;
+        internal const float MirrorDodgeLead=.23f;
         float guardReset;
         internal bool MirrorParried;
         internal int MirrorPower(int raw){
-            // A sustained burst needs gaps. A deliberate shot after the lunge breaks the guard.
+            // A deliberate shot during recovery breaks the guard.
             if(MirrorParried&&MirrorRecovery>0)return 0;
-            if(guardReset>Time)return 1;
-            guardReset=Time+.151f;
-            if(MirrorThreat)return 1;
-            return MirrorRecovery>0?Math.Min(10,raw+2):Math.Min(6,raw);
+            int hit=1;
+            if(guardReset<=Time){
+                guardReset=Time+.151f;
+                if(!MirrorThreat)hit=MirrorRecovery>0?Math.Min(10,raw+2):Math.Min(6,raw);
+            }
+            // Reserve health for the first pass through the arsenal, including the last discharge.
+            int reserve=12*Math.Max(0,MirrorArsenal.Length-MirrorStrikes);
+            return Math.Min(hit,Math.Max(0,Enemies[0].Health-reserve));
         }
-        readonly float[] pastX=new float[115],pastH=new float[115],pastSwing=new float[115],pastTime=new float[115];
-        int echoHead;
         void ResetLast(){
             ShawarmaBattleTime=ShawarmaImpact=0;ShawarmaColumns=false;
 
             hullReserve=4;hullTime=0;
-            MirrorParried=false;guardReset=MirrorLead=MirrorRecovery=MirrorTarget=0;mirrorRearm=1.35f;MirrorPattern=MirrorStrikes=0;
-            Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=mirrorFlash=echoHeight=hoodShotDelay=0;echoHead=0;
+            MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorFlash=mirrorTarget=0;
+            mirrorRearm=.68f;mirrorMove=mirrorPulse=MirrorStrikes=0;MirrorImpactZone=default;
+            Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=hoodShotDelay=0;
         }
         Canopy[] LastPlatforms(){
             if(Chapter>=11||ShawarmaFight)return Array.Empty<Canopy>();
@@ -176,8 +208,6 @@ namespace Kommunisty.Games1
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
                     Add(LastKind.Double,760,216+40*arenaMode);pack[0].NoReward=true;
-                    Array.Fill(pastX,origin);Array.Clear(pastH,0,pastH.Length);
-                    Array.Clear(pastTime,0,pastTime.Length);Array.Clear(pastSwing,0,pastSwing.Length);
                     break;
             }
             Enemies=pack.ToArray();
@@ -193,9 +223,9 @@ namespace Kommunisty.Games1
             }
             bool jump=false,slide=false;
             if(Grounded&&!Sliding){
-                if(MirrorThreat&&MirrorLead<.23f){
-                    slide=MirrorPattern==1;
-                    jump=!slide;
+                if(MirrorThreat&&MirrorLead<MirrorDodgeLead){
+                    slide=MirrorPattern==1&&CanSlide;
+                    jump=MirrorPattern==0;
                 }
                 foreach(var h in Hazards){
                     if(h.dx>=0||h.x<WorldX)continue;
@@ -246,51 +276,72 @@ namespace Kommunisty.Games1
         void HazardAt(int kind,float x,float y,float dx,float dy=0,float gravity=0,int bounces=0,bool hoodSeed=false,int attackBonus=0){
             Hazards.Add(new Hazard{kind=kind,x=x,y=y,dx=dx,dy=dy,gravity=gravity,bounces=bounces,hoodSeed=hoodSeed,attackBonus=attackBonus});
         }
-        void Mirror(Foe e,float player,float dt){
-            // Sample by simulation time so the lag doesn't depend on display frame rate.
-            pastX[echoHead]=player;pastH[echoHead]=Height;pastSwing[echoHead]=Math.Max(Swing,ShotLeft>0?.36f:0);pastTime[echoHead]=Time;
-            int k=echoHead;
-            int phase=FightPhase(e.Health,e.MaxHealth);
-            float delay=.085f+.69f*e.Health/e.MaxHealth;
-            if(phase==2)delay+=.11f;
-            for(int i=0;i<pastX.Length-1&&pastTime[k]>Time-delay;i++)k=(k+pastX.Length-1)%pastX.Length;
-            echoHead=(echoHead+1)%pastX.Length;
-            // Reflect the player between attacks, then commit to the telegraphed lane.
-            float target=origin+810-(pastX[k]-origin);
-            float speed=310+phase*66;
-            if(MirrorRecovery>0){
-                MirrorRecovery=Math.Max(0,MirrorRecovery-dt);
-                target=player+192;speed=145;
-            }else if(MirrorLead>0){
-                MirrorLead=Math.Max(0,MirrorLead-dt);
-                target=MirrorTarget+117;
-                speed=MirrorLead<.24f?1650:390;
-                if(MirrorLead==0){
-                    MirrorStrikes++;
-                    bool inZone=Math.Abs(player-MirrorTarget)<=MirrorRadius;
-                    bool high=MirrorPattern==1;
-                    float before=Life;
-                    if(inZone&&Height<(high?158:67))HurtPlayer(14+phase*4,high);
-                    MirrorParried=Life<before;
-                    if(!MirrorParried)MarkMove("МИМО",.36f);
-                    MirrorRecovery=MirrorParried?.88f:.84f-.08f*phase;
-                    mirrorRearm=1.02f-.17f*phase;
-                    Tremor=.105f;
-                }
-            }else if((mirrorRearm-=dt)<=0){
-                MirrorPattern=phase==1?0:phase==2?1:MirrorStrikes%2;
-                MirrorTarget=player;
-                MirrorLead=(.87f-.095f*phase)*WarningScale;
-            }
-            float gap=MirrorThreat?111:137;
-            target=Math.Max(player+gap,Math.Min(player+485,target));
-            float diff=Math.Max(-speed*dt,Math.Min(speed*dt,target-e.World));
-            e.World+=diff;e.Travel+=Math.Abs(diff);
-            mirrorFlash=MirrorRecovery>.43f?.34f:MirrorThreat?0:pastSwing[k];
-            float rise=MirrorThreat||MirrorRecovery>0?0:pastH[k];
-            e.Rise+=Math.Max(-910*dt,Math.Min(910*dt,rise-e.Rise));echoHeight=e.Rise;
+        (float left,float right) MirrorZone(float source,int pulse){
+            var attack=CurrentMirrorAttack;
+            float center=mirrorTarget,width=attack.Width;
+            if(MirrorItem==MirrorWeapon.Pistol)center-=pulse*34;
+            if(MirrorItem==MirrorWeapon.Maxim)center+=(pulse-1)*46;
+            if(MirrorItem==MirrorWeapon.Gas)width+=pulse*48;
+            return (Math.Max(center-width,source-attack.Range),Math.Min(center+width,source-32));
         }
-        internal float MirrorRadius=>MirrorPattern==1?178:144;
+        internal (float left,float right) MirrorZone(float source)=>MirrorZone(source,mirrorPulse);
+        internal (float left,float right) MirrorVolleyZone(float source){
+            var next=MirrorZone(source);
+            var last=MirrorZone(source,CurrentMirrorAttack.Pulses-1);
+            return (Math.Min(next.left,last.left),Math.Max(next.right,last.right));
+        }
+
+        void Mirror(Foe e,float player,float dt){
+            int phase=FightPhase(e.Health,e.MaxHealth);
+            MirrorFlash=Math.Max(0,MirrorFlash-dt);
+            if(MirrorRecovery>0)MirrorRecovery=Math.Max(0,MirrorRecovery-dt);
+            else if(!MirrorThreat&&(mirrorRearm-=dt)<=0){
+                mirrorMove=MirrorStrikes%MirrorArsenal.Length;
+                mirrorPulse=0;
+                mirrorTarget=player;
+                MirrorParried=false;
+                // Keep a full reaction window even at the shortest warning scale.
+                var next=CurrentMirrorAttack;
+                float warning=Math.Max(.48f,next.Warning*WarningScale);
+                if(next.High){
+                    // Finish any shot already committed before the slide window opens.
+                    float committed=flash;
+                    if(burst>0)committed=Math.Max(committed,burstGap+((burst-1)*.092f+.18f)*AttackInterval);
+                    warning=Math.Max(warning,committed+MirrorDodgeLead);
+                }
+                MirrorLead=MirrorSpan=warning;
+            }
+
+            var attack=CurrentMirrorAttack;
+            bool preparing=MirrorThreat;
+            float target=preparing?mirrorTarget+attack.Standoff:player+173;
+            float speed=preparing?920:MirrorRecovery>0?260:460;
+            target=Math.Max(player+BossGap(e),target);
+            float step=Math.Max(-speed*dt,Math.Min(speed*dt,target-e.World));
+            e.World+=step;e.Travel+=Math.Abs(step);
+            if(!preparing)return;
+
+            MirrorLead-=dt;
+            if(MirrorLead>0)return;
+            var zone=MirrorZone(e.World);
+            MirrorImpactZone=zone;
+            MirrorFlash=.13f;
+            float before=Life;
+            if(player>=zone.left&&player<=zone.right&&Height<attack.Clearance&&(!attack.High||!Sliding))
+                HurtPlayer(attack.Damage+(phase-1)*3,attack.High);
+            MirrorParried|=Life<before;
+            Tremor=.105f;
+            if(++mirrorPulse<attack.Pulses){
+                MirrorSpan=attack.Gap;
+                MirrorLead+=MirrorSpan;
+                return;
+            }
+            MirrorLead=0;
+            MirrorStrikes++;
+            if(!MirrorParried)MarkMove("МИМО",.36f);
+            MirrorRecovery=MirrorParried?.88f:.84f-.08f*phase;
+            mirrorRearm=.60f-.07f*phase;
+        }
 
         void LastHood(Foe e,float diff,float d,float dt){
             int dir=diff>0?1:-1;

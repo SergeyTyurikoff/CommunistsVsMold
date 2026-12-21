@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
             }
             if(!g.OnRoad)return;
             BeginField(g);
+            DrawRoadCharacters(g);
             foreach(var roof in g.ActiveCanopies)
                 if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
         }

@@ -328,7 +328,7 @@ namespace Kommunisty.Games1
             var boss=g.Enemies.Single();
             var frames=new System.Collections.Generic.HashSet<(int,int)>();
             for(int i=0;i<32;i++){
-                var poses=s.Draw().Where(m=>m.art=="racers").ToArray();
+                var poses=s.Draw().Where(m=>m.art=="workers_run").ToArray();
                 if(poses.Length!=2||poses[0].l==poses[1].l||poses[0].t==poses[1].t)
                     throw new Exception("race cast or stride lost");
                 foreach(var pose in poses){
@@ -441,8 +441,53 @@ namespace Kommunisty.Games1
             Expect(baseline.Points>trained.Points&&trained.Life>baseline.Life&&baseline.Enemies[0].Level>=6,"skill investment reduces scaled damage");
             Console.WriteLine("PASS 93–102: new strains, destructible poster, gas, level and defense");
         }
+        static void CharacterAndArsenalChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("101 characters: "+part);}
+            SliceGame Scene(string id,float start,bool road){
+                var g=new SliceGame(data);
+                Expect(g.Flow.Campaign.JumpToScene(id),"scene "+id);
+                g.ResetStage();g.WorldX=start;
+                if(road)g.StartRoad();return g;
+            }
+            foreach(string id in new[]{"02.04","02.05"})
+                Expect(SliceStage.Compose(Scene(id,220,false)).Any(m=>m.art=="bender"),"Bender "+id);
+            foreach(var (id,start,where) in new[]{("02.03",3750,6700),("02.08",9900,12200),
+                ("03.07",8250,9250),("06.01",220,8250),("10.05",5330,6230)}){
+                var g=Scene(id,start,true);g.WorldX=where;
+                Expect(SliceStage.Compose(g).Count(m=>m.art=="cloudpants")==1,"cloudpants "+id);
+            }
+            foreach(var (id,start,where,cell) in new[]{("02.03",3750,5420,0),("06.01",220,6600,1),("10.01",220,1270,2)}){
+                var g=Scene(id,start,true);g.WorldX=where;
+                var musician=SliceStage.Compose(g).SingleOrDefault(m=>m.art=="iskriapeople");
+                Expect(musician!=null&&musician.l==512*cell&&musician.r==512*(cell+1),"musician "+id);
+            }
+            Expect(SliceStage.Compose(Scene("10.06",6930,false)).Count(m=>m.art=="workers")==2,"mine workers");
+            foreach(var (id,start,role,cell) in new[]{("03.01",220,FoeStrain.Explosive,0),("07.03",220,FoeStrain.Sapper,1),
+                ("02.08",9900,FoeStrain.Medic,2),("06.01",220,FoeStrain.Climber,3),
+                ("04.01",220,FoeStrain.Guarded,4),("04.03",7360,FoeStrain.Summoner,5)}){
+                var g=Scene(id,start,true);var e=g.Enemies.Single(f=>f.Strain==role);g.WorldX=e.World-110;e.Active=true;
+                for(int i=0;i<8&&(g.Hidden(e)||g.ArrivalWarning(e));i++)g.Tick(.2f,0);
+                Expect(SliceStage.Compose(g).Any(m=>m.art=="newfoes"&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"distinct sprite "+role);
+            }
+            foreach(int fps in new[]{15,30,60}){
+                var g=new SliceGame(data);
+                Expect(g.Flow.RestoreCheckpoint("12.06","maxim",false,false),"twin checkpoint");
+                g.ResetStage();g.WorldX=LastStart("12.06");g.StartRoad();g.BoostForCheck();g.Streaming=true;
+                var foe=g.Enemies.Single();int arsenal=0;
+                for(int i=0;i<fps*48&&foe.Health>0&&!g.Lost;i++){
+                    if(g.MirrorThreat){
+                        Expect((int)g.MirrorItem==g.MirrorStrikes%7,"attack order");
+                        arsenal|=1<<(int)g.MirrorItem;
+                        if(g.MirrorLead<.24f&&g.Grounded&&!g.Sliding)g.Input(g.MirrorPattern==1?"slide":"jump");
+                    }
+                    g.Tick(1f/fps,1,true,false);
+                }
+                Expect(arsenal==127&&g.MirrorStrikes>=7&&!g.Lost&&foe.Health==0,"seven weapons and victory at "+fps);
+            }
+            Console.WriteLine("PASS 101: Bender, cloudpants, musicians, workers, six new silhouettes, seven twin weapons at 15/30/60");
+        }
         internal static void PressureChecks(CampaignData data){
-            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);
+            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);
