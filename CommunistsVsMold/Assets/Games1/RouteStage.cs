@@ -536,7 +536,7 @@ namespace Kommunisty.Games1
                             var (x,y)=hand.Value;
                             var shot=g.ShotLeft>0&&g.ShotDir==direction&&g.ShotItem=="maxim";
                             float tx=shot?g.ImpactX:g.CursorX,ty=shot?g.ImpactY:g.CursorY;
-                            float tilt=shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
+                            float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
                             Art("maxim",0,0,94,450,162,1530,708,left,187);
                             Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
                         }else Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);

@@ -6,7 +6,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal const int RareHerbs = 1 << 0, RareTag = 1 << 1, RareInsoles = 1 << 2, RareCharm = 1 << 3;
-        private const int HerbHealing = 6, TagIncome = 2, InsoleSpeedPercent = 8, CharmGuardPercent = 10;
+        private const int HerbHealing = 8, TagIncome = 2, InsoleSpeedPercent = 12, CharmGuardPercent = 14;
 
         internal enum MarketMerchant { Kiosk, Quartermaster, Attendant, Salvager }
 
@@ -44,6 +44,14 @@ namespace Kommunisty.Games1
             <= 5 => MarketMerchant.Quartermaster,
             <= 8 => MarketMerchant.Attendant,
             _ => MarketMerchant.Salvager
+        };
+
+        internal int WaterPrice => CurrentMerchant switch
+        {
+            MarketMerchant.Kiosk => 8,
+            MarketMerchant.Quartermaster => 10,
+            MarketMerchant.Attendant => 12,
+            _ => 14
         };
 
         private int MarketStock => CurrentMerchant switch
@@ -242,7 +250,7 @@ namespace Kommunisty.Games1
         {
             const int y = 182;
             bool shop = g.StoreOpen;
-            int count = g.Drinks, limit = SliceGame.WaterLimit, price = SliceGame.WaterPrice;
+            int count = g.Drinks, limit = SliceGame.WaterLimit, price = g.WaterPrice;
             string unavailable;
             if (shop)
                 unavailable = count >= limit ? "Рюкзак полон" : MarketShortfall(g, price);

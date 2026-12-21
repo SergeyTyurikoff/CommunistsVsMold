@@ -199,7 +199,7 @@ namespace Kommunisty.Games1
                 bool flank=PairedOil&&Boss*2<=StationCapacity;
                 WarningX=flank?Math.Max(68,Math.Min(909,pos-68*inward)):pos;
                 WarningHeight=!flank&&Grounded?Height:0f;
-                SecondOilX=PairedOil?pos+172*inward:0;
+                SecondOilX=PairedOil?Math.Max(68,Math.Min(909,pos+172*inward)):0;
                 OilFlight=PairedOil?PairedOilWindup:SingleOilWindup;
                 nextOil=(PairedOil?2.45f:1.9f)+.17f*(1-arenaMode);
             }

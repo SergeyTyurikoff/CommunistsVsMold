@@ -57,6 +57,9 @@ namespace Kommunisty.Games1
         static readonly (int dx,int up)[] fists={
             (84,145),(53,118),(79,175),(71,179),(72,173),(69,167),(66,144),(87,176)
         };
+        static double ReloadTilt(SliceGame g)=>Math.Sin(Math.PI*g.ReloadProgress)*(g.Flow.Selected switch{
+            "obrez"=>.62,"mosin"=>.38,"pistol"=>.48,"maxim"=>.21,_=>0
+        });
         void HeldPrint(SliceGame g,bool flip,float bottom,(float x,float y)? socket=null){
             var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
             int side=flip?-1:1;
@@ -72,7 +75,7 @@ namespace Kommunisty.Games1
             float tx=shooting?g.ImpactX:g.CursorX,ty=shooting?g.ImpactY:g.CursorY;
             float liveHandX=g.X+(handX-g.X)*g.FigureScale;
             float liveHandY=bottom+(handY-bottom)*g.FigureScale;
-            double aim=shooting||g.Tracking?Math.Atan2(ty-liveHandY,
+            double aim=g.Reloading?ReloadTilt(g):shooting||g.Tracking?Math.Atan2(ty-liveHandY,
                 Math.Max(1,(tx-liveHandX)*side)):0;
             double angle=side*(aim-Math.Atan2(tip-py,right-px));
             float ax=(flip?right-px:px-left)*scale,ay=(py-top)*scale;
@@ -94,7 +97,7 @@ namespace Kommunisty.Games1
             bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
             float dx=(shooting?g.ImpactX:g.CursorX)-g.X,dy=(shooting?g.ImpactY:g.CursorY)-g.LaunchY;
             float sign=flip?-1:1;
-            double angle=(shooting||g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
+            double angle=(g.Reloading?ReloadTilt(g):shooting||g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
             angle*=sign;
             float scale=g.Reach/(right-px);
             float ax=(flip?right-px:px-35)*scale,ay=(py-top)*scale;

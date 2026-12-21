@@ -94,7 +94,7 @@ namespace Kommunisty.Games1
             bool warning=Arena?(WaveWarning>0||OilFlight>0):
                 EngineAlive?CycleTime>1.55f&&CycleTime<2.35f:
                 Enemies.Length==1&&Enemies[0].Health>0&&
-                    (ShawarmaFight?Enemies[0].LockedPhase!=0:Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f);
+                    (Enemies[0].LockedPhase!=0||(Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f));
             if(warning&&!warned&&cueDelay<=0){
                 SoundMark("g1_caution");cueDelay=.85f;
             }

@@ -5,6 +5,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal const int StatCap = 3, LevelCap = 1 + 3 * StatCap;
+        internal const int SpeedPercentPerPoint = 8;
         // Entering level 2 costs 30 XP, then 40, 50, ...
         static int FloorXP(int level) => (level - 1) * (level + 4) * 5;
         static int LevelFor(int total)
@@ -30,7 +31,7 @@ namespace Kommunisty.Games1
         internal int Defense => growth.defense;
         internal int LevelXP => growth.xp - FloorXP(Level);
         internal int XPNeeded => Level == LevelCap ? 0 : (Level + 2) * 10;
-        internal float RunSpeed => 370 * (1 + .05f * Speed)*RareSpeed*ForgeSpeed*(Mutant?(Capital?.8f:1.2f):1);
+        internal float RunSpeed => 370 * (1 + Speed * SpeedPercentPerPoint / 100f)*RareSpeed*ForgeSpeed*(Mutant?(Capital?.8f:1.2f):1);
         internal bool CanInspect => BagAvailable && !Mushroom;
         internal bool StatsOpen => supplyPanel == SupplyPanel.Stats;
 
@@ -53,9 +54,9 @@ namespace Kommunisty.Games1
             foe.Level = Training || Exhibition ? 1 : Math.Max(1, Math.Min(LevelCap, level));
             // The first mandatory clear is balanced around the starting weapons and rush quota.
             bool firstClear = Id == "02.03";
-            foe.AttackBonus = firstClear ? Math.Min(1, foe.Level / 4) : (foe.Level + 1) / 3;
-            int extraHealth = firstClear ? 0 : foe.Level / 4;
-            if (foe.Wave) extraHealth = Math.Min(1, extraHealth);
+            foe.AttackBonus = firstClear ? Math.Min(1, foe.Level / 4) : (foe.Level - 1) / 3;
+            // Give ranks a modest health step so a weapon upgrade still changes hit counts.
+            int extraHealth = firstClear ? 0 : foe.Level / (foe.Wave ? 8 : 6);
             foe.MaxHealth += extraHealth;
             if (foe.Health > 0) foe.Health += extraHealth;
         }
@@ -133,7 +134,8 @@ namespace Kommunisty.Games1
                     full?"МАКСИМУМ":available?"Повысить · 1 очко":"Нет очков характеристик",18,available?Cream:Ivory,available?action:"panel");
             }
             Stat(29,"Здоровье",g.Vitality,g.Vitality==3?g.MaxLife+" ОЗ":g.MaxLife+"  →  "+(g.MaxLife+10)+" ОЗ", "vitality");
-            Stat(441,"Скорость бега",g.Speed,g.Speed==3?"115%":(100+g.Speed*5)+"%  →  "+(105+g.Speed*5)+"%", "speed");
+            int speedPercent = 100 + g.Speed * SliceGame.SpeedPercentPerPoint;
+            Stat(441,"Скорость бега",g.Speed,g.Speed==SliceGame.StatCap?$"{speedPercent}%":$"{speedPercent}%  →  {speedPercent+SliceGame.SpeedPercentPerPoint}%", "speed");
             Stat(853,"Защита",g.Defense,g.Defense==3?"Снижение урона   24%":"Снижение урона   "+(8*g.Defense)+"%  →  "+(8*g.Defense+8)+"%", "defense");
         }
     }

@@ -185,7 +185,7 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
         Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);
@@ -411,6 +411,8 @@ namespace Kommunisty.Games1
         Rect TurboButton=>PadRect(3,0);
         Rect SlideButton=>PadRect(3,1);
         Rect ReloadButton=>PadRect(4,0);
+        Rect JumpButton=>new Rect(44,410-Raise,150*ButtonScale,58*ButtonScale);
+        Rect HealButton=>new Rect(1236-150*ButtonScale,410-Raise,150*ButtonScale,58*ButtonScale);
         bool TouchSettings=>session.Screen=="pause"||session.Screen=="chapterPause"||session.Screen=="matchPause";
         static Rect OptionRect(int i)=>new Rect(26,212+76*i,272,62);
         void LoadLayout(){
@@ -496,11 +498,11 @@ namespace Kommunisty.Games1
             return touched;
         }
 
-        bool ReadAndroidControl(Rect area,ref int? finger,out AndroidContact contact,out bool captured){
+        bool ReadAndroidControl(Rect area,ref int? finger,out AndroidContact contact,out bool captured,bool holdOutside=false){
             captured=false;
             if(finger.HasValue){
                 foreach(var candidate in androidContacts){
-                    if(candidate.Id!=finger.Value||candidate.Began||!area.Contains(candidate.Position))continue;
+                    if(candidate.Id!=finger.Value||candidate.Began||(!holdOutside&&!area.Contains(candidate.Position)))continue;
                     contact=candidate;
                     return true;
                 }
@@ -519,7 +521,8 @@ namespace Kommunisty.Games1
         }
 
         bool ReadAndroidStick(Rect area,ref AndroidStick stick,out bool captured){
-            if(!ReadAndroidControl(area,ref stick.Finger,out var contact,out captured)){
+            // A stick retains its finger until release, even beyond the initial pad.
+            if(!ReadAndroidControl(area,ref stick.Finger,out var contact,out captured,true)){
                 stick=default;
                 return false;
             }
@@ -563,6 +566,8 @@ namespace Kommunisty.Games1
             runHeld|=ReadAndroidControl(RunButton,ref runFinger,out _,out _);
 
             if(AndroidButtonPressed(PauseButton))key="pause";
+            else if(AndroidButtonPressed(JumpButton))key="jump";
+            else if(AndroidButtonPressed(HealButton))key="quickWater";
             else if(AndroidButtonPressed(SlideButton))key="slide";
             else if(AndroidButtonPressed(ReloadButton))key="reload";
             else if(AndroidButtonPressed(PounceButton))key="pounce";
@@ -608,16 +613,18 @@ namespace Kommunisty.Games1
             if(!session.CanAim)return;
             TouchStick(MoveArea.center,moveStick);
             TouchStick(AimArea.center,aimStick);
+            TouchButton(JumpButton,"ПРЫЖОК",game.CanJump||game.CanKick);
+            TouchButton(HealButton,"КИПЯТОК  ×"+game.Drinks,game.BagAvailable&&game.Drinks>0&&game.Life<game.MaxLife);
             TouchButton(RunButton,"БЕГ");
             TouchButton(ActionButton,"ДЕЙСТВИЕ");
             TouchButton(SwitchButton,"СМЕНА");
             TouchButton(PauseButton,"ПАУЗА");
-            TouchButton(PounceButton,"НАСКОК");
+            TouchButton(PounceButton,"НАСКОК",game.CanPounce);
             TouchButton(BagButton,"РЮКЗАК");
-            TouchButton(StatsButton,"НАВЫКИ");
+            TouchButton(StatsButton,game.Points>0?"НАВЫКИ  +"+game.Points:"НАВЫКИ",game.CanInspect);
             TouchButton(TurboButton,"ТУРБО");
             TouchButton(SlideButton,"ПОДКАТ");
-            TouchButton(ReloadButton,game.Reloading?"ЗАРЯЖАЮ":"ЗАРЯДИТЬ");
+            TouchButton(ReloadButton,game.Reloading?"ЗАРЯЖАЮ":"ЗАРЯДИТЬ",game.CanReload||game.Reloading);
         }
 
         static float[] TouchDisc(float radius){
@@ -640,10 +647,10 @@ namespace Kommunisty.Games1
                 paper=stick.Finger.HasValue?"E5AC4A":"F6E7C4",polygon=StickKnob});
         }
 
-        void TouchButton(Rect area,string label){
+        void TouchButton(Rect area,string label,bool ready=true){
             Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=area.height,paper=TouchSettings?"211D19EC":ButtonPaper});
-            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=4,paper="E5AC4A"});
-            Draw(new StageMark{x=area.x+5,y=area.y+5,w=area.width-10,h=area.height-10,ink="F6E7C4",size=17,text=label});
+            Draw(new StageMark{x=area.x,y=area.y,w=area.width,h=4,paper=ready?"E5AC4A":"635243"});
+            Draw(new StageMark{x=area.x+5,y=area.y+5,w=area.width-10,h=area.height-10,ink=ready?"F6E7C4":"A99B82",size=17,text=label});
         }
 #endif
         void Resize()

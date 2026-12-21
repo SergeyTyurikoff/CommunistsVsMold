@@ -28,6 +28,11 @@ namespace Kommunisty.Games1
             {
                 lean=8+22*e.PounceProgress;
             }
+            else if (e.PounceImpact > 0f)
+            {
+                lean = 13f * (1f - e.PounceProgress);
+                size -= .17f * (1f - e.PounceProgress);
+            }
             else if (e.Hop > 0f)
             {
                 float phase = 1f - Unit(e.Hop / .49f);
@@ -37,6 +42,13 @@ namespace Kommunisty.Games1
             {
                 float charge=e.ChargeUp;
                 lean=-2f-(e.WindingWave||e.Lob?12f:6f)*charge*charge;
+            }
+            else if (e.Tactic == SliceGame.TacticPhase.Windup)
+            {
+                float warning = SliceGame.TacticAttack(e.TacticRole).Lead * g.WarningScale;
+                float charge = 1f - Unit(e.TacticTime / warning);
+                lean = -3f - 9f * charge;
+                size -= .08f * charge;
             }
             else if (e.Slam > 0f || e.Sprint > 0f)
             {

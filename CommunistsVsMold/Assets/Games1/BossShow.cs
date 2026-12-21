@@ -25,6 +25,9 @@ namespace Kommunisty.Games1
         internal float StationFinish { get; private set; }
         internal readonly float[] ShowBreakLeft=new float[3], ShowBreakX=new float[3];
         int showHealth;
+        bool inspectorPushed;
+        internal float InspectorGustLead=>2.55f-InspectorCycle;
+        internal const float InspectorWindup=.82f;
         internal int VoicePhase {get;private set;}
         float voiceHold;
         // A fast burst can change phase during the opening exchange. Play the
@@ -49,6 +52,7 @@ namespace Kommunisty.Games1
         internal void ResetShow()
         {
             ShowPhase=showHealth=VoicePhase=0;voiceHold=0;
+            inspectorPushed=false;
             ShowIntro=ShowCue=ShowHit=ShowHitX=ShowHitY=StationFinish=0;
             Array.Clear(ShowBreakLeft,0,ShowBreakLeft.Length);
         }
@@ -64,6 +68,13 @@ namespace Kommunisty.Games1
         internal void ShowStep(float dt)
         {
             if(PanelOpen||Lost)return;
+            if(Baggage&&!Stamp){
+                if(Recoil<=0)inspectorPushed=false;
+                else if(!inspectorPushed){
+                    inspectorPushed=true;
+                    Recoil+=.06f*arenaMode;
+                }
+            }
             var fight=FightShow;
             if(fight==ShowFight.None){
                 StationFinish=Id=="04.07"&&Beat==0?Math.Max(0,StationFinish-dt):0;
@@ -108,6 +119,7 @@ namespace Kommunisty.Games1
         internal void DrawShow(SliceGame g)
         {
             if(g.PanelOpen||g.Lost)return;
+            if(g.Baggage)InspectorGustPrint(g);
             if(g.StationFinish>0&&g.Id=="04.07"&&g.Beat==0)
                 ShowFragments(SliceGame.BossX,450,1-g.StationFinish/.48f,"E8AC52",7);
 
@@ -180,6 +192,32 @@ namespace Kommunisty.Games1
                 if(phase<4)PrintBeat(g,phase,line,color,1-g.ShowCue/1.25f);
                 else if(g.Closing<=0)Box(440,205,400,39,Black,line,18,color);
             }
+        }
+
+        void InspectorGustPrint(SliceGame g)
+        {
+            float cart=SliceGame.Luggage-g.CameraX;
+            if(cart< -115||cart>1395)return;
+            float inspector=SliceGame.SquareExit-163-g.CameraX;
+            if(g.Stamp||g.Recoil>0){
+                float impact=g.Stamp?Unit((g.Reversal-.68f)/.57f):Unit(g.Recoil/.58f);
+                if(impact<=0)return;
+                float x=g.Stamp?cart+115:g.X;
+                ShowFragments(x,489,1-impact,g.Stamp?Lime:Gold,7);
+                return;
+            }
+            float lead=g.InspectorGustLead;
+            if(lead<=0||lead>SliceGame.InspectorWindup)return;
+            float charge=Unit(1-lead/SliceGame.InspectorWindup);
+            float label=Math.Max(125,Math.Min(1155,cart));
+            Box(label-124,185,248,32,Black,"ПОРЫВ КОНТРОЛЁРА",17,g.Cover?Lime:Gold);
+            if(charge>0)Box(label-124,217,248*charge,4,g.Cover?Lime:Red);
+            for(int i=0;i<5;i++){
+                float x=inspector-(i+1)*92*charge;
+                float y=397+i*24;
+                Stroke(x,y,x-30-28*charge,y+11,3,Gold);
+            }
+            if(g.Cover)Box(cart-115,601,230,4,Lime);
         }
 
         void ShowScenery(ShowFight fight,float x,float y,bool broken,string color)

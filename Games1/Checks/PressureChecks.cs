@@ -74,7 +74,10 @@ namespace Kommunisty.Games1
             for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
             string gun=g.Flow.Selected;
             int left=g.MagazineRounds;
+            var reloadAudio=new Soundscape();reloadAudio.Sample(g);
             Expect(left==g.MagazineCapacity-1&&g.Input("reload")&&g.Input("jump"),"manual reload");
+            Expect(reloadAudio.Sample(g)?.Contains("g1_reload_"+gun)==true,"mechanical reload onset");
+            Expect(reloadAudio.Sample(g)?.Contains("g1_reload_"+gun)!=true,"reload onset is not repeated");
             initial=g.WorldX;
             g.Tick(.10f,1);
             Expect(g.Reloading&&g.WorldX>initial&&g.Height>0&&!g.Input("fire"),"move during reload");
@@ -82,13 +85,22 @@ namespace Kommunisty.Games1
             for(int i=0;i<7&&g.Flow.Selected!=gun;i++){g.Tick(.2f,0);g.Input("switch");}
             g.Tick(.2f,0);
             Expect(g.Flow.Selected==gun&&g.MagazineRounds==left,"saved partial magazine");
-            Expect(g.Input("reload")&&g.Input("retry")&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"retry magazine");
-            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","09.03"}){
+            reloadAudio.Sample(g);
+            Expect(g.Input("reload"),"second reload");reloadAudio.Sample(g);
+            bool ready=false;
+            for(int i=0;i<fps*3&&g.Reloading;i++){
+                g.Tick(1f/fps,0);
+                ready|=reloadAudio.Sample(g)?.Contains("g1_reload_ready")==true;
+            }
+            Expect(ready&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"reload completion sound");
+            Expect(g.Input("retry")&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"retry magazine");
+            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","07.03","09.03"}){
                 foreach(int dir in new[]{-1,1}){
                     g=new SliceGame(data);
                     Expect(g.Flow.Campaign.JumpToScene(id),"scene "+id);
                     g.WorldX=id switch {"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"09.03"=>4660,_=>220};
                     g.StartRoad();g.Enemies=Array.Empty<Foe>();
+                    if(id=="07.03")g.FirstHit=true;
                     Expect(g.HasStationPit,"supports "+id);
                     g.WorldX=(g.PitLeft+g.PitRight)*.5f;
                     g.SmashStationSupports(g.WorldX,612,105,dir);
@@ -99,7 +111,24 @@ namespace Kommunisty.Games1
                     Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"pit reset "+id);
                 }
             }
-            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 7 pit resets and 14 exits");
+            // A real jump from a lower span to the high breakable crossing, then a
+            // blast underneath the soles. The neighbouring span must remain solid.
+            g=new SliceGame(data);
+            Expect(g.Flow.Campaign.JumpToScene("03.01"),"upper route");
+            g.WorldX=220;g.StartRoad();g.Enemies=Array.Empty<Foe>();
+            var bridge=g.ActiveCanopies.FirstOrDefault(c=>c.StationBreakable&&c.HomeHeight>540);
+            Expect(bridge!=null,"high breakable crossing exists");
+            var lower=g.ActiveCanopies.Single(c=>c.Right+52==bridge.Left&&c.HomeHeight+90==bridge.HomeHeight);
+            g.WorldX=lower.Right-15;g.Height=lower.Height;g.velocity=0;
+            Expect(g.Input("jump"),"launch onto high crossing");
+            for(int i=0;i<fps*2&&!(g.Grounded&&g.Height==bridge.Height);i++)
+                g.Tick(1f/fps,g.WorldX<bridge.Center?1:0);
+            Expect(g.Grounded&&g.Height==bridge.Height&&g.CameraLift>250,"reachable high crossing and camera");
+            g.SmashStationSupports(g.WorldX,612-bridge.Height,75,1);
+            Expect(!bridge.Solid&&lower.Solid,"isolated platform destruction");
+            for(int i=0;i<fps/2;i++)g.Tick(1f/fps,0);
+            Expect(g.Height<bridge.Height,"fall through broken crossing");
+            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 8 pit resets and 16 exits, high crossing and collapse");
         }
 
         static void StrikeChecks(CampaignData data,int fps){
@@ -468,6 +497,11 @@ namespace Kommunisty.Games1
                 var g=Scene(id,start,true);var e=g.Enemies.Single(f=>f.Strain==role);g.WorldX=e.World-110;e.Active=true;
                 for(int i=0;i<8&&(g.Hidden(e)||g.ArrivalWarning(e));i++)g.Tick(.2f,0);
                 Expect(SliceStage.Compose(g).Any(m=>m.art=="newfoes"&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"distinct sprite "+role);
+                e.StrainTime=e.Stagger=0;e.PounceFlight=false;
+                foreach(var (stride,atlas) in new[]{(40,"newfoes_pass"),(80,"newfoes_step")}){
+                    e.Travel=stride;
+                    Expect(SliceStage.Compose(g).Any(m=>m.art==atlas&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"locomotion phase "+role);
+                }
             }
             foreach(int fps in new[]{15,30,60}){
                 var g=new SliceGame(data);
@@ -482,12 +516,101 @@ namespace Kommunisty.Games1
                     }
                     g.Tick(1f/fps,1,true,false);
                 }
-                Expect(arsenal==127&&g.MirrorStrikes>=7&&!g.Lost&&foe.Health==0,"seven weapons and victory at "+fps);
+                Expect(arsenal==127&&g.MirrorStrikes>=9&&!g.Lost&&foe.Health==0,"seven weapons, renewed attacks and victory at "+fps);
             }
             Console.WriteLine("PASS 101: Bender, cloudpants, musicians, workers, six new silhouettes, seven twin weapons at 15/30/60");
         }
+        static void EconomyBalanceChecks(CampaignData data){
+            foreach(var (id,start,level,price,rareKey,rareCost) in new[]{
+                ("02.03",3750,1,8,"buyRareHerbs",20), ("04.02",3380,4,10,"buyRareInsoles",26),
+                ("06.01",220,7,12,"buyRareCharm",30), ("10.01",220,10,14,"buyRareHerbs",20)}){
+                void Expect(bool ok,string part){if(!ok)throw new Exception($"105 balance {id}: {part}");}
+                SliceGame Road(int rank){
+                    var game=new SliceGame(data);
+                    Expect(game.Flow.RestoreCheckpoint(id,"obrez",false,false),"scene");
+                    game.ResetStage();
+                    game.WorldX=start;
+                    game.growth.xp=FloorXP(rank);
+                    game.StartRoad();
+                    return game;
+                }
+
+                var g=Road(level);
+                var fresh=Road(1);
+                var ranked=g.Enemies.Where(e=>e.Level>0).ToArray();
+                Expect(ranked.Length>0&&ranked.All(e=>Math.Abs(e.Level-level)<=1),"ranks near entry level");
+                int bonusHp=g.Enemies.Zip(fresh.Enemies,(a,b)=>a.MaxHealth-b.MaxHealth).Max();
+                Expect(bonusHp==(level>=7?1:0),"limited health growth");
+                int damage=16+ranked.Max(e=>e.AttackBonus);
+                var damageByMode=new int[3];
+                for(int mode=0;mode<damageByMode.Length;mode++){
+                    g.Difficulty=mode;
+                    damageByMode[mode]=g.Incoming(damage);
+                }
+                g.Difficulty=1;
+                Expect(damageByMode[0]<damageByMode[1]&&damageByMode[1]<damageByMode[2],"difficulty damage");
+                int normal=g.Incoming(damage);
+                if(level>1){
+                    Expect(g.Input("stats"),"open stats");
+                    for(int i=0;i<3;i++)Expect(g.Input("defense"),"buy defense rank");
+                    Expect(normal-g.Incoming(damage)>=4,"defense exceeds the rank surcharge");
+                    if(level>=7){
+                        float speed=g.RunSpeed;
+                        for(int i=0;i<3;i++)Expect(g.Input("speed"),"buy speed rank");
+                        Expect(Math.Abs(g.RunSpeed/speed-1.24f)<.001f,"run speed increases by 24%");
+                    }
+                    Expect(g.Input("close"),"close stats");
+                }
+                int defended=g.Incoming(damage);
+
+                int cash=g.Coins, waterDrops=0, coinDrops=0;
+                for(int i=0;i<12;i++){
+                    var foe=new Foe(start+250,i%2==0?Foe.Courier:1);
+                    g.Damage(foe,9);
+                    waterDrops+=g.SpoilsDrops.Count(d=>d.Kind==SpoilsKind.Water);
+                    coinDrops+=g.SpoilsDrops.Count(d=>d.Kind==SpoilsKind.Coin);
+                    g.SpoilsStep(foe.World,0);
+                    int paid=g.Coins;
+                    g.Damage(foe,9);
+                    Expect(g.Coins==paid&&g.DropCount==0,"duplicate defeat and pickup");
+                }
+                int earned=g.Coins-cash;
+                bool first=id=="02.03";
+                int orderReward=g.OrderDone?OrderCoins(g.Chapter):0;
+                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:18)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
+                if(first)Expect(new[]{4680,5650,7420,8740,9660}.All(g.Water.Contains),"opening water points");
+                else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=1450),"spaced road water");
+                Expect(g.Input("retry")&&g.Coins==cash&&g.Drinks==0&&g.Chain==0,"retry restores bag and chain");
+
+                g.Coins=80;
+                g.drinks=2;
+                g.medkits=1;
+                g.SaveBag();
+                string save=g.Checkpoint();
+                var loaded=new SliceGame(data);
+                Expect(loaded.RestoreCheckpoint(save)&&loaded.Checkpoint()==save&&loaded.Medkits==1&&loaded.Drinks==2,"saved stock and ranks");
+                float life=loaded.Life;
+                loaded.WorldX=loaded.StoreWorld+161;
+                Expect(!loaded.Input("store")&&!loaded.Input("buyWater")&&!loaded.Input(rareKey),"distant store denied");
+                loaded.WorldX=loaded.StoreWorld+160;
+                Expect(loaded.Input("store")&&loaded.WaterPrice==price&&
+                    SliceStage.Compose(loaded).Any(m=>m.action=="buyWater"&&m.text==$"Купить · {price}"),"nearby shop and displayed price");
+                Expect(loaded.Input("buyWater")&&loaded.Coins==80-price&&loaded.Drinks==3&&loaded.Life==life&&
+                    !loaded.Input("buyWater"),"purchase stores a dose up to the saved stock limit");
+                Expect(loaded.Input(rareKey)&&loaded.Coins==80-price-rareCost,"merchant upgrade cost");
+                int heal=18+loaded.HealBonus;
+                loaded.Life=45;
+                Expect(loaded.Input("close")&&!loaded.Input("quickMedkit")&&loaded.Life==45&&
+                    loaded.Input("quickWater")&&loaded.Life==45+heal&&loaded.Drinks==2,"water heals only when used");
+                Console.WriteLine($"PASS 105 balance {id}: rank {level}/{ranked.Min(e=>e.Level)}–{ranked.Max(e=>e.Level)}, +{bonusHp} HP, " +
+                    $"hit easy/normal/hard {string.Join("/",damageByMode)}, defense {normal}->{defended}, " +
+                    $"12 defeats +{earned} coins, drops {coinDrops} coin/{waterDrops} water, {g.Water.Length} road water, " +
+                    $"water {price}, rare {rareCost}, heal {heal}");
+            }
+        }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
+            EconomyBalanceChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);

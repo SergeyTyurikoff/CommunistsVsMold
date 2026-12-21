@@ -230,6 +230,15 @@ namespace Kommunisty.Games1
 
     public sealed partial class SliceStage
     {
+        static readonly string[] strainWalk={"newfoes","newfoes_pass","newfoes_step","newfoes_pass"};
+        static readonly int[,] strainBoots={
+            {501,499,498,506,504,506}, {499,497,502,501,504,503},
+            {498,492,498,488,503,503}, {499,497,502,501,504,503}
+        };
+        static readonly int[,] strainCenters={
+            {230,248,238,237,206,233}, {251,251,228,250,255,256},
+            {244,231,239,267,219,245}, {251,251,228,250,255,256}
+        };
         bool StrainActor(SliceGame.Foe e,float x,bool flip)
         {
             int cell=e.Strain switch {
@@ -239,7 +248,12 @@ namespace Kommunisty.Games1
             if(cell<0)return false;
             int left=cell%3*512,top=cell/3*512;
             float height=e.Style==SliceGame.Foe.Brute?261:e.Style==SliceGame.Foe.Courier?190:221;
-            Art("newfoes",x,e.Foot+2,height,left,top,left+512,top+512,flip);
+            // Locomotion follows actual travel, not wall time. Winding up and guarding
+            // keep their recognizable original silhouettes; the leap has its own pose.
+            int frame=e.PounceFlight?2:e.StrainTime>0||e.Braced||e.Stagger>0?0:(int)(e.Travel/40)%4;
+            float offset=(strainCenters[0,cell]-strainCenters[frame,cell])*height/512f;
+            float foot=e.Foot+height*(512-strainBoots[frame,cell])/512f;
+            Art(strainWalk[frame],x+(flip?-offset:offset),foot,height,left,top,left+512,top+512,flip);
             return true;
         }
 

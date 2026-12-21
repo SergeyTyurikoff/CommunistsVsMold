@@ -16,6 +16,10 @@ namespace Kommunisty.Games1
         // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
         internal bool FieldAction=>OnRoad&&!TwinScene&&Chapter<11;
         internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
+        bool LateCombatRoute=>Id is "05.02" or "06.01" or "07.03" or "09.01" or "09.03" or
+            "10.01" or "10.02" or "10.03";
+        bool LateFieldCombat=>DoubleEnabled&&!Exhibition&&!RivalActive&&LateCombatRoute&&
+            (Id!="05.02"||Bounced&&Echo<=0)&&(Id!="07.03"||FirstHit);
         // The tutorial and arena allow a second jump without unlocking rush events.
         internal bool HasAirJump=>(OnRoad&&Chapter!=11&&Id!="03.12")||Arena;
         internal bool AirReady=>HasAirJump&&!airUsed;
@@ -109,6 +113,9 @@ namespace Kommunisty.Games1
             foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Shawarma||e.Crew?1:
                 e.Kind==LastKind.Chief?.77f:FigureScale;
             if(!DoubleEnabled)return;
+            if(Id=="09.01")
+                foreach(var e in Enemies)
+                    if(e.Kind==LastKind.Plain)e.PounceEnabled=true;
             // No waves in tutorials, single duels or scripted puzzle encounters.
             int trigger=Id switch{
                 "02.03"=>280,"03.03"=>340,"04.01"=>565,"04.02"=>410,"05.02"=>600,
@@ -145,6 +152,7 @@ namespace Kommunisty.Games1
                         foe.World=roof.Center;foe.Rise=roof.Height;break;
                     }
                 }
+                PrepareFieldFighter(foe,kind);
                 crowd.Add(foe);
             }
             // Extra water in long gaps. A short survival run should not require shopping first.
@@ -158,6 +166,14 @@ namespace Kommunisty.Games1
             var e=new Foe((int)x,style){Pursuer=true,Reinforcement=true,Wave=wave,Scale=FigureScale};
             if(wave)e.Health=e.MaxHealth=style==Foe.Spitter?3:2;
             return e;
+        }
+
+        void PrepareFieldFighter(Foe e,int slot){
+            if(!LateCombatRoute||Exhibition)return;
+            if(e.Style==Foe.Courier&&slot%3==0)e.PounceEnabled=true;
+            if(e.Style>=Foe.Courier||e.Rise!=0||e.World<origin+32||e.World>goal-72)return;
+            e.TacticRole=TacticRank.Regular;
+            e.TacticHome=e.World;
         }
 
         void CrowdStep(float next,float dt){
@@ -298,6 +314,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(Id=="04.01"&&(leader||e.Rise>0))SeparateStationEntry(e,next,behind);
+            PrepareFieldFighter(e,role);
             // Jump in from beyond the viewport rather than appearing on the player.
             var entry=TakeIncursion(group,behind,e.Rise);
             e.Hop=HopDuration;e.HopFromX=next+(behind?-435:group&&role==0?1140:1010);

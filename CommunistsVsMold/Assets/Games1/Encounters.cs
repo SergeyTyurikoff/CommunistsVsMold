@@ -32,6 +32,7 @@ namespace Kommunisty.Games1
             internal float MouthX=>World+Direction*Math.Min(71*Scale,Math.Abs(MarkX-World)*.55f);
             internal float MouthY=>Foot-102*Scale;
             public float Rise, Hop, HopFromX, HopFromY, HopToX, HopToY, HopWait;
+            internal float HopArc=372f;
             public int Knock;
             internal int Paid;
             public float Foot=>612-Rise-Hover;
@@ -214,9 +215,6 @@ namespace Kommunisty.Games1
             }
         }
 
-        float kickTime,kickSign;
-        int heavyHits;
-        internal float StunLeft { get; private set; }
         void HurtPlayer(Foe e,int amount,bool canSlide) => HurtPlayer(amount,canSlide,e.AttackBonus,e.World);
         void HurtPlayer(int amount,bool canSlide) => HurtPlayer(amount,canSlide,0);
 
@@ -229,16 +227,8 @@ namespace Kommunisty.Games1
             Life=Math.Max(0,Life-Incoming(amount+attackBonus));
             ContactLoss=Lost;
             hitDelay=1;
-            if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&Chapter<=4&&!Training&&Id!="03.12"){
-                kickTime=.23f;
-                kickSign=float.IsNaN(source)?-Facing:source<WorldX?1:-1;
-                dash=slide=jumpBuffer=0;
-                strikeTarget=null;
-                if(++heavyHits%2==0){
-                    StunLeft=1.6f;
-                    hitDelay=StunLeft+.55f;
-                }
-            }
+            if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&!Exhibition&&!Training&&Id!="03.12"&&
+                (Chapter<=4||LateFieldCombat&&!Talking))ReactToHeavyHit(source);
             if(Life<=35||amount>=12)Splatter=.44f;
         }
 
@@ -402,13 +392,18 @@ namespace Kommunisty.Games1
                 distance>PounceReach || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
                 return false;
 
+            if(LateCombatRoute&&(!LateFieldCombat||Talking||distance<108))return false;
             float target=Math.Max(origin,Math.Min(goal,player));
+            // A marked landing needs a continuous stretch of road.
+            if(TryStationPitExit(target,e.World,out _)||TryStationPitExit(e.World,target,out _)||
+                StationPitOpen&&Math.Min(e.World,target)<PitLeft&&Math.Max(e.World,target)>PitRight)return false;
             foreach(var other in Enemies){
-                if(TierStrikeNear(other,target)||other.PounceWindup||other.PounceFlight)return false;
+                if(TierStrikeNear(other,target))return false;
                 if(other.Health<=0)continue;
+                if(other.PounceWindup||other.PounceFlight||other.PounceImpact>0&&NearTierLane(target,other.PounceX,other.PounceX))return false;
                 if(other.Style==Foe.Brute && (other.Slam>0 || other.Windup>0&&!other.WindingWave) &&
                     NearTierLane(target,other.World-Foe.Radius,other.World+Foe.Radius))return false;
-                if(other.TacticRole>TacticRank.Regular && other.Tactic is (TacticPhase.Windup or TacticPhase.Impact) &&
+                if((LateFieldCombat||other.TacticRole>TacticRank.Regular) && other.Tactic is (TacticPhase.Windup or TacticPhase.Impact) &&
                     NearTierLane(target,other.TacticLeft,other.TacticRight))return false;
             }
 
@@ -483,12 +478,13 @@ namespace Kommunisty.Games1
             if(e.PounceLeft>0)return;
 
             e.World=e.PounceX;
+            e.Rise=RoadSupport(e.World);
             e.PounceFlight=false;
             e.PounceProgress=0;
             e.PounceImpact=PounceRecoveryTime;
             e.Cooldown=1.25f;
-            if(Math.Abs(player-e.PounceX)<=PounceRadius && Height==0 && GroundedAt(player))
-                HurtPlayer(e,8,false);
+            if(Math.Abs(player-e.PounceX)<=PounceRadius && e.Rise==0 && Height==0 && GroundedAt(player))
+                HurtPlayer(e,LateFieldCombat&&!Talking?12:8,false);
         }
 
         void EnemyStep(Foe e,float player,float dt)
@@ -515,10 +511,10 @@ namespace Kommunisty.Games1
                 float t=1-e.Hop/HopDuration;
                 float next=e.HopFromX+(e.HopToX-e.HopFromX)*t;
                 float progress=t-start;
-                float rise=(e.HopToY-e.HopFromY+372f*(1f-2f*start))*progress;
-                e.World=KeepBelowRoad(e.World,next,e.Rise,rise,-372f*progress*progress);
-                e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+372*t*(1-t);
-                if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;}
+                float rise=(e.HopToY-e.HopFromY+e.HopArc*(1f-2f*start))*progress;
+                e.World=KeepBelowRoad(e.World,next,e.Rise,rise,-e.HopArc*progress*progress);
+                e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+e.HopArc*t*(1-t);
+                if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;e.HopArc=372f;}
                 return;
             }
             if(e.PounceWindup || e.PounceFlight || e.PounceImpact>0){
@@ -575,7 +571,8 @@ namespace Kommunisty.Games1
             bool onRoadFloor=e.Rise==RoadSupport(e.World);
             bool pitLeader=HasStationPit&&e.PackLeader&&WithinStationPit(e.World);
             bool wave=(e.Breaker||pitLeader)&&onRoadFloor&&distance>210&&distance<510&&Visible(e);
-            if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||(fast&&!e.PounceEnabled&&e.Rise==0&&distance<355))){
+            bool sprint=fast&&e.Rise==0&&(!e.PounceEnabled&&distance<355||LateFieldCombat&&distance<108);
+            if(e.Cooldown<=0 && (wave||(shooter&&distance<=range)||(heavy&&distance<177)||sprint)){
                 TierStrike strike=shooter&&e.Lob?TierStrike.Lob:
                     heavy&&onRoadFloor?(wave?TierStrike.Wave:TierStrike.Slam):TierStrike.None;
                 if(CanStartTierStrike(strike,player) && !PounceBlocksTierStrike(e,player,wave)){
@@ -807,6 +804,8 @@ namespace Kommunisty.Games1
                 e.CancelPounce();
                 e.Cooldown=Math.Max(e.Cooldown,.78f);
             }
+            if(e.Health>0&&LateFieldCombat&&e.Kind==LastKind.Plain&&e.Strain==FoeStrain.None&&
+                !e.Crew&&!e.Ceiling&&!e.Walker&&e.Style!=Foe.Brute)InterruptFieldFoe(e);
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;
@@ -821,6 +820,22 @@ namespace Kommunisty.Games1
             Defeated++; PayVictory(e);DropSpoils(e);VictoryOrder(e);
             if(Defeated%3==1||ArmedMold)HitSkyline(e.World,e.Knock);
             VictorySpray(e);
+        }
+
+        void InterruptFieldFoe(Foe e){
+            if(e.PounceFlight){
+                e.Hop=HopDuration;
+                e.HopFromX=e.HopToX=e.World;
+                e.HopFromY=e.Rise;e.HopToY=RoadSupport(e.World);e.HopArc=0;
+                e.CancelPounce();
+            }
+            if(e.Windup>0||e.Sprint>0||e.HopArc==0||e.Tactic==TacticPhase.Windup)
+                e.Cooldown=Math.Max(e.Cooldown,.78f);
+            e.Windup=e.Sprint=0;
+            if(e.Tactic==TacticPhase.Windup){
+                e.Tactic=TacticPhase.Pursue;
+                e.TacticTime=0;
+            }
         }
     }
 }

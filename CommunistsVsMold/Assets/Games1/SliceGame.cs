@@ -168,7 +168,6 @@ namespace Kommunisty.Games1
             CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
-            StunLeft=kickTime=0;heavyHits=0;
             ShotLeft=0;
         }
         // Presentation only. Never serialize or re-apply the departed encounter.
@@ -207,7 +206,7 @@ namespace Kommunisty.Games1
             if(Chapter>=6)BeginLine();
             if(Chapter>=9)BeginLast();
             PrepareTactics();
-            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();ResetBreakables();PrepareFixtures();
+            ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();SpaceRoadWater();ResetBreakables();PrepareFixtures();
             PrepareFoeLevels();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
         }
@@ -421,12 +420,12 @@ namespace Kommunisty.Games1
             bool wasRoad=OnRoad;
             while(dt>0&&!PanelOpen&&!Lost&&!Flow.Done&&Id==scene&&wasRoad==OnRoad){
                 float part=Math.Min(1f/90f,dt);
-                float previousLock=Math.Max(Math.Max(flash,change),dash);
+                float previousLock=Math.Max(StunLeft,Math.Max(Math.Max(flash,change),dash));
                 if(Reloading)previousLock=Math.Max(previousLock,reloadLeft);
                 if(Arena)previousLock=Math.Max(previousLock,attackWait);
                 Step(part,Math.Sign(axis));
                 // Sample a held trigger on the simulation clock. Never bank shots while disabled.
-                if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&!Flash&&!Reloading&&!Lost&&!Flow.Done&&!PanelOpen){
+                if(held&&Id==scene&&wasRoad==OnRoad&&(OnRoad||Arena)&&StunLeft<=0&&!Flash&&!Reloading&&!Lost&&!Flow.Done&&!PanelOpen){
                     bool fired=cursorFire?AimFire(CursorX,CursorY+CameraLift):Input(Mounted?"weapon":"fire");
                     if(fired&&previousLock>0){
                         float remaining=Math.Max(0,part-previousLock);
@@ -482,7 +481,7 @@ namespace Kommunisty.Games1
                 TimedOut=TurboTime<=0;
             }
             if(Lost){Running=false;return;}
-            if(!Sliding&&!Flash){
+            if(StunLeft<=0&&!Sliding&&!Flash){
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
@@ -493,13 +492,11 @@ namespace Kommunisty.Games1
                 CartSpeed=(dx-154)/329;
                 CartLanding=Math.Max(0,CartLanding-dt/.28f);
             }
-            if(StunLeft>0){StunLeft=Math.Max(0,StunLeft-dt);dx=0;}
-            if(kickTime>0){
-                dx=kickSign*640f*kickTime/.23f;
-                kickTime=Math.Max(0,kickTime-dt);
-            }
+            bool knockedBack=kickTime>0;
+            dx=HitReactionStep(dx,dt);
             dx=ChaseStrike(dt,dx);
             float next=Math.Max(origin,Math.Min(goal,WorldX+dx*dt));
+            if(knockedBack)next=LimitKnockback(next);
             if(Id=="01.05" && callUntil==0 && next>=origin+50)callUntil=Time+2.6f;
             if(Chapter==5)next=RoofStep(next,dt);
             if(Chapter>=6){
@@ -537,7 +534,7 @@ namespace Kommunisty.Games1
             if(Id=="11.06"&&next==CartLimit&&Enemies.Length==1&&Enemies[0].Health>0)
                 CartScroll+=Math.Max(0,dx*dt-(next-WorldX));
             WorldX=next;
-            if(!Lost&&!ShawarmaFight&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
+            if(!Lost&&!knockedBack&&StunLeft<=0&&!ShawarmaFight&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();
         }
     }
 }

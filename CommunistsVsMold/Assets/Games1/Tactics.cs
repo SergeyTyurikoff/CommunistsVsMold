@@ -174,6 +174,7 @@ namespace Kommunisty.Games1
                 float sameSideOffset = (player - other.World) * e.Direction;
                 gap = Math.Max(gap, Math.Max(TacticSupportGap, sameSideOffset + TacticSupportSpacing));
             }
+            if (LateFieldCombat && PounceBlocks(player, e.World)) gap = Math.Max(gap, TacticSupportGap);
             if (gap == 0) return false;
 
             float target = TacticClamp(e, player - e.Direction * gap);

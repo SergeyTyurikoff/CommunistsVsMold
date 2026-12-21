@@ -23,6 +23,13 @@ internal static class RouteChecks
         }
     }
 
+    internal static void RunRoute(CampaignData data,int fps,string supply)
+    {
+        Session(data,fps);
+        CheckActions(data,fps);
+        Play(data,fps,supply);
+    }
+
     static void Session(CampaignData data,int fps)
     {
         void Require(bool ok,string error){if(!ok)throw new Exception("session "+error);}
@@ -477,6 +484,7 @@ internal static class RouteChecks
         Check(!g.Input("next")&&!g.Input("turbo")&&!g.Flow.Campaign.Items.Contains("tablet"),"battle gate");
         int ammo=g.Ammo;
         int battleCoins=g.Coins;
+        Console.WriteLine($"Station entry {fps} fps / {supply}: life={g.Life:F1}, tea={g.Drinks}, coins={g.Coins}, defense={g.Defense}");
         var phases=new SliceGame(data);
         Check(phases.RestoreCheckpoint(g.Checkpoint())&&phases.BossPhase==1,"phase one");
         for(int i=0;i<20&&phases.BossPhase==1;i++){
@@ -517,6 +525,7 @@ internal static class RouteChecks
         Check(g.Shield&&!g.Lost&&g.Ammo==0,$"last phase hp={g.Boss} life={g.Life} ammo={g.Ammo} drinks={g.Drinks}");
         Check(g.BossPhase==3&&(g.WaveWarning>0||g.WaveX>0),"wave warning");
         float beforeTurbo=g.Life;
+        Console.WriteLine($"Station shield {fps} fps / {supply}: life={beforeTurbo:F1}, tea={g.Drinks}");
         Check(Hit(981,675)=="turbo"&&Hit(660,675)=="panel","boss unlock");
         Press("turbo");CheckMold(!g.Grounded);
         Wait(.26f);Check(g.Input("fire")&&g.Mushroom&&g.Shield,"turbo shot respects shield");

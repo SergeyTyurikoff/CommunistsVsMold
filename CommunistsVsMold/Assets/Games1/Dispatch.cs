@@ -188,6 +188,7 @@ namespace Kommunisty.Games1
             "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .135f : SustainedFire ? .37f : .48f,
             "g1_pistol" => speaking ? .19f : SustainedFire ? .47f : .61f,
             "g1_mosin" or "g1_obrez" => speaking ? .21f : SustainedFire ? .52f : .68f,
+            "g1_reload_obrez" or "g1_reload_pistol" or "g1_reload_mosin" or "g1_reload_maxim" or "g1_reload_ready" => speaking ? .16f : .46f,
             "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
             "g1_fx_pile" => speaking ? .18f : .46f,
             "g1_fx_pulse" => speaking ? .44f : .89f,

@@ -208,7 +208,7 @@ namespace Kommunisty.Games1
 
         static float OilArcY(float height,float p)=>368+(233-height)*p-540*p*(1-p);
 
-        void OilArc(float x,float height,float p,bool paired,bool flip=false)
+        void OilArc(float source,float x,float height,float p,bool paired,bool flip=false)
         {
             float span=paired?SliceGame.PairedOilRadius:SliceGame.SingleOilRadius;
             float floor=614-height;
@@ -219,7 +219,7 @@ namespace Kommunisty.Games1
             Box(x+span-4,floor-17,4,17,Sun);
             for(int i=0;i<8;i++){
                 float a=i/8f,b=a+.081f;
-                float ax=841+(x-841)*a,bx=841+(x-841)*b;
+                float ax=source+(x-source)*a,bx=source+(x-source)*b;
                 float ay=OilArcY(height,a),by=OilArcY(height,b);
                 Stroke(ax,ay,bx,by,7,Ink);
                 Stroke(ax,ay,bx,by,3,b<p?HazardGold:Sun);
@@ -227,8 +227,8 @@ namespace Kommunisty.Games1
             for(int i=2;i>=0;i--){
                 float t=Unit(p-.07f*i);
                 float y=OilArcY(height,t);
-                Art("stationfx",841+(x-841)*t,y+15,(61-i*12)*(paired?.84f:1),786,6,1100,588,flip);
-                TiltPrint((float)(Math.Atan2(233-height-540*(1-2*t),Math.Abs(x-841))*180/Math.PI)*.23f,
+                Art("stationfx",source+(x-source)*t,y+15,(61-i*12)*(paired?.84f:1),786,6,1100,588,flip);
+                TiltPrint((float)(Math.Atan2(233-height-540*(1-2*t),Math.Abs(x-source))*180/Math.PI)*.23f,
                     .5f,.5f);
             }
         }
@@ -325,8 +325,9 @@ namespace Kommunisty.Games1
             if(g.OilFlight>0){
                 float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
                 float p=Unit(1-g.OilFlight/windup);
-                OilArc(g.WarningX,g.WarningHeight,p,g.PairedOil);
-                if(g.PairedOil)OilArc(g.SecondOilX,0,p,true,true);
+                float source=g.StationBossX-128;
+                OilArc(source,g.WarningX,g.WarningHeight,p,g.PairedOil);
+                if(g.PairedOil)OilArc(source,g.SecondOilX,0,p,true,true);
             }
             OilWave(g);
             if(g.Hurt>0)Box(0,0,1280,622,"CB25102B");

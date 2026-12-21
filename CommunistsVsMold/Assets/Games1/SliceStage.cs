@@ -448,7 +448,7 @@ namespace Kommunisty.Games1
             if(g.Chapter>=6&&LinePose(g))return;
             float x=g.X;bool f=g.Facing<0;
             if(g.Switching){Pose(x,3,f);return;}
-            if((g.Tracking||g.Flash||g.ShotLeft>0)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
+            if((g.Tracking||g.Flash||g.ShotLeft>0||g.Reloading)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
             if(g.Sliding){Art("action",x,612,146,30,189,598,569,f);return;}
             if(!g.Grounded){Art("action",x,612,188,672,66,1095,493,f);return;}
             if(!g.Running){

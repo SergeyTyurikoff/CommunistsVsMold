@@ -64,6 +64,7 @@ namespace Kommunisty.Games1
                 x.WorldX=lift.Center;
                 for(int i=0;i<fps*3;i++)x.Tick(1f/fps,0);
                 Expect(shelf.Solid,"repair");
+                FieldImpactChecks(data,fps,Expect);
             }
 
             var shop=Station();shop.Input("store");
@@ -139,6 +140,88 @@ namespace Kommunisty.Games1
                 fight.AwardRelic(i-1);Expect(fight.RelicMask==0,"no trophies from rematches");
             }
             Console.WriteLine("PASS 13–15: lift, collapse, kettle, perfect dodge, bounce, stop, draft, v6 rollback, shop, rank and boss phases");
+        }
+
+        static void FieldImpactChecks(CampaignData data,int fps,Action<bool,string> expect){
+            SliceGame Road(string id){
+                var g=new SliceGame(data);
+                expect(g.Flow.Campaign.JumpToScene(id),"impact scene "+id);
+                g.StartRoad();
+                return g;
+            }
+            float dt=1f/fps;
+            var x=Road("06.01");
+            x.Flow.RestoreSelection("maxim");
+            var courier=x.Enemies.Single(e=>e.World==7900&&e.PounceEnabled);
+            x.WorldX=x.origin+240;
+            courier.World=x.WorldX+250;
+            x.Enemies=new[]{courier};
+            float life=x.Life;
+            x.EnemyStep(courier,x.WorldX,dt);
+            expect(courier.PounceWindup,"late courier warning");
+            float mark=courier.PounceX;
+            for(int i=0;i<fps*2&&courier.PounceImpact==0;i++)x.EnemyStep(courier,mark,dt);
+            expect(courier.PounceImpact>0&&x.Life==life-x.Incoming(12+courier.AttackBonus)&&
+                x.kickTime>0&&x.StunLeft==0,"warned late impact and first-hit knockback");
+
+            x.Enemies=Array.Empty<Foe>();
+            float position=x.WorldX;
+            for(int i=0;i<fps*5/4;i++)x.Tick(dt,0);
+            expect(position-x.WorldX>55,"late knockback travels away from source");
+            var deck=x.ActiveCanopies.First(p=>p.Solid&&p.LiftRange==0&&p.Right<x.goal-180);
+            x.WorldX=deck.Right-2;x.Height=deck.Height;
+            expect(x.Input("fire")&&x.burst>0,"Maxim queues rounds before stun");
+            x.HurtPlayer(16,false,0,x.WorldX-80);
+            int rounds=x.MagazineRounds;
+            life=x.Life;
+            expect(x.StunLeft>0&&x.burst==0&&!x.CanPounce&&!x.Input("jump")&&!x.Input("fire"),"stun cancels queued rounds and locks actions");
+            x.HurtPlayer(16,false);
+            expect(x.Life==life,"stun invulnerability");
+            for(int i=0;i<fps/2;i++)x.Tick(dt,1,true,false);
+            expect(x.StunLeft>0&&x.MagazineRounds==rounds&&x.WorldX==deck.Right&&x.Grounded,"held trigger and safe deck edge");
+            for(int i=0;i<fps/2;i++)x.Tick(dt,0,true,false);
+            expect(x.StunLeft==0&&x.moveTime>0&&x.MoveText=="СНОВА В СТРОЮ"&&x.MagazineRounds<rounds,
+                "recovery cue and held trigger resume");
+            expect(x.Input("reload")&&x.Input("jump"),"reload and jump return after stun");
+            position=x.WorldX;
+            x.Tick(dt,1);
+            expect(x.WorldX>position&&x.Height>deck.Height&&x.Reloading,"movement and jump during reload");
+
+            x=Road("04.01");
+            x.Enemies=Array.Empty<Foe>();x.StationPitOpen=true;
+            x.WorldX=x.PitLeft-2;
+            x.HurtPlayer(16,false,0,x.WorldX-80);
+            for(int i=0;i<fps/2;i++)x.Tick(dt,0);
+            expect(x.WorldX<x.PitLeft&&x.WorldX>x.PitLeft-1&&x.Grounded,"knockback stops at an open pit");
+
+            x=Road("09.01");
+            courier=x.Enemies.Single(e=>e.PounceEnabled);
+            x.WorldX=x.origin+215;
+            courier.World=x.WorldX+240;courier.Cooldown=0;
+            var support=new Foe((int)x.WorldX+68,0){TacticRole=TacticRank.Regular,TacticHome=x.WorldX+68};
+            x.Enemies=new[]{courier,support};
+            expect(x.TryStartPounce(courier,x.WorldX,240),"late ground foe can pounce");
+            x.StepTactics(support,x.WorldX,dt);
+            expect(support.Tactic==TacticPhase.Pursue&&support.World>support.TacticHome,"group holds the landing lane");
+            mark=courier.PounceX;
+            for(int i=0;i<fps&&courier.Rise<20;i++)x.EnemyStep(courier,mark+125,dt);
+            expect(courier.PounceFlight&&courier.PounceX==mark,"landing mark stays fixed after movement");
+            float rise=courier.Rise;
+            x.Damage(courier,1);
+            expect(courier.Health>0&&!courier.PounceFlight&&courier.Rise==rise&&courier.Hop>0,"shot cancels airborne hit without snapping to floor");
+
+            x.Enemies=new[]{new Foe((int)x.WorldX-180,0)};
+            x.Facing=1;
+            expect(!x.Input("pounce"),"player pounce does not turn toward a rear target");
+            x.Facing=-1;
+            expect(x.Input("pounce")&&x.Pouncing,"player pounce uses facing");
+            x.HurtPlayer(16,false);
+            expect(!x.Pouncing&&x.StrikeWave==0,"heavy impact cancels player pounce");
+
+            x=Road("09.02");
+            x.HurtPlayer(16,false);
+            expect(x.kickTime==0&&x.StunLeft==0,"story boss unaffected by route stagger");
+            Console.WriteLine($"PASS 104/107: {fps} fps, late impact, held fire, recovery, edges, group warning and pounce cancellation");
         }
     }
 }

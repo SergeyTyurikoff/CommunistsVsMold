@@ -9,6 +9,7 @@ namespace Kommunisty.Games1
         private enum Cue
         {
             Victory, PlayerDown, Pulse, Hiss, Howl, Wilhelm, Crash, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
+            ReloadObrez, ReloadPistol, ReloadMosin, ReloadMaxim, ReloadReady,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
             Growl, Oil, Snarl, Morph, Splat,
             FoeHit, Water, Coin, Land, Walk, Run
@@ -22,6 +23,8 @@ namespace Kommunisty.Games1
             ("g1_fx_roll0", .032f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
             ("g1_pistol", .034f), ("g1_mosin", .124f), ("g1_obrez", .082f),
             ("g1_player_hit", .2f),
+            ("g1_reload_obrez", .2f), ("g1_reload_pistol", .2f), ("g1_reload_mosin", .2f),
+            ("g1_reload_maxim", .2f), ("g1_reload_ready", .15f),
             ("g1_jump", .13f), ("g1_slide", .2f), ("g1_dash", .15f),
             ("g1_foe_down", .16f), ("g1_brute_slam", .18f),
             ("g1_courier_dash", .14f), ("g1_spore", .12f),
@@ -45,6 +48,9 @@ namespace Kommunisty.Games1
         private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
         private bool rush, critical;
+        private bool reloading;
+        private int magazine;
+        private string reloadWeapon;
         private float reactionDelay, chainWindow;
         private int rollIndex, lastWave, impacts;
         private bool crowdRight;
@@ -84,7 +90,7 @@ namespace Kommunisty.Games1
             bool sameRoad = sameGame && road && !g.Arena && ReferenceEquals(enemies, foes)
                 && !(lost && !g.Lost);
             // Victory can advance the scene and reset its timers in the same tick.
-            int cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
+            ulong cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
             // Hysteresis prevents repeated alarms from small heals near the threshold.
             if (!sameGame || lost || attempt != g.Attempt || g.Life >= .32f * g.MaxLife) critical = false;
             if (liveFrame && inField && !critical && g.Life <= .23f * g.MaxLife)
@@ -114,6 +120,14 @@ namespace Kommunisty.Games1
             bool inTrial = id == "02.09" || id == "03.04";
             if (inField || inTrial)
             {
+                if(sameAttempt&&!g.PanelOpen&&!g.Lost){
+                    if(g.Reloading&&(!reloading||reloadWeapon!=g.Flow.Selected))
+                        cues |= Bit(g.Flow.Selected switch{
+                            "pistol"=>Cue.ReloadPistol,"mosin"=>Cue.ReloadMosin,"maxim"=>Cue.ReloadMaxim,_=>Cue.ReloadObrez
+                        });
+                    else if(reloading&&!g.Reloading&&reloadWeapon==g.Flow.Selected&&g.MagazineRounds>magazine)
+                        cues |= Bit(Cue.ReloadReady);
+                }
                 // ShotLeft can expire during a long Tick while the shot details persist.
                 if (sameGame ? g.ShotNumber != shotNumber : g.ShotLeft > 0)
                 {
@@ -284,6 +298,9 @@ namespace Kommunisty.Games1
             lost = g.Lost;
             hurt = g.Hurt;
             shotNumber = g.ShotNumber;
+            reloading=g.Reloading;
+            reloadWeapon=g.Flow.Selected;
+            magazine=g.MagazineRounds;
             enemies = foes;
             attacking = attacksNow;
             returning = returnsNow;
@@ -309,14 +326,14 @@ namespace Kommunisty.Games1
             return sample;
         }
 
-        private static int Bit(Cue cue) => 1 << (int)cue;
+        private static ulong Bit(Cue cue) => 1UL << (int)cue;
 
-        private string SelectCues(int cues)
+        private string SelectCues(ulong cues)
         {
             string first = null, second = null;
             for (int i = 0; i < Sounds.Length; i++)
             {
-                if ((cues & (1 << i)) == 0 || clock < readyAt[i])
+                if ((cues & (1UL << i)) == 0 || clock < readyAt[i])
                     continue;
                 var sound = Sounds[i];
                 if (i == (int)Cue.Roll && (rollIndex++ & 1) != 0) sound.Name = "g1_fx_roll1";

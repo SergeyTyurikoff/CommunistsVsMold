@@ -5,6 +5,8 @@ import hashlib
 import io
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import wave
 
@@ -26,7 +28,7 @@ def expected_names(root):
         "coda", "fanfare", "reply", "roof_knock", "roof_whistle", "roof_wind",
         "fight9", "fight12",
     ))
-    return {name + (".ogg" if name.startswith("g1_metal_") else ".wav") for name in names}
+    return {name + (".ogg" if name.startswith("g1_metal_") else ".mp3" if name == "g1_rock" else ".wav") for name in names}
 
 
 def check_wav(data):
@@ -81,9 +83,23 @@ def check_ogg(data):
         raise ValueError("incomplete Vorbis stream")
 
 
+def check_mp3(data):
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except ImportError as error:
+            raise ValueError("MP3 validation requires ffmpeg") from error
+    result = subprocess.run([ffmpeg, "-v", "error", "-xerror", "-i", "pipe:0",
+                             "-f", "null", "-"], input=data, capture_output=True)
+    if result.returncode:
+        raise ValueError("invalid or incomplete MP3 stream")
+
+
 def audio_files(directory):
     return {p.name: p for p in directory.iterdir()
-            if p.is_file() and p.suffix.lower() in {".wav", ".ogg"}}
+            if p.is_file() and p.suffix.lower() in {".wav", ".ogg", ".mp3"}}
 
 
 def main():
@@ -104,7 +120,7 @@ def main():
             if name not in unity:
                 raise ValueError("missing from Unity Resources")
             data = unity[name].read_bytes()
-            check = check_wav if unity[name].suffix.lower() == ".wav" else check_ogg
+            check = {".wav": check_wav, ".ogg": check_ogg, ".mp3": check_mp3}[unity[name].suffix.lower()]
             check(data)
             if name not in web:
                 raise ValueError("missing from browser art")

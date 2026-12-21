@@ -235,8 +235,8 @@ namespace Kommunisty.Games1
         }
         // Match FightPhase at both health boundaries, including odd maximums.
         static int LastBossPhase(SliceGame.Foe e)=>e.LockedPhase!=0?e.LockedPhase:e.Health*3<=e.MaxHealth?3:e.Health*3<=2*e.MaxHealth?2:1;
-        float LastWarning(SliceGame.Foe e,float lead)
-            =>e.Active&&e.Health>0&&e.Cooldown>0?Unit(1-e.Cooldown/lead):0;
+        float LastWarning(SliceGame.Foe e)
+            =>e.LockedPhase!=0&&e.Health>0&&e.Cooldown>0?Unit(1-e.Cooldown/SliceGame.LastBossWindup):0;
         float LastRelease(SliceGame.Foe e,float period,float duration)
             =>e.Active&&e.Health>0&&e.Cooldown<=period?Unit(1-(period-e.Cooldown)/duration):0;
 
@@ -247,7 +247,7 @@ namespace Kommunisty.Games1
                 return;
             }
             int phase=LastBossPhase(e);
-            float warning=LastWarning(e,king?.72f:.68f);
+            float warning=LastWarning(e);
             float release=king?LastRelease(e,e.AttackPeriod,.29f):Unit(g.seedSound/.15f);
             float recoil=Unit(e.Stagger/.15f);
             float dir=e.Direction;
@@ -255,14 +255,18 @@ namespace Kommunisty.Games1
             if(warning>0){
                 if(king){
                     for(int i=0;i<(phase==3?2:1);i++){
-                        float px=x-dir*(52+62*i);
-                        Stroke(px-dir*44,foot-15,px+dir*27,foot-20,4,"5C3125CC");
-                        Stroke(px-dir*34,foot-17,px+dir*38*warning,foot-19,3,Gold);
+                        float px=SliceGame.KingWaveX(e,i)-g.CameraX;
+                        Box(px-49,foot-13,98,8,"5C3125CC");
+                        Stroke(px-dir*43,foot-11,px-dir*43+dir*86*warning,foot-11,3,Gold);
+                        Stroke(px-dir*7,foot-36,px+dir*8,foot-26,3,Cream);
+                        Stroke(px+dir*8,foot-26,px-dir*7,foot-17,3,Cream);
                     }
                     for(int i=0;i<(phase==1?5:phase==2?4:0);i++){
                         float px=e.DropX(i,phase)-g.CameraX;
-                        Stroke(px-17,foot-7,px-6,foot-7,3,Gold);
-                        Stroke(px+6,foot-7,px+17,foot-7,3,Gold);
+                        Box(px-49,foot-5,98,5,"482C25A8");
+                        Box(px-49,foot-5,98*warning,3,Gold);
+                        Stroke(px-49,foot-15,px-49,foot-6,3,Gold);
+                        Stroke(px+49,foot-15,px+49,foot-6,3,Gold);
                         Stroke(px-5,foot-27+10*warning,px,foot-21+10*warning,2,Cream);
                         Stroke(px,foot-21+10*warning,px+5,foot-27+10*warning,2,Cream);
                     }
@@ -641,7 +645,7 @@ namespace Kommunisty.Games1
                     // Rotate the rigid gun about its rear grip. Shot() uses this very muzzle.
                     bool firing=g.ShotLeft>0&&g.ShotItem=="maxim"&&g.ShotDir==d;
                     float dx=(firing?g.ImpactX:g.CursorX)-x,dy=(firing?g.ImpactY:g.CursorY)-y;
-                    float angle=firing||g.Tracking?(float)Math.Atan2(dy,Math.Max(1,dx*d))*57.29578f:0;
+                    float angle=g.Reloading?(float)ReloadTilt(g)*57.29578f:firing||g.Tracking?(float)Math.Atan2(dy,Math.Max(1,dx*d))*57.29578f:0;
                     float kick=firing?5*Unit(g.ShotLeft/SliceGame.ShotDuration):0;
                     Art("maxim",0,0,85,450,162,1530,708,left,168);
                     Anchor(.12f,.29f,x-d*kick,y,d*(angle+1.7f));
@@ -665,7 +669,7 @@ namespace Kommunisty.Games1
                 if(e.Kind==LastKind.Medusa){
                     if(e.Health>0){
                         int phase=LastBossPhase(e);
-                        float warning=LastWarning(e,phase==3?.74f:.69f);
+                        float warning=LastWarning(e);
                         if(warning>0)MedusaWarning(g,e,phase,warning);
                         if(!g.Visible(e))continue;
                         float contact=g.MoveText=="ТАРАН В БОРТ"?Unit((g.moveTime-.32f)/.17f):0;
@@ -778,9 +782,9 @@ namespace Kommunisty.Games1
             }
         }
 
-        void TwinWarning(SliceGame g,float source){
-            var volley=g.MirrorVolleyZone(source);
-            var zone=g.MirrorZone(source);
+        void TwinWarning(SliceGame g){
+            var volley=g.MirrorVolleyZone();
+            var zone=g.MirrorZone();
             float start=Math.Max(4,volley.left-g.CameraX),end=Math.Min(1276,volley.right-g.CameraX);
             if(end<=start+6)return;
             bool high=g.MirrorPattern==1, now=g.MirrorLead<SliceGame.MirrorDodgeLead;
@@ -790,10 +794,15 @@ namespace Kommunisty.Games1
             Box(start,y,end-start,12,Black);
             Box(start+3,y+5,end-start-6,2,DarkBrass);
             float left=Math.Max(start+3,zone.left-g.CameraX),right=Math.Min(end-3,zone.right-g.CameraX);
-            if(right>left)Box(left,y+4,right-left,4,color);
+            if(right>left){
+                Box(left,y-5,right-left,20,now?"9F382B65":"D69D3838");
+                Box(left,y+4,right-left,4,color);
+            }
             Box(start,y-8,3,20,color);
             Box(end-3,y-8,3,20,color);
-            Box(center-117,88,234,25,Black,TwinWeaponLabel(g.MirrorItem),15,Gold);
+            string weapon=TwinWeaponLabel(g.MirrorItem);
+            if(g.MirrorPulses>1)weapon+=$"   {g.MirrorPulse}/{g.MirrorPulses}";
+            Box(center-117,88,234,25,Black,weapon,15,Gold);
             Box(center-89,113,178,38,Black,high?"S   /   ПОДКАТ":"W   /   ПРЫЖОК",19,now?Cream:Gold);
             Box(center-89,151,178*Unit(1-g.MirrorLead/g.MirrorSpan),5,color);
         }
@@ -885,9 +894,12 @@ namespace Kommunisty.Games1
                 if(recoil>0)TiltPrint(5*recoil,.48f,.94f);
                 var muzzlePoint=TwinWeapon(g.MirrorItem,other+(firearm?0:-30)+9*recoil,firearm?446:474,kick);
                 if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
-                if(g.MirrorThreat)TwinWarning(g,e.World);
-                else if(g.MirrorRecovery>.12f){
-                    Box(other-72,333,144,26,Black,g.MirrorParried?"БЛОК":"БЕЙ!",17,g.MirrorParried?Cream:Gold);
+                if(g.MirrorThreat)TwinWarning(g);
+                else if(g.MirrorRecovery>0){
+                    float x=Math.Max(91,Math.Min(1189,other));
+                    string color=g.MirrorCounter?Gold:Cream;
+                    Box(x-89,333,178,26,Black,g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
+                    Box(x-89,359,178*Unit(g.MirrorRecovery/g.MirrorRecoverySpan),4,color);
                     if(g.MirrorParried){
                         Stroke(other-67,423,other-86,544,7,Gold);
                         Stroke(other-86,544,other-48,575,7,Gold);

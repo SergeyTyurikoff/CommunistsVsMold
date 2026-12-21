@@ -10,6 +10,9 @@ class RealCampaign {
         if(CampaignFlowChecks.Main()!=0) return 1;
         var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
 #if LONG_LEVELS
+        if(args.Length==3&&args[0]=="--route"){
+            RouteChecks.RunRoute(data,int.Parse(args[1]),args[2]);return 0;
+        }
         if(args.Length==0||args.Length==1&&args[0]=="--pressure"){
             SliceGame.PressureChecks(data);
             if(args.Length!=0)return 0;

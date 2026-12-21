@@ -42,9 +42,11 @@ namespace Kommunisty.Games1
         private readonly List<SpoilsDrop> spoilsDrops = new List<SpoilsDrop>();
         private readonly HashSet<Foe> spoilsDefeated = new HashSet<Foe>();
         private float chainTime;
-        private int kettleCandidates;
+        private int kettleCandidates, coinCandidates;
 
         internal int Chain { get; private set; }
+        private bool TutorialSpoils => Training || Id == "02.03";
+        internal int ChainCoinInterval => TutorialSpoils ? 3 : 5;
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
         internal int ChainPrize {get;private set;}
         internal float PrizeLeft {get;private set;}
@@ -60,7 +62,7 @@ namespace Kommunisty.Games1
             spoilsDrops.Clear();
             ComboPulse=0;
             spoilsDefeated.Clear();
-            kettleCandidates=0;
+            kettleCandidates=coinCandidates=0;
             BreakChain();
         }
 
@@ -77,29 +79,31 @@ namespace Kommunisty.Games1
             if (e.Health > 0 || !spoilsDefeated.Add(e))
                 return;
 
-            float height = 0;
-            Canopy deck = null;
-            foreach (var roof in ActiveCanopies)
-                if (roof.Height > height && roof.Height <= e.Rise && roof.Contains(e.World))
-                    { height = roof.Height; deck = roof; }
-
-            var kind = e.Style switch
+            // Reinforcements contribute to chains and wave rewards.
+            if (!e.Reinforcement)
             {
-                Foe.Courier or 0 => SpoilsKind.Water,
-                Foe.Brute or 1 => SpoilsKind.Coin,
-                _ => SpoilsKind.Coin
-            };
-            // The first eligible enemy on a route supplies water; every second eligible enemy after that.
-            // Reinforcements already pay experience and wave rewards, so they cannot farm supplies.
-            if(!e.Reinforcement && (kind!=SpoilsKind.Water || kettleCandidates++%2==0))
-                spoilsDrops.Add(new SpoilsDrop(e.World, kind, deck));
+                bool water = e.Style is Foe.Courier or 0;
+                // The long early road must still provision the RОТшильд encounter;
+                // after chapter IV, water is much scarcer and stock management matters.
+                bool drops = water
+                    ? (Chapter<=4 ? kettleCandidates++ % 2 == 0 : kettleCandidates++ == 0)
+                    : TutorialSpoils || coinCandidates++ % 3 == 0;
+                if (drops)
+                {
+                    Canopy deck = null;
+                    foreach (var roof in ActiveCanopies)
+                        if (roof.Height > (deck?.Height ?? 0) && roof.Height <= e.Rise && roof.Contains(e.World))
+                            deck = roof;
+                    spoilsDrops.Add(new SpoilsDrop(e.World, water ? SpoilsKind.Water : SpoilsKind.Coin, deck));
+                }
+            }
 
             if (Lost)
                 return;
 
             chainTime = ChainWindow;
             Chain++;
-            if (Chain >= 3 && Chain%3==0) Reward(1);
+            if (Chain % ChainCoinInterval == 0) Reward(1);
             if (!ComboBoost || Chain%8!=0) return;
             // A milestone is paid once through the same deduplicated defeat path.
             ChainPrize=Math.Min(6,2*(Chain/8));
@@ -132,13 +136,13 @@ namespace Kommunisty.Games1
             {
                 var drop = spoilsDrops[i];
                 drop.FollowDeck(decks, dt);
-                if (Math.Abs(next - drop.World) > 48 || Math.Abs(Height - drop.Height) > 36)
+                if (Math.Abs(next - drop.World) > 48 || Math.Abs(Height - drop.Height) > 36 ||
+                    (drop.Kind == SpoilsKind.Water && !CanAddWater))
                 {
                     spoilsDrops[i] = drop;
                     continue;
                 }
 
-                if (drop.Kind == SpoilsKind.Water && !CanAddWater) continue;
                 spoilsDrops.RemoveAt(i);
                 switch (drop.Kind)
                 {
@@ -199,12 +203,17 @@ namespace Kommunisty.Games1
                 Box(426,142,206*g.ChainFraction,4,Gold);
                 return;
             }
-            Box(470, 113, 108, 34, Black);
-            Box(474, 140, 100, 4, DarkBrass);
-            Box(474, 140, 100 * g.ChainFraction, 4, Gold);
+            bool paid = g.Chain % g.ChainCoinInterval == 0;
+            int width = paid ? 108 : 58;
+            Box(470, 113, width, 34, Black);
+            Box(474, 140, width - 8, 4, DarkBrass);
+            Box(474, 140, (width - 8) * g.ChainFraction, 4, Gold);
             Box(474, 114, 43, 25, null, $"×{g.Chain}", 18, Cream);
-            SpoilsCoin(530, 126, 20);
-            Box(543, 114, 31, 25, null, "+1", 17, Gold);
+            if (paid)
+            {
+                SpoilsCoin(530, 126, 20);
+                Box(543, 114, 31, 25, null, "+1", 17, Gold);
+            }
         }
 
         void SpoilsCoin(float x, float y, float size)

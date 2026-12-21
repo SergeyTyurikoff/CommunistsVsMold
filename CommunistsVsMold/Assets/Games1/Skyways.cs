@@ -78,6 +78,35 @@ namespace Kommunisty.Games1
             }
         }
 
+        // Optional high crossings extend the existing stairways. The first and last
+        // spans survive a broken middle deck so a blast never strands the player.
+        private void AddHighCrossings()
+        {
+            if (RivalActive || Id is not ("02.03" or "02.08" or "03.01" or "03.03" or "03.04" or "03.07" or "03.13" or "04.01" or "04.02" or "04.03" or "06.01" or "07.03" or "08.03" or "09.01" or "09.03" or "10.01")) return;
+            var anchors = (Canopy[])roadCanopies.Clone();
+            Array.Sort(anchors, (a,b) => a.Home.CompareTo(b.Home));
+            float offset = Chapter >= 9 ? origin : 0f;
+            float last = origin - 1300f;
+            int crossings = 0;
+            foreach (var anchor in anchors)
+            {
+                if (crossings == 2) break;
+                if (anchor.Height < 400f || anchor.Height > 535f || anchor.Home < last + 1300f ||
+                    anchor.Link || anchor.Sweep > 0 || anchor.LiftRange > 0 || anchor.Fragile || anchor.StationBreakable) continue;
+                float first = anchor.Right - offset + 55f + 150f;
+                float second = first + 150f + 52f + 160f;
+                float third = second + 160f + 55f + 125f;
+                int count = roadCanopies.Length;
+                AddSkywayRun(anchor.Home - offset, (first,300f,anchor.Height+95f),
+                    (second,320f,anchor.Height+185f), (third,250f,anchor.Height+105f));
+                if (roadCanopies.Length == count) continue;
+                for (int i=count; i<roadCanopies.Length; i++) roadCanopies[i].CoinTaken=true;
+                roadCanopies[count+1].StationBreakable=true;
+                last=anchor.Home;
+                crossings++;
+            }
+        }
+
         private void AddSkywayRun(float anchor, params (float center, float width, float height)[] tiers)
         {
             float offset = Chapter >= 9 ? origin : 0f;

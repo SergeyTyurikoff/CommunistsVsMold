@@ -7,7 +7,7 @@ namespace Kommunisty.Games1
         private enum SupplyPanel { Closed, Bag, Store, Stats }
 
         private const int StartingCoins = 14, CoinLimit = 999;
-        internal const int WaterPrice = 8, WaterLimit = 3, WaterHealing = 18;
+        internal const int WaterLimit = 3, WaterHealing = 18;
         // Legacy checkpoint limit. Keep the saved stock readable without exposing medkits in play.
         internal const int MedkitLimit = 2;
 
@@ -58,6 +58,21 @@ namespace Kommunisty.Games1
         {
             if (coins > 0)
                 Coins += Math.Min(coins, CoinLimit - Coins);
+        }
+
+        private void SpaceRoadWater()
+        {
+            if (Chapter <= 4 || Water.Length < 2) return;
+
+            const int minSpacing = 1450;
+            Array.Sort(Water);
+            int kept = 1;
+            for (int i = 1; i < Water.Length; i++)
+                if (Water[i] - Water[kept - 1] >= minSpacing)
+                    Water[kept++] = Water[i];
+            var spaced = new int[kept];
+            Array.Copy(Water, spaced, kept);
+            Water = spaced;
         }
 
         private bool BagInput(string key)

@@ -30,7 +30,7 @@ namespace Kommunisty.Games1
         internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
         internal float PitLeft=>Id switch{
             "02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
-            "04.03"=>8410f,"06.01"=>3720f,"09.03"=>origin+2180f,_=>-1f
+            "04.03"=>8410f,"06.01"=>3720f,"07.03"=>3420f,"09.03"=>origin+2180f,_=>-1f
         };
         internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:210f);
         internal bool HasStationPit=>OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
@@ -54,8 +54,8 @@ namespace Kommunisty.Games1
         }
 
         void SmashStationSupports(float world,float y,float radius,int direction){
-            if(!HasStationPit)return;
-            if(!StationPitOpen&&world+radius>=PitLeft&&world-radius<=PitRight&&Math.Abs(y-612f)<=radius){
+            if(!OnRoad||Arena)return;
+            if(HasStationPit&&!StationPitOpen&&world+radius>=PitLeft&&world-radius<=PitRight&&Math.Abs(y-612f)<=radius){
                 StationPitOpen=true;
                 stationPitBrokenAt=Time;
             }
@@ -83,6 +83,7 @@ namespace Kommunisty.Games1
             }
             if(Training||Id=="03.12")return;
             AddSkywayTiers();
+            AddHighCrossings();
             // Clusters occupy gaps in the street. Rewards and route markers stay independent.
             int step=Chapter<=3?2240:Chapter==4?1960:1560;
             int freightIndex=0;
