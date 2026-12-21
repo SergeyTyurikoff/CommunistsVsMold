@@ -30,10 +30,10 @@ namespace Kommunisty.Games1
 
         private static readonly MarketRare[] marketRares =
         {
-            new MarketRare(RareHerbs, 20, "Травяной сбор", $"+{HerbHealing} ОЗ от кипятка", "buyRareHerbs", HerbsForgeShift),
-            new MarketRare(RareTag, 24, "Счётная бирка", $"+{TagIncome} монеты за победу", "buyRareTag", TagForgeShift),
-            new MarketRare(RareInsoles, 26, "Лёгкие стельки", $"+{InsoleSpeedPercent}% к скорости бега", "buyRareInsoles", InsolesForgeShift),
-            new MarketRare(RareCharm, 30, "Медный оберег", $"−{CharmGuardPercent}% входящего урона", "buyRareCharm", CharmForgeShift)
+            new MarketRare(RareHerbs, 28, "Травяной сбор", $"+{HerbHealing} ОЗ от кипятка", "buyRareHerbs", HerbsForgeShift),
+            new MarketRare(RareTag, 34, "Счётная бирка", $"+{TagIncome} монеты за 3 победы", "buyRareTag", TagForgeShift),
+            new MarketRare(RareInsoles, 38, "Лёгкие стельки", $"+{InsoleSpeedPercent}% к скорости бега", "buyRareInsoles", InsolesForgeShift),
+            new MarketRare(RareCharm, 45, "Медный оберег", $"−{CharmGuardPercent}% входящего урона", "buyRareCharm", CharmForgeShift)
         };
 
         internal static IReadOnlyList<MarketRare> MarketRares => marketRares;
@@ -54,7 +54,7 @@ namespace Kommunisty.Games1
             _ => 18
         };
 
-        internal int RarePrice(MarketRare rare) => rare.Cost + (Chapter >= 9 ? 8 : Chapter >= 6 ? 4 : 0);
+        internal int RarePrice(MarketRare rare) => rare.Cost + (Chapter >= 9 ? 12 : Chapter >= 6 ? 6 : 0);
 
         private int MarketStock => CurrentMerchant switch
         {
@@ -273,7 +273,7 @@ namespace Kommunisty.Games1
         private void MarketPrint(SliceGame g, int y, int print, string name, string effect, string buyKey)
         {
             bool owned = g.HasPrint(print);
-            int price = SliceGame.Price(print);
+            int price = g.Price(print);
             string status = owned ? "Действует" : g.StoreOpen ? MarketShortfall(g, price) : "Нет печати";
             MarketSlot(MarketCenter, y, 68, name, effect, status ?? MarketBuyLabel(price),
                 status == null ? buyKey : null, MarketBrick);

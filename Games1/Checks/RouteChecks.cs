@@ -330,7 +330,7 @@ internal static class RouteChecks
                     float aimY=(e.Braced?e.Foot-15:e.Foot-99*e.Scale)+g.CameraLift;
                     Check(g.AimFire(aim,aimY),"mouse shot");
                     bool shieldBlocked=e.Braced&&e.StrainFlash>0&&e.Health==hp;
-                    Check(g.HitTarget&&(shieldBlocked||e.Health==Math.Max(0,hp-g.RoadPower)),"individual health or shield block");
+                    Check(g.HitTarget&&(shieldBlocked||e.Health==Math.Max(0,hp-g.RoadPowerAt(e))),"individual health or shield block");
                     Check(!g.Input("slide"),"slide lock");
                 }
                 Frame(axis);
@@ -516,7 +516,7 @@ internal static class RouteChecks
         Frame(1);
         for(int tick=0;tick<fps*32&&!g.Shield&&!g.Lost;tick++){
             if(g.Height<0&&g.Grounded)g.Input("jump");
-                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
+                if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
             if(DuelChecks.Oil(g))g.Input("jump");
             g.Input("fire");
             Frame(1);
@@ -573,7 +573,7 @@ internal static class RouteChecks
         }
         for(int i=0;i<fps*48&&g.Id=="05.03"&&!g.Lost;i++){
             if(g.Height<0&&g.Grounded)g.Input("jump");
-                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
+                if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
             if(!g.EngineAlive&&g.EngineHP>0&&g.CanHit&&!g.Flash)g.AimFire(g.Nearest.World-g.CameraX,g.Nearest.Foot-90);
             if(g.EngineAlive&&g.EngineTime>3.7f&&!g.Flash)
                 g.AimFire(g.EngineWorld-g.CameraX,542);
@@ -622,7 +622,7 @@ internal static class RouteChecks
             if(road=="07.03")Check(!g.BagAvailable&&!g.Input("switch"),"seized equipment");
             for(int tick=0;tick<fps*45&&g.Id==road&&g.OnRoad&&!g.Lost;tick++){
                 if(g.Height<0&&g.Grounded)g.Input("jump");
-                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
+                if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
                 if(road=="06.01"&&g.WorldX>g.Goal-800&&g.Life<=g.MaxLife-18&&g.Drinks>0&&g.BagAvailable)g.Input("quickWater");
                 if(road=="07.03"&&g.Grounded&&g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<160))g.Input("jump");
                 bool stay=g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40;
@@ -673,13 +673,20 @@ internal static class RouteChecks
                     Math.Abs(m.y-tipY)<1),"duel muzzle off print");
                 Press("retry");
             }
+            // The new progression earns later stat points; take them through the ordinary menu.
+            if(g.Points>0&&g.CanInspect&&g.Input("stats")){
+                while(g.Input("defense")){}
+                while(g.Input("vitality")){}
+                while(g.Input("speed")){}
+                g.Input("close");
+            }
             if(road=="09.04"||road=="10.08"||road=="11.06"||road=="12.06"){
                 Press("fire");Frame(1);Press("retry");
                 Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");
             }
             for(int tick=0;tick<fps*(road=="09.04"?110:90)&&g.Id==road&&g.OnRoad&&!g.Lost;tick++){
                 if(g.Height<0&&g.Grounded)g.Input("jump");
-                if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
+                if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
                 if(road=="09.04"){
                     var boss=g.Enemies.Single();
                     if(g.Flow.Selected!="obrez"&&g.Flow.Selected!="maxim"&&g.CanSwitch){
@@ -693,11 +700,15 @@ internal static class RouteChecks
                     Frame(side);
                     continue;
                 }
-                if(road=="10.08"&&DuelChecks.Seeds(g))g.Input("slide");
+                if(g.Chapter==10&&g.CanSlide&&g.Hazards.Any(h=>h.kind==2&&Math.Abs(h.x-g.WorldX)<143&&
+                    (g.WorldX-h.x)*h.dx>0&&Math.Abs(h.y-(612-g.Height-90))<100))g.Input("slide");
                 if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)
                     g.Input(g.MirrorPattern==1?"slide":"jump");
                 if(road=="09.02"&&g.Grounded&&g.Hazards.Any(h=>h.kind==0&&h.x>g.WorldX&&h.x-g.WorldX<145))g.Input("jump");
-                if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
+                if(!g.Flash&&g.Chapter==10&&g.CanHit){
+                    var target=g.Nearest;
+                    g.AimFire(target.World-g.CameraX,target.Foot-92*target.Scale+g.CameraLift);
+                }else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
                 Frame(1);
             }
             if(road=="09.04")Console.WriteLine($"Shawarma {fps} fps {g.ShawarmaBattleTime:F1}s hp={g.Life:F1} {g.Id}");

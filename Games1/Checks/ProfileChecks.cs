@@ -19,7 +19,7 @@ internal static class ProfileChecks
         K("chapter3");K("next");
         var g=s.Game;
         Check(g.OnRoad&&g.Enemies.Any(e=>e.TacticRole==SliceGame.TacticRank.Ring),"mini boss");
-        string v3=g.Checkpoint();
+        string v3=Sign("3|"+string.Join("|",g.Checkpoint().Split('|').Skip(1).Take(16)));
         foreach(var old in new[]{"G1|70|1|"+Pack(v3),"G2|70|1|"+Pack(v3)+"|2","G3|70|1|"+Pack(v3)+"|1|3,1,1,3,1"}){
             var legacy=new GameSession(data,old);
             Check(legacy.SavedScene=="03.01"&&legacy.Slot==0&&legacy.Labels[1]==null,"import");

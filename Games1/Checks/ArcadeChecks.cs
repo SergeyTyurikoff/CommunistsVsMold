@@ -87,13 +87,13 @@ internal static class ArcadeChecks
         Check(g.Input("buyPower")&&g.Coins==cash-14&&g.RoadPower==power+1&&!g.Input("buyPower"),"upgrade");
         Check(g.Input("close")&&g.Input("retry")&&g.RoadPower==power&&g.Coins==cash,"upgrade rollback");
         float crate=g.FirstCrateX-g.CameraX;
-        Check(crate>0&&crate<1280&&g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"crate hit");
+        Check(crate>0&&crate<1280&&g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+2,"crate hit");
         for(int i=0;i<30;i++)g.Tick(1f/60,0);
-        Check(g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+4,"no second payout");
+        Check(g.AimFire(crate,572)&&g.BrokenCrates==1&&g.Coins==cash+2,"no second payout");
         Check(g.Input("retry")&&g.Coins==cash&&g.BrokenCrates==0,"crate rollback");
         g.Enemies[0]=new SliceGame.Foe(500,0){Health=1};
         g.Enemies[1]=new SliceGame.Foe(625,1){Health=1};
-        Check(g.Input("fire")&&g.Chain==2&&g.DropCount==2&&g.Coins==cash+2,"double kill");
+        Check(g.Input("fire")&&g.Chain==2&&g.DropCount==2&&g.Coins==cash,"double kill");
         for(int i=0;i<180&&g.WorldX<620;i++)g.Tick(1f/60,1);
         Check(g.DropCount==0&&g.Drinks==1&&g.Medkits==0,"collect kettle and coin, not medkit");
         for(int i=0;i<250;i++)g.Tick(1f/60,0);
@@ -101,7 +101,7 @@ internal static class ArcadeChecks
 
         Check(g.Level==1&&g.Points==0&&g.Input("stats")&&!g.Input("speed")&&g.Input("close"),"empty rank");
         for(int i=0;i<3;i++)g.Enemies[i]=new SliceGame.Foe(410+80*i,0){Health=1};
-        Check(g.Input("fire")&&g.Level==2&&g.Points==1&&g.LevelXP==0&&g.XPNeeded==40,"rank threshold");
+        Check(g.Input("fire")&&g.Level==2&&g.Points==1&&g.LevelXP==0&&g.XPNeeded==160,"rank threshold");
         Check(!g.Input("vitality")&&g.Input("stats")&&g.StatsOpen,"rank menu only");
         float before=g.Life,x=g.WorldX;
         g.Tick(.2f,1);
@@ -120,7 +120,9 @@ internal static class ArcadeChecks
         var leveled=new SliceGame(data);
         string high="3|"+baseFields+"|180|1|0|0";
         Check(leveled.RestoreCheckpoint(Signed(high))&&leveled.Level==5&&leveled.Points==3&&
-            leveled.MaxLife==110&&leveled.Checkpoint()==Signed(high),"v3 rank save");
+            leveled.MaxLife==110&&leveled.Checkpoint().StartsWith("7|"),"v3 rank save");
+        var migrated=new SliceGame(data);
+        Check(migrated.RestoreCheckpoint(leveled.Checkpoint())&&migrated.Level==leveled.Level&&migrated.Points==leveled.Points,"v7 migrated rank round trip");
         Check(leveled.Input("stats")&&leveled.Input("defense")&&leveled.Input("speed")&&leveled.Defense==1&&
             leveled.RunSpeed>370&&leveled.Points==1&&leveled.Input("close"),"defense and speed");
         foreach(string bad in new[]{"|30|1|1|0","|90|4|0|0","|31|0|0|0","|670|0|0|0","|0|0"})

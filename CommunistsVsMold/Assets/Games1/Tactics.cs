@@ -44,8 +44,8 @@ namespace Kommunisty.Games1
                 {
                     ("02.08", 13100) or ("04.01", 2100) or ("04.03", 9820) => TacticRank.Elite,
                     ("03.01", 2230) => TacticRank.Ring,
-                    ("03.03", 4040) => TacticRank.Wave,
-                    ("04.02", 6950) => TacticRank.Mark,
+                    ("03.03", 4040) or ("06.01", 12320) => TacticRank.Wave,
+                    ("04.02", 6950) or ("07.03", 9430) => TacticRank.Mark,
                     _ => e.Style <= Foe.Courier ? TacticRank.Regular : TacticRank.None
                 };
                 if (e.TacticRole == TacticRank.None) continue;

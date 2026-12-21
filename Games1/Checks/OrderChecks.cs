@@ -232,7 +232,7 @@ internal static class OrderChecks
         WalkTo(g, targets[0].Center);
         Check(g, !targets[0].CoinTaken && g.Coins == openingCoins, "walking under a coin");
         State(g, 0);
-        JumpFor(targets[0], 3);
+        JumpFor(targets[0], 1);
         State(g, 1);
         JumpFor(targets[0], 0);
         State(g, 1);
@@ -242,10 +242,10 @@ internal static class OrderChecks
         State(g, 0);
         targets = Targets();
         WalkTo(g, targets[0].Center);
-        JumpFor(targets[0], 3);
+        JumpFor(targets[0], 1);
         State(g, 1);
         WalkTo(g, targets[1].Center);
-        JumpFor(targets[1], 3 + SliceGame.OrderCoins(g.Chapter));
+        JumpFor(targets[1], 1 + SliceGame.OrderCoins(g.Chapter));
         State(g, 2);
         JumpFor(targets[1], 0);
         State(g, 2);

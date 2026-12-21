@@ -261,7 +261,7 @@ namespace Kommunisty.Games1
     {
         sealed class Split
         {
-            internal int road,dialogue,retries,gains,waterUsed,waterPicked,earned,spent,level,coins,water;
+            internal int road,dialogue,retries,gains,waterUsed,waterPicked,earned,spent,level,coins,water,wins,xp;
             internal float low=float.PositiveInfinity,lowFraction=1;
         }
 
@@ -278,6 +278,8 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
+            bool shop=stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2;
+            if(stats.EndsWith("+shop",StringComparison.Ordinal))stats=stats.Substring(0,stats.Length-5);
             string[] priority=stats switch{
                 "defense"=>new[]{"defense","vitality","speed"},
                 "vitality"=>new[]{"vitality","defense","speed"},
@@ -358,9 +360,12 @@ namespace Kommunisty.Games1
                         var rare=SliceGame.MarketRares.FirstOrDefault(r=>r.Bit!=SliceGame.RareTag&&
                             g.MerchantStocks(r.Bit)&&!g.HasRare(r.Bit)&&g.Coins>=g.RarePrice(r));
                         if(g.Drinks<2&&g.Coins>=g.WaterPrice)action="buyWater";
+                        else if(!g.HasPrint(SliceGame.GuardPrint)&&g.Coins>=g.Price(SliceGame.GuardPrint)+g.WaterPrice)action="buyGuard";
+                        else if(!g.HasPrint(SliceGame.PowerPrint)&&g.Coins>=g.Price(SliceGame.PowerPrint)+g.WaterPrice)action="buyPower";
                         else if(rare.Bit!=0&&g.Coins>=g.RarePrice(rare)+g.WaterPrice)action=rare.Key;
+                        else if(!g.Mastered&&g.MasterBit!=0&&g.Coins>=g.MasterPrice+2*g.WaterPrice)action="master";
                         else action="close";
-                    }else if(difficulty==2&&g.StoreAvailable&&!g.PanelOpen&&shopped.Add(id+"/"+g.Attempt)){
+                    }else if(shop&&g.StoreAvailable&&!g.PanelOpen&&shopped.Add(id+"/"+g.Attempt)){
                         action="store";axis=0;
                     }else if(g.Height<0&&g.Grounded){
                         action="jump";
@@ -460,7 +465,7 @@ namespace Kommunisty.Games1
                     if(g.Coins>coins)row.earned+=g.Coins-coins;
                     if(g.Coins<coins)row.spent+=coins-g.Coins;
                 }
-                row.level=g.Level;row.coins=g.Coins;row.water=g.Drinks;
+                row.level=g.Level;row.coins=g.Coins;row.water=g.Drinks;row.wins=g.Wins;row.xp=g.LevelXP;
                 ticks++;local++;
             }
             visited.Add(g.Id);
@@ -486,10 +491,10 @@ namespace Kommunisty.Games1
                 Console.WriteLine($"PASS journey seed {seed}: {restores.Count} reloads, {stops} pauses, {missed} off-target inputs, {retried.Count} manual retries, end restored");
             }
             string S(int frames)=>(frames/(double)fps).ToString("F1",CultureInfo.InvariantCulture);
-            Console.WriteLine("chapter,field_s,story_s,total_s,min_hp,retries,life_gains,min_hp_pct,water_used,water_picked,coins_earned,coins_spent,end_level,end_coins,end_water");
+            Console.WriteLine("chapter,field_s,story_s,total_s,min_hp,retries,life_gains,min_hp_pct,water_used,water_picked,coins_earned,coins_spent,end_level,end_coins,end_water,end_wins,end_level_xp");
             for(int i=0;i<12;i++){
                 var r=splits[i];
-                Console.WriteLine($"{i+1},{S(r.road)},{S(r.dialogue)},{S(r.road+r.dialogue)},{(int)r.low},{r.retries},{r.gains},{(int)(100*r.lowFraction)},{r.waterUsed},{r.waterPicked},{r.earned},{r.spent},{r.level},{r.coins},{r.water}");
+                Console.WriteLine($"{i+1},{S(r.road)},{S(r.dialogue)},{S(r.road+r.dialogue)},{(int)r.low},{r.retries},{r.gains},{(int)(100*r.lowFraction)},{r.waterUsed},{r.waterPicked},{r.earned},{r.spent},{r.level},{r.coins},{r.water},{r.wins},{r.xp}");
             }
             Console.WriteLine($"PASS pace: {visited.Count} scenes {fps} fps mode {difficulty} {supply}, {S(ticks)} s, {splits.Sum(r=>r.retries)} retries");
         }

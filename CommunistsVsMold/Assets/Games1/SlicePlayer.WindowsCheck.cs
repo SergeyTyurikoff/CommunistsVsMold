@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "square"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|wagon152|white152");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -1075,6 +1075,53 @@ namespace Kommunisty.Games1
                 Check(Session.Screen=="chapterResult"&&Profile=="","sleep report without save");
             }
 
+            IEnumerator ExtendedRoute(Guid id,bool white)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click(white?"chapter8":"chapter6");
+                string target=white?"08.03":"06.01";
+                float oldEnd=white?9920:10360;
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                Coroutine recording=null;
+                bool reached=false,visible=false,finished=false;
+                for(int i=0;i<24*180&&!Game.Lost;i++){
+                    var g=Game;
+                    if(reached&&g.Id!=target){finished=true;break;}
+                    var keys=new KeyboardState();
+                    if(g.OnRoad){
+                        keys.Set(Key.D,true);
+                        if(g.Height<0&&g.Grounded||!white&&g.CanJump&&i%13==0&&
+                            g.ActiveCanopies.Any(c=>c.Center>g.WorldX&&c.Center-g.WorldX<180&&c.Height<310))keys.Set(Key.W,true);
+                        if(g.WhiteMarch&&g.Flow.Selected!="gas"&&i%8==0&&g.CanSwitch)keys.Set(Key.E,true);
+                        else if(!white&&g.Flow.Selected!="maxim"&&i%8==0&&g.CanSwitch)keys.Set(Key.Q,true);
+                        else if(g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<850))keys.Set(Key.F,true);
+                        if(g.Drinks>0&&g.BagAvailable&&g.Life<=g.MaxLife-SliceGame.WaterHealing&&i%6==1)
+                            keys.Set(Key.Digit1,true);
+                    }
+                    else if(i%12==0)keys.Set(Key.Enter,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    if(g.Id==target&&g.OnRoad&&g.WorldX>oldEnd-450&&recording==null){
+                        recording=player.StartCoroutine(Capture(true));
+                    }
+                    yield return null;
+                    if(recording!=null&&g.Id==target&&g.WorldX>oldEnd+150){
+                        reached=true;
+                        if(!visible&&(white?Session.Draw().Any(m=>m.art=="whitewalk"):
+                            g.Enemies.Any(e=>e.Health>0&&e.World>oldEnd&&g.Visible(e)))){
+                            visible=true;
+                            yield return Hold(.01f,white?"white-walk":"extended-wagon");
+                        }
+                    }
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                if(recording!=null)player.StopCoroutine(recording);
+                Check(reached&&visible&&finished&&!Game.Lost,$"extended route {target} reached={reached} visible={visible} finished={finished} hp={Game.Life}");
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             public IEnumerator Run(string phase, Guid id)
             {
                 Application.runInBackground = true;
@@ -1092,6 +1139,7 @@ namespace Kommunisty.Games1
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
                 else if(phase=="square")yield return Square(id);
+                else if(phase=="wagon152"||phase=="white152")yield return ExtendedRoute(id,phase=="white152");
                 else if(phase=="series")yield return Series();
                 else if(phase=="feast")yield return Feast(id);
                 else if(phase=="dialogue")yield return Dialogue(id);

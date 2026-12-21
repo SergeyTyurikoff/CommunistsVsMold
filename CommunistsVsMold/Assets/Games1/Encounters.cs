@@ -175,8 +175,10 @@ namespace Kommunisty.Games1
                 }
             }
             Water=Id switch{
-                "06.01"=>new[]{960,2090,3110,4020,5150,6520,7670,8580,9760},"07.03"=>new[]{875,1770,2450,3210,4420,5410,6640,7630},
-                "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},"08.03"=>new[]{4210,5200,6250,7580,9330},
+                "06.01"=>new[]{960,2090,3110,4020,5150,6520,7670,8580,9760,10580,11680,12900,14000},
+                "07.03"=>new[]{875,1770,2450,3210,4420,5410,6640,7630,8010,8980,9940,10700},
+                "08.01"=>new[]{1020,1740},"08.02"=>new[]{2240,3230},
+                "08.03"=>new[]{4210,5200,6250,7580,9330,9980,11000,12220},
                 "05.01"=>new[]{610,1850}, "05.02"=>new[]{2900,4480}, "05.03"=>new[]{5080,6170,7030},
                 "02.02"=>new[]{780,1660,3120,Kettle},
                 "02.03"=>new[]{3950,4680,5650,7120,8740,9660},
@@ -191,6 +193,44 @@ namespace Kommunisty.Games1
                 "04.03"=>new[]{8850,10950},
                 _=>Array.Empty<int>()
             };
+        }
+
+        void AppendLineExtensionEncounters()
+        {
+            if(LineExtensionStart==0)return;
+            var groupMembers=Id switch{
+                "06.01"=>new (int, int, float)[]{
+                    (10840,Foe.Courier,.25f), (11060,Foe.Spitter,.65f), (11240,1,.95f),
+                    (12100,0,.25f), (12320,Foe.Brute,.65f), (12540,Foe.Courier,.95f),
+                    (13300,Foe.Courier,.25f), (13520,Foe.Spitter,.65f), (13700,1,.95f)
+                },
+                "07.03"=>new (int, int, float)[]{
+                    (8240,Foe.Courier,.25f), (8430,1,.65f),
+                    (9220,0,.25f), (9430,Foe.Brute,.65f), (9600,Foe.Courier,.95f),
+                    (10380,Foe.Courier,.25f), (10540,1,.65f)
+                },
+                "08.03"=>new (int, int, float)[]{
+                    (10260,1,0f), (10440,1,0f), (10620,1,0f),
+                    (11530,1,0f), (11720,1,0f), (11910,1,0f)
+                },
+                _=>Array.Empty<(int, int, float)>()
+            };
+
+            var enemies=Enemies;
+            int stock=enemies.Length;
+            Array.Resize(ref enemies,stock+groupMembers.Length);
+            foreach(var (x,style,delay) in groupMembers){
+                var e=enemies[stock++]=new Foe(x,style){
+                    FieldFoe=true, FieldDelay=delay, Scale=FigureScale
+                };
+                if(WhiteMarch)PrepareWalker(e);
+                if(style==Foe.Spitter){
+                    e.Lob=true;
+                    foreach(var roof in ActiveCanopies)
+                        if(roof.Center==x){e.Rise=roof.Height;break;}
+                }
+            }
+            Enemies=enemies;
         }
 
         void EncounterStep(float dt,float next)
@@ -219,7 +259,7 @@ namespace Kommunisty.Games1
                     continue;
                 }
                 if(Chapter>=9&&LastEnemy(e,next,dt))continue;
-                // Gas still wakes every walker. Once upright, the formation uses the shared AI.
+                // LineEnemy handles ceiling drops and the walkers' gas and melee behavior.
                 if(Chapter>=6&&LineEnemy(e,next,dt)){
                     if(e.Strain==FoeStrain.Sapper&&e.StrainTime==0)EndFieldAttack(e);
                     continue;
@@ -723,12 +763,18 @@ namespace Kommunisty.Games1
         public bool CanHit{
             get {
                 var e=Nearest;
-                return StunLeft<=0&&OnRoad&&e!=null&&e.World>=CameraX&&Math.Abs(e.World-WorldX)<800&&
+                return StunLeft<=0&&OnRoad&&e!=null&&e.World>=CameraX&&e.World-CameraX<1280&&Math.Abs(e.World-WorldX)<RoadReach&&
                     e.Foot-99*e.Scale+CameraLift>=76&&e.Foot-99*e.Scale+CameraLift<622;
             }
         }
         // One damage event per victim, even where two outer rays overlap.
         public int RoadPower => PowerBonus+(Flow.Selected=="mosin"?(Mastered?3:2):1);
+        internal int RoadReach=>RivalActive||ArmedMold?1150:Flow.Selected switch {
+            "obrez" when Chapter>=4=>760,"pistol"=>880,"mosin"=>1100,"maxim"=>980,_=>800
+        };
+        internal int RoadPowerAt(Foe e)=>RoadPower+(Chapter>=4&&!ArmedMold&&Flow.Selected=="obrez"&&
+            !e.Walker&&!e.Crew&&(e.Kind is LastKind.Plain or LastKind.Hood or LastKind.Lizard or LastKind.Dumpling)&&
+            Math.Abs(e.World-WorldX)<230?1:0);
         public float ShotHold => (Flow.Selected=="pistol"?(Mastered?.09f:.125f):Flow.Selected=="mosin"?.31f:.205f)*AttackInterval;
         public const float Spread=.14f;
 
@@ -743,7 +789,7 @@ namespace Kommunisty.Games1
             : 0;
         internal int MagazineRounds => MagazineCapacity==0?0:
             magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
-        float ReloadTime => (Flow.Selected switch { "pistol"=>.9f, "mosin"=>.76f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f);
+        float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f);
         public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
         internal float ReloadProgress => Reloading?1-reloadLeft/ReloadTime:0;
         internal bool CanReload => !Lost&&!Flow.Done&&!ShawarmaWon&&StunLeft<=0&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
@@ -800,7 +846,7 @@ namespace Kommunisty.Games1
             Foe aimedNearest=aimed?Nearest:null;
             bool fan=Flow.Selected=="obrez", pierce=ArmedMold||Flow.Selected=="mosin";
             foreach(var e in Enemies){
-                if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e))continue;
+                if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e)||Math.Abs(e.World-WorldX)>RoadReach)continue;
                 float center=e.World-CameraX;
                 // In the race the rider sits above the wheels, the roadside bandits are smaller.
                 bool cart=e.Kind==LastKind.Medusa;
@@ -833,7 +879,10 @@ namespace Kommunisty.Games1
             }
             CrackCrate();
             SmashAlongShot();
-            if(ArmedMold&&primary!=null)SmashAt(primary.World,ImpactY,245,Facing);
+            if(ArmedMold&&primary!=null){
+                SmashAt(primary.World,ImpactY,Chapter==12?245:330,Facing);
+                if(Chapter!=12)HitSkyline(primary.World,Facing);
+            }
             flash=ShotHold;
         }
 
@@ -849,7 +898,7 @@ namespace Kommunisty.Games1
             e.HitPulse=.14f;
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
-            int hit=(power==0?RoadPower:power)*(ArmedMold?3:1);
+            int hit=(power==0?RoadPower:power)*(ArmedMold?(Chapter==12?3:4):1);
             if(e.Kind==LastKind.Double){
                 hit=MirrorPower(hit);
                 if(hit==0){e.Stagger=e.HitPulse=0;return;}

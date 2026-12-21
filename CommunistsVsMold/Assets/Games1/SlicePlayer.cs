@@ -113,11 +113,23 @@ namespace Kommunisty.Games1
             }
         }
         Camera sceneCamera;
-        RectTransform stage;
         Font font;
-        readonly List<StageImage> images = new List<StageImage>();
-        readonly List<Text> labels = new List<Text>();
-        int usedImages, usedLabels;
+        sealed class StageLayers
+        {
+            public RectTransform Root;
+            public readonly List<StageImage> Images=new List<StageImage>();
+            public readonly List<Text> Labels=new List<Text>();
+            public int UsedImages, UsedLabels;
+
+            public void Begin()=>UsedImages=UsedLabels=0;
+            public void End(){
+                for(int i=UsedImages;i<Images.Count;i++)Images[i].enabled=false;
+                for(int i=UsedLabels;i<Labels.Count;i++)Labels[i].enabled=false;
+            }
+        }
+        readonly StageLayers stage=new StageLayers();
+        static readonly StageMark SaveWarning=new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,
+            text="Прогресс не записан. Повторяем сохранение…"};
         float scale;
         Vector2 stageCenter;
         AudioSource effects, music, voice;
@@ -190,7 +202,7 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);
@@ -239,9 +251,14 @@ namespace Kommunisty.Games1
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = sceneCamera;
             canvas.planeDistance = 1;
-            stage = new GameObject("Stage", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
-            stage.SetParent(canvas.transform, false);
-            stage.sizeDelta = new Vector2(1280,720);
+            stage.Root=new GameObject("Stage",typeof(RectTransform),typeof(RectMask2D)).GetComponent<RectTransform>();
+            stage.Root.SetParent(canvas.transform,false);
+            stage.Root.sizeDelta=new Vector2(1280,720);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            touchLayers.Root=new GameObject("Touch Controls",typeof(RectTransform)).GetComponent<RectTransform>();
+            touchLayers.Root.SetParent(canvas.transform,false);
+            touchLayers.Root.sizeDelta=stage.Root.sizeDelta;
+#endif
             Resize();
         }
         void Update(){
@@ -344,7 +361,8 @@ namespace Kommunisty.Games1
 #endif
             bool touchInput=false;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            touchInput=SampleAndroidTouch(ref axis,ref key,ref runHeld,ref fireHeld,out var touchAim,out var touchAction);
+            touchInput=SampleAndroidTouch(ref axis,ref key,ref runHeld,ref fireHeld,click||fire,
+                out var touchAim,out var touchAction);
             if(touchInput){
                 // Legacy input can also report a touch as a mouse press.
                 click=false;mouseHeld=false;tracking=false;
@@ -373,6 +391,7 @@ namespace Kommunisty.Games1
                 pointer=aimHeld=true;
                 action="aim";
                 right=Vector2.zero;
+                session.MouseMoved();
             }
             string touchScene=game.Id;
             string touchScreen=session.Screen;
@@ -385,9 +404,12 @@ namespace Kommunisty.Games1
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(touchWasGameplay!=session.CanAim||touchScreen!=session.Screen||game!=session.Game||
                 touchScene!=session.Game.Id||touchAttempt!=session.Game.Attempt||touchWasRoad!=session.Game.OnRoad||
-                touchWasMounted!=session.Game.Mounted)ResetAndroidControls();
+                touchWasMounted!=session.Game.Mounted)ResetAndroidControls(androidTouchDown);
 #endif
             game=session.Game;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(session.CanAim)LayoutAndroidButtons();
+#endif
             renderFrame=session.Draw();
             SyncMusic(renderFrame);
             var save=session.TakeSave();
@@ -400,23 +422,29 @@ namespace Kommunisty.Games1
 #if UNITY_ANDROID && !UNITY_EDITOR
         const float StickDeadZone=.22f, JumpThreshold=.58f, JumpReset=.26f;
         const float UpperRow=296, PrimaryRow=411, LowerRow=524, MainButtonHeight=98, LowerButtonHeight=94;
+        const float PadWidth=124, PadPitch=144, ControlGap=8, ButtonScaleStep=.09f;
         const string TouchKey="games1.touch.";
         const string TouchInk="211D19", TouchCream="F6E7C4", TouchGold="E5AC4A", TouchMuted="A99B82";
         readonly int[] layout=new int[4];
         float StickRadius=>56f*ButtonScale;
         float StickKnobRadius=>23f*ButtonScale;
-        float ButtonScale=>1f+.09f*(layout[0]-1);
+        float ButtonScale=>1f+ButtonScaleStep*(layout[0]-1);
         float Raise=>layout[1]*18f;
         float Sensitivity=>1f+.3f*(layout[3]-1);
         string ButtonPaper=>layout[2]==0?"211D1959":layout[2]==1?"211D19AE":"211D19EC";
         float[] StickBase,StickKnob;
-        // The banks stop above the portrait and leave the middle of the stage clear.
-        Rect MoveArea=>new Rect(16,469-Raise,274,126);
-        Rect AimArea=>new Rect(990,469-Raise,274,126);
+        readonly StageLayers touchLayers=new StageLayers();
+        float touchSideSpace;
+        float BankX(bool right,float inset)=>right?1280+touchSideSpace-inset:inset-touchSideSpace;
+        Rect StickArea(bool right){
+            // Reserve the first two columns and start below the largest primary-row button.
+            const float inset=16, width=272, height=126;
+            float y=PrimaryRow-Raise+MainButtonHeight*(1f+ButtonScaleStep)/2+ControlGap;
+            return new Rect(BankX(right,inset)-(right?width:0),y,width,height);
+        }
         Rect PadRect(bool right,int col,float y,float height){
-            float w=124*ButtonScale,h=height*ButtonScale;
-            float x=84+140*col;
-            return new Rect((right?1280-x:x)-w/2,y-Raise-h/2,w,h);
+            float w=PadWidth*ButtonScale,h=height*ButtonScale;
+            return new Rect(BankX(right,84+PadPitch*col)-w/2,y-Raise-h/2,w,h);
         }
         Rect RunButton=>PadRect(false,0,UpperRow,MainButtonHeight);
         Rect FireButton=>PadRect(true,0,PrimaryRow,MainButtonHeight);
@@ -431,6 +459,12 @@ namespace Kommunisty.Games1
             public bool Ready, Active;
         }
 
+        struct AndroidCommand
+        {
+            public string Action;
+            public bool StageTap;
+        }
+
         readonly List<AndroidButton> androidButtons=new List<AndroidButton>(12);
         void LayoutAndroidButtons(){
             androidButtons.Clear();
@@ -438,7 +472,7 @@ namespace Kommunisty.Games1
                 androidButtons.Add(new AndroidButton{Area=PadRect(right,col,y,y==LowerRow?LowerButtonHeight:MainButtonHeight),Command=command,
                     Label=label,Ready=ready,Active=active});
             }
-            // Frame accepts one discrete command. Pause and combat actions come first.
+            // This order breaks ties between buttons pressed in the same frame.
             Add(false,2,UpperRow,"pause","ПАУЗА");
             Add(false,1,PrimaryRow,"pounce","НАСКОК",game.CanPounce);
             Add(true,1,PrimaryRow,"quickWater","КИПЯТОК",game.BagAvailable&&game.Drinks>0&&game.Life<game.MaxLife);
@@ -458,16 +492,20 @@ namespace Kommunisty.Games1
         void LoadLayout(){
             for(int i=0;i<layout.Length;i++)
                 layout[i]=Mathf.Clamp(PlayerPrefs.GetInt(TouchKey+i,i==1?0:1),0,2);
-            RefreshTouchLayout();
+            RefreshStickDiscs();
+            for(int i=0;i<touchOptions.Length;i++)RefreshTouchOption(i);
         }
-        void RefreshTouchLayout(){
+        void RefreshStickDiscs(){
             StickBase=TouchDisc(StickRadius);
             StickKnob=TouchDisc(StickKnobRadius);
-            touchOptions[0]="РАЗМЕР   "+Mathf.RoundToInt(ButtonScale*100)+"%";
-            touchOptions[1]="ВЫСОТА   "+(layout[1]+1)+" / 3";
-            touchOptions[2]="ВИДИМОСТЬ   "+(layout[2]+1)+" / 3";
-            touchOptions[3]="ЧУВСТВИТЕЛЬНОСТЬ   "+Mathf.RoundToInt(Sensitivity*100)+"%";
-            ResetAndroidControls();
+        }
+        void RefreshTouchOption(int i){
+            touchOptions[i]=i switch {
+                0=>"РАЗМЕР   "+Mathf.RoundToInt(ButtonScale*100)+"%",
+                1=>"ВЫСОТА   "+(layout[1]+1)+" / 3",
+                2=>"ВИДИМОСТЬ   "+(layout[2]+1)+" / 3",
+                _=>"ЧУВСТВИТЕЛЬНОСТЬ   "+Mathf.RoundToInt(Sensitivity*100)+"%"
+            };
         }
         bool ChangeLayout(Vector2 tap){
             for(int i=0;i<layout.Length;i++){
@@ -479,7 +517,9 @@ namespace Kommunisty.Games1
                 }catch(PlayerPrefsException){
                     Debug.LogWarning("Games1: не удалось записать настройки сенсорного управления.");
                 }
-                RefreshTouchLayout();
+                if(i==0)RefreshStickDiscs();
+                RefreshTouchOption(i);
+                ResetAndroidControls(androidTouchDown);
                 touchOption=i;
                 touchFeedbackUntil=Time.unscaledTime+.15f;
                 return true;
@@ -501,21 +541,24 @@ namespace Kommunisty.Games1
         }
 
         readonly List<AndroidContact> androidContacts=new List<AndroidContact>(10);
+        readonly Queue<AndroidCommand> touchCommands=new Queue<AndroidCommand>(16);
         AndroidStick moveStick, aimStick;
         int? runFinger, fireFinger;
+        Vector2 lastTouchAim;
         bool jumpLatched, runTouchActive, fireTouchActive;
-        int deferredButtons;
-        bool androidPaused, waitTouchNeutral;
+        bool androidPaused, waitTouchNeutral, androidTouchDown;
         ScreenOrientation touchOrientation;
+        Rect touchViewport, touchVisible;
         string touchButtonCommand;
         int touchOption=-1;
         float touchFeedbackUntil;
 
-        void ResetAndroidControls(bool waitForRelease=false){
+        void ResetAndroidControls(bool waitForRelease){
             moveStick=aimStick=default;
             runFinger=fireFinger=null;
             jumpLatched=runTouchActive=fireTouchActive=false;
-            deferredButtons=0;
+            lastTouchAim=Vector2.zero;
+            touchCommands.Clear();
             touchButtonCommand=null;
             touchOption=-1;
             waitTouchNeutral|=waitForRelease;
@@ -610,13 +653,13 @@ namespace Kommunisty.Games1
             return false;
         }
 
-        bool SampleAndroidTouch(ref int axis,ref string key,ref bool runHeld,ref bool fireHeld,
+        bool SampleAndroidTouch(ref int axis,ref string key,ref bool runHeld,ref bool fireHeld,bool physicalAction,
             out Vector2 aim,out string action){
             aim=Vector2.zero;
             action=null;
-            bool touched=ReadAndroidContacts(out bool down,out bool pressed);
+            bool touched=ReadAndroidContacts(out androidTouchDown,out bool pressed);
             if(waitTouchNeutral){
-                waitTouchNeutral=down;
+                waitTouchNeutral=androidTouchDown;
                 return touched;
             }
             if(!session.CanAim){
@@ -629,8 +672,10 @@ namespace Kommunisty.Games1
                 return touched;
             }
 
+            Rect moveArea=StickArea(false), aimArea=StickArea(true);
+            Rect runButton=RunButton, fireButton=FireButton;
             bool stickJump=false;
-            if(ReadAndroidStick(MoveArea,ref moveStick,out bool captured)){
+            if(ReadAndroidStick(moveArea,ref moveStick,out bool captured)){
                 if(captured)jumpLatched=false;
                 float horizontal=moveStick.Offset.x;
                 axis=Mathf.Abs(horizontal)>StickDeadZone?Math.Sign(horizontal):0;
@@ -639,59 +684,47 @@ namespace Kommunisty.Games1
                 else if(up>=JumpThreshold&&!jumpLatched)jumpLatched=stickJump=true;
             }else jumpLatched=false;
 
-            if(ReadAndroidStick(AimArea,ref aimStick,out _)&&aimStick.Offset.sqrMagnitude>StickDeadZone*StickDeadZone)
-                aim=aimStick.Offset.normalized;
-            runTouchActive=ReadAndroidControl(RunButton,ref runFinger,out _,out _);
-            fireTouchActive=ReadAndroidControl(FireButton,ref fireFinger,out _,out _);
+            if(ReadAndroidStick(aimArea,ref aimStick,out _)&&aimStick.Offset.sqrMagnitude>StickDeadZone*StickDeadZone)
+                aim=lastTouchAim=aimStick.Offset.normalized;
+            runTouchActive=ReadAndroidControl(runButton,ref runFinger,out _,out _);
+            fireTouchActive=ReadAndroidControl(fireButton,ref fireFinger,out _,out _);
             if(game.Mounted)fireHeld|=runTouchActive;
             else runHeld|=runTouchActive;
-            if(fireTouchActive&&aim==Vector2.zero)
-                aim=new Vector2(axis!=0?axis:game.Facing,0);
+            if(fireTouchActive)
+                aim=lastTouchAim!=Vector2.zero?lastTouchAim:new Vector2(axis!=0?axis:game.Facing,0);
 
-            if(pressed||stickJump||deferredButtons!=0){
-                LayoutAndroidButtons();
-                string mobileCommand=ReadAndroidButtons(stickJump);
-                if(mobileCommand!=null)key=mobileCommand;
-                else if(pressed){
-                    action=AndroidStageTap();
-                    if(action!=null&&aim!=Vector2.zero){key=action;action=null;}
+            if(pressed||stickJump)QueueAndroidButtons(pressed,stickJump);
+            if(pressed)QueueAndroidStageTaps(moveArea,aimArea,runButton,fireButton);
+            if(key==null&&(!physicalAction||touched)&&touchCommands.Count>0){
+                var command=touchCommands.Dequeue();
+                if(command.StageTap&&aim==Vector2.zero)action=command.Action;
+                else key=command.Action;
+                if(!command.StageTap){
+                    touchButtonCommand=command.Action;
+                    touchFeedbackUntil=Time.unscaledTime+.15f;
                 }
             }
             return touched;
         }
 
-        string ReadAndroidButtons(bool stickJump){
-            // A simultaneous tap has one more update to reach the simulation.
-            int previous=deferredButtons;
-            deferredButtons=0;
-            string command=null;
-            for(int i=0;i<androidButtons.Count;i++){
-                var button=androidButtons[i];
-                if(!button.Ready)continue;
-                int bit=1<<i;
-                bool pressed=AndroidButtonPressed(button.Area)||(stickJump&&button.Command=="jump");
-                if(command==null&&(pressed||(previous&bit)!=0))command=button.Command;
-                else if(pressed&&button.Command!="deal"&&button.Command!="secret")deferredButtons|=bit;
+        void QueueAndroidButtons(bool pressed,bool stickJump){
+            foreach(var button in androidButtons){
+                if(touchCommands.Count<12&&button.Ready&&((pressed&&AndroidButtonPressed(button.Area))||(stickJump&&button.Command=="jump")))
+                    touchCommands.Enqueue(new AndroidCommand{Action=button.Command});
             }
-            if(command!=null){
-                touchButtonCommand=command;
-                touchFeedbackUntil=Time.unscaledTime+.15f;
-            }
-            return command;
         }
 
-        string AndroidStageTap(){
+        void QueueAndroidStageTaps(Rect moveArea,Rect aimArea,Rect runButton,Rect fireButton){
             foreach(var contact in androidContacts){
                 Vector2 start=contact.Start;
-                if(!contact.Began||MoveArea.Contains(start)||AimArea.Contains(start)||
-                    RunButton.Contains(start)||FireButton.Contains(start))continue;
+                if(!contact.Began||!OnCanvas(start)||moveArea.Contains(start)||aimArea.Contains(start)||
+                    runButton.Contains(start)||fireButton.Contains(start))continue;
                 bool overButton=false;
                 foreach(var button in androidButtons)overButton|=button.Area.Contains(start);
                 if(overButton)continue;
                 string hit=Hit(start);
-                if(hit!=null&&hit!="aim"&&hit!="panel")return hit;
+                if(touchCommands.Count<12&&hit!=null&&hit!="aim"&&hit!="panel")touchCommands.Enqueue(new AndroidCommand{Action=hit,StageTap=true});
             }
-            return null;
         }
 
         Vector2 AndroidAimPoint(Vector2 direction){
@@ -714,11 +747,10 @@ namespace Kommunisty.Games1
                 return;
             }
             if(!session.CanAim)return;
-            TouchStick(MoveArea.center,moveStick,"ДВИЖЕНИЕ");
-            TouchStick(AimArea.center,aimStick,"ПРИЦЕЛ");
+            TouchStick(StickArea(false).center,moveStick,"ДВИЖЕНИЕ");
+            TouchStick(StickArea(true).center,aimStick,"ПРИЦЕЛ");
             TouchButton(RunButton,game.Mounted?"ТАРАН":"БЕГ",active:runTouchActive);
             TouchButton(FireButton,"ОГОНЬ",active:fireTouchActive||aimStick.Offset.sqrMagnitude>StickDeadZone*StickDeadZone);
-            LayoutAndroidButtons();
             foreach(var button in androidButtons)
                 TouchButton(button.Area,button.Label,button.Ready,button.Active||feedback&&touchButtonCommand==button.Command);
         }
@@ -758,7 +790,7 @@ namespace Kommunisty.Games1
             touchMark.x=area.x;touchMark.y=area.y;touchMark.w=area.width;touchMark.h=area.height;
             touchMark.paper=paper;touchMark.text=label;touchMark.ink=ink;touchMark.size=size;
             touchMark.polygon=polygon;
-            Draw(touchMark);
+            Draw(touchMark,touchLayers);
         }
 #endif
         void Resize()
@@ -770,24 +802,31 @@ namespace Kommunisty.Games1
             // Keep the entire interface within the physical display's usable area.
             if(!sceneCamera.targetTexture){
                 Rect safe=Screen.safeArea;
-                var clipped=Rect.MinMaxRect(Mathf.Max(viewport.xMin,safe.xMin),Mathf.Max(viewport.yMin,safe.yMin),
+                Rect clipped=Rect.MinMaxRect(Mathf.Max(viewport.xMin,safe.xMin),Mathf.Max(viewport.yMin,safe.yMin),
                     Mathf.Min(viewport.xMax,safe.xMax),Mathf.Min(viewport.yMax,safe.yMax));
                 if(clipped.width>0&&clipped.height>0)visible=clipped;
             }
 #endif
-            float nextScale = Mathf.Min(visible.width/1280f, visible.height/720f);
+            float nextScale=Mathf.Max(0,Mathf.Min(visible.width/1280f,visible.height/720f));
             var nextOffset=visible.center-viewport.center;
 #if UNITY_ANDROID && !UNITY_EDITOR
             var orientation=Screen.orientation;
-            if(scale>0&&(orientation!=touchOrientation||!Mathf.Approximately(scale,nextScale)||stageCenter!=visible.center))
+            if(touchViewport.width>0&&(orientation!=touchOrientation||touchViewport!=viewport||touchVisible!=visible))
                 ResetAndroidControls(true);
             touchOrientation=orientation;
+            touchViewport=viewport;
+            touchVisible=visible;
+            touchSideSpace=nextScale>0?Mathf.Max(0,(visible.width/nextScale-1280)*.5f):0;
 #endif
-            if(Mathf.Approximately(scale,nextScale)&&stageCenter==visible.center&&stage.anchoredPosition==nextOffset)return;
+            if(Mathf.Approximately(scale,nextScale)&&stageCenter==visible.center&&stage.Root.anchoredPosition==nextOffset)return;
             scale=nextScale;
             stageCenter=visible.center;
-            stage.anchoredPosition=nextOffset;
-            stage.localScale = Vector3.one * scale;
+            stage.Root.anchoredPosition=nextOffset;
+            stage.Root.localScale=Vector3.one*scale;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            touchLayers.Root.anchoredPosition=nextOffset;
+            touchLayers.Root.localScale=stage.Root.localScale;
+#endif
         }
 
         Vector2 Local(Vector2 point)
@@ -807,21 +846,32 @@ namespace Kommunisty.Games1
             return session.CanAim?"aim":null;
         }
 
-        // Reuse graphics in draw order. Only the stage is scaled, so text and hit areas stay aligned.
-        T Layer<T>(List<T> pool, ref int used, StageMark mark) where T : Graphic
+        // Reuse graphics in draw order within each canvas layer.
+        T Layer<T>(StageLayers layers,List<T> pool,ref int used,StageMark mark) where T : Graphic
         {
             if (used == pool.Count)
             {
                 var layer = new GameObject(typeof(T).Name, typeof(RectTransform)).AddComponent<T>();
                 layer.raycastTarget = false;
-                layer.rectTransform.SetParent(stage,false);
+                layer.rectTransform.SetParent(layers.Root,false);
                 layer.rectTransform.anchorMin = layer.rectTransform.anchorMax = layer.rectTransform.pivot = Vector2.up;
+                if(layer is Text label){
+                    label.font=font;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    label.fontStyle=FontStyle.Normal; // The embedded face is already bold.
+#else
+                    label.fontStyle=FontStyle.Bold;
+#endif
+                    label.alignment=TextAnchor.MiddleCenter;
+                    label.supportRichText=false;
+                    label.verticalOverflow=VerticalWrapMode.Overflow;
+                }
                 pool.Add(layer);
             }
             var graphic = pool[used++];
             graphic.enabled = true;
             var rect = graphic.rectTransform;
-            int order = usedLabels + usedImages - 1;
+            int order=layers.UsedLabels+layers.UsedImages-1;
             if (rect.GetSiblingIndex() != order) rect.SetSiblingIndex(order);
             rect.anchoredPosition = new Vector2(mark.x,-mark.y);
             rect.sizeDelta = new Vector2(mark.w,mark.h);
@@ -832,22 +882,19 @@ namespace Kommunisty.Games1
         void LateUpdate()
         {
             if (game == null) return;
-            usedImages = usedLabels = 0;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            // Hit testing uses the last rendered stage until Update supplies the next frame.
+            stage.Begin();
             renderFrame??=session.Draw();
-            foreach(var m in renderFrame)Draw(m);
+            foreach(var m in renderFrame)Draw(m,stage);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            touchLayers.Begin();
             DrawAndroidTouchControls();
+            if(unsaved!=null)Draw(SaveWarning,touchLayers);
+            touchLayers.End();
 #else
-            foreach (var m in renderFrame??session.Draw()) Draw(m);
             renderFrame=null;
+            if(unsaved!=null)Draw(SaveWarning,stage);
 #endif
-            if(unsaved!=null){
-                Draw(new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,
-                    text="Прогресс не записан. Повторяем сохранение…"});
-            }
-            for (int i=usedImages;i<images.Count;i++) images[i].enabled=false;
-            for (int i=usedLabels;i<labels.Count;i++) labels[i].enabled=false;
+            stage.End();
         }
 
         Color Tint(string value){
@@ -856,7 +903,7 @@ namespace Kommunisty.Games1
             }
             return c;
         }
-        void Draw(StageMark m){
+        void Draw(StageMark m,StageLayers layers){
             if(m.art!=null){
                 if(!art.TryGetValue(m.art,out var texture)){
                     texture=Resources.Load<Texture2D>("Games1Art/"+m.art);
@@ -869,7 +916,7 @@ namespace Kommunisty.Games1
                 float h=m.art switch{"officer" or "moldlenin"=>724,"carry"=>1247,"landmarks"=>1024,"run"=>1024,"poses"=>1024,"sleep"=>1024,_=>texture.height};
                 var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
                     new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
-                var picture = Layer(images,ref usedImages,m);
+                var picture=Layer(layers,layers.Images,ref layers.UsedImages,m);
                 picture.Polygon = null;
                 picture.BlendLeft = m.blendLeft;
                 picture.material=printed.Contains(m.art)?printInk:null;
@@ -879,7 +926,7 @@ namespace Kommunisty.Games1
                 return;
             }
             if(m.paper!=null){
-                var paper = Layer(images,ref usedImages,m);
+                var paper=Layer(layers,layers.Images,ref layers.UsedImages,m);
                 paper.material=null;
                 paper.Polygon = m.polygon;
                 paper.BlendLeft = 0;
@@ -889,18 +936,9 @@ namespace Kommunisty.Games1
             }
             if (!string.IsNullOrEmpty(m.text))
             {
-                var label = Layer(labels,ref usedLabels,m);
-                label.font = font;
-#if UNITY_WEBGL && !UNITY_EDITOR
-                label.fontStyle = FontStyle.Normal; // The embedded face is already bold.
-#else
-                label.fontStyle = FontStyle.Bold;
-#endif
-                label.alignment = TextAnchor.MiddleCenter;
+                var label=Layer(layers,layers.Labels,ref layers.UsedLabels,m);
                 label.color = Tint(m.ink);
                 label.fontSize = m.size;
-                label.supportRichText = false;
-                label.verticalOverflow = VerticalWrapMode.Overflow;
                 label.text = m.text;
             }
         }

@@ -525,8 +525,8 @@ namespace Kommunisty.Games1
         }
         static void EconomyBalanceChecks(CampaignData data){
             foreach(var (id,start,level,price,rareKey,rareCost) in new[]{
-                ("02.03",3750,1,8,"buyRareHerbs",20), ("04.02",3380,4,10,"buyRareInsoles",26),
-                ("06.01",220,7,14,"buyRareCharm",34), ("10.01",220,10,18,"buyRareHerbs",28)}){
+                ("02.03",3750,1,8,"buyRareHerbs",28), ("04.02",3380,4,10,"buyRareInsoles",38),
+                ("06.01",220,7,14,"buyRareCharm",51), ("10.01",220,10,18,"buyRareHerbs",40)}){
                 void Expect(bool ok,string part){if(!ok)throw new Exception($"105 balance {id}: {part}");}
                 SliceGame Road(int rank){
                     var game=new SliceGame(data);
@@ -580,7 +580,7 @@ namespace Kommunisty.Games1
                 int earned=g.Coins-cash;
                 bool first=id=="02.03";
                 int orderReward=g.OrderDone?OrderCoins(g.Chapter):0;
-                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:18)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
+                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:8)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
                 if(first)Expect(new[]{3950,4680,5650,7120,8740,9660}.All(g.Water.Contains)&&g.Water.Length<=8,
                     "opening water points and limited supply");
                 else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=(g.Chapter>=9?1650:1450)),"spaced road water");
@@ -623,6 +623,28 @@ namespace Kommunisty.Games1
             var resumed=new SliceGame(data);
             Expect(resumed.RestoreCheckpoint(body+"|"+CheckpointChecksum(body).ToString("X8"))&&
                 resumed.WorldX==SquareExit,"legacy luggage checkpoint");
+            foreach(var (scene,item,oldBoundary,boundary) in new[]{
+                ("06.02","maxim",10360,WagonExit),("07.04","special",7880,SquareBags),
+                ("07.07","special",11340,SquareExit),("08.04","gas",9920,HollandExit)}){
+                var prior=new SliceGame(data);
+                Expect(prior.Flow.RestoreCheckpoint(scene,item,false,false),"legacy boundary scene "+scene);
+                prior.ResetStage();prior.WorldX=boundary;
+                string[] record=prior.Checkpoint().Split('|');record[0]="3";record[3]=oldBoundary.ToString();
+                string legacyBody=string.Join("|",record.Take(record.Length-1));
+                var upgraded=new SliceGame(data);
+                Expect(upgraded.RestoreCheckpoint(legacyBody+"|"+CheckpointChecksum(legacyBody).ToString("X8"))&&
+                    upgraded.WorldX==boundary&&upgraded.Flow.Selected==item,"beta142 boundary migration "+scene);
+            }
+            foreach(var (scene,start,item,oldEnd,newEnd) in new[]{
+                ("06.01",220,"maxim",10360,WagonExit),("07.03",220,"special",7880,SquareBags),
+                ("08.03",Formation,"gas",9920,HollandExit)}){
+                var extended=new SliceGame(data);
+                Expect(extended.Flow.RestoreCheckpoint(scene,item,false,false),"extended scene "+scene);
+                extended.ResetStage();extended.WorldX=start;extended.StartRoad();
+                Expect(extended.Goal==newEnd&&extended.Enemies.Count(e=>e.World>oldEnd)>=6&&
+                    extended.ActiveCanopies.Any(c=>c.Center>oldEnd&&c.Height>=400),"new authored groups and upper route "+scene);
+                if(scene=="08.03")Expect(extended.Enemies.Where(e=>e.World>oldEnd).All(e=>e.Walker&&e.Rising<0),"new white walkers remain dormant");
+            }
             var approach=new SliceGame(data);
             Expect(approach.Flow.RestoreCheckpoint("07.06","special",false,false),"controller approach");
             approach.ResetStage();approach.WorldX=SquareBags;approach.StartRoad();

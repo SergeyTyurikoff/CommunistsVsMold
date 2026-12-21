@@ -12,13 +12,13 @@ namespace Kommunisty.Games1
             "Оптимизация расходов","Культ личности","Здравпункт","На подрессорках",
             "Дивиденды","Субботник","Сверх плана","Ударник"};
         internal static readonly string[] Benefits={
-            "Каждая 3-я победа даёт ещё 10 опыта","+1 монета за каждую победу","Кипяток лечит ещё на 8 ОЗ",
-            "При 35 ОЗ и ниже сила удара +1","+3 монеты за победу, предел ОЗ −10","За серию от 3 побед ещё +1 монета",
+            "Каждая 3-я победа даёт ещё 10 опыта","+1 монета за 3 победы","Кипяток лечит ещё на 8 ОЗ",
+            "При 35 ОЗ и ниже сила удара +1","+3 монеты за 3 победы, предел ОЗ −10","Ещё +1 монета за 3 победы в серии",
             "Кипяток лечит ещё на 6 ОЗ","Отскок от врага выше на 20%",
-            "Каждая 4-я победа даёт ещё 8 монет","Отскок от врага выше на 10%",
+            "Каждая 4-я победа даёт ещё 4 монеты","Отскок от врага выше на 10%",
             "Рывок в воздухе длиннее на 25%","Замедление после точного уклонения дольше"};
         internal static readonly string[] Relics={"Нефтяной пай","Гудок","Чешуя","Ключ","Зеркало"};
-        internal static readonly string[] RelicEffects={"+1 монета за победу","Высокий отскок","−5% урона","+5 ОЗ к лечению","−10% урона"};
+        internal static readonly string[] RelicEffects={"+1 монета за 3 победы","Высокий отскок","−5% урона","+5 ОЗ к лечению","−10% урона"};
         // Advanced nodes require the parent in the corresponding column.
         static bool ValidPath(int branch,int level,int talents){
             int parents=(talents&1)!=0?talents:talents>>3;
@@ -79,7 +79,7 @@ namespace Kommunisty.Games1
         string creed;
         internal string Creed=>creedSeconds>0&&!TwinScene?creed:null;
         internal int BonusCash=>ForgeIncome+(HasCard(Levy)?1:0)+(Capital&&Major(0)?2:0)+(HasCard(Cuts)?3:0)+
-            (HasCard(Cult)&&Chain>=2?1:0)+(HasCard(Dividend)&&Wins%4==0?8:0)+(Relic(0)?1:0);
+            (HasCard(Cult)&&Chain>=2?1:0)+(Relic(0)?1:0);
         internal float Plating=>(Commune&&Major(1)?.88f:1)*ForgeGuard*(Relic(2)?.95f:1)*(Relic(4)?.90f:1);
         internal bool RedPower=>HasCard(RedAlert)&&Life<=35;
         void AwardRelic(int i){
@@ -134,8 +134,8 @@ namespace Kommunisty.Games1
                 Box(x,y,393,21,SliceGame.ForProfit(i)?"345034":"443528",name,16,Ivory);owned++;
             }
             for(int i=0;i<2;i++){
-                string name=g.Capital?(i==0?"Рента  ·  +2 монеты":"Картель  ·  при 75 монетах сила +1"):
-                    (i==0?"Бригада  ·  ещё +2 ОЗ за победу":"Круговая порука  ·  −12% урона");
+                string name=g.Capital?(i==0?"Рента  ·  +2 монеты за 3 победы":"Картель  ·  при 75 монетах сила +1"):
+                    (i==0?"Бригада  ·  ещё +2 ОЗ от кипятка":"Круговая порука  ·  −12% урона");
                 string status=g.Major(i)?"★  ":g.CanMajor(i)?"+  ":!g.Commune&&!g.Capital?"Нужен путь   /   ":!g.Gift((g.Capital?4:1)+i)?"Нужен талант "+(i+2)+"   /   ":g.Level<7?"Ур. 7   /   ":"Ур. 9   /   ";
                 Box(34+i*613,449,598,42,g.CanMajor(i)?Gold:g.Major(i)?Leaf:DarkBrass,status+name+(g.Capital?"   ·   +4%":""),
                     17,g.CanMajor(i)?Black:Ivory,g.CanMajor(i)?"major"+i:"panel");

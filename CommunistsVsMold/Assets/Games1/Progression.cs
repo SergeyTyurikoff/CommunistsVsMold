@@ -6,8 +6,11 @@ namespace Kommunisty.Games1
     {
         internal const int StatCap = 3, LevelCap = 1 + 3 * StatCap;
         internal const int SpeedPercentPerPoint = 8;
-        // Entering level 2 costs 30 XP, then 40, 50, ...
-        static int FloorXP(int level) => (level - 1) * (level + 4) * 5;
+        // The whole story has about 270 ordinary victories before route expansion.
+        // Rank 2 is still part of the tutorial; the remaining steps follow the campaign.
+        static readonly int[] rankXP={0,30,190,500,1080,1800,2250,2700,3100,3400};
+        static int FloorXP(int level) => rankXP[level-1];
+        static int LegacyFloorXP(int level) => (level - 1) * (level + 4) * 5;
         static int LevelFor(int total)
         {
             int rank = 1;
@@ -30,7 +33,7 @@ namespace Kommunisty.Games1
         internal int Speed => growth.speed;
         internal int Defense => growth.defense;
         internal int LevelXP => growth.xp - FloorXP(Level);
-        internal int XPNeeded => Level == LevelCap ? 0 : (Level + 2) * 10;
+        internal int XPNeeded => Level == LevelCap ? 0 : FloorXP(Level+1)-FloorXP(Level);
         internal float RunSpeed => 370 * (1 + Speed * SpeedPercentPerPoint / 100f)*RareSpeed*ForgeSpeed*(Mutant?(Capital?.8f:1.2f):1);
         internal bool CanInspect => BagAvailable && !Mushroom;
         internal bool StatsOpen => supplyPanel == SupplyPanel.Stats;
@@ -65,6 +68,8 @@ namespace Kommunisty.Games1
         }
 
         void EarnVictory(){
+            // High-rank farming still pays, but a long campaign retains room for the last rank.
+            if(Chapter<11&&Level>=9&&run.wins%3!=0)return;
             growth.xp = Math.Min(FloorXP(LevelCap), growth.xp + 10);
             if(Level>1&&run.seed==0)run.seed=1+(int)(CheckpointChecksum(Id+"."+CycleNumber+"."+savedRun.wins)%65535);
         }
@@ -83,13 +88,25 @@ namespace Kommunisty.Games1
             }
         }
 
-        static bool ReadGrowth(string[] f, out Growth value)
+        static bool ReadGrowth(string[] f, bool oldCurve, out Growth value)
         {
             value = default;
-            return f.Length == 17 && TryCheckpointInt(f[13], FloorXP(LevelCap), out value.xp)
-                && value.xp % 10 == 0 && TryCheckpointInt(f[14], StatCap, out value.vitality)
-                && TryCheckpointInt(f[15], StatCap, out value.speed)
-                && TryCheckpointInt(f[16], StatCap, out value.defense) && value.Free >= 0;
+            if(f.Length!=17||!TryCheckpointInt(f[13],oldCurve?LegacyFloorXP(LevelCap):FloorXP(LevelCap),out value.xp)||
+                value.xp%10!=0||!TryCheckpointInt(f[14],StatCap,out value.vitality)||
+                !TryCheckpointInt(f[15],StatCap,out value.speed)||!TryCheckpointInt(f[16],StatCap,out value.defense))return false;
+            if(oldCurve){
+                // Preserve both rank and progress within it, including already spent points.
+                int level=1;
+                while(level<LevelCap&&value.xp>=LegacyFloorXP(level+1))level++;
+                if(level==LevelCap)value.xp=FloorXP(level);
+                else{
+                    int earned=value.xp-LegacyFloorXP(level);
+                    int span=LegacyFloorXP(level+1)-LegacyFloorXP(level);
+                    int nextSpan=FloorXP(level+1)-FloorXP(level);
+                    value.xp=FloorXP(level)+earned*nextSpan/span/10*10;
+                }
+            }
+            return value.Free>=0;
         }
     }
 

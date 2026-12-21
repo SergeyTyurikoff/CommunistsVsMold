@@ -14,7 +14,7 @@ namespace Kommunisty.Games1
         int Incoming(int amount)=>Math.Max(1,(int)Math.Round(amount*Plating*RareDamageScale*LossScale*(Gift(2)?.9f:1)*(Mutant&&!Capital?1.25f:1)*(Plus?1.12f:1)*(1-.08f*Defense)*(HasPrint(GuardPrint)?.75f:1)));
         internal bool CellarOpen {get;private set;}
         internal bool TeaTaken {get;private set;}
-        internal static int Price(int print)=>print==PowerPrint?14:print==LongDash?10:18;
+        internal int Price(int print)=>Chapter<=4?(print==PowerPrint?14:print==LongDash?10:18):(print==PowerPrint?22:print==LongDash?18:30);
 
         bool BuyPrint(int print){
             int cost=Price(print);
@@ -99,7 +99,7 @@ namespace Kommunisty.Games1
             Box(949,181,308,75,SupplyRed,"УЛУЧШЕНИЯ",20);
             void Offer(int y,int print,string label,string key){
                 bool owned=g.HasPrint(print);
-                int price=SliceGame.Price(print);
+                int price=g.Price(print);
                 bool ready=!owned&&price<=g.Coins;
                 Box(960,y,286,80,ready?SupplyPaper:"43382E",key:ready?key:"panel");
                 Box(964,y+5,278,34,null,label,19,ready?Black:Cream);

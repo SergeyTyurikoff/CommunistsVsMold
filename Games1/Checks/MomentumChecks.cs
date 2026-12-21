@@ -87,11 +87,16 @@ namespace Kommunisty.Games1
                 wave.CrowdStep(220,.02f);
                 Expect(wave.RushGift>0,"event trigger");
                 wave.PayVictory(new Foe(0,0));
-                Expect(wave.Life==84&&wave.Coins==(payday?17:15),"rush reward does not heal");
+                Expect(wave.Life==84&&wave.Coins==(payday?16:14),"rush reward does not heal");
             }
-            var g=Station();g.growth.xp=FloorXP(10);g.Coins=36;g.run.seed=421;g.SaveBag();
+            var g=Station();g.growth.xp=FloorXP(10);g.Coins=68;g.run.seed=421;g.SaveBag();
             string before=g.Checkpoint();
-            Expect(before.StartsWith("6|")&&g.Input("stats")&&g.Input("gift3")&&g.Input("gift4"),"branch");
+            var legacyRank=before.Split('|');legacyRank[0]="6";legacyRank[13]="630";
+            string legacyBody=string.Join("|",legacyRank.Take(legacyRank.Length-1));
+            var migratedRank=new SliceGame(data);
+            Expect(migratedRank.RestoreCheckpoint(legacyBody+"|"+CheckpointChecksum(legacyBody).ToString("X8"))&&
+                migratedRank.Level==10&&migratedRank.Points==9&&migratedRank.Coins==68&&migratedRank.run.seed==421,"legacy G6 rank, treasury and seed migrate");
+            Expect(before.StartsWith("7|")&&g.Input("stats")&&g.Input("gift3")&&g.Input("gift4"),"branch");
             Expect(g.Input("decrees")&&g.Input("major0")&&!g.Input("major1"),"check parents");
             int first=g.Offer(0);
             for(int n=0;n<9;n++){
@@ -104,7 +109,7 @@ namespace Kommunisty.Games1
             }
             Expect(g.Unclaimed==0&&!g.Input("pick2")&&g.Points==9,"independent budget");
             g.Input("close");g.Input("store");
-            Expect(g.Input("buyRareTag")&&g.Coins==12&&g.Input("forge2RareTag")&&g.Coins==0,"exact price");
+            Expect(g.Input("buyRareTag")&&g.Coins==34&&g.Input("forge2RareTag")&&g.Coins==0,"exact price");
             Expect(!g.Input("forge2RareTag")&&!g.Input("forge3RareTag")&&g.Coins==0&&g.ForgeIncome>0,"unaffordable or stale");
             g.Input("close");g.AwardRelic(0);
             Expect(g.Checkpoint()==before,"no leak before boundary");
@@ -112,7 +117,7 @@ namespace Kommunisty.Games1
             var restored=new SliceGame(data);
             string after=g.Checkpoint();
             Expect(restored.RestoreCheckpoint(after)&&restored.Checkpoint()==after&&restored.Relic(0)&&restored.Cards==g.Cards&&restored.Major(0)&&restored.ForgeIncome==g.ForgeIncome,"v6 after transition");
-            Expect(restored.RestoreCheckpoint(before)&&restored.Offer(0)==first&&restored.Cards==0&&restored.Coins==36,"stable draft after rollback");
+            Expect(restored.RestoreCheckpoint(before)&&restored.Offer(0)==first&&restored.Cards==0&&restored.Coins==68,"stable draft after rollback");
             Expect(!ValidForge(1,0)&&!ValidForge(3,1)&&!ValidPath(1,5,7),"invalid upgrade");
             var log=new RunLog{seed=1,spent=1};
             Expect(!RunLog.Read(log.Pack(),2,true,true,out _),"no resurrection without card");

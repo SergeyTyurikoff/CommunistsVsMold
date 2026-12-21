@@ -5,7 +5,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        private const string CheckpointVersion = "3";
+        private const string CheckpointVersion = "7";
         private const int CheckpointRoad = 1, CheckpointDone = 2, CheckpointSecret = 4, CheckpointTea = 8;
 
         // Capture at an Input or Tick boundary after Id, OnRoad or Flow.Done changes.
@@ -26,7 +26,7 @@ namespace Kommunisty.Games1
             string body = FormattableString.Invariant(
                 $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
             var extra=activeSegment?savedRun:run;
-            if(!extra.Empty)body=(extra.Extended?"6":extra.orders==0?"4":"5")+body.Substring(1)+"|"+extra.Pack();
+            if(!extra.Empty)body+="|"+extra.Pack();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
 
@@ -44,17 +44,24 @@ namespace Kommunisty.Games1
                 return false;
 
             string[] fields = body.Split('|');
+            if(fields.Length<12)return false;
             string extra=null;
+            bool newCurve=fields[0]==CheckpointVersion;
             bool extended=fields[0]=="6",hasOrders=extended||fields[0]=="5";
-            if(fields.Length==18 && (fields[0]=="4"||hasOrders)){
-                extra=fields[17];Array.Resize(ref fields,17);fields[0]=CheckpointVersion;
+            if(fields.Length==18&&(newCurve||fields[0]=="4"||hasOrders)){
+                extra=fields[17];Array.Resize(ref fields,17);
+                if(newCurve){
+                    int count=extra.Split(',').Length;
+                    extended=count==17;hasOrders=extended||count==11;
+                    if(count!=10&&!hasOrders)return false;
+                }else fields[0]="3";
             }
             RunLog restored=default;
             bool legacy=fields.Length==12 && fields[0]=="1";
             int prints=0;
             bool second=fields.Length==13 && fields[0]=="2";
             Growth stats=default;
-            if ((!legacy && !second && (fields[0]!=CheckpointVersion || !ReadGrowth(fields,out stats))) ||
+            if ((!legacy && !second && (fields[0]!=CheckpointVersion && fields[0]!="3" || !ReadGrowth(fields,!newCurve,out stats))) ||
                 (extra!=null&&!RunLog.Read(extra,stats.Level,hasOrders,extended,out restored)) ||
                 (!legacy && !TryCheckpointInt(fields[12],7,out prints)) ||
                 !TryCheckpointInt(fields[2], legacy?7:15, out int flags) ||
@@ -78,8 +85,10 @@ namespace Kommunisty.Games1
             // Old saves store the exact boundary, never an arbitrary mid-level position.
             if(chapter>=6&&chapter<=8){
                 int boundary=LineStart(scene);
-                if((boundary==WagonExit&&position==4650)||(boundary==SquareBags&&position==3550)||
-                   (boundary==SquareExit&&(position==5100||position==10080))||(boundary==HollandExit&&position==6890))
+                if((boundary==WagonExit&&(position==4650||position==10360))||
+                   (boundary==SquareBags&&(position==3550||position==7880))||
+                   (boundary==SquareExit&&(position==5100||position==10080||position==11340))||
+                   (boundary==HollandExit&&(position==6890||position==9920)))
                     position=boundary;
             }
             if ((tea&&!foundSecret) || chapter<1||chapter>12||
@@ -147,6 +156,7 @@ namespace Kommunisty.Games1
             }
 
             if(ChapterOf(scene)>=9)return position==LastStart(scene);
+            if(ChapterOf(scene)>=6)return position==LineStart(scene);
             return scene switch
             {
                 "02.02" or "02.03" or "03.12" => false,

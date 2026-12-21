@@ -203,7 +203,7 @@ namespace Kommunisty.Games1
             ResetPlatforms();
             PrepareEncounters();
             if(Chapter==5)ResetRoof();
-            if(Chapter>=6)BeginLine();
+            if(Chapter>=6){BeginLine();AppendLineExtensionEncounters();}
             if(Chapter>=9)BeginLast();
             PrepareTactics();
             ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();SpaceRoadWater();ResetBreakables();PrepareFixtures();

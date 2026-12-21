@@ -19,7 +19,7 @@ namespace Kommunisty.Games1
                 int paid=road.Coins;
                 road.Damage(victim,9);
                 Expect(road.Coins==paid&&road.Chain==i,"one payout per defeat");
-                Expect(road.ChainPrize==2*(i/8),"series tiers");
+                Expect(road.ChainPrize==i/8,"series tiers");
                 if(i<3)Expect(road.SprayLeft==0,"no continuous spatter");
                 if(i==3){
                     road.Tick(.18f,0);

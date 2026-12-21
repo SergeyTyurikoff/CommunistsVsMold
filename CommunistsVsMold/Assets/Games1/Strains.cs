@@ -224,7 +224,13 @@ namespace Kommunisty.Games1
                 e.StrainFlash = .19f;
                 return;
             }
-            Damage(e,weapon:true);
+            int hit=RoadPowerAt(e);
+            Damage(e,hit==RoadPower?0:hit,weapon:true);
+            if(e.Health<=0||e.Walker||e.Crew||e.Dormant||e.Kind is not (LastKind.Plain or LastKind.Hood or LastKind.Lizard))return;
+            // A close fan stops a light opponent; the rifle gives a short, heavy stagger.
+            if(ArmedMold&&Chapter!=12)KickAway(e,WorldX,270);
+            else if(hit>RoadPower&&!RivalActive)KickAway(e,WorldX,e.Style==Foe.Brute?80:150);
+            else if(Flow.Selected=="mosin"&&e.Style!=Foe.Brute)e.Stagger=Math.Max(e.Stagger,.20f);
         }
     }
 

@@ -46,7 +46,7 @@ namespace Kommunisty.Games1
 
         internal int Chain { get; private set; }
         private bool TutorialSpoils => Training || Id == "02.03";
-        internal int ChainCoinInterval => TutorialSpoils ? 3 : 5;
+        internal int ChainCoinInterval => TutorialSpoils ? 3 : Chapter<=3?5:7;
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
         internal int ChainPrize {get;private set;}
         internal float PrizeLeft {get;private set;}
@@ -106,7 +106,7 @@ namespace Kommunisty.Games1
             if (Chain % ChainCoinInterval == 0) Reward(1);
             if (!ComboBoost || Chain%8!=0) return;
             // A milestone is paid once through the same deduplicated defeat path.
-            ChainPrize=Math.Min(6,2*(Chain/8));
+            ChainPrize=Chapter<=3?Math.Min(6,2*(Chain/8)):Math.Min(3,Chain/8);
             Reward(ChainPrize);
             PrizeLeft=1.35f;
             ComboPulse=.34f; ComboX=WorldX; ComboY=Height;

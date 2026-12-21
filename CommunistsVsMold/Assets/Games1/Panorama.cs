@@ -185,7 +185,18 @@ namespace Kommunisty.Games1
                 "10.02"=>(g.Goal-1250f,"ГДЕ НАСТОЯЩИЙ","ЛЕНИН?") ,
                 _=>(0f,null,null)
             };
-            if(first==null)return;
+            if(first!=null)RoadPropagandaPoster(g,position,first,second);
+            var (later,a,b)=g.Id switch{
+                "06.01"=>(11900f,"НА ЧЬИ","ДЕНЬГИ?") ,
+                "07.03"=>(9680f,"ЛЕНИН","ВРАГ НАРОДА") ,
+                "08.03"=>(11130f,"ЛЕНИН","ЧУЖОЙ ГЕРОЙ?") ,
+                "09.03"=>(g.Goal-1080f,"ПРАВДА?","ИЛИ ПОРТРЕТ?") ,
+                _=>(0f,null,null)
+            };
+            if(a!=null)RoadPropagandaPoster(g,later,a,b);
+        }
+
+        private void RoadPropagandaPoster(SliceGame g,float position,string first,string second){
             float x=position-g.CameraX;
             if(x<-92||x>1372)return;
             const float top=342,w=174,h=91;
@@ -438,7 +449,7 @@ namespace Kommunisty.Games1
                 "07.03"=>new[]{new Canopy(942,184,100),new Canopy(1240,210,161),new Canopy(2230,206,117),new Canopy(2950,248,142),
                     new Canopy(3610,203,113),new Canopy(4130,195,142),new Canopy(4680,238,98),
                     new Canopy(5210,174,124),new Canopy(5780,191,105),new Canopy(6460,231,140),new Canopy(7130,219,120)},
-                "07.06"=>new[]{new Canopy(8150,192,98),new Canopy(8550,245,159),new Canopy(9750,193,101)},
+                "07.06"=>new[]{new Canopy(SquareBags+270,192,98),new Canopy(SquareBags+670,245,159),new Canopy(SquareBags+1870,193,101)},
                 "08.01"=>new[]{new Canopy(850,200,112),new Canopy(1270,192,110)},
                 "08.02"=>new[]{new Canopy(2810,201,125),new Canopy(3390,224,97)},
                 "08.03"=>new[]{new Canopy(4270,201,115),new Canopy(4730,212,98),new Canopy(5270,224,127),new Canopy(5920,206,105),new Canopy(6590,224,107),new Canopy(7450,207,122),new Canopy(7910,220,110),new Canopy(9000,230,124)},
@@ -609,7 +620,7 @@ namespace Kommunisty.Games1
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
             if(Chapter==5)MarkOrder(orderProgress+1);
-            Reward(canopy.HomeHeight>=190?1:3);
+            Reward(Chapter<=3||Arena?canopy.HomeHeight>=190?1:3:1);
         }
     }
 }

@@ -72,7 +72,8 @@ namespace Kommunisty.Games1
         {
             if (roadCanopies.Length < 4 || Id=="05.02" || Id=="07.06" || RivalActive) return;
             var decks = new System.Collections.Generic.List<Canopy>(roadCanopies);
-            float limit = Id=="05.03" ? TrackStart-240 : Id=="05.01" ? RoofSchool-400 : goal-300;
+            float limit = Id=="05.03" ? TrackStart-240 : Id=="05.01" ? RoofSchool-400 :
+                (LineExtensionStart>0 ? LineExtensionStart : goal)-300;
             float left = origin + (Id=="04.01" ? 1140 : 210);
             foreach (var step in roadCanopies)
             {
@@ -182,7 +183,7 @@ namespace Kommunisty.Games1
                 deck.Solid && deck.Sweep == 0f && deck.LiftRange == 0f && !deck.Fragile && !deck.StationBreakable);
             if (previous == null) return;
 
-            float end = goal - (Id == "09.03" ? 650f : 450f);
+            float end = (LineExtensionStart>0 ? LineExtensionStart : goal) - (Id == "09.03" ? 650f : 450f);
             var run = new Canopy[tiers.Length];
             for (int i = 0; i < tiers.Length; i++)
             {
@@ -233,7 +234,7 @@ namespace Kommunisty.Games1
                 end = Math.Min(end, TrackStart - 200f);
 
             // Each triple is the center, width and height in world pixels.
-            // The late roads use the same origin-relative coordinates as their stock canopies.
+            // Baggage platforms are relative to the luggage route entrance. Chapters IX onward use origin.
             (float center, float width, float height)[] layout = scene switch
             {
                 // Continue the stock steps out of the kettle square into a high crossing.
@@ -315,22 +316,30 @@ namespace Kommunisty.Games1
                     (1490, 156, 434), (2240, 124, 219), (2465, 136, 334),
                     (3125, 136, 220), (3355, 148, 371), (4680, 142, 210), (4920, 132, 325), (5180, 158, 428),
                     (6260, 130, 242), (6500, 142, 341), (6740, 140, 436), (8040, 145, 211),
-                    (8380, 118, 267), (8630, 123, 357), (9200, 149, 228), (9450, 141, 339)
+                    (8380, 118, 267), (8630, 123, 357), (9200, 149, 228), (9450, 141, 339),
+                    (10610, 180, 104), (10840, 144, 205), (11060, 152, 307), (11310, 176, 414),
+                    (11580, 200, 306), (11850, 170, 196), (12080, 186, 102),
+                    (12300, 144, 206), (12540, 146, 310), (12790, 196, 414),
+                    (13070, 168, 301), (13300, 164, 203), (13520, 152, 303),
+                    (13770, 192, 407), (14040, 182, 302)
                 },
                 "07.03" => new (float, float, float)[]
                 {
                     (460, 162, 98), (670, 132, 205), (910, 126, 307), (1160, 138, 421),
                     (1420, 134, 294), (1870, 118, 264), (2445, 158, 223), (2680, 136, 327),
                     (2930, 142, 420), (3860, 140, 219), (4120, 145, 317), (4370, 142, 410),
-                    (5480, 136, 232), (5720, 131, 344), (6750, 140, 235), (6990, 121, 352)
+                    (5480, 136, 232), (5720, 131, 344), (6750, 140, 235), (6990, 121, 352),
+                    (8080, 178, 98), (8300, 148, 193), (8520, 154, 296), (8770, 183, 400),
+                    (9040, 172, 295), (9300, 176, 190), (9530, 194, 106), (9760, 150, 203),
+                    (9990, 146, 306), (10240, 180, 411), (10500, 160, 306), (10630, 150, 203)
                 },
                 "07.06" => new (float, float, float)[]
                 {
-                    (8230, 138, 202), (8445, 144, 305),
-                    (8680, 186, 416), (8930, 160, 310),
-                    (9160, 152, 205), (9410, 164, 112),
-                    (9650, 136, 218), (10540, 166, 112),
-                    (10760, 154, 216), (11010, 170, 317)
+                    (350, 138, 202), (565, 144, 305),
+                    (800, 186, 416), (1050, 160, 310),
+                    (1280, 152, 205), (1530, 164, 112),
+                    (1770, 136, 218), (2660, 166, 112),
+                    (2880, 154, 216), (3130, 170, 317)
                 },
                 "08.01" => new (float, float, float)[]
                 {
@@ -346,7 +355,11 @@ namespace Kommunisty.Games1
                 {
                     (4080, 124, 95), (4445, 136, 218), (4620, 118, 320), (4850, 142, 430),
                     (5470, 130, 230), (5680, 136, 340), (5890, 138, 429),
-                    (6110, 148, 263), (6820, 136, 224), (7050, 124, 341), (7280, 142, 429), (8140, 153, 217), (8390, 144, 322), (8640, 164, 413)
+                    (6110, 148, 263), (6820, 136, 224), (7050, 124, 341), (7280, 142, 429),
+                    (8140, 153, 217), (8390, 144, 322), (8640, 164, 413),
+                    (10110, 174, 105), (10330, 154, 205), (10560, 148, 308), (10810, 194, 410),
+                    (11080, 182, 302), (11340, 164, 203), (11570, 194, 103),
+                    (11800, 150, 203), (12030, 156, 306), (12280, 184, 409), (12470, 156, 304)
                 },
                 "09.01" => new (float, float, float)[]
                 {
@@ -389,7 +402,7 @@ namespace Kommunisty.Games1
 
             Canopy[] result = existing;
             int count = existing.Length;
-            float offset = Chapter >= 9 ? origin : 0f;
+            float offset = scene == "07.06" ? SquareBags : Chapter >= 9 ? origin : 0f;
             foreach (var (center, width, height) in layout)
             {
                 float x = center + offset;

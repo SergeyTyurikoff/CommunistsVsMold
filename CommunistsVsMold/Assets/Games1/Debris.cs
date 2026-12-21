@@ -100,7 +100,7 @@ namespace Kommunisty.Games1
             crate.BreakLeft = CrateBreakDuration;
             crate.Direction = Facing;
             BrokenCrates++;
-            Reward(4);
+            Reward(Chapter<=3?3:2);
         }
     }
 

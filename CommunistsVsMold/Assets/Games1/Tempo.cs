@@ -136,7 +136,8 @@ namespace Kommunisty.Games1
             var crowd=new List<Foe>(Enemies);
             var water=new List<int>(Water);
             int i=0;
-            float end=Id=="05.03"?TrackStart:goal;
+            // Keep the original reinforcement sequence. The extensions have authored groups.
+            float end=Id=="05.03"?TrackStart:LineExtensionStart>0?LineExtensionStart:goal;
             for(float x=origin+(Id=="04.01"?1410:Id=="03.01"?1570:Id=="02.03"?765:525);x<end-160;x+=spacing){
                 int kind=(++i+Chapter)%5;
                 int style=kind switch{0=>Foe.Spitter,1 or 3=>Foe.Courier,2=>0,_=>1};

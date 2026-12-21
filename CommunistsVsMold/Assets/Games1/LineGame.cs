@@ -4,10 +4,15 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal const int WagonExit=10360, SquareBags=7880, SquareExit=11340,
-            Arch=2050, Formation=3960, HollandExit=9920, Luggage=10160;
+        const int WagonExtensionStart=10360, SquareExtensionStart=7880, HollandExtensionStart=9920;
+        internal const int WagonExit=WagonExtensionStart+4100, SquareBags=SquareExtensionStart+3100,
+            SquareExit=SquareBags+3460, Arch=2050, Formation=3960,
+            HollandExit=HollandExtensionStart+2900, Luggage=SquareBags+2280;
         internal const int InspectorStand=Luggage+690;
         internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
+        int LineExtensionStart=>Id switch{
+            "06.01"=>WagonExtensionStart,"07.03"=>SquareExtensionStart,"08.03"=>HollandExtensionStart,_=>0
+        };
         static int LineStart(string id)=>id switch{
             "06.01" or "07.01" or "07.02" or "07.03" or "08.01"=>220,
             "07.04" or "07.05" or "07.06"=>SquareBags,
@@ -84,11 +89,12 @@ namespace Kommunisty.Games1
                 var e=Enemies[i];
                 if(Id=="06.01"&&(i==1||i==4||i==7||i==12||i==17||i==22)){e.Ceiling=true;e.Rise=310;}
                 if(e.Strain==FoeStrain.Climber)e.PounceEnabled=true;
-                if(WhiteMarch){
-                    e.Walker=true;e.Rising=-1;
-                    e.MaxHealth+=3;e.Health=e.MaxHealth;
-                }
+                if(WhiteMarch)PrepareWalker(e);
             }
+        }
+        static void PrepareWalker(Foe e){
+            e.Walker=true;e.Rising=-1;
+            e.MaxHealth+=3;e.Health=e.MaxHealth;
         }
         internal string LineSound=>Flow.Done?null:Id switch{
             "06.06" when Beat==2=>"g1_gust","06.07"=>"g1_ticket",
@@ -258,7 +264,11 @@ namespace Kommunisty.Games1
             return next;
         }
         internal string LineObjective=>Id switch{
-            "06.01"=>Flow.Selected=="maxim"?(WorldX<4300?"Через вагоны    /    Зажмите ЛКМ или F":WorldX<7320?"Через вагон-ресторан":"К последнему тамбуру"):"Q    /    Выберите «Максим»",
+            "06.01" when Flow.Selected!="maxim"=>"Q    /    Выберите «Максим»",
+            "06.01" when WorldX<4300=>"Через вагоны    /    Зажмите ЛКМ или F",
+            "06.01" when WorldX<7320=>"Через вагон-ресторан",
+            "06.01" when WorldX<WagonExit-1200=>"Через хвостовые вагоны",
+            "06.01"=>"К последнему тамбуру",
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
             "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":

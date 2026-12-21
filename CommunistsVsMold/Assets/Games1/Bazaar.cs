@@ -44,7 +44,7 @@ namespace Kommunisty.Games1
         internal static string ForgeStepLabel(int bit) => bit switch
         {
             RareHerbs => $"+{HealingPerForge} ОЗ/ур.",
-            RareTag => $"+{IncomePerForge} мон./ур.",
+            RareTag => $"+{IncomePerForge} мон./3 победы",
             RareInsoles => $"+{SpeedPerForge}% бег/ур.",
             _ => $"−{GuardPerForge}% урона/ур."
         };
@@ -52,7 +52,7 @@ namespace Kommunisty.Games1
         internal int ForgePrice(MarketRare rare, int nextLevel)
         {
             bool discount = (rare.Bit & (RareHerbs | RareCharm)) != 0 ? BazaarHerbalist : BazaarWatchmaker;
-            return rare.Cost / 2 + (nextLevel == MaxForgeLevel ? 7 : 0) - (discount ? BazaarDiscount : 0);
+            return rare.Cost + (nextLevel == MaxForgeLevel ? 12 : 0) - (discount ? BazaarDiscount : 0);
         }
 
         internal int Guest {get; private set;}

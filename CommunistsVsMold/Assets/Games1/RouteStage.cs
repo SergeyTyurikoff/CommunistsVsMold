@@ -156,7 +156,16 @@ namespace Kommunisty.Games1
                     var m=marks[marks.Count-1];m.x+=m.w;m.y+=m.h;m.angle=180;
                 }else if(e.Walker){
                     if(e.Rising<0)Cell(5,0,x,e.Foot,203,left);
-                    else Art("whitecoat",x,e.Foot+2,222-Unit(e.Rising)*135,flip:left,width:148);
+                    else if(e.Rising>0)Art("whitecoat",x,e.Foot+2,222-Unit(e.Rising)*135,flip:left,width:148);
+                    else{
+                        int stride=(int)(e.Travel/28)%4;
+                        int frame=e.Stagger>0||e.Health<=0?3:stride==1||stride==3?2:stride==2?1:0;
+                        var (l,t,r,b)=frame switch{
+                            1=>(972,9,1301,499),2=>(277,521,558,1009),
+                            3=>(951,517,1296,1008),_=>(209,8,562,495)
+                        };
+                        Art("whitewalk",x,e.Foot+2,222,l,t,r,b,left);
+                    }
                 }else if(e.Crew){
                     if(e.Health>0){
                         Cell(5,2,x-e.Direction*89,e.Foot,169,left);

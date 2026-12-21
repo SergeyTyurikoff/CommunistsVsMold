@@ -70,7 +70,7 @@ namespace Kommunisty.Games1
         internal bool Mastered=>(MasterMask&MasterBit)!=0;
         internal string MasterName=>MasterBit==0?"Нет предмета":Names[MasterIndex];
         internal string MasterEffect=>MasterBit==0?"":Effects[MasterIndex];
-        internal int MasterPrice=>12+2*Math.Max(0,MasterIndex)-(Gift(4)?4:0);
+        internal int MasterPrice=>24+3*Math.Max(0,MasterIndex)-(Gift(4)?4:0);
 
         internal float Mutation {get;private set;}
         internal float Rest {get;private set;}
@@ -109,7 +109,10 @@ namespace Kommunisty.Games1
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
-            Reward(((e.Reinforcement?0:1)+RareIncome+elite+BonusCash+(Capital?1:0))*(Mutant&&Capital?2:1));
+            int basePay=e.Reinforcement?0:Chapter<=3||run.wins%3==0||elite>0?1:0;
+            int commission=!e.Reinforcement&&run.wins%3==0?RareIncome+BonusCash+(Capital?1:0):0;
+            int dividend=!e.Reinforcement&&HasCard(Dividend)&&run.wins%4==0?4:0;
+            Reward((basePay+elite+commission+dividend)*(Mutant&&Capital?2:1));
             if(RushGift>0&&Payday)Reward(2);
             e.Paid=Coins-cash;
             if(HasCard(FiveYears)&&Wins%3==0)EarnVictory();
@@ -128,7 +131,7 @@ namespace Kommunisty.Games1
             Box(652,60,280,48,Black,g.PathName.ToUpperInvariant(),20,Ivory);
             Box(939,60,315,48,Black,"Плесень    "+(int)(100*g.Infection)+" %",20,Lime);
             string[] title={"Коммунист","Взаимопомощь","Солидарность","Капиталист","Скидка акционера","Монополия"};
-            string[] note={"+5 ОЗ от кипятка  ·  −12% плесени","+2 ОЗ от кипятка","−10% входящего урона","+1 монета за победу  ·  +16% плесени","Мастерство дешевле на 4","+1 к силе при 30 монетах"};
+            string[] note={"+5 ОЗ от кипятка  ·  −12% плесени","+2 ОЗ от кипятка","−10% входящего урона","+1 монета за 3 победы  ·  +16% плесени","Мастерство дешевле на 4","+1 к силе при 30 монетах"};
             for(int i=0;i<6;i++){
                 int x=28+i%3*416,y=121+i/3*95;
                 bool own=g.Gift(i), can=g.CanLearn(i);

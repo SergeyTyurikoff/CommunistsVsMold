@@ -156,6 +156,8 @@ namespace Kommunisty.Games1
         internal int MirrorPower(int raw){
             if(MirrorParried&&MirrorRecovery>0||guardReset>Time)return 0;
             var foe=Enemies[0];
+            // The slow two-shot gun earns a heavier counter when the player closes the distance.
+            if(MirrorCounter&&Flow.Selected=="obrez"&&Math.Abs(foe.World-WorldX)<420)raw+=3;
             // Both phase changes and the complete arsenal rotation must play. Two
             // renewed attacks give the final phase time to breathe even with a fully upgraded gun.
             int floor=MirrorStrikes<2?2*foe.MaxHealth/3+1:MirrorStrikes<5?foe.MaxHealth/3+1:
@@ -223,7 +225,7 @@ namespace Kommunisty.Games1
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
-                    Add(LastKind.Double,760,216+40*arenaMode);pack[0].NoReward=true;
+                    Add(LastKind.Double,760,248+40*arenaMode);pack[0].NoReward=true;
                     break;
             }
             Enemies=pack.ToArray();

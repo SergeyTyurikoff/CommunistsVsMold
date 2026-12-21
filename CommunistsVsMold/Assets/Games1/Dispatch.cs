@@ -190,7 +190,7 @@ namespace Kommunisty.Games1
         public float ScoreGain {
             get {
                 // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
-                float gain=Music=="g1_rock"?.54f:Metal?(Game.RushActive?.63f:.56f):.40f;
+                float gain=Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive?.65f:.56f):.40f;
                 if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
                 return gain*(SustainedFire?.82f:1f);
             }
@@ -198,7 +198,7 @@ namespace Kommunisty.Games1
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
             "g1_fx_wilhelm" => speaking ? .044f : .115f,
-            "g1_fx_crash" => speaking ? .19f : .49f,
+            "g1_fx_crash" => speaking ? .19f : Game.ArmedMold?.59f:.49f,
             "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .135f : SustainedFire ? .37f : .48f,
             "g1_pistol" => speaking ? .19f : SustainedFire ? .47f : .61f,
             "g1_mosin" or "g1_obrez" => speaking ? .21f : SustainedFire ? .52f : .68f,
@@ -212,7 +212,7 @@ namespace Kommunisty.Games1
             "g1_fx_bell" => speaking ? .09f : .28f,
             "g1_foe_hit" or "g1_foe_down" => speaking ? .10f : SustainedFire ? .24f : .39f,
             "g1_fx_hiss" or "g1_fx_howl" or "g1_fx_snarl" => speaking ? .27f : .54f,
-            "g1_fx_splat" => speaking ? .16f : .43f,
+            "g1_fx_splat" => speaking ? .16f : Game.ArmedMold?.53f:.43f,
             // The drum transients overlap the start of the King's lines. Keep them ahead of the guns.
             "g1_caution" or "g1_turn" => speaking ? .55f : 1,
             "g1_player_hit" or "g1_boss_oil" => 1,
