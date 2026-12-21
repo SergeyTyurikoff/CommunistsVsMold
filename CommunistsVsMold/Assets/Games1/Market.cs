@@ -50,9 +50,11 @@ namespace Kommunisty.Games1
         {
             MarketMerchant.Kiosk => 8,
             MarketMerchant.Quartermaster => 10,
-            MarketMerchant.Attendant => 12,
-            _ => 14
+            MarketMerchant.Attendant => 14,
+            _ => 18
         };
+
+        internal int RarePrice(MarketRare rare) => rare.Cost + (Chapter >= 9 ? 8 : Chapter >= 6 ? 4 : 0);
 
         private int MarketStock => CurrentMerchant switch
         {
@@ -86,10 +88,11 @@ namespace Kommunisty.Games1
             {
                 if (rare.Key != key)
                     continue;
-                if (!MerchantStocks(rare.Bit) || HasRare(rare.Bit) || Coins < rare.Cost)
+                int price = RarePrice(rare);
+                if (!MerchantStocks(rare.Bit) || HasRare(rare.Bit) || Coins < price)
                     return false;
 
-                Coins -= rare.Cost;
+                Coins -= price;
                 RareMask |= rare.Bit;
                 return true;
             }

@@ -183,13 +183,6 @@ namespace Kommunisty.Games1
             if(pause)Control(752,187,"replay",s.Series?"Серия заново":"Сначала");
             Control(pause?949:897,pause?175:227,"bill","К афише");
         }
-        static float TrainLead(float gap,float cycle,float starts,float ends,float rate){
-            if(gap<=0)return 0;
-            // RoofStep covers 870 units in 1.2 seconds of the engine cycle.
-            float contact=Math.Max(cycle,starts)+gap/725f;
-            return contact<ends?(contact-cycle)/rate:0;
-        }
-
         static float HazardLead(float gap,float hazardSpeed,float cartSpeed,float cartTravel){
             float moving=gap/(hazardSpeed+cartSpeed);
             return moving*cartSpeed<=cartTravel?moving:(gap-cartTravel)/hazardSpeed;
@@ -215,19 +208,16 @@ namespace Kommunisty.Games1
             }
             if(bout==2&&g.EngineAlive&&g.Grounded){
                 float t=g.CycleTime;
-                float rate=g.EngineRate;
-                const float turn=3.6f;
-                if(t>=1.53f&&t<turn){
-                    float lead=TrainLead(g.EngineWorld-g.WorldX-96,t,2.4f,turn,rate);
+                if(t>=SliceGame.EngineHornStart&&t<SliceGame.EngineTurn){
+                    float lead=g.EngineContactLead(false);
                     if(lead>0)return ("Поезд · прыжок",jump,lead);
                 }
-                if(g.ReturnArmed&&t>=3.02f&&t<4.8f){
-                    float returnX=t<turn?SliceGame.TrackStart-100:g.EngineWorld;
-                    float lead=TrainLead(g.WorldX-returnX-96,t,turn,4.8f,rate);
+                if(g.ReturnArmed&&t>=SliceGame.EngineReturnHorn&&t<SliceGame.EngineReturnEnd){
+                    float lead=g.EngineContactLead(true);
                     if(lead>0)return ("Назад! Прыжок",jump,lead);
                 }
-                if(g.PassengerTime>.1f&&g.PassengerTime<1.26f&&g.CanSlide)
-                    return ("Пассажир · подкат",slide,(1.26f-g.PassengerTime)/rate);
+                if(g.PassengerFlying&&g.PassengerTime>.1f&&g.CanSlide)
+                    return ("Пассажир · подкат",slide,(SliceGame.PassengerFlight-g.PassengerTime)/g.EngineRate);
             }
             if(bout>=3){
                 float eta=float.MaxValue;

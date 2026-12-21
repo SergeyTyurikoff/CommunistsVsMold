@@ -146,6 +146,7 @@ namespace Kommunisty.Games1
 
         private void DrawRoadCharacters(SliceGame g)
         {
+            DrawRoadPropaganda(g);
             switch (g.Id)
             {
                 case "02.03":
@@ -169,6 +170,33 @@ namespace Kommunisty.Games1
                     DrawCloudpants(g, 6230f);
                     break;
             }
+        }
+
+        // The increasingly hostile prints are scenery. The spoken comment in the
+        // train and the final conversation carry the explicit philosophical payoff.
+        private void DrawRoadPropaganda(SliceGame g)
+        {
+            var (position,first,second)=g.Id switch{
+                "02.08"=>(11460f,"ЛЕНИН","ГЕРОЙ?") ,
+                "03.04"=>(g.Goal-700f,"КТО ОПЛАТИЛ","РЕВОЛЮЦИЮ?") ,
+                "04.03"=>(g.Goal-1100f,"ЛЕНИН","НА ДЕНЬГИ ВРАГОВ") ,
+                "06.01"=>(7200f,"ЛЕНИН","ВРАГ НАРОДА") ,
+                "07.03"=>(4320f,"ЛЕНИН","ПРЕДАТЕЛЬ") ,
+                "10.02"=>(g.Goal-1250f,"ГДЕ НАСТОЯЩИЙ","ЛЕНИН?") ,
+                _=>(0f,null,null)
+            };
+            if(first==null)return;
+            float x=position-g.CameraX;
+            if(x<-92||x>1372)return;
+            const float top=342,w=174,h=91;
+            Box(x-w*.5f-3,top-3,w+6,h+6,"392B238A");
+            Box(x-w*.5f,top,w,h,"C8AE86");
+            Box(x-w*.5f+3,top+3,w-6,h-6,"E2C99F");
+            Box(x-w*.5f+5,top+5,w-10,3,"773B2C");
+            Art("hudfaces",x-55,top+76,61,3,3,884,884);
+            Box(x-20,top+14,102,25,null,first,first.Length>10?11:15,"593323");
+            Box(x-20,top+43,102,29,null,second,second.Length>11?11:16,"8C3628");
+            Stroke(x-w*.5f+10,top+h-9,x+w*.5f-15,top+h-6,1,"8A684B");
         }
 
         private void DrawCloudpants(SliceGame g, float worldX)

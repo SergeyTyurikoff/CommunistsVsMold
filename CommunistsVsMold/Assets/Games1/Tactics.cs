@@ -15,6 +15,7 @@ namespace Kommunisty.Games1
             internal TacticPhase Tactic;
             internal float TacticHome, TacticTarget, TacticSpeed, TacticReady;
             internal float TacticTime, TacticLeft, TacticRight;
+            internal float TacticRise;
             internal float TacticFollowUpAt;
             internal bool TacticRetreated, TacticFlanked;
         }
@@ -28,13 +29,15 @@ namespace Kommunisty.Games1
         void PrepareTactics()
         {
             if (!OnRoad || Arena || MustClear ||
-                !(Id is "02.08" or "03.01" or "03.03" or "04.01" or "04.02" or "04.03"))
+                (!VerticalEncounter && Id is not ("02.08" or "03.01" or "03.03" or "04.01" or "04.02" or "04.03")))
                 return;
 
             foreach (var e in Enemies)
             {
                 if (e.TacticRole != TacticRank.None || e.Strain != FoeStrain.None || e.Crew ||
-                    e.Rise > 0 || e.World < origin + 32 || e.World > goal - 72)
+                    (e.Rise > 0 && !(e.FieldFoe && e.Ceiling)) ||
+                    e.World < origin + 32 || e.World > TacticRoadEnd(e) ||
+                    (e.FieldFoe && Id=="07.03" && e.World==640))
                     continue;
 
                 e.TacticRole = (Id, (int)e.World) switch
@@ -79,9 +82,38 @@ namespace Kommunisty.Games1
                 _ => (94f, .33f, 58f, 6, 1.35f, true)
             };
 
+        float TacticRoadEnd(Foe e) => e.FieldFoe ? FieldRight : goal - 72;
         float TacticMin(Foe e) => Math.Max(origin + 32, e.TacticHome - 400);
-        float TacticMax(Foe e) => Math.Min(goal - 72, e.TacticHome + 350);
+        float TacticMax(Foe e) => Math.Min(TacticRoadEnd(e), e.TacticHome + 350);
         float TacticClamp(Foe e, float target) => Math.Max(TacticMin(e), Math.Min(TacticMax(e), target));
+
+        void EndFieldAttack(Foe e)
+        {
+            if (e.FieldFoe) e.FieldFollowUpAt = Time + .42f;
+        }
+
+        bool FieldAttackBusy(Foe e, float player)
+        {
+            if (!e.FieldFoe) return false;
+            foreach (var other in Enemies)
+            {
+                if (other == e || !other.FieldFoe) continue;
+                if (other.OrbTime > 0 && !other.Returning &&
+                    NearTierLane(player, other.OrbX, other.OrbX + other.OrbSpeed * other.OrbTime))
+                    return true;
+                if (other.WaveLeft > 0 &&
+                    NearTierLane(player, other.Crest, other.Crest + other.WaveSpeed * other.WaveLeft))
+                    return true;
+                if (other.Health <= 0 || other.Dormant || Math.Abs(other.World - player) > 680f) continue;
+                if (other.Windup > 0 || other.Slam > 0 || other.Sprint > 0 || other.StrainTime > 0 ||
+                    other.PounceWindup || other.PounceFlight || other.PounceImpact > 0 ||
+                    other.Tactic is (TacticPhase.Windup or TacticPhase.Impact) ||
+                    (other.Crew && other.Cooldown > 0 && other.Cooldown < 1.54f) ||
+                    Time < other.FieldFollowUpAt)
+                    return true;
+            }
+            return false;
+        }
 
         static void WalkTactic(Foe e, float target, float step)
         {
@@ -103,7 +135,7 @@ namespace Kommunisty.Games1
             e.Direction = delta >= 0 ? 1 : -1;
             bool regular = e.TacticRole == TacticRank.Regular;
 
-            if (e.Rise > 0)
+            if (e.Rise > 0 && !e.FieldFoe)
             {
                 HopTactically(e, player);
                 return true;
@@ -114,22 +146,24 @@ namespace Kommunisty.Games1
                 return true;
             }
 
-            if (regular && TryRegroup(e, player, distance)) return true;
-            if (regular && Time >= e.TacticReady && TryTacticManeuver(e, player, distance)) return true;
-            if (regular && e.Style == Foe.Courier && Height >= 90 && distance > 185 &&
+            if (regular && e.Rise == 0 && TryRegroup(e, player, distance)) return true;
+            if (regular && e.Rise == 0 && Time >= e.TacticReady && TryTacticManeuver(e, player, distance)) return true;
+            if (!e.FieldFoe && regular && e.Style == Foe.Courier && Height >= 90 && distance > 185 &&
                 HopTactically(e, player))
                 return true;
             if (regular && HoldTacticSupport(e, player, distance, dt)) return true;
 
             var attack = TacticAttack(e.TacticRole);
-            if (e.Cooldown <= 0 && distance <= attack.Reach && Height < attack.HeightLimit + 24)
+            if (e.Cooldown <= 0 && distance <= attack.Reach &&
+                (e.FieldFoe ? Math.Abs(Height - e.Rise) : Height) < attack.HeightLimit + 24 &&
+                !FieldAttackBusy(e, player))
             {
                 StartTacticAttack(e, player, attack.Reach, attack.Lead);
                 return true;
             }
 
             float gap = attack.Reach * .56f;
-            if (distance > gap)
+            if (distance > gap && e.Rise == 0)
             {
                 float speed = regular ? (e.Style == Foe.Courier ? 230 : 196) : 146;
                 float target = TacticClamp(e, player - e.Direction * gap);
@@ -155,6 +189,7 @@ namespace Kommunisty.Games1
 
         bool TacticAllyReady(Foe e) => e.TacticRole == TacticRank.Regular && e.Health > 0 &&
             e.Rise == 0 && e.Hop <= 0 && e.Tactic == TacticPhase.Pursue &&
+            (!e.FieldFoe || e.FieldReadyAt >= 0 && Time >= e.FieldReadyAt && !e.Dormant) &&
             e.Stagger <= 0 && !Entering(e);
 
         bool HoldTacticSupport(Foe e, float player, float distance, float dt)
@@ -174,12 +209,13 @@ namespace Kommunisty.Games1
                 float sameSideOffset = (player - other.World) * e.Direction;
                 gap = Math.Max(gap, Math.Max(TacticSupportGap, sameSideOffset + TacticSupportSpacing));
             }
-            if (LateFieldCombat && PounceBlocks(player, e.World)) gap = Math.Max(gap, TacticSupportGap);
+            if ((e.FieldFoe && FieldAttackBusy(e, player)) || (LateFieldCombat && PounceBlocks(player, e.World)))
+                gap = Math.Max(gap, TacticSupportGap);
             if (gap == 0) return false;
 
             float target = TacticClamp(e, player - e.Direction * gap);
             float speed = e.Style == Foe.Courier ? 230 : 196;
-            WalkTactic(e, target, speed * dt);
+            if (e.Rise == 0) WalkTactic(e, target, speed * dt);
             return true;
         }
 
@@ -233,7 +269,8 @@ namespace Kommunisty.Games1
             bool allyBehind = false;
             foreach (var other in Enemies)
             {
-                if (other == e || other.TacticRole != TacticRank.Regular || other.Health <= 0) continue;
+                if (other == e || other.TacticRole != TacticRank.Regular || other.Health <= 0 ||
+                    (other.FieldFoe && (other.Dormant || other.FieldReadyAt < 0 || Time < other.FieldReadyAt))) continue;
 
                 float ahead = (other.World - player) * e.Direction;
                 if (Math.Abs(ahead) <= TacticGroupRange && !Entering(other) &&
@@ -272,7 +309,8 @@ namespace Kommunisty.Games1
                 _ => (e.World - e.Direction * 46, e.World + e.Direction * reach)
             };
             e.TacticLeft = Math.Max(origin, Math.Min(a, b));
-            e.TacticRight = Math.Min(goal, Math.Max(a, b));
+            e.TacticRight = Math.Min(e.FieldFoe ? FieldRight : goal, Math.Max(a, b));
+            e.TacticRise = e.Rise;
             e.Tactic = TacticPhase.Windup;
             e.TacticTime = lead * WarningScale;
         }
@@ -293,6 +331,7 @@ namespace Kommunisty.Games1
                 e.Tactic = TacticPhase.Pursue;
                 if (e.TacticRole == TacticRank.Regular)
                     e.TacticFollowUpAt = Time + TacticFollowUpDelay;
+                EndFieldAttack(e);
                 return;
             }
 
@@ -300,7 +339,9 @@ namespace Kommunisty.Games1
             e.Tactic = TacticPhase.Impact;
             e.TacticTime = TacticImpactTime;
             e.Cooldown = attack.Recovery;
-            if (player >= e.TacticLeft && player <= e.TacticRight && Height < attack.HeightLimit)
+            bool onTier = e.FieldFoe ? e.Rise == e.TacticRise && Math.Abs(Height - e.TacticRise) < attack.HeightLimit :
+                Height < attack.HeightLimit;
+            if (player >= e.TacticLeft && player <= e.TacticRight && onTier)
                 HurtPlayer(e, attack.Damage, attack.CanSlide);
         }
     }
@@ -340,11 +381,12 @@ namespace Kommunisty.Games1
             if (right <= left) return;
 
             float fill = impact ? 1 : 1 - e.TacticTime / (SliceGame.TacticAttack(e.TacticRole).Lead*g.WarningScale);
-            Box(left, 604, right - left, 6, Red);
+            float y = 604 - (e.FieldFoe ? e.TacticRise : 0f);
+            Box(left, y, right - left, 6, Red);
             float filled = Math.Min(right, start + (end - start) * fill) - left;
-            if (filled > 0) Box(left, 605, filled, 4, Gold);
-            if (start >= 0) Box(left, 596, 3, 14, impact ? Gold : Red);
-            if (end <= 1280) Box(right - 3, 596, 3, 14, impact ? Gold : Red);
+            if (filled > 0) Box(left, y + 1, filled, 4, Gold);
+            if (start >= 0) Box(left, y - 8, 3, 14, impact ? Gold : Red);
+            if (end <= 1280) Box(right - 3, y - 8, 3, 14, impact ? Gold : Red);
         }
     }
 }

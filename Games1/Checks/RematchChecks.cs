@@ -129,14 +129,11 @@ internal static class RematchChecks
         for(int i=0;i<240&&train.CycleTime<4.2f;i++){
             Key(null);
             var (prompt,_,lead)=SliceStage.Lesson(s);
-            if(prompt=="Поезд · прыжок"&&train.CycleTime>2.5f&&lead>.2f){
-                Check(Math.Abs(lead-(train.EngineWorld-train.WorldX-96)/(725*1.23f))<.002f,"phase III charge");
-                advance=true;
-            }
-            if(prompt=="Назад! Прыжок"&&train.CycleTime<3.6f){
-                float contact=3.6f+(train.WorldX-SliceGame.TrackStart+4)/725f;
-                Check(Math.Abs(lead-(contact-train.CycleTime)/1.23f)<.002f,"phase III return");
-                reverse=true;
+            if(prompt is "Поезд · прыжок" or "Назад! Прыжок"&&lead>.2f){
+                bool back=prompt=="Назад! Прыжок";
+                float contact=SliceGame.EnginePositionAt(train.CycleTime+lead*train.EngineRate);
+                Check(Math.Abs(contact-train.WorldX-(back?-SliceGame.EngineRamRadius:SliceGame.EngineRamRadius))<.1f,"train curved contact prediction");
+                advance|=!back;reverse|=back;
             }
         }
         Check(advance&&reverse,"train in both directions");

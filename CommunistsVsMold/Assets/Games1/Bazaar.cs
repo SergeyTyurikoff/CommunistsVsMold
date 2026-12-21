@@ -95,8 +95,8 @@ namespace Kommunisty.Games1
             if (level == 0)
             {
                 string status = !g.StoreOpen ? "Нет в рюкзаке"
-                    : !g.MerchantStocks(rare.Bit) ? "В другой лавке" : MarketShortfall(g, rare.Cost);
-                label = status ?? MarketBuyLabel(rare.Cost);
+                    : !g.MerchantStocks(rare.Bit) ? "В другой лавке" : MarketShortfall(g, g.RarePrice(rare));
+                label = status ?? MarketBuyLabel(g.RarePrice(rare));
                 if (status == null)
                     key = rare.Key;
             }

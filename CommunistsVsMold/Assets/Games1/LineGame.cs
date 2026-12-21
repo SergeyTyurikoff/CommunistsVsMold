@@ -33,8 +33,20 @@ namespace Kommunisty.Games1
             else {beforeGas=Flow.Selected;Flow.RestoreSelection("gas");}
             change=.12f;return true;
         }
-        internal float InspectorCycle=>Time%3.25f;
-        public bool Cover=>Math.Abs(WorldX-Luggage)<=115&&Height<22;
+        internal const float InspectorWindup=.82f, InspectorSweepWindup=.64f;
+        internal float InspectorWorld {get;private set;}
+        internal float InspectorLead {get;private set;}
+        internal bool InspectorSweep {get;private set;}
+        internal float InspectorReach=>InspectorSweep?455:1075;
+        internal float InspectorClearance=>InspectorSweep?78:142;
+        internal float InspectorWarningSpan=>InspectorSweep?InspectorSweepWindup:InspectorWindup;
+        float InspectorRecoverySpan=>InspectorSweep?.92f:1.12f;
+        internal float InspectorRelease=>Stamp?0:Math.Max(0,inspectorRecovery-InspectorRecoverySpan+.24f);
+        internal float InspectorLeft=>InspectorWorld-InspectorReach;
+        internal float InspectorRight=>InspectorWorld-61;
+        float inspectorRecovery;
+        bool BehindLuggage(float x)=>Math.Abs(x-Luggage)<=115&&Height<22;
+        public bool Cover=>BehindLuggage(WorldX);
         internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
         internal bool Baggage=>OnRoad&&Id=="07.06";
         internal bool AutoMold=>OnRoad&&Flow.Selected=="special"&&Croc>0;
@@ -60,6 +72,8 @@ namespace Kommunisty.Games1
         void ResetLine(){
             Gust=Mist=Swing=Reversal=GateLift=Croc=Recoil=FogX=0;
             Stamp=UsedGust=UsedFog=FirstHit=false;
+            InspectorWorld=InspectorStand;
+            InspectorLead=inspectorRecovery=0;InspectorSweep=false;
             beforeGas=null;burst=0;burstGap=0;
         }
         void BeginLine(){
@@ -81,7 +95,7 @@ namespace Kommunisty.Games1
             "06.09" when Time>1.3f=>"g1_land","07.08" when Beat==1=>"g1_ticket",
             "07.04" when Time%.72f<.12f=>"g1_brute_slam",
             "08.04" when Time>2.4f=>"g1_land",
-            _ when Reversal>.88f || Gust>.56f=>"g1_gust",
+            _ when Reversal>.88f || Gust>.56f || Baggage&&InspectorRelease>0=>"g1_gust",
             _ when Mist>1.05f=>"g1_fog",
             _ when WhiteMarch&&OnRoad&&UsedFog&&Mist>.2f=>"g1_steps",
             _ when Swing>.26f=>AutoMold?"g1_boss_growl":"g1_brute_slam",
@@ -201,15 +215,7 @@ namespace Kommunisty.Games1
             Croc=Math.Max(0,Croc-dt);
             if(FirstHit&&Croc<=0)Charge=Math.Min(1,Charge+dt/5);
             if(Id=="07.03"&&!FirstHit)next=Math.Min(610,next);
-            if(Baggage&&!Stamp){
-                // First gust after the warning. A miss pushes the player back for another try.
-                next=Math.Min(Luggage+193,next);
-                if(next>=Luggage-760&&InspectorCycle>=2.55f&&InspectorCycle-dt<2.55f){
-                    if(Cover){Stamp=true;Reversal=1.25f;}
-                    else {HurtPlayer(11,false);Recoil=.58f;}
-                }
-                if(Recoil>0)next=Math.Max(origin,next-680*dt);
-            }
+            if(Baggage)next=InspectorStep(next,dt);
             if(Id=="08.01"&&!UsedGust)next=Math.Min(origin+452,next);
             if(WhiteMarch){
                 if(Defeated==Enemies.Length)GateLift=Math.Min(1,GateLift+dt*1.6f);
@@ -217,6 +223,38 @@ namespace Kommunisty.Games1
                     if(e.Health>0)next=Math.Min(next,Math.Max(WorldX,e.World-(e.Dormant?94:30)));
                 if(GateLift<1)next=Math.Min(goal-152,next);
             }
+            return next;
+        }
+        float InspectorStep(float next,float dt){
+            if(Stamp){
+                InspectorWorld=Math.Min(InspectorStand,InspectorWorld+290*dt);
+                return next;
+            }
+            next=Math.Min(Luggage+193,next);
+            if(InspectorLead>0){
+                InspectorLead=Math.Max(0,InspectorLead-dt);
+                if(InspectorLead==0){
+                    inspectorRecovery=InspectorRecoverySpan;
+                    if(next>=InspectorLeft&&next<=InspectorRight){
+                        if(BehindLuggage(next)){Stamp=true;Reversal=1.25f;return next;}
+                        if(Height<InspectorClearance){
+                            HurtPlayer(InspectorSweep?8:11,false);
+                            Recoil=.58f+.06f*arenaMode;
+                        }
+                    }
+                }
+            }else if(inspectorRecovery>0){
+                inspectorRecovery=Math.Max(0,inspectorRecovery-dt);
+            }else if(next>=Luggage-760){
+                float stand=Math.Max(Luggage+265,Math.Min(InspectorStand,next+320));
+                InspectorWorld+=Math.Max(-330*dt,Math.Min(290*dt,stand-InspectorWorld));
+                float distance=InspectorWorld-next;
+                if(distance<=920){
+                    InspectorSweep=distance<=380&&InspectorWorld<=Luggage+335;
+                    InspectorLead=InspectorWarningSpan;
+                }
+            }
+            if(Recoil>0)next=Math.Max(origin,next-680*dt);
             return next;
         }
         internal string LineObjective=>Id switch{

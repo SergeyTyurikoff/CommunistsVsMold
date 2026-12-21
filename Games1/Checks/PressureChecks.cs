@@ -526,7 +526,7 @@ namespace Kommunisty.Games1
         static void EconomyBalanceChecks(CampaignData data){
             foreach(var (id,start,level,price,rareKey,rareCost) in new[]{
                 ("02.03",3750,1,8,"buyRareHerbs",20), ("04.02",3380,4,10,"buyRareInsoles",26),
-                ("06.01",220,7,12,"buyRareCharm",30), ("10.01",220,10,14,"buyRareHerbs",20)}){
+                ("06.01",220,7,14,"buyRareCharm",34), ("10.01",220,10,18,"buyRareHerbs",28)}){
                 void Expect(bool ok,string part){if(!ok)throw new Exception($"105 balance {id}: {part}");}
                 SliceGame Road(int rank){
                     var game=new SliceGame(data);
@@ -583,7 +583,7 @@ namespace Kommunisty.Games1
                 Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:18)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
                 if(first)Expect(new[]{3950,4680,5650,7120,8740,9660}.All(g.Water.Contains)&&g.Water.Length<=8,
                     "opening water points and limited supply");
-                else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=1450),"spaced road water");
+                else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=(g.Chapter>=9?1650:1450)),"spaced road water");
                 Expect(g.Input("retry")&&g.Coins==cash&&g.Drinks==0&&g.Chain==0,"retry restores bag and chain");
 
                 g.Coins=80;
@@ -673,10 +673,23 @@ namespace Kommunisty.Games1
             }
             Console.WriteLine("PASS 123–132: first rush supplies, explicit healing prompt, upper Murino crossing and gopnik hop");
         }
+        static void PrintReleaseChecks(CampaignData data){
+            var g=new SliceGame(data);
+            if(!g.Flow.RestoreCheckpoint("04.01","mosin",false,false))throw new Exception("142 facade scene");
+            g.ResetStage();g.WorldX=220;g.StartRoad();
+            g.HitSkyline(g.WorldX+240,1);
+            var marks=SliceStage.Compose(g);
+            if(g.Ruins.Count==0||!marks.Any(m=>m.art=="ruinprint"&&m.r>m.l&&m.b>m.t))
+                throw new Exception("142 textured facade missing after impact");
+            if(!g.Input("retry")||g.Ruins.Count!=0||SliceStage.Compose(g).Any(m=>m.art=="ruinprint"))
+                throw new Exception("142 facade damage survived checkpoint retry");
+            Console.WriteLine("PASS 139: textured architectural breach, rubble and checkpoint reset");
+        }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
             BetaRouteChecks(data);
             ReleaseRouteChecks(data);
+            PrintReleaseChecks(data);
             EconomyBalanceChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
@@ -699,7 +712,7 @@ namespace Kommunisty.Games1
                     seen|=1<<g.RivalPhase;
                     string dodge=null;
                     if(g.Grounded){
-                        if(ix==1&&DuelChecks.Oil(g)||ix==2&&(g.CycleTime>2.96f&&g.CycleTime<3.12f||g.CycleTime>1.3f&&g.CycleTime<1.46f)||
+                        if(ix==1&&DuelChecks.Oil(g)||ix==2&&g.EngineJumpCue||
                            ix==3&&g.Hazards.Any(p=>p.dx<0&&p.x>=g.WorldX&&p.x-g.WorldX<152)||
                            ix==5&&g.Hazards.Any(p=>p.kind==CartSkid&&p.x>=g.WorldX&&p.x-g.WorldX<180))dodge="jump";
                         if(ix==4&&DuelChecks.Seeds(g))dodge="slide";

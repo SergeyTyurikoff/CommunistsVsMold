@@ -176,21 +176,23 @@ namespace Kommunisty.Games1
             }
             if(g.Id=="12.05"){
                 bool left=g.Beat%2==0;
-                Box(115,106,1050,158,"151312EF");
-                Box(left?115:1157,106,8,158,left?Lime:Red);
                 string line=MirrorLines[g.Beat];
-                marks[marks.Count-1].spokenText=line;
-                int words=0,row=0,start=0;
+                var rows=new System.Collections.Generic.List<string>();
+                string text="";
                 foreach(string word in line.Split(' ')){
-                    if(words+word.Length>65){
-                        Box(136,128+37*row,1008,37,null,line.Substring(start,words-1),25);
-                        start+=words;words=0;row++;
-                    }
-                    words+=word.Length+1;
+                    if(text.Length>0&&text.Length+word.Length+1>47){rows.Add(text);text="";}
+                    text+=text.Length==0?word:" "+word;
                 }
-                Box(136,128+37*row,1008,37,null,line.Substring(start),25);
+                if(text.Length>0)rows.Add(text);
+                const float width=800,top=113;
+                float x=left?66:414,height=28+34*rows.Count;
+                Box(x,top,width,height,"151312EF");
+                Box(left?x:x+width-7,top,7,height,left?Lime:Red);
+                marks[marks.Count-1].spokenText=line;
+                for(int row=0;row<rows.Count;row++)
+                    Box(x+16,top+13+34*row,width-32,34,null,rows[row],24);
                 float point=left?271:988;
-                Cutout(point-20,264,40,47,"151312EF",0,0,40,0,20,47);
+                Cutout(point-20,top+height,40,45,"151312EF",0,0,40,0,20,45);
             }
             if(g.Id=="12.06"){
                 Box(343,637,594,52,"181714DD","A / D    Сблизиться       ЛКМ / F    Удар",20);

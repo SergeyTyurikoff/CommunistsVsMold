@@ -4,6 +4,68 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        Canopy[] fieldCover = Array.Empty<Canopy>();
+
+        Canopy[] AddFieldCover(Canopy[] existing)
+        {
+            (float Center, float Width, float Height)[] steps = Id switch
+            {
+                "05.03" => new (float,float,float)[] { (5000,126,91), (6115,124,305), (6540,128,120), (6618,124,416) },
+                "06.01" => new (float,float,float)[] { (2650,140,109), (3060,130,322), (4050,140,104), (4250,138,192) },
+                "07.03" => new (float,float,float)[] { (3160,128,242), (3270,130,110), (3800,134,119),
+                    (4820,146,202), (6030,142,213), (6240,128,299), (6480,130,223) },
+                "08.03" => new (float,float,float)[] { (4510,126,112), (6240,134,111), (6420,138,216),
+                    (7660,144,225), (8910,136,315), (9150,142,216) },
+                _ => Array.Empty<(float,float,float)>()
+            };
+            if (steps.Length == 0) return existing;
+
+            var cover = new System.Collections.Generic.List<Canopy>(steps.Length);
+            foreach (var (center, width, height) in steps)
+            {
+                var deck = new Canopy(center, width, height) { CoinTaken = true };
+                if (deck.Left < origin + 120f || deck.Right > FieldRight ||
+                    (Id == "05.03" && deck.Right > TrackStart - 200f)) continue;
+                if (Array.Exists(existing, other =>
+                    Math.Abs(center - other.Home) <= deck.Half + other.Half + other.Sweep &&
+                    height > other.HomeHeight - 92f &&
+                    height < other.HomeHeight + other.LiftRange + 92f &&
+                    (other.Link || other.Sweep > 0f || other.LiftRange > 0f))) continue;
+                cover.Add(deck);
+            }
+
+            fieldCover = cover.ToArray();
+            int count = existing.Length;
+            Array.Resize(ref existing, count + fieldCover.Length);
+            Array.Copy(fieldCover, 0, existing, count, fieldCover.Length);
+            return existing;
+        }
+
+        bool FieldSporeHitsCover(Foe e, float next, float dt)
+        {
+            if (dt <= 0f) return false;
+            float start = e.Gravity > 0f && e.OrbVertical < 0f ? -e.OrbVertical / e.Gravity : 0f;
+            if (start >= dt) return false;
+            float earliest = dt;
+            Canopy hit = null;
+            foreach (var deck in fieldCover)
+            {
+                if (!deck.Solid || Math.Max(e.OrbX, next) < deck.Left || Math.Min(e.OrbX, next) > deck.Right)
+                    continue;
+                float top = 612f - deck.Height;
+                if (SporeYAt(e, start) >= top || SporeYAt(e, earliest) < top ||
+                    !SporeSurfaceContact(e, start, earliest, top, out float time))
+                    continue;
+                if (!deck.Contains(e.OrbX + e.OrbSpeed * time)) continue;
+                earliest = time;
+                hit = deck;
+            }
+            if (hit == null) return false;
+            e.OrbX += e.OrbSpeed * earliest;
+            e.OrbY = 612f - hit.Height;
+            return true;
+        }
+
         // Add short unadorned steps from fixed footholds only, after lift and trolley
         // travel is known. Keep the existing coin budget and the boss approaches clear.
         void ConnectSkyways()
@@ -82,6 +144,12 @@ namespace Kommunisty.Games1
         // spans survive a broken middle deck so a blast never strands the player.
         private void AddHighCrossings()
         {
+            AddHighCrossingRuns();
+            if (VerticalEncounter && !RivalActive) roadCanopies = AddFieldCover(roadCanopies);
+        }
+
+        private void AddHighCrossingRuns()
+        {
             if (RivalActive || Id is not ("02.03" or "02.08" or "03.01" or "03.03" or "03.04" or "03.07" or "03.13" or "04.01" or "04.02" or "04.03" or "06.01" or "07.03" or "08.03" or "09.01" or "09.03" or "10.01")) return;
             var anchors = (Canopy[])roadCanopies.Clone();
             Array.Sort(anchors, (a,b) => a.Home.CompareTo(b.Home));
@@ -150,6 +218,7 @@ namespace Kommunisty.Games1
 
         private Canopy[] BuildSkyways(Canopy[] existing)
         {
+            fieldCover = Array.Empty<Canopy>();
             if (!OnRoad || Arena)
                 return existing;
 

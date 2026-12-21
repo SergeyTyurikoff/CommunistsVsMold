@@ -489,7 +489,7 @@ namespace Kommunisty.Games1
                         }
                         if(Game.Grounded){
                             bool jump=bout==1&&Game.OilFlight>0&&Game.OilFlight<.32f||
-                                bout==2&&(Game.CycleTime>2.96f&&Game.CycleTime<3.12f||Game.CycleTime>1.3f&&Game.CycleTime<1.46f)||
+                                bout==2&&Game.EngineJumpCue||
                                 bout==3&&Game.Hazards.Any(h=>h.kind==0&&h.x>=Game.WorldX&&h.x-Game.WorldX<152)||
                                 bout==5&&Game.Hazards.Any(h=>h.kind==SliceGame.CartSkid&&h.x>=Game.WorldX&&h.x-Game.WorldX<180);
                             if(jump)keys.Set(Key.W,true);

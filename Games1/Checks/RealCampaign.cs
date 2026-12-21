@@ -17,11 +17,11 @@ class RealCampaign {
             SliceGame.PressureChecks(data);
             if(args.Length!=0)return 0;
         }
-        if(args.Length==5&&args[0]=="--journey"){
-            PaceChecks.Run(data,int.Parse(args[1]),int.Parse(args[2]),args[3],int.Parse(args[4]));return 0;
+        if((args.Length==5||args.Length==6)&&args[0]=="--journey"){
+            PaceChecks.Run(data,int.Parse(args[1]),int.Parse(args[2]),args[3],int.Parse(args[4]),args.Length==6?args[5]:"defense");return 0;
         }
-        if(args.Length==4&&args[0]=="--pace"){
-            PaceChecks.Run(data,int.Parse(args[1]),int.Parse(args[2]),args[3]);return 0;
+        if((args.Length==4||args.Length==5)&&args[0]=="--pace"){
+            PaceChecks.Run(data,int.Parse(args[1]),int.Parse(args[2]),args[3],0,args.Length==5?args[4]:"defense");return 0;
         }
 #endif
         SliceFlowChecks.Run(data);

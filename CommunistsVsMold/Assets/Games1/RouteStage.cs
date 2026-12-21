@@ -526,28 +526,24 @@ namespace Kommunisty.Games1
             }
             if(g.ArmedMold&&(!g.Duel||g.Enemies[0].Health>0)){
                 var body=marks[marks.Count-1];
-                var hitGrip=!g.TwinScene?((float x,float y)?)null:!g.Grounded?(2028f,122f):
-                    !g.Running?(1477f,472f):MoldHands[(int)(g.Stride/60)%8];
-                var hand=hitGrip.HasValue?(ValueTuple<float,float>?)Socket(body,
-                    (hitGrip.Value.x-body.l)/(body.r-body.l),(hitGrip.Value.y-body.t)/(body.b-body.t)):null;
+                // Use the measured front fist in every infected form, including before the quarry.
+                var hitGrip=!g.Grounded?(2028f,122f):!g.Running?(1477f,472f):MoldHands[(int)(g.Stride/60)%8];
+                var hand=Socket(body,(hitGrip.Item1-body.l)/(body.r-body.l),(hitGrip.Item2-body.t)/(body.b-body.t));
                 int direction=g.Facing;
-                float bob=g.Running&&g.Grounded?4*(float)Math.Sin(g.Stride/20):0;
                 switch(g.Flow.Selected){
                     case "maxim":
-                        // Use the prop cut from the same print as the train pickup.
-                        if(hand.HasValue){
-                            var (x,y)=hand.Value;
-                            var shot=g.ShotLeft>0&&g.ShotDir==direction&&g.ShotItem=="maxim";
-                            float tx=shot?g.ImpactX:g.CursorX,ty=shot?g.ImpactY:g.CursorY;
-                            float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
-                            Art("maxim",0,0,94,450,162,1530,708,left,187);
-                            Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
-                        }else Art("maxim",g.X+direction*(76-(g.Flash?5:0)),bottom-81+bob,109,450,162,1530,708,left,215);
+                        var (x,y)=hand;
+                        var shot=g.ShotLeft>0&&g.ShotDir==direction&&g.ShotItem=="maxim";
+                        float tx=shot?g.ImpactX:g.CursorX,ty=shot?g.ImpactY:g.CursorY;
+                        float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
+                        Art("maxim",0,0,94,450,162,1530,708,left,187);
+                        Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
                         Tip(.966f,.24f);
                         break;
-                    case "conductor":var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
-                        ClubPrint(g,g.X+direction*dx,bottom-up);break;
-                    case "gas":Art("bellows",g.X+direction*68,bottom-58+bob,110,flip:left,width:118);break;
+                    case "conductor":ClubPrint(g,hand.x,hand.y);break;
+                    case "gas":
+                        Art("bellows",0,0,110,flip:left,width:118);
+                        Anchor(.29f,.08f,hand.x,hand.y,0);break;
                     case "mosin":case "obrez":case "pistol":
                         HeldPrint(g,left,bottom,hand);break;
                 }

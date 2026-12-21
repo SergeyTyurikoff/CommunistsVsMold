@@ -20,6 +20,7 @@ namespace Kommunisty.Games1
     {
         static readonly int[] poseCycle={1,4,2,5,3,4,5,2};
         static readonly int[] shoulders={227,267,237,251,264,251};
+        static readonly int[] shoulderRows={131,139,135,142,143,143};
         // Register against the actual printed rectangle, after reflection, stride and jump.
         StageMark muzzle;
         float tipU,tipV;
@@ -51,7 +52,9 @@ namespace Kommunisty.Games1
             float offset=(256-shoulder)*.45f;
             // Keep the pivot on the shoulder seam even on the widest stride.
             Art("torso",g.X+(flip?-offset:offset),617,230,u,v,u+512,v+512,flip);
-            Sleeve(g,flip,446);
+            // The six torso cells have different shoulder heights. Follow the seam
+            // through the run and jump rather than holding the sleeve at one screen Y.
+            Sleeve(g,flip,617-230+230*shoulderRows[frame]/512f);
         }
         // Fist locations measured on each existing print, in local pixels from the feet.
         static readonly (int dx,int up)[] fists={

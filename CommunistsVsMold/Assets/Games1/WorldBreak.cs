@@ -291,55 +291,31 @@ namespace Kommunisty.Games1
             float age, int dir, int seedKey, string art, int l, int t, int r, int b, bool flip){
             if(!(age>=0&&width>0&&height>0))return;
 
-            float left=center-width*.5f;
             float ink=Math.Min(width,height);
             float heat=Unit((5.2f-age)/1.25f);
             int direction=dir<0?-1:1;
             uint seed=unchecked((uint)seedKey)^0x62A9D9EDu;
 
-            // The panorama still supplies the standing walls around the collapsed bays.
-            Cutout(left,roof,width,height,"492C2CE4",width*.16f,height*.34f,width*.24f,height*.24f,
-                width*.28f,height*.12f,width*.44f,height*.21f,width*.52f,height*.10f,
-                width*.62f,height*.24f,width*.76f,height*.17f,width*.79f,height*.33f,
-                width*.88f,height*.44f,width*.80f,height*.56f,width*.85f,height*.74f,
-                width*.71f,height*.88f,width*.28f,height*.93f,width*.17f,height*.76f,
-                width*.23f,height*.62f,width*.12f,height*.51f);
-            Cutout(left,roof,width,height,"241C27DF",width*.22f,height*.37f,width*.30f,height*.27f,
-                width*.32f,height*.18f,width*.45f,height*.28f,width*.53f,height*.17f,
-                width*.61f,height*.31f,width*.73f,height*.23f,width*.74f,height*.38f,
-                width*.82f,height*.46f,width*.75f,height*.56f,width*.79f,height*.73f,
-                width*.67f,height*.83f,width*.32f,height*.88f,width*.23f,height*.75f,
-                width*.29f,height*.62f,width*.18f,height*.50f);
-            Stroke(left+width*.28f,roof+height*.14f,left+width*.19f,roof+height*.07f,ink*.013f,"63352C");
-            Stroke(left+width*.80f,roof+height*.55f,left+width*.91f,roof+height*.66f,ink*.014f,"63352C");
-            for(int i=0;i<7;i++){
-                float x=left+width*(.23f+i*.088f);
-                float y=roof+height*(.26f+PrintRandom(ref seed)*.045f);
-                Stroke(x,y,x+width*.039f,y-height*.053f,ink*.009f,i%2==0?"BD7951":"815044");
+            // Textured breaches replace large flat polygons. The standing panorama remains
+            // visible through the transparent margin; rubble settles near the bottom of the bay.
+            bool windows=g.Chapter==4||(seedKey&1)!=0;
+            var (sl,st,sr,sb)=windows?(854,45,1454,480):(83,46,687,482);
+            float openingW=width*(.72f+PrintRandom(ref seed)*.11f);
+            float openingH=height*(.68f+PrintRandom(ref seed)*.13f);
+            Art("ruinprint",center,roof+height*.87f,openingH,sl,st,sr,sb,flip,openingW);
+            Art("ruinprint",center,roof+height*.94f,height*.18f,52,715,708,923,flip,width*.66f);
+            if(age<1.1f){
+                float flight=age/1.1f;
+                float fade=Unit((1-flight)/.35f);
+                Art("ruinprint",center+direction*width*.32f*flight,
+                    roof+height*(.44f+flight*(.66f*flight-.47f)),height*.24f,
+                    990,622,1302,920,flip,width*.24f);
+                marks[marks.Count-1].angle=direction*flight*75;
+                marks[marks.Count-1].transparency=1-fade;
             }
 
-            for(int i=0;i<3;i++){
-                float x=left+width*(.29f+i*.15f);
-                float y=roof+height*(i==1?.44f:.52f);
-                float w=width*.12f,h=height*.19f;
-                Cutout(x,y,w,h,"110F18",0,h*.22f,w*.31f,0,w,h*.15f,w*.87f,h,w*.14f,h*.88f);
-                if(heat>0){
-                    float hot=h*.83f*heat;
-                    Cutout(x+w*.12f,y+h-hot,w*.74f,hot,"AE462D",0,hot*.23f,w*.24f,0,
-                        w*.74f,hot*.16f,w*.64f,hot,w*.10f,hot*.87f);
-                    Stroke(x+w*.20f,y+h-hot*.25f,x+w*.68f,y+h-hot*.46f,ink*.012f*heat,"F9B459");
-                }
-            }
-            for(int i=0;i<3;i++){
-                float x=left+width*(.13f+i*.21f);
-                float h=height*(.16f+PrintRandom(ref seed)*.11f);
-                float w=width*.30f,y=roof+height*.97f-h;
-                Cutout(x,y,w,h,i%2==0?"684035":"86513A",0,h,w*.16f,h*.49f,w*.37f,h*.53f,
-                    w*.54f,0,w*.71f,h*.37f,w*.84f,h*.29f,w,h*.90f);
-                Stroke(x+w*.19f,y+h*.76f,x+w*.55f,y+h*.23f,ink*.012f,"C98A58");
-            }
-
-            // 20 ruin marks, plus up to 6 for hot openings and 24 for the blast.
+            // The permanent damage needs only two atlas quads; transient fire and falling fragments
+            // are drawn while the blast is active.
             if(heat<=0)return;
             DrawFacadeSmoke(center,roof,width,height,age,direction,seed);
             for(int i=0;i<2;i++){

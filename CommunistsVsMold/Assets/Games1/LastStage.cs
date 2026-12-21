@@ -226,7 +226,12 @@ namespace Kommunisty.Games1
             };
             // The attack pose has a wider arm silhouette; keep its mouth at the seed socket.
             if(pose==2)bodyX-=dir*9;
-            Art("hoodmove",bodyX,foot+3,179-compression,l,t,r,b,flip);
+            bool alternate=e.HoodPose==1;
+            if(alternate)(l,t,r,b)=pose switch{
+                1=>(836,18,1411,489),2=>(140,529,618,1015),
+                3=>(857,517,1419,963),_=>(212,8,588,496)
+            };
+            Art(alternate?"hoodalt":"hoodmove",bodyX,foot+3,179-compression,l,t,r,b,flip);
             TiltPrint(lean,.5f,.95f);
             float mouthX=x+(bodyX-x+dir*SliceGame.HoodMouthOffset)*e.Scale;
             float mouthY=foot-SliceGame.HoodMouthHeight*e.Scale;
@@ -844,10 +849,10 @@ namespace Kommunisty.Games1
             }
         }
 
-        void TwinWarning(SliceGame g){
-            bool high=g.MirrorPattern==1, now=g.MirrorLead<SliceGame.MirrorDodgeLead;
+        void TwinWarningLane(SliceGame g){
+            bool now=g.MirrorLead<SliceGame.MirrorDodgeLead;
             string color=now?Red:Gold;
-            float y=high?495:597;
+            float y=612-g.MirrorClearance;
             if(g.MirrorPulse<g.MirrorPulses){
                 var volley=g.MirrorVolleyZone();
                 float start=Math.Max(0,volley.left-g.CameraX),end=Math.Min(1280,volley.right-g.CameraX);
@@ -862,6 +867,11 @@ namespace Kommunisty.Games1
                 Box(left,y-8,Math.Min(3,right-left),20,color);
                 Box(Math.Max(left,right-3),y-8,Math.Min(3,right-left),20,color);
             }
+        }
+
+        void TwinWarning(SliceGame g){
+            bool high=g.MirrorPattern==1,now=g.MirrorLead<SliceGame.MirrorDodgeLead;
+            string color=now?Red:Gold;
             string weapon=TwinWeaponLabel(g.MirrorItem);
             if(g.MirrorPulses>1)weapon+=$"   {g.MirrorPulse}/{g.MirrorPulses}";
             Box(523,88,234,25,Black,weapon,15,Gold);
@@ -876,13 +886,13 @@ namespace Kommunisty.Games1
             MirrorWeapon.Maxim=>"МАКСИМ",MirrorWeapon.Conductor=>"БОРТПРОВОДНИЦА",_=>"ГАЗОМЁТ"
         };
 
-        (float x,float y) TwinWeapon(MirrorWeapon weapon,float x,float y,float kick){
-            x+=kick*8;
+        (float x,float y) TwinWeapon(MirrorWeapon weapon,float x,float y,float load,float kick){
             switch(weapon){
                 case MirrorWeapon.Special:
-                    Cutout(x-86,y-28,93,76,Gold,0,49,46,16,85,0,93,15,61,44,17,76);
-                    Stroke(x-78,y+26,x-5,y-17,7,"573B30");
-                    return(x-78,y+26);
+                    float extension=82+49*Math.Max(load,kick);
+                    Cutout(x-extension,y-23,extension+7,60,Gold,0,47,extension*.5f,18,extension,0,extension+7,15,extension*.68f,37,13,60);
+                    Stroke(x-extension+10,y+28,x-5,y-10,7,"573B30");
+                    return(x-extension+10,y+28);
                 case MirrorWeapon.Obrez:
                 case MirrorWeapon.Pistol:
                 case MirrorWeapon.Mosin:
@@ -892,21 +902,22 @@ namespace Kommunisty.Games1
                         _=>(100,452,991,292,112f)
                     };
                     float scale=reach/(right-132f);
-                    float tilt=(float)Math.Atan2(endY-top-104,right-132)*57.29578f;
+                    float tilt=(float)Math.Atan2(endY-top-104,right-132)*57.29578f+5*kick;
                     Art("arms",0,0,(bottom-top)*scale,35,top,right,bottom,true);
                     Anchor(97f/(right-35),104f/(bottom-top),x,y,tilt);
                     return Socket(marks[marks.Count-1],1,(endY-top)/(float)(bottom-top));
                 case MirrorWeapon.Maxim:
                     Art("maxim",0,0,85,450,162,1530,708,true,168);
-                    Anchor(.12f,.29f,x,y,-1.7f);
+                    Anchor(.12f,.29f,x,y,-1.7f+3*kick);
                     return Socket(marks[marks.Count-1],.966f,.24f);
                 case MirrorWeapon.Conductor:
                     Art("inspector",0,0,158,flip:false,width:105);
-                    Anchor(.49f,.88f,x-20,y+28,-48+kick*105);
-                    return(x-50,y);
+                    Anchor(.49f,.88f,x,y,28*load-105*kick);
+                    return Socket(marks[marks.Count-1],.49f,.14f);
                 default:
-                    Art("bellows",x-56,y+52,103,flip:true,width:110);
-                    return(x-110,y);
+                    Art("bellows",0,0,103,flip:true,width:110);
+                    Anchor(.12f,.5f,x,y,8*load-5*kick);
+                    return Socket(marks[marks.Count-1],.98f,.54f);
             }
         }
 
@@ -915,7 +926,7 @@ namespace Kommunisty.Games1
             if(right<=left)return;
             float mid=(left+right)*.5f;
             float strength=Unit(g.MirrorFlash/.13f);
-            float edge=g.MirrorPattern==1?515:607;
+            float edge=612-g.MirrorClearance;
             float start=Math.Max(0,left),end=Math.Min(1280,right);
             if(end>start)
                 Box(start,edge,end-start,(1+g.MirrorAttackPhase)*strength,Gold);
@@ -951,34 +962,49 @@ namespace Kommunisty.Games1
         void TwinFight(SliceGame g){
             var e=g.Enemies[0];
             float other=e.World-g.CameraX;
-            if(e.Health<=0)Art("poses",other,613,124,44,15,432,499,true,182);
-            else{
-                float kick=Unit(g.MirrorFlash/.13f);
-                bool attack=g.MirrorThreat||kick>0;
-                float recoil=Unit(e.Stagger/.15f);
-                bool firearm=g.MirrorItem is MirrorWeapon.Obrez or MirrorWeapon.Pistol or MirrorWeapon.Mosin or MirrorWeapon.Maxim;
-                float load=g.MirrorThreat?PrintFightEase(Unit(1-g.MirrorLead/g.MirrorSpan)):0;
-                float shift=(4+2*g.MirrorAttackPhase)*load+9*recoil;
-                float dip=(g.MirrorPattern==1?3:8)*load;
-                if(firearm)Art("torso",other-13+shift,617,230-dip,0,0,512,512,true);
-                else Art("poses",other+shift,612,224-dip,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
-                if(recoil>0)TiltPrint(5*recoil,.48f,.94f);
-                var muzzlePoint=TwinWeapon(g.MirrorItem,other+(firearm?0:-30)+shift,(firearm?446:474)+dip,kick);
-                if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
-                if(g.MirrorThreat)TwinWarning(g);
-                else if(g.MirrorRecovery>0){
-                    string color=g.MirrorCounter?Gold:Cream;
-                    Box(523,88,234,30,Black,g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
-                    Box(523,118,234*Unit(g.MirrorRecovery/g.MirrorRecoverySpan),4,color);
-                    if(g.MirrorParried){
-                        Stroke(other-67,423,other-86,544,7,Gold);
-                        Stroke(other-86,544,other-48,575,7,Gold);
-                    }
-                }
+            if(e.Health<=0){
+                Art("poses",other,613,124,44,15,432,499,true,182);
+                MoldAt(g.X,612,238);
+                return;
             }
-            if(e.Health<=0){MoldAt(g.X,612,238);return;}
+            if(g.MirrorThreat)TwinWarningLane(g);
+            ContactShadow(other,124);
+            float kick=Unit(g.MirrorFlash/.13f);
+            bool attack=g.MirrorThreat||kick>0;
+            float recoil=Unit(e.Stagger/.15f);
+            bool firearm=g.MirrorItem is MirrorWeapon.Obrez or MirrorWeapon.Pistol or MirrorWeapon.Mosin or MirrorWeapon.Maxim;
+            float load=g.MirrorThreat?PrintFightEase(Unit(1-g.MirrorLead/g.MirrorSpan)):0;
+            float shift=(4+2*g.MirrorAttackPhase)*load+9*recoil;
+            float dip=(g.MirrorPattern==1?3:8)*load;
+            float lean=5*recoil+6*kick-5*load;
+            if(e.AdvanceSpeed>30)lean+=4;
+            else if(e.AdvanceSpeed< -30)lean-=4;
+            (float x,float y) grip;
+            if(firearm){
+                int frame=attack||Math.Abs(e.AdvanceSpeed)<30?0:poseCycle[(int)(e.Travel/40)%poseCycle.Length];
+                int u=frame%3*512,v=frame/3*512;
+                Art("torso",other-13+shift,617,230-dip,u,v,u+512,v+512,true);
+                TiltPrint(lean,.48f,.94f);
+                grip=Socket(marks[marks.Count-1],shoulders[frame]/512f,.257f);
+            }else{
+                Art("poses",other+shift,612,224-dip,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
+                TiltPrint(lean,.48f,.94f);
+                grip=Socket(marks[marks.Count-1],.67f,.385f);
+            }
+            var muzzlePoint=TwinWeapon(g.MirrorItem,grip.x,grip.y,load,kick);
             Fungus(g);
             LineFight(g);
+            if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
+            if(g.MirrorThreat)TwinWarning(g);
+            else if(g.MirrorRecovery>0){
+                string color=g.MirrorCounter?Gold:Cream;
+                Box(523,88,234,30,Black,g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
+                Box(523,118,234*Unit(g.MirrorRecovery/g.MirrorRecoverySpan),4,color);
+                if(g.MirrorParried){
+                    Stroke(other-67,423,other-86,544,7,Gold);
+                    Stroke(other-86,544,other-48,575,7,Gold);
+                }
+            }
             // Equal, anonymous meters leave the identity of the two figures unresolved.
             void Meter(float x,int value,int max,string color,bool right){
                 Box(x,24,454,33,Black);
@@ -999,6 +1025,13 @@ namespace Kommunisty.Games1
                 Box(650,676,137,25,DarkBrass,key:g.CanReload?"reload":"panel");
                 if(g.Reloading)Box(650,676,137*Unit(g.ReloadProgress),25,Leaf);
                 Box(650,676,137,25,null,g.Reloading?"Перезарядка":"TAB / Зарядить",14,Cream);
+            }else if(g.Flow.Selected=="special"&&g.FirstHit){
+                if(g.CanSnap)Box(493,676,294,25,Black,"T  /  КРОКОДИЛ",16,Lime,"turbo");
+                else{
+                    float progress=g.AutoMold?Unit(g.Croc/5):Unit(g.Charge);
+                    Box(493,676,294,5,Black);
+                    if(progress>0)Box(493,676,294*progress,5,g.AutoMold?Lime:Gold);
+                }
             }
             if(g.Hurt>0)Box(0,0,1280,720,"81232422");
         }

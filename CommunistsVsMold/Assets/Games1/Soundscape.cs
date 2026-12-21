@@ -71,6 +71,7 @@ namespace Kommunisty.Games1
                 impacts = lastWave = 0;
                 Array.Clear(readyAt, 0, readyAt.Length);
             }
+            if(!sameGame){quietDeaths=2;reaction=0;}
             clock += elapsed;
             reactionDelay = sameGame ? Math.Max(0, reactionDelay - elapsed) : 0;
 
@@ -315,13 +316,19 @@ namespace Kommunisty.Games1
             var sample = cues == 0 ? null : SelectCues(cues);
             // A volley counts once, even if it takes out the entire line.
             if (foeDown && liveFrame && quietDeaths>0) quietDeaths--;
-            else if (foeDown && liveFrame && g.Chapter >= 2 && !g.Duel && !g.Wilhelm
-                && !g.Arena && reactionDelay <= 0 && sample != null && sample.Contains("g1_foe_down"))
+            else if (foeDown && liveFrame && g.Chapter >= 2 && !g.Duel
+                && (cues & Bit(Cue.Wilhelm))==0 && !g.Arena && reactionDelay <= 0 && sample != null)
             {
-                reactionDelay = 2.9f;
-                quietDeaths = 2 + (reaction*2 + g.ShotNumber)%4;
-                sample = sample.Replace("g1_foe_down", Reactions[reaction]);
-                reaction = (reaction + 1) % Reactions.Length;
+                // Preserve blood and impact sounds when there's still room in the three-cue mix.
+                // The Wilhelm cue is a one-shot event, not a reason to silence subsequent deaths.
+                if(sample.Contains("g1_foe_down"))
+                    sample=sample.Replace("g1_foe_down",Reactions[reaction]);
+                else if(sample.Contains("g1_fx_splat")&&sample.Split(',').Length<3)
+                    sample+=","+Reactions[reaction];
+                else return sample;
+                reactionDelay=2.9f;
+                quietDeaths=2+(reaction*2+g.ShotNumber)%4;
+                reaction=(reaction+1)%Reactions.Length;
             }
             return sample;
         }

@@ -51,35 +51,91 @@ namespace Kommunisty.Games1
             return true;
         }
 
-        // Settings and records are shared. Each base64 field contains an independently signed checkpoint.
+        // Settings and records are shared. Each slot contains its own checksummed checkpoint.
+        static readonly Encoding ProfileUtf8=new UTF8Encoding(false,true);
+        const int FirstSlotField=7;
+
         void RestoreProfile(string payload){
             var p=payload.Split('|');
-            bool old=p.Length==4&&p[0]=="G1",third=p.Length==6&&p[0]=="G3",fourth=p.Length==10&&p[0]=="G4",fifth=p.Length==11&&p[0]=="G5";
-            bool sixth=p.Length==14&&p[0]=="G6";
-            if(fifth||sixth){LoadTimes(p[10]);fourth=true;}
-            if(!old&&!third&&!fourth&&(p.Length!=5||p[0]!="G2"))return;
-            if(third||fourth)LoadRecord(p[5]);
-            if(int.TryParse(p[1],out int volume)&&volume>=0&&volume<=100)Volume=volume;
-            if(sixth){
-                MusicVolume=ReadChannelVolume(p[11]);
-                VoiceVolume=ReadChannelVolume(p[12]);
-                EffectsVolume=ReadChannelVolume(p[13]);
-            }
-            Camera=p[2]!="0";
-            if(!old&&int.TryParse(p[4],out int level)&&level>=0&&level<=2)Difficulty=level;
+            int version=p[0] switch {"G1"=>1,"G2"=>2,"G3"=>3,"G4"=>4,"G5"=>5,"G6"=>6,_=>0};
+            if(version==0)return;
+            string Field(int i)=>i<p.Length?p[i]:null;
+
+            const int firstTailField=FirstSlotField+3;
+            int suffixLength=version==6?4:version==5?1:0;
+            int extra=p.Length-firstTailField-suffixLength;
+            bool splitSlot=version>=4&&extra>0&&(version==4||p[firstTailField+extra].IndexOf('~')>=0);
+            int times=firstTailField+(splitSlot?extra:0);
+            if(version>=5&&!string.IsNullOrEmpty(Field(times)))LoadTimes(p[times]);
+            if(version>=3&&!string.IsNullOrEmpty(Field(5)))LoadRecord(p[5]);
+
+            if(int.TryParse(Field(1),out int volume)&&volume>=0&&volume<=100)Volume=volume;
+            if(Field(2)=="0")Camera=false;
+            if(version>=2&&int.TryParse(Field(4),out int level)&&level>=0&&level<=2)Difficulty=level;
             Game.Difficulty=Difficulty;
-            if(fourth&&ValidKeys(p[6]))Bindings=p[6];
-            for(int i=0;i<(fourth?3:1);i++){
-                string b=p[fourth?7+i:3];
-                if(b.Length==0||b.Length>512)continue;
-                try{
-                    string value=Encoding.UTF8.GetString(Convert.FromBase64String(b));
-                    var savedGame=new SliceGame(data);
-                    if(!savedGame.RestoreCheckpoint(value))continue;
-                    slots[i]=value; Labels[i]=savedGame.Id;
-                }catch(FormatException){}
+
+            if(version<4){
+                RestoreSlot(0,Field(3));
+                SelectSlot(0);
+                return;
             }
-            SelectSlot(fourth&&int.TryParse(p[3],out int slot)&&slot>=0&&slot<3?slot:0);
+
+            if(ValidKeys(Field(6)))Bindings=p[6];
+            if(splitSlot)RestoreSplitSlots(p,extra);
+            else{
+                for(int i=0;i<slots.Length;i++)RestoreSlot(i,Field(FirstSlotField+i));
+            }
+            if(version==6){
+                MusicVolume=ReadChannelVolume(Field(times+1));
+                VoiceVolume=ReadChannelVolume(Field(times+2));
+                EffectsVolume=ReadChannelVolume(Field(times+3));
+            }
+            SelectSlot(int.TryParse(Field(3),out int slot)&&slot>=0&&slot<slots.Length?slot:0);
+        }
+
+        void RestoreSplitSlots(string[] fields,int extra){
+            // If one slot gained delimiters, try each position for the damaged field.
+            // A checkpoint is retained only when all viable layouts agree on its slot.
+            bool found=false;
+            var values=new string[slots.Length];
+            var labels=new string[slots.Length];
+            for(int damaged=0;damaged<slots.Length;damaged++){
+                Array.Clear(values,0,values.Length);
+                Array.Clear(labels,0,labels.Length);
+                bool valid=true;
+                for(int i=0;i<slots.Length;i++){
+                    if(i==damaged)continue;
+                    int field=FirstSlotField+i+(i>damaged?extra:0);
+                    if(ReadSlot(fields[field],out values[i],out labels[i]))continue;
+                    valid=false;
+                    break;
+                }
+                if(!valid)continue;
+                for(int i=0;i<slots.Length;i++){
+                    if(!found){slots[i]=values[i];Labels[i]=labels[i];}
+                    else if(slots[i]!=values[i]){slots[i]=null;Labels[i]=null;}
+                }
+                found=true;
+            }
+        }
+
+        void RestoreSlot(int slot,string encoded){
+            ReadSlot(encoded,out slots[slot],out Labels[slot]);
+        }
+
+        bool ReadSlot(string encoded,out string value,out string label){
+            value=label=null;
+            if(string.IsNullOrEmpty(encoded))return true;
+            if(encoded.Length>512)return false;
+            try{
+                string decoded=ProfileUtf8.GetString(Convert.FromBase64String(encoded));
+                var savedGame=new SliceGame(data){Difficulty=Difficulty};
+                if(!savedGame.RestoreCheckpoint(decoded))return false;
+                value=decoded;
+                label=savedGame.Id;
+                return true;
+            }catch(FormatException){return false;}
+            catch(DecoderFallbackException){return false;}
         }
         static int ReadChannelVolume(string value)=>int.TryParse(value,out int volume)&&volume>=0&&volume<=100?volume:DefaultChannelVolume;
         void SelectSlot(int slot){

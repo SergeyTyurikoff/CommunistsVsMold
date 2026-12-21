@@ -92,7 +92,7 @@ namespace Kommunisty.Games1
                 lastBeat=beat;PhaseAge=0;phaseReplies=0;
             }
             bool warning=Arena?(WaveWarning>0||OilFlight>0):
-                EngineAlive?CycleTime>1.55f&&CycleTime<2.35f:
+                EngineAlive?EngineWarning||ReturnWarning:
                 Enemies.Length==1&&Enemies[0].Health>0&&
                     (Enemies[0].LockedPhase!=0||(Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f));
             if(warning&&!warned&&cueDelay<=0){

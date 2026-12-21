@@ -187,7 +187,14 @@ namespace Kommunisty.Games1
         }
         bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
         bool SustainedFire=>Game.Streaming&&Game.ShotLeft>0;
-        public float ScoreGain => (Music=="g1_rock"?.52f:Metal?.56f:.40f)*(SustainedFire?.82f:1f);
+        public float ScoreGain {
+            get {
+                // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
+                float gain=Music=="g1_rock"?.54f:Metal?(Game.RushActive?.63f:.56f):.40f;
+                if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
+                return gain*(SustainedFire?.82f:1f);
+            }
+        }
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
             "g1_fx_wilhelm" => speaking ? .044f : .115f,

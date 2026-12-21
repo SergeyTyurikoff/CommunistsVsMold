@@ -67,7 +67,7 @@ namespace Kommunisty.Games1
         {
             if (Chapter <= 4 || Water.Length < 2) return;
 
-            const int minSpacing = 1450;
+            int minSpacing = Chapter >= 9 ? 1650 : 1450;
             Array.Sort(Water);
             int kept = 1;
             for (int i = 1; i < Water.Length; i++)

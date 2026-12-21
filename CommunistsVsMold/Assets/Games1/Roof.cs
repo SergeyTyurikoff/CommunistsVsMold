@@ -18,16 +18,50 @@ namespace Kommunisty.Games1
         public bool EngineAlive=>Id=="05.03"&&OnRoad&&EngineHP>0&&EngineTime>0;
         public float EngineWorld { get; private set; }
         internal float EngineFlash;
-        internal float EngineRate=>EnginePhase==3?1.23f:EnginePhase==2?1.10f:1f;
-        internal float CycleTime=>EngineTime%5.8f;
+        internal const float EngineHornStart=1.65f, EngineRamStart=2.4f, EngineTurn=3.6f,
+            EngineReturnHorn=3.12f, EngineReturnStart=3.92f, EngineReturnEnd=5.20f, EngineCycle=6f;
+        internal const float EngineDock=TrackStart+770, EngineBuffer=TrackStart-100, EngineRamRadius=96;
+        internal const float PassengerLaunch=.55f, PassengerFlight=1.26f, PassengerRadius=52;
+        int engineRunPhase;
+        float engineCycleTime;
+        internal float CycleTime=>engineCycleTime;
+        internal float EngineRate=>engineRunPhase==3?1.12f:engineRunPhase==2?1.06f:1;
+        internal float EngineContactLead(bool back){
+            float start=back?EngineReturnStart:EngineRamStart,end=back?EngineReturnEnd:EngineTurn;
+            if(CycleTime>=end||back&&!ReturnArmed)return 0;
+            float target=WorldX+(back?-EngineRamRadius:EngineRamRadius);
+            float low=Math.Max(CycleTime,start),high=end;
+            if(back?EnginePositionAt(end)<target:EnginePositionAt(end)>target)return 0;
+            for(int i=0;i<18;i++){
+                float mid=(low+high)*.5f;
+                if(back?EnginePositionAt(mid)<target:EnginePositionAt(mid)>target)low=mid;
+                else high=mid;
+            }
+            return Math.Max(0,(high-CycleTime)/EngineRate);
+        }
+        internal bool EngineJumpCue=>Grounded&&EngineAlive&&
+            ((EngineWarning||Ramming)&&EngineContactLead(false) is >0 and <.23f||
+             (ReturnWarning||ReturnRam)&&EngineContactLead(true) is >0 and <.23f);
         internal bool ReturnArmed {get;private set;}
-        internal bool ReturnRam=>ReturnArmed&&CycleTime>=3.6f&&CycleTime<4.8f;
-        internal bool Ramming=>CycleTime>=2.4f&&CycleTime<3.6f||ReturnRam;
+        internal bool EngineWarning=>CycleTime>=EngineHornStart&&CycleTime<EngineRamStart;
+        internal bool ReturnWarning=>ReturnArmed&&CycleTime>=EngineReturnHorn&&CycleTime<EngineReturnStart;
+        internal bool EngineBacking=>CycleTime>=EngineReturnStart&&CycleTime<EngineReturnEnd;
+        internal bool ReturnRam=>ReturnArmed&&EngineBacking;
+        internal bool Ramming=>CycleTime>=EngineRamStart&&CycleTime<EngineTurn||ReturnRam;
+        bool passengerSpent, forwardSpent, returnSpent, returnDecided;
         bool reflected;
-        float pulseX, counterX, passengerStart, passengerTarget, lastCycle;
+        float pulseX, counterX, passengerStart;
+        internal float PassengerTarget {get;private set;}
         internal float PulseX=>pulseX-CameraX;
         internal float CounterX=>counterX-CameraX;
-        internal float PassengerTime=>CycleTime-.55f;
+        internal float PassengerTime=>CycleTime-PassengerLaunch;
+        internal bool PassengerFlying=>PassengerTime>=0&&PassengerTime<PassengerFlight;
+        internal static float EnginePositionAt(float cycle){
+            float run=Math.Max(0,Math.Min(1,(cycle-EngineRamStart)/(EngineTurn-EngineRamStart)));
+            float back=Math.Max(0,Math.Min(1,(cycle-EngineReturnStart)/(EngineReturnEnd-EngineReturnStart)));
+            float travel=(.55f*run+.45f*run*run)-back*back*(3-2*back);
+            return EngineDock-(EngineDock-EngineBuffer)*travel;
+        }
         internal string RoofSound=>Flow.Done?null:Id switch {
             "05.01" when !OnRoad && Time<1.6f=>"g1_roof_wind",
             "05.01" when !OnRoad && Time>=1.9f=>"g1_land",
@@ -35,17 +69,22 @@ namespace Kommunisty.Games1
             "05.04" when Beat==1&&Time<.4f=>"g1_brute_slam",
             "05.05" when Time>=2.1f&&Time<2.45f || Time>=3.3f&&Time<3.65f=>"g1_roof_knock",
             _ when Pulse>.49f || Echo>0&&Echo<.30f=>"g1_brute_slam",
-            _ when EngineAlive&&(CycleTime>=1.53f&&CycleTime<1.78f||ReturnArmed&&CycleTime>=3.02f&&CycleTime<3.24f)=>"g1_roof_whistle",
+            _ when EngineAlive&&(EngineWarning&&CycleTime<EngineHornStart+.25f||ReturnWarning&&CycleTime<EngineReturnHorn+.24f)=>"g1_roof_whistle",
             _ when EngineAlive&&PassengerTime>=0&&PassengerTime<.22f=>"g1_courier_dash",
             _=>null
         };
         void ResetRoof(){
-            Bounced=reflected=ReturnArmed=false;
-            Echo=Pulse=BounceDelay=EngineTime=EngineFlash=PassengerRise=lastCycle=0;
-            EngineHP=EngineCapacity;EngineWorld=TrackStart+770;
-            PassengerX=passengerStart=passengerTarget=0;
+            Bounced=reflected=false;
+            Echo=Pulse=BounceDelay=EngineTime=EngineFlash=engineCycleTime=0;
+            EngineHP=EngineCapacity;EngineWorld=EngineDock;
+            ResetEnginePass();
         }
 
+        void ResetEnginePass(){
+            engineRunPhase=EnginePhase;
+            ReturnArmed=returnDecided=passengerSpent=forwardSpent=returnSpent=false;
+            PassengerX=PassengerRise=passengerStart=PassengerTarget=0;
+        }
         bool Bounce(){
             if(!CanBounce)return false;
             if(Id=="05.02"&&!Bounced){
@@ -86,30 +125,41 @@ namespace Kommunisty.Games1
                 }
             }
             if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
-            EngineTime+=dt*EngineRate;
+            EngineTime+=dt;
+            // Health selects the pace of the next pass. An attack already in motion keeps its timing.
+            engineCycleTime+=dt*EngineRate;
+            if(engineCycleTime>=EngineCycle){
+                engineCycleTime-=EngineCycle;
+                ResetEnginePass();
+            }
             EngineFlash=Math.Max(0,EngineFlash-dt);
-            float t=CycleTime;
-            if(t<lastCycle){passengerStart=0;PassengerX=0;ReturnArmed=false;}
-            // A phase change after the warning deadline must not arm a silent return.
-            if(t<3.02f)ReturnArmed=EnginePhase==3;
-            lastCycle=t;
-            // Keep the entire duel visible. The engine charges and rolls back along the same rails.
             next=Math.Max(TrackStart,Math.Min(TrackStart+645,next));
-            float d=t<2.4f?0:t<3.6f?(t-2.4f)/1.2f:t<4.8f?(4.8f-t)/1.2f:0;
-            EngineWorld=TrackStart+770-870*d;
-            if(PassengerTime>=0&&passengerStart==0){
-                passengerStart=EngineWorld-71;passengerTarget=next;
+            if(!returnDecided&&CycleTime>=EngineReturnHorn){
+                returnDecided=true;
+                ReturnArmed=EnginePhase==3;
             }
-            if(passengerStart>0){
-                float p=Math.Min(1,PassengerTime/1.26f);
-                PassengerX=passengerStart+(passengerTarget-passengerStart)*p;
+            EngineWorld=EnginePositionAt(CycleTime);
+            if(passengerStart==0){
+                passengerStart=EngineWorld-71;
+                PassengerTarget=next;
+            }
+            if(PassengerFlying){
+                float p=PassengerTime/PassengerFlight;
+                PassengerX=passengerStart+(PassengerTarget-passengerStart)*p;
                 PassengerRise=128*(1-p)+4*p*(1-p)*226;
-                if(p<1&&Math.Abs(PassengerX-next)<52&&Math.Abs(PassengerRise-Height)<114)
-                    HurtPlayer(9,true);
+                if(!passengerSpent&&Math.Abs(PassengerX-next)<PassengerRadius&&Math.Abs(PassengerRise-Height)<84){
+                    passengerSpent=true;
+                    HurtPlayer(8,true);
+                }
             }
-            if(Ramming&&Math.Abs(EngineWorld-next)<96){
-                if(Height<99)HurtPlayer(11,false);
-                else {DodgeReply();TakeStar();}
+            if(Ramming&&Math.Abs(EngineWorld-next)<EngineRamRadius&&!(ReturnRam?returnSpent:forwardSpent)){
+                if(Height<99){
+                    if(ReturnRam)returnSpent=true;else forwardSpent=true;
+                    HurtPlayer(ReturnRam?7:11,false);
+                }else if(Math.Abs(EngineWorld-next)<38){
+                    if(ReturnRam)returnSpent=true;else forwardSpent=true;
+                    DodgeReply();TakeStar();
+                }
             }
             return next;
         }

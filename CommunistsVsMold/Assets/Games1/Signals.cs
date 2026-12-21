@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         const float TailSpeed=611, FallingRadius=49;
         const float PassengerRadius=52, PassengerFlight=1.26f, PassengerHitHeight=114;
         const float PassengerLaunchOffset=71, PassengerStartRise=128, PassengerArc=4*226;
-        const float RamWarningStart=1.53f, RamStart=2.4f, RamRadius=96, RamHeight=99;
+        const float RamRadius=96, RamHeight=99;
         const string TailSignal="F7CB72", DropSignal="FFE4B2", SeedSignal="ECA358";
         const string MedusaSignal="F2A5D0", RoofSignal="F9D582";
 
@@ -92,16 +92,20 @@ namespace Kommunisty.Games1
                 float p=flight/PassengerFlight;
                 if(p<hit){
                     float launch=x-PassengerLaunchOffset;
-                    float target=launch+(g.PassengerX-g.CameraX-launch)/p;
+                    float target=launch+(g.PassengerTarget-g.CameraX-launch);
                     float entry=launch+(target-launch)*hit;
                     SignalZone(Math.Min(entry,target)-PassengerRadius,Math.Max(entry,target)+PassengerRadius,
                         Unit((p-.52f)/(hit-.52f)),RoofSignal);
                 }
             }
-            if(t>=RamWarningStart&&t<RamStart){
+            if(g.EngineWarning){
                 // The headlamp marks the front face of the contact box above the rail chevrons.
                 SignalLaunch(x-RamRadius,SignalGround-RamHeight,-1,
-                    (t-RamWarningStart)/(RamStart-RamWarningStart),RoofSignal);
+                    (t-SliceGame.EngineHornStart)/(SliceGame.EngineRamStart-SliceGame.EngineHornStart),RoofSignal);
+            }
+            if(g.ReturnWarning){
+                SignalLaunch(x+RamRadius,SignalGround-RamHeight,1,
+                    (t-SliceGame.EngineReturnHorn)/(SliceGame.EngineReturnStart-SliceGame.EngineReturnHorn),RoofSignal);
             }
         }
 

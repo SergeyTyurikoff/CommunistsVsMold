@@ -110,9 +110,11 @@ namespace Kommunisty.Games1
         bool ChaseTier(Foe e, float player, float dt)
         {
             if (e.Rise < 0 && RoadSupport(e.World) < 0) return false;
-            if (!e.Pursuer || !OnRoad || Arena || string.CompareOrdinal(Id, "02.03") < 0 ||
-                e.Style < 0 || e.Style > Foe.Spitter || e.Strain != FoeStrain.None || e.Crew ||
-                e.Walker || e.Ceiling || e.Kind != LastKind.Plain && e.Kind != LastKind.Hood || Entering(e) ||
+            bool follows = e.FieldFoe ? e.TacticRole == TacticRank.Regular || e.Strain == FoeStrain.Climber :
+                e.Pursuer && e.Strain == FoeStrain.None && !e.Walker;
+            if (!follows || !OnRoad || Arena || string.CompareOrdinal(Id, "02.03") < 0 ||
+                e.Style < 0 || e.Style > Foe.Spitter || e.Crew ||
+                e.Dormant || e.Ceiling || e.Kind != LastKind.Plain && e.Kind != LastKind.Hood || Entering(e) ||
                 (Id == "05.02" && Enemies.Length > 0 && e == Enemies[0]) ||
                 e.TacticRole > TacticRank.Regular)
                 return false;
@@ -122,12 +124,14 @@ namespace Kommunisty.Games1
                 return false;
 
             var roofs = ActiveCanopies;
+            float right = e.FieldFoe ? FieldRight : goal;
             Canopy support = null, target = null;
             foreach (var roof in roofs)
             {
                 if (e.Rise == roof.Height && roof.Contains(e.World)) support = roof;
                 // Height is from PlatformStep at player, while WorldX is still the previous position.
-                if (roof.Height <= Height && roof.Contains(player) && (target == null || roof.Height > target.Height))
+                if (player <= right && roof.Height <= Height && roof.Contains(player) &&
+                    (target == null || roof.Height > target.Height))
                     target = roof;
             }
             // Keep the previous shelf while the player jumps across a gap.
@@ -149,7 +153,7 @@ namespace Kommunisty.Games1
                 float delta = player - e.World;
                 float gap = e.Style == Foe.Spitter ? 175f : 52f;
                 if (Math.Abs(delta) <= gap) return false;
-                float stop = Math.Max(support.Left, Math.Min(support.Right, player - Math.Sign(delta) * gap));
+                float stop = Math.Max(support.Left, Math.Min(Math.Min(right, support.Right), player - Math.Sign(delta) * gap));
                 return WalkChase(e, stop, dt);
             }
 
@@ -158,10 +162,10 @@ namespace Kommunisty.Games1
                 e.ChaseGoal = target;
                 e.ChaseFrom = support;
                 e.ChaseHasHop = target != null && Math.Abs(target.Center - e.World) <= ChaseLocal &&
-                    FindChaseRoute(roofs, support, target, e.World, out e.ChasePlan);
+                    FindChaseRoute(roofs, support, target, e.World, right, out e.ChasePlan);
                 if (!e.ChaseHasHop && support != null)
                 {
-                    e.ChasePlan = FindChaseDrop(roofs, support, e.World, player);
+                    e.ChasePlan = FindChaseDrop(roofs, support, e.World, player, right);
                     e.ChaseHasHop = true;
                 }
                 e.ChaseRetry = Time + .24f;
@@ -177,6 +181,11 @@ namespace Kommunisty.Games1
             }
             if (WalkChase(e, hop.Start, dt)) return true;
             if (e.HopWait > 0) return true;
+            if (e.FieldFoe && hop.Landing != null)
+                foreach (var other in Enemies)
+                    if (other != e && other.Health > 0 && other.Hop > 0 && other.HopToY == hop.Height &&
+                        Math.Abs(other.HopToX - hop.End) < 90f)
+                        return true;
             if ((hop.Landing != null && !hop.Landing.Contains(hop.End)) ||
                 (((support?.LiftRange ?? 0f) > 0f || (hop.Landing?.LiftRange ?? 0f) > 0f) &&
                  (hop.Height - e.Rise > ChaseRise || !ChaseHopClear(roofs, e.Rise, hop))))
@@ -216,7 +225,7 @@ namespace Kommunisty.Games1
             return true;
         }
 
-        bool FindChaseRoute(Canopy[] roofs, Canopy support, Canopy target, float position, out ChaseHop hop)
+        bool FindChaseRoute(Canopy[] roofs, Canopy support, Canopy target, float position, float right, out ChaseHop hop)
         {
             // Count hops back from the target. An approach on foot is only needed for the first hop.
             Span<int> distance = stackalloc int[roofs.Length];
@@ -234,7 +243,7 @@ namespace Kommunisty.Games1
                 int hops = distance[index];
                 if (hops > bestDistance) break;
                 var landing = roofs[index];
-                if (FindChaseLink(roofs, support, landing, position, out var first, out float cost) &&
+                if (FindChaseLink(roofs, support, landing, position, right, out var first, out float cost) &&
                     cost < bestCost)
                 {
                     hop = first;
@@ -247,7 +256,7 @@ namespace Kommunisty.Games1
                 {
                     var from = roofs[i];
                     if (distance[i] >= 0 || from == support || Math.Abs(from.Center - target.Center) > ChaseLocal ||
-                        !FindChaseLink(roofs, from, landing, from.Center, out _, out _))
+                        !FindChaseLink(roofs, from, landing, from.Center, right, out _, out _))
                         continue;
                     queue[count++] = i;
                     distance[i] = hops + 1;
@@ -256,7 +265,7 @@ namespace Kommunisty.Games1
             return bestDistance != int.MaxValue;
         }
 
-        bool FindChaseLink(Canopy[] roofs, Canopy from, Canopy to, float position,
+        bool FindChaseLink(Canopy[] roofs, Canopy from, Canopy to, float position, float boundary,
             out ChaseHop hop, out float cost)
         {
             hop = default;
@@ -264,11 +273,11 @@ namespace Kommunisty.Games1
             float height = from?.Height ?? 0;
             if (from == to || !to.Solid || (from != null && !from.Solid) || to.Height - height > ChaseRise) return false;
             float left = Math.Max(origin, to.Left);
-            float right = Math.Min(goal, to.Right);
+            float right = Math.Min(boundary, to.Right);
             if (left > right) return false;
             float inset = Math.Min(ChaseInset, (right - left) * .5f);
             float startLeft = Math.Max(origin, from?.Left ?? origin);
-            float startRight = Math.Min(goal, from?.Right ?? goal);
+            float startRight = Math.Min(boundary, from?.Right ?? boundary);
 
             for (int i = 0; i < 3; i++)
             {
@@ -298,17 +307,17 @@ namespace Kommunisty.Games1
             return cost < float.PositiveInfinity;
         }
 
-        ChaseHop FindChaseDrop(Canopy[] roofs, Canopy from, float position, float player)
+        ChaseHop FindChaseDrop(Canopy[] roofs, Canopy from, float position, float player, float right)
         {
             ChaseHop best = default;
             float cost = float.PositiveInfinity;
             for (int side = -1; side <= 1; side += 2)
             {
                 float start = side < 0 ? from.Left : from.Right;
-                if (start < origin || start > goal) continue;
+                if (start < origin || start > right) continue;
                 for (int reach = 96; reach <= 336; reach += 120)
                 {
-                    float end = Math.Max(origin, Math.Min(goal, start + side * reach));
+                    float end = Math.Max(origin, Math.Min(right, start + side * reach));
                     if (end == start) continue;
                     var drop = new ChaseHop(start, end);
                     float score = Math.Abs(start - position) + .7f * Math.Abs(end - player) + .2f * reach;
@@ -322,7 +331,7 @@ namespace Kommunisty.Games1
             foreach (var lower in roofs)
             {
                 if (lower.Height >= from.Height ||
-                    !FindChaseLink(roofs, from, lower, position, out var hop, out float approach))
+                    !FindChaseLink(roofs, from, lower, position, right, out var hop, out float approach))
                     continue;
                 float score = approach + .7f * Math.Abs(hop.End - player) + lower.Height;
                 if (score >= cost) continue;

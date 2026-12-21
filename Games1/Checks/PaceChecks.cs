@@ -261,22 +261,30 @@ namespace Kommunisty.Games1
     {
         sealed class Split
         {
-            internal int road,dialogue,retries,gains;
-            internal float low=100;
+            internal int road,dialogue,retries,gains,waterUsed,waterPicked,earned,spent,level,coins,water;
+            internal float low=float.PositiveInfinity,lowFraction=1;
         }
 
-        internal static void Run(CampaignData data,int fps,int difficulty,string supply,int seed=0){
+        internal static void Run(CampaignData data,int fps,int difficulty,string supply,int seed=0,string stats="defense"){
             if(seed<0||seed>65535)throw new ArgumentOutOfRangeException(nameof(seed));
             bool travel=seed!=0;
             int roll=travel?seed:251;
             var random=new Random(roll);
             var restores=new HashSet<string>();
             var retried=new HashSet<string>();
+            var shopped=new HashSet<string>();
             int missed=0,stops=0;
             var session=new GameSession(data);
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
-                (supply!="ammo"&&supply!="drink"&&supply!="medkit"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|medkit|ammo");
+                (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
+            string[] priority=stats switch{
+                "defense"=>new[]{"defense","vitality","speed"},
+                "vitality"=>new[]{"vitality","defense","speed"},
+                "speed"=>new[]{"speed","defense","vitality"},
+                "none"=>Array.Empty<string>(),
+                _=>throw new ArgumentException("stats: defense|vitality|speed|none")
+            };
             if(difficulty!=1){
                 Step("settings");while(session.Difficulty!=difficulty)Step("difficulty");
                 Step("close");
@@ -342,13 +350,23 @@ namespace Kommunisty.Games1
                     // A normal run uses the supplies it collects and spends earned skill points.
                     // These are the same inputs available to a player in the shipped interface.
                     if(g.StatsOpen){
-                        action=g.Points==0?"close":g.Defense<SliceGame.StatCap?"defense":
-                            g.Vitality<SliceGame.StatCap?"vitality":"speed";axis=0;
+                        action=g.Points==0?"close":priority.FirstOrDefault(stat=>(stat switch{
+                            "defense"=>g.Defense,"vitality"=>g.Vitality,_=>g.Speed
+                        })<SliceGame.StatCap)??"close";axis=0;
+                    }else if(g.StoreOpen){
+                        axis=0;
+                        var rare=SliceGame.MarketRares.FirstOrDefault(r=>r.Bit!=SliceGame.RareTag&&
+                            g.MerchantStocks(r.Bit)&&!g.HasRare(r.Bit)&&g.Coins>=g.RarePrice(r));
+                        if(g.Drinks<2&&g.Coins>=g.WaterPrice)action="buyWater";
+                        else if(rare.Bit!=0&&g.Coins>=g.RarePrice(rare)+g.WaterPrice)action=rare.Key;
+                        else action="close";
+                    }else if(difficulty==2&&g.StoreAvailable&&!g.PanelOpen&&shopped.Add(id+"/"+g.Attempt)){
+                        action="store";axis=0;
                     }else if(g.Height<0&&g.Grounded){
                         action="jump";
                     }else if(g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing){
                         action="quickWater";axis=0;
-                    }else if(g.CanInspect&&g.Points>0&&!g.PanelOpen&&!g.Training){
+                    }else if(priority.Length>0&&g.CanInspect&&g.Points>0&&!g.PanelOpen&&!g.Training){
                         action="stats";axis=0;
                     }else
                     if(g.Training){
@@ -358,8 +376,8 @@ namespace Kommunisty.Games1
                         if(local==fps*3)action="slide";
                     }else if(id=="05.02"&&!g.Bounced)action="turbo";
                     else if(id=="05.03"&&g.EngineAlive){
-                        if(g.Grounded&&(Math.Abs(g.CycleTime-1.42f)<.08f||Math.Abs(g.CycleTime-2.25f)<.08f))action="jump";
-                        if(g.EngineTime>3.7f){click="aim";x=g.EngineWorld-g.CameraX;y=542;}
+                        if(g.EngineJumpCue)action="jump";
+                        if(g.EngineTime>0){click="aim";x=g.EngineWorld-g.CameraX;y=542;}
                     }else if(g.Chapter<6){
                         var threat=g.Nearest;
                         if(g.Grounded&&threat!=null&&Math.Abs(threat.World-g.WorldX)<140&&g.CanJump)
@@ -386,12 +404,18 @@ namespace Kommunisty.Games1
                         }else if(id=="07.03"&&g.Grounded&&g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<160))action="jump";
                         else if(id=="09.02"&&g.Grounded&&g.Hazards.Any(h=>h.kind==0&&h.x>g.WorldX&&h.x-g.WorldX<145))action="jump";
                         else if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)action=g.MirrorPattern==1?"slide":"jump";
-                        else if(id=="10.08"&&DuelChecks.Seeds(g))action="slide";
+                        else if(g.Chapter==10&&g.CanSlide&&g.Hazards.Any(h=>h.kind==2&&
+                            Math.Abs(g.WorldX-h.x)<143&&(g.WorldX-h.x)*h.dx>0&&Math.Abs(h.y-(612-g.Height-90))<100))action="slide";
+                        else if(g.Chapter==10&&!g.Flash&&g.Nearest!=null){
+                            var hood=g.Nearest;
+                            click="aim";x=hood.World-g.CameraX;y=hood.Foot-92*hood.Scale+g.CameraLift;
+                        }
                         else if(g.WhiteMarch&&g.Flow.Selected!="gas")action="secret";
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
                     }
                 }
                 float life=g.Life;
+                int water=g.Drinks,coins=g.Coins;
                 if(travel){
                     // Pause on the road, leave the slot and restore the actual host save once per boundary.
                     var snapshot=session.TakeSave();
@@ -429,6 +453,14 @@ namespace Kommunisty.Games1
                 if(g.Life>life&&g.OnRoad&&action!="retry")row.gains++;
                 if(field)row.road++;else row.dialogue++;
                 row.low=Math.Min(row.low,g.Life);
+                row.lowFraction=Math.Min(row.lowFraction,g.Life/Math.Max(1f,g.MaxLife));
+                if(g.Id==id&&action!="retry"){
+                    if(action=="quickWater"&&g.Drinks<water)row.waterUsed+=water-g.Drinks;
+                    if(g.Drinks>water)row.waterPicked+=g.Drinks-water;
+                    if(g.Coins>coins)row.earned+=g.Coins-coins;
+                    if(g.Coins<coins)row.spent+=coins-g.Coins;
+                }
+                row.level=g.Level;row.coins=g.Coins;row.water=g.Drinks;
                 ticks++;local++;
             }
             visited.Add(g.Id);
@@ -454,10 +486,10 @@ namespace Kommunisty.Games1
                 Console.WriteLine($"PASS journey seed {seed}: {restores.Count} reloads, {stops} pauses, {missed} off-target inputs, {retried.Count} manual retries, end restored");
             }
             string S(int frames)=>(frames/(double)fps).ToString("F1",CultureInfo.InvariantCulture);
-            Console.WriteLine("chapter,field_s,story_s,total_s,min_hp,retries,life_gains");
+            Console.WriteLine("chapter,field_s,story_s,total_s,min_hp,retries,life_gains,min_hp_pct,water_used,water_picked,coins_earned,coins_spent,end_level,end_coins,end_water");
             for(int i=0;i<12;i++){
                 var r=splits[i];
-                Console.WriteLine($"{i+1},{S(r.road)},{S(r.dialogue)},{S(r.road+r.dialogue)},{(int)r.low},{r.retries},{r.gains}");
+                Console.WriteLine($"{i+1},{S(r.road)},{S(r.dialogue)},{S(r.road+r.dialogue)},{(int)r.low},{r.retries},{r.gains},{(int)(100*r.lowFraction)},{r.waterUsed},{r.waterPicked},{r.earned},{r.spent},{r.level},{r.coins},{r.water}");
             }
             Console.WriteLine($"PASS pace: {visited.Count} scenes {fps} fps mode {difficulty} {supply}, {S(ticks)} s, {splits.Sum(r=>r.retries)} retries");
         }

@@ -54,7 +54,10 @@ namespace Kommunisty.Games1
             foe.Level = Training || Exhibition ? 1 : Math.Max(1, Math.Min(LevelCap, level));
             // The first mandatory clear is balanced around the starting weapons and rush quota.
             bool firstClear = Id == "02.03";
-            foe.AttackBonus = firstClear ? Math.Min(1, foe.Level / 4) : (foe.Level - 1) / 3;
+            // Later ranks have a stronger attack progression. Defense and movement upgrades
+            // offset the increased pressure without inflating the opening encounters.
+            foe.AttackBonus = firstClear ? Math.Min(1, foe.Level / 4) :
+                (foe.Level - 1) / (Chapter >= 4 ? 2 : 3);
             // Give ranks a modest health step so a weapon upgrade still changes hit counts.
             int extraHealth = firstClear ? 0 : foe.Level / (foe.Wave ? 8 : 6);
             foe.MaxHealth += extraHealth;

@@ -106,7 +106,7 @@ namespace Kommunisty.Games1
             float speedX = travel * (185f + 145f * lightness + 110f * PrintRandom(ref random))
                 + side * (145f + 115f * lightness) + facing * (PrintRandom(ref random) - .5f) * 80f;
             float speedY = -155f - 305f * lightness - 85f * PrintRandom(ref random) + 56f * level;
-            speedX*=force;
+            speedX*=force*(1f+.12f*Unit((force-.8f)/.8f));
             speedY*=(.65f+.35f*force);
             float spin = facing * (150f + 260f * lightness + 160f * PrintRandom(ref random))
                 * (PrintRandom(ref random) < .5f ? -1f : 1f);
@@ -166,7 +166,7 @@ namespace Kommunisty.Games1
             float size = expansion * (.60f + .40f * remaining);
             float drip = Unit((age - .08f) / .48f);
             // A quick red veil on a heavy kill, then only droplets and the local impact.
-            int wash = (int)(38f * Unit(age / .042f) * Unit(1 - age / .20f));
+            int wash = (int)(60f * Unit(age / .042f) * Unit(1 - age / .22f));
             if(wash>0)Box(0,BloodPrintTop,1280,BloodPrintBottom-BloodPrintTop,"9D0710"+wash.ToString("X2"));
 
             for (int i = 0; i < 5; i++)

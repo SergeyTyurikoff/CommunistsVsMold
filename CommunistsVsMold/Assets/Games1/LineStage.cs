@@ -23,9 +23,10 @@ namespace Kommunisty.Games1
                 if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
         }
 
-        void Inspector(float x,float h=264,bool right=false){
+        void Inspector(float x,float h=264,bool right=false,float lean=0){
             ContactShadow(x,h*.48f);
             Art("inspector",x,612,h,flip:right,width:h*2/3);
+            if(lean!=0)TiltPrint(lean,.5f,.95f);
         }
 
         void ClubPrint(SliceGame g,float x,float y){
@@ -219,17 +220,17 @@ namespace Kommunisty.Games1
             }
             if(g.Baggage){
                 float x=SliceGame.Luggage-g.CameraX;
+                LuggageCart(x,0);
                 if(!g.Stamp){
                     Box(x-115,601,230,12,g.Cover?Leaf:Gold);
                     Box(x-116,226,232,42,Black,g.Cover?"ЗА УКРЫТИЕМ":"ЗА ТЕЛЕЖКУ",19,g.Cover?Lime:Gold);
-                    Box(x-116,268,232*Unit(g.InspectorCycle/2.55f),6,Red);
                 }
-                if(!g.Cover)LuggageCart(x,0);
-                float guard=SliceGame.InspectorStand-g.CameraX;
-                Inspector(guard);
+                float guard=g.InspectorWorld-g.CameraX;
+                float load=g.InspectorLead>0?Unit(1-g.InspectorLead/g.InspectorWarningSpan):0;
+                Inspector(guard,lean:-(g.InspectorSweep?16:9)*load);
                 float sign=g.Stamp?guard-75-(guard-75-x)*Unit((g.Reversal-.55f)/.7f):x;
                 Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
-                if(g.Recoil>0||g.Reversal>.5f)WindLines(guard-61,362,-1,g.Time);
+                if(g.Reversal>.5f)WindLines(guard-61,362,-1,g.Time);
             }
             if(g.Mist>0){
                 GasPrint(g);

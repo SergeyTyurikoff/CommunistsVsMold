@@ -15,7 +15,7 @@ internal static class DuelChecks
             string move=null;
             if(defend&&g.Grounded){
                 if(ix==1&&Oil(g))move="jump";
-                if(ix==2&&(g.CycleTime>2.96f&&g.CycleTime<3.12f||g.CycleTime>1.3f&&g.CycleTime<1.46f))move="jump";
+                if(ix==2&&g.EngineJumpCue)move="jump";
                 if(ix==3&&g.Hazards.Any(p=>p.dx<0&&p.x>=g.WorldX&&p.x-g.WorldX<152))move="jump";
                 if(ix==4&&Seeds(g))move="slide";
                 if(ix==5&&g.Hazards.Any(p=>p.kind==SliceGame.CartSkid&&p.x>=g.WorldX&&p.x-g.WorldX<180))move="jump";

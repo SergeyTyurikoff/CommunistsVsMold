@@ -32,6 +32,21 @@ internal static class ProfileChecks
         var fields=payload.Split('|');fields[8]="!";
         var read=new GameSession(data,string.Join("|",fields));
         Check(read.Slot==2&&read.Labels[0]=="03.01"&&read.Labels[1]==null&&read.Labels[2]=="01.01","isolated corruption");
+        foreach(string broken in new[]{"/w==","!|bad",Pack("invalid checkpoint")}){
+            fields=payload.Split('|');
+            fields[0]="G6";
+            fields[8]=broken;
+            var damaged=new GameSession(data,string.Join("|",fields)+"|70|80|90");
+            Check(damaged.Labels[0]=="03.01"&&damaged.Labels[1]==null&&damaged.Labels[2]=="01.01"&&
+                damaged.MusicVolume==70&&damaged.VoiceVolume==80&&damaged.EffectsVolume==90,"G6 corrupted slot and intact channel settings");
+            Key(damaged,"slots");Key(damaged,"slot1");
+            var reopened=new GameSession(data,damaged.TakeSave());
+            Check(reopened.SavedScene=="03.01"&&reopened.Labels[1]==null&&reopened.Labels[2]=="01.01"&&
+                reopened.MusicVolume==70,"G6 rewrite retains healthy slots");
+        }
+        fields=payload.Split('|');fields[0]="G4";
+        var g4=new GameSession(data,string.Join("|",fields.Take(10)));
+        Check(g4.Labels[0]=="03.01"&&g4.Labels[1]=="09.01"&&g4.Labels[2]=="01.01","import G4 multi-slot profile");
         s=new GameSession(data,payload);
         Check(s.Labels[1]=="09.01"&&s.Bindings[2]=='F',"reload slot and keys");
         K("slots");K("slot1");K("continue");g=s.Game;

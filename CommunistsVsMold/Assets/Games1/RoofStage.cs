@@ -39,23 +39,16 @@ namespace Kommunisty.Games1
                     0,r,r*.35f,0,r*1.6f,0,r*2,r,r*1.4f,2*r,r*.5f,2*r);
             }
         }
-        const float EngineHornStart=1.53f,EngineRamStart=2.4f,EngineTurn=3.6f,EngineReturnEnd=4.8f;
-        const float EngineTrack=870,EngineCycle=5.8f;
-
-        static float EngineTravelAt(float cycle)
-            =>Unit((cycle-EngineRamStart)/(EngineTurn-EngineRamStart))
-                -Unit((cycle-EngineTurn)/(EngineReturnEnd-EngineTurn));
-
         void EngineSteam(float x,float y,float t,float cycle,int phase)
         {
             int count=phase+4;
-            float distance=EngineTravelAt(cycle);
+            float position=SliceGame.EnginePositionAt(cycle);
             for(int i=count-1;i>=0;i--){
                 float p=(t*1.35f+i/7f)%1;
                 float emitted=cycle-p/1.35f;
-                if(emitted<0)emitted+=EngineCycle;
-                float wake=EngineTrack*(distance-EngineTravelAt(emitted));
-                float pressure=Unit((emitted-EngineHornStart)*9)*Unit((EngineRamStart-emitted)*9);
+                if(emitted<0)emitted+=SliceGame.EngineCycle;
+                float wake=SliceGame.EnginePositionAt(emitted)-position;
+                float pressure=Unit((emitted-SliceGame.EngineHornStart)*9)*Unit((SliceGame.EngineRamStart-emitted)*9);
                 float px=x+.58f*wake+102*p*p+12*p*(float)Math.Sin(7*p+i);
                 float py=y-(86+30*pressure)*p;
                 float r=7+(20+5*pressure)*p;
@@ -124,45 +117,43 @@ namespace Kommunisty.Games1
                 }
                 return;
             }
-            const float ramRadius=96;
+            const float ramRadius=SliceGame.EngineRamRadius;
             float x=g.EngineWorld-g.CameraX,t=g.CycleTime;
-            bool horn=t>=EngineHornStart&&t<EngineRamStart;
-            bool rollingBack=t>=EngineTurn&&t<EngineReturnEnd;
-            bool returnRam=g.ReturnRam;
-            bool ramming=g.Ramming;
-            int direction=t<EngineRamStart?(horn?-1:0):t<EngineTurn?-1:rollingBack?1:0;
-            float run=Unit((t-EngineRamStart)/(EngineTurn-EngineRamStart));
-            float back=Unit((t-EngineTurn)/(EngineReturnEnd-EngineTurn));
-            float thrust=rollingBack?Unit(back*12)*Unit((1-back)*12):Unit(run*12)*Unit((1-run)*12);
-            if(horn||ramming){
-                float dock=x+EngineTrack*EngineTravelAt(t);
-                float destination=returnRam?dock:dock-EngineTrack;
-                DangerLane(Math.Min(x,destination)-ramRadius,Math.Max(x,destination)+ramRadius,
-                    613,returnRam?1:-1,horn?(t-EngineHornStart)/(EngineRamStart-EngineHornStart):1,ramming);
+            float horn=Unit((t-SliceGame.EngineHornStart)/(SliceGame.EngineRamStart-SliceGame.EngineHornStart));
+            float reverse=Unit((t-SliceGame.EngineReturnHorn)/(SliceGame.EngineReturnStart-SliceGame.EngineReturnHorn));
+            float buffer=SliceGame.EngineBuffer-g.CameraX,dock=SliceGame.EngineDock-g.CameraX;
+            bool forwardRam=g.Ramming&&!g.ReturnRam;
+            if(g.ReturnWarning||g.ReturnRam)
+                DangerLane((g.ReturnRam?x:buffer)-ramRadius,dock+ramRadius,forwardRam?587:613,1,reverse,g.ReturnRam);
+            if(g.EngineWarning||forwardRam)
+                DangerLane(buffer-ramRadius,x+ramRadius,613,-1,horn,forwardRam);
+            if(g.PassengerTime<0||g.PassengerFlying){
+                float landing=g.PassengerTarget-g.CameraX;
+                float p=g.PassengerFlying?1:Unit(g.CycleTime/SliceGame.PassengerLaunch);
+                DangerLane(landing-SliceGame.PassengerRadius,landing+SliceGame.PassengerRadius,590,-1,p,false);
             }
             ContactShadow(x,203);
-            ArmoredEngine(g,x,direction,thrust,ramming);
-            if(ramming){
+            int direction=g.EngineBacking||g.ReturnWarning?1:g.EngineWarning||forwardRam?-1:0;
+            float thrust=Unit(Math.Abs(SliceGame.EnginePositionAt(t+.035f)-g.EngineWorld)/30);
+            ArmoredEngine(g,x,direction,thrust,g.Ramming);
+            if(g.Ramming){
                 Box(x-ramRadius,614,2*ramRadius,6,HazardGold);
                 Box(x-ramRadius,598,4,16,Sun);
                 Box(x+ramRadius-4,598,4,16,Sun);
-                if(g.ReturnArmed&&!rollingBack&&t>=EngineTurn-.58f){
-                    float turnX=x-EngineTrack*(1-run)+ramRadius;
-                    DangerLane(turnX,turnX+82,586,1,1-(EngineTurn-t)/.58f,false);
-                }
             }
-            if(g.PassengerTime>=0){
-                float p=Unit(g.PassengerTime/1.26f);
+            if(g.PassengerFlying){
+                float p=g.PassengerTime/SliceGame.PassengerFlight;
                 Passenger(g.PassengerX-g.CameraX,610-g.PassengerRise,142,720*p);
             }
             int warningStart=marks.Count;
             Box(436,77,408,52,Black);
-            string warning=t<.55f?"ЧЕЛОВЕК ЗА БОРТОМ!":horn?"ТАРАН!     W   /   ПРЫГАЙ":
-                returnRam?"ОБРАТНЫЙ ХОД!    W   /   ПРЫГАЙ":
-                ramming&&g.ReturnArmed?"ВЕРНЁТСЯ!    ГОТОВЬ ПРЫЖОК":ramming?"ТАРАН!":"МИНИ-ПОЕЗД";
-            Box(440,80,400,27,horn||ramming?Red:Black,warning,17,Cream);
-            if(horn||ramming&&g.ReturnArmed&&!returnRam){
-                float fill=horn?Unit((t-EngineHornStart)/(EngineRamStart-EngineHornStart)):run;
+            string warning=t<SliceGame.PassengerLaunch||g.PassengerFlying?"ЧЕЛОВЕК ЗА БОРТОМ!":
+                g.ReturnRam?"ОБРАТНЫЙ ХОД!    W   /   ПРЫГАЙ":
+                g.ReturnWarning?"ВЕРНЁТСЯ!    ГОТОВЬ ПРЫЖОК":
+                g.EngineWarning?"ТАРАН!     W   /   ПРЫГАЙ":forwardRam?"ТАРАН!":"МИНИ-ПОЕЗД";
+            Box(440,80,400,27,g.EngineWarning||g.ReturnWarning||g.Ramming?Red:Black,warning,17,Cream);
+            if(g.EngineWarning||g.ReturnWarning){
+                float fill=g.ReturnWarning?reverse:horn;
                 Box(436,129,408,6,Black);
                 Box(436,129,408*fill,6,HazardGold);
             }
