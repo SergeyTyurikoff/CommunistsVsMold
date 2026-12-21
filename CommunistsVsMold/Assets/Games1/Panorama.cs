@@ -10,9 +10,15 @@ namespace Kommunisty.Games1
             Chapter<=8?Math.Min(1,CameraX/(Length-360))*330:
             Chapter==10&&string.CompareOrdinal(Id,"10.05")<0?WorldX*.35f:Math.Min(1,WorldX/Length)*404;
         internal void HitSkyline(float world,int dir){
-            if(!OnRoad||Training||ShawarmaFight||Chapter<2||Chapter==5||Chapter==6||Chapter>10||Ruins.Count>=24)return;
+            if(!OnRoad||Training||ShawarmaFight||Chapter<2||Chapter==5||Chapter==6||Chapter>10)return;
             float x=world-CameraX+SkylineOffset;
             foreach(var hit in Ruins)if(Math.Abs(hit.x-x)<155)return;
+            if(Ruins.Count>=48){
+                int farthest=0;
+                for(int i=1;i<Ruins.Count;i++)
+                    if(Math.Abs(Ruins[i].x-x)>Math.Abs(Ruins[farthest].x-x))farthest=i;
+                Ruins.RemoveAt(farthest);
+            }
             Ruins.Add((x,Time,dir));
         }
     }

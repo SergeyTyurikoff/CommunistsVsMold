@@ -239,6 +239,8 @@ namespace Kommunisty.Games1
             {230,248,238,237,206,233}, {251,251,228,250,255,256},
             {244,231,239,267,219,245}, {251,251,228,250,255,256}
         };
+        static readonly int[] strikeBoots={500,499,498,444,502,503};
+        static readonly int[] strikeCenters={270,244,258,245,279,240};
         bool StrainActor(SliceGame.Foe e,float x,bool flip)
         {
             int cell=e.Strain switch {
@@ -248,9 +250,18 @@ namespace Kommunisty.Games1
             if(cell<0)return false;
             int left=cell%3*512,top=cell/3*512;
             float height=e.Style==SliceGame.Foe.Brute?261:e.Style==SliceGame.Foe.Courier?190:221;
-            // Locomotion follows actual travel, not wall time. Winding up and guarding
-            // keep their recognizable original silhouettes; the leap has its own pose.
-            int frame=e.PounceFlight?2:e.StrainTime>0||e.Braced||e.Stagger>0?0:(int)(e.Travel/40)%4;
+            bool action=e.Health>0&&e.Stagger<=0&&(e.StrainTime>0||e.PounceWindup||e.PounceFlight);
+            if(action){
+                // The cap of the jumping climber starts two pixels above its row boundary.
+                int upper=cell==3?510:top,lower=cell==0?500:top+512;
+                float shift=(strainCenters[0,cell]-strikeCenters[cell])*height/512f;
+                float baseY=e.Foot+height*(lower-top-strikeBoots[cell])/512f;
+                Art("newfoes_attack",x+(flip?-shift:shift),baseY,height*(lower-upper)/512f,
+                    left,upper,left+512,lower,flip);
+                return true;
+            }
+            // Locomotion follows actual travel, rather than wall time.
+            int frame=e.Stagger>0?0:(int)(e.Travel/40)%4;
             float offset=(strainCenters[0,cell]-strainCenters[frame,cell])*height/512f;
             float foot=e.Foot+height*(512-strainBoots[frame,cell])/512f;
             Art(strainWalk[frame],x+(flip?-offset:offset),foot,height,left,top,left+512,top+512,flip);

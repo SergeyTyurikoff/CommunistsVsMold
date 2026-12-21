@@ -79,7 +79,7 @@ namespace Kommunisty.Games1
             if(chapter>=6&&chapter<=8){
                 int boundary=LineStart(scene);
                 if((boundary==WagonExit&&position==4650)||(boundary==SquareBags&&position==3550)||
-                   (boundary==SquareExit&&position==5100)||(boundary==HollandExit&&position==6890))
+                   (boundary==SquareExit&&(position==5100||position==10080))||(boundary==HollandExit&&position==6890))
                     position=boundary;
             }
             if ((tea&&!foundSecret) || chapter<1||chapter>12||

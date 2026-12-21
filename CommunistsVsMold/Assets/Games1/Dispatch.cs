@@ -45,6 +45,7 @@ namespace Kommunisty.Games1
         // A cue stays latched through pause. Both players consume each reel only once.
         SliceGame reel;
         string reelScene;
+        bool reelInterrupted;
         public string Archive {get; private set;}
         public bool AudioPaused => Screen!=null || Game.PanelOpen&&!Game.CellarOpen;
         void SyncArchive()
@@ -54,12 +55,19 @@ namespace Kommunisty.Games1
                 reel=g;
                 reelScene=g.Id;
                 Archive=null;
+                reelInterrupted=false;
             }
             if(g.Lost || g.Flow.Done || g.Attempt>1 || g.Flow.Campaign.Blackout){
                 Archive=null;
                 return;
             }
             if(g.Time<.18f || InMatch || AudioPaused)return;
+            if(g.Talking){
+                if(Archive!=null)reelInterrupted=true;
+                Archive=null;
+                return;
+            }
+            if(reelInterrupted)return;
             Archive=g.Id switch{
                 "02.03" when g.OnRoad=>"g1_archive_question",
                 "04.01" when g.OnRoad=>"g1_archive_comrades",
@@ -89,7 +97,6 @@ namespace Kommunisty.Games1
         // Match the exact unsplit dialogue. A rewritten line stays silent until its take is updated.
         public string VoiceFor(List<StageMark> frame){
             if(Game.Lost||Game.Flow.Done||Game.Flow.Campaign.Blackout)return null;
-            if(Archive!=null && (Game.Id!="04.07"||Game.Beat==0))return Archive;
             if(!Game.Talking&&Game.VoicePhase>0&&Game.ShowPhase<=3){
                 // Keep the take selected even after its title card has cleared.
                 string role=Game.FightShow switch{
@@ -176,7 +183,7 @@ namespace Kommunisty.Games1
                     _=>null
                 };
             }
-            return null;
+            return Archive!=null&&(Game.Id!="04.07"||Game.Beat==0)?Archive:null;
         }
         bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
         bool SustainedFire=>Game.Streaming&&Game.ShotLeft>0;

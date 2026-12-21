@@ -136,6 +136,11 @@ internal static class ArcadeChecks
         Check(old.Music=="g1_metal_run1"&&old.Archive==null,"station music before call");
         old.Advance(.24f,0,null,null,0,0,false);
         Check(old.Archive=="g1_archive_comrades","station call");
+        var spoken=new System.Collections.Generic.List<StageMark>{
+            new StageMark{spokenText="Ну и вонь."}
+        };
+        Check(old.VoiceFor(spoken)=="g1_line_10"&&old.VoiceFor(new())=="g1_archive_comrades",
+            "authored line takes priority over an archival cue");
         Check(GameSession.MixAudio(null,null,null,false,false,false,null)==null,"silent frame");
         Check(GameSession.MixAudio("g1_turn","g1_turn","g1_water,g1_coin",true,true,false,null)
             =="g1_turn,g1_water,g1_coin","duplicate pickup cues");

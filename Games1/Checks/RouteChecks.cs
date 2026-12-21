@@ -608,6 +608,9 @@ internal static class RouteChecks
             if(road=="07.06"){
                 float hp=g.Life;
                 Wait(2.81f);
+                Check(!g.Stamp&&g.Life==hp,"distant gust does not hit");
+                for(int i=0;i<fps*20&&g.WorldX<SliceGame.Luggage-300&&!g.Lost;i++)Frame(1);
+                Wait(3.25f);
                 Check(!g.Stamp&&g.Life<hp,"unprotected gust");
                 Press("retry");Check(!g.Stamp&&g.Life==hp&&!g.BagAvailable,"restore luggage retry");
             }

@@ -496,12 +496,15 @@ namespace Kommunisty.Games1
                 ("04.01",220,FoeStrain.Guarded,4),("04.03",7360,FoeStrain.Summoner,5)}){
                 var g=Scene(id,start,true);var e=g.Enemies.Single(f=>f.Strain==role);g.WorldX=e.World-110;e.Active=true;
                 for(int i=0;i<8&&(g.Hidden(e)||g.ArrivalWarning(e));i++)g.Tick(.2f,0);
+                e.StrainTime=e.Stagger=0;e.PounceFlight=e.PounceWindup=false;e.Travel=0;
                 Expect(SliceStage.Compose(g).Any(m=>m.art=="newfoes"&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"distinct sprite "+role);
-                e.StrainTime=e.Stagger=0;e.PounceFlight=false;
                 foreach(var (stride,atlas) in new[]{(40,"newfoes_pass"),(80,"newfoes_step")}){
                     e.Travel=stride;
                     Expect(SliceStage.Compose(g).Any(m=>m.art==atlas&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"locomotion phase "+role);
                 }
+                if(role==FoeStrain.Climber)e.PounceFlight=true;else e.StrainTime=.45f;
+                Expect(SliceStage.Compose(g).Any(m=>m.art=="newfoes_attack"&&m.l==512*(cell%3)&&
+                    m.t==(cell==3?510:512*(cell/3))),"attack pose "+role);
             }
             foreach(int fps in new[]{15,30,60}){
                 var g=new SliceGame(data);
@@ -608,8 +611,41 @@ namespace Kommunisty.Games1
                     $"water {price}, rare {rareCost}, heal {heal}");
             }
         }
+        static void BetaRouteChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("113–122: "+part);}
+            var old=new SliceGame(data);
+            Expect(old.Flow.RestoreCheckpoint("07.07","special",false,false),"luggage scene");
+            old.ResetStage();old.WorldX=SquareExit;
+            string[] fields=old.Checkpoint().Split('|');
+            fields[3]="10080";
+            string body=string.Join("|",fields.Take(fields.Length-1));
+            var resumed=new SliceGame(data);
+            Expect(resumed.RestoreCheckpoint(body+"|"+CheckpointChecksum(body).ToString("X8"))&&
+                resumed.WorldX==SquareExit,"legacy luggage checkpoint");
+            var approach=new SliceGame(data);
+            Expect(approach.Flow.RestoreCheckpoint("07.06","special",false,false),"controller approach");
+            approach.ResetStage();approach.WorldX=SquareBags;approach.StartRoad();
+            Expect(approach.Goal-SquareBags>=3400&&approach.ActiveCanopies.Any(p=>p.Height>=400),"long approach with high platforms");
+            float hp=approach.Life;
+            for(int i=0;i<180;i++)approach.Tick(1f/60,0);
+            Expect(approach.Life==hp&&!approach.Stamp,"no damage outside gust reach");
+            var street=new SliceGame(data);
+            Expect(street.Flow.RestoreCheckpoint("09.03","maxim",false,false),"pre-boss street");
+            street.ResetStage();street.WorldX=LastStart("09.03");street.StartRoad();
+            Expect(street.StoreAvailable,"entry kiosk");
+            street.WorldX=(street.origin+street.goal)*.5f;
+            Expect(!street.StoreAvailable,"no kiosk on the road");
+            street.WorldX=street.goal-360;
+            Expect(street.StoreAvailable&&street.Input("secret")&&street.StoreOpen,"last stop kiosk");
+            var fight=new SliceGame(data);
+            Expect(fight.Flow.RestoreCheckpoint(SliceFlow.Shawarma,"maxim",false,false),"shawarma scene");
+            fight.ResetStage();fight.WorldX=LastStart(SliceFlow.Shawarma);fight.StartRoad();
+            Expect(!fight.StorePresent&&!fight.Input("store")&&!fight.Tempted&&fight.LastObjective.Length>0,"focused arena");
+            Console.WriteLine("PASS beta: legacy luggage save, long approach, gust reach, pre-boss kiosks and arena");
+        }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
+            BetaRouteChecks(data);
             EconomyBalanceChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");

@@ -148,10 +148,10 @@ namespace Kommunisty.Games1
         }
 
         void ShawarmaCover(){
-            Box(1057,194,201,294,Black);
-            Box(1063,200,189,282,Cream);
-            Box(1069,208,177,49,null,"ИСКРИЯ",30,Red);
-            Art("iskria",1157,475,177,width:177);
+            Box(1098,194,158,208,Black);
+            Box(1104,200,146,196,Cream);
+            Box(1107,205,140,36,null,"ИСКРИЯ",22,Red);
+            Art("iskria",1177,390,140,width:140);
         }
 
         void ShawarmaActor(SliceGame g,SliceGame.Foe e,float x){
@@ -205,8 +205,9 @@ namespace Kommunisty.Games1
             if(e.LockedPhase!=0){
                 string hint=SliceGame.ShawarmaColumnAttack(e)?"Выйдите из красной зоны":"Перепрыгните волну";
                 Box(456,156,368,27,Black,hint,17,Cream);
-            }else if(g.Time<3.6f)
-                Box(387,156,506,27,Black,"A / D  Движение    W  Прыжок    ЛКМ / F  Огонь",16,Cream);
+                Box(456,184,368,3,"50332D");
+                Box(456,184,368*Unit(1-e.Cooldown/SliceGame.ShawarmaWarning),3,Gold);
+            }
         }
         void LastHoodActor(SliceGame.Foe e,float x,float hop,bool flip){
             float warning=Unit(e.Windup/SliceGame.HoodWindup);

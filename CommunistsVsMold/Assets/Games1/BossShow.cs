@@ -198,7 +198,7 @@ namespace Kommunisty.Games1
         {
             float cart=SliceGame.Luggage-g.CameraX;
             if(cart< -115||cart>1395)return;
-            float inspector=SliceGame.SquareExit-163-g.CameraX;
+            float inspector=SliceGame.InspectorStand-61-g.CameraX;
             if(g.Stamp||g.Recoil>0){
                 float impact=g.Stamp?Unit((g.Reversal-.68f)/.57f):Unit(g.Recoil/.58f);
                 if(impact<=0)return;

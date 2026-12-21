@@ -15,7 +15,7 @@ namespace Kommunisty.Games1
             new[] { .53f, 1f }              // Legs and lower hems
         };
 
-        private void PrintBurst(float elapsed, int direction, float floor, int seed)
+        private void PrintBurst(float elapsed, int direction, float floor, int seed, float force=1f)
         {
             if (marks.Count == 0)
                 return;
@@ -38,6 +38,16 @@ namespace Kommunisty.Games1
             float travel = direction == 0 ? facing : Math.Sign(direction);
             uint grain = unchecked((uint)seed);
             uint motion = grain ^ 0x9E3779B9u;
+            // A light final hit topples the silhouette. Heavy weapons scatter the individual printed panels.
+            if(force<.8f&&(grain%3)!=0){
+                float fade=Unit((.82f-elapsed)/.23f);
+                float fall=Unit(elapsed/.43f);
+                float center=sprite.x+sprite.w*.5f+travel*42f*fall;
+                sprite.w*=fade;sprite.h*=fade;
+                PrintMark(sprite,center,floor,travel*86f*fall,floor,anchorBottom:true);
+                PrintInk(sprite,elapsed,travel,floor,true,ref motion);
+                return;
+            }
             int columnsAvailable = Math.Min(10, sourceWidth);
             bool useZones = sourceWidth >= 4 && sourceHeight >= BurstRows.Length;
             int rows = useZones ? BurstRows.Length
@@ -78,7 +88,7 @@ namespace Kommunisty.Games1
                         h = height
                     };
                     PrintBurstPiece(piece, sprite.x + localX, sprite.y + top * scaleY + height,
-                        side, level, mass, elapsed, travel, facing, floor, ref motion);
+                        side, level, mass, elapsed, travel, facing, floor, force, ref motion);
                     left = right;
                 }
                 top = bottom;
@@ -90,12 +100,14 @@ namespace Kommunisty.Games1
         }
 
         private void PrintBurstPiece(StageMark piece, float startX, float startBottom, float side,
-            float level, float mass, float elapsed, float travel, float facing, float floor, ref uint random)
+            float level, float mass, float elapsed, float travel, float facing, float floor, float force, ref uint random)
         {
             float lightness = 1f - mass;
             float speedX = travel * (185f + 145f * lightness + 110f * PrintRandom(ref random))
                 + side * (145f + 115f * lightness) + facing * (PrintRandom(ref random) - .5f) * 80f;
             float speedY = -155f - 305f * lightness - 85f * PrintRandom(ref random) + 56f * level;
+            speedX*=force;
+            speedY*=(.65f+.35f*force);
             float spin = facing * (150f + 260f * lightness + 160f * PrintRandom(ref random))
                 * (PrintRandom(ref random) < .5f ? -1f : 1f);
             float lifetime = .58f + .24f * PrintRandom(ref random);

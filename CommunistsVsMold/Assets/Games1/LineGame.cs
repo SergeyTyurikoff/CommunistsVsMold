@@ -4,8 +4,9 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal const int WagonExit=10360, SquareBags=7880, SquareExit=10080,
-            Arch=2050, Formation=3960, HollandExit=9920, Luggage=9200;
+        internal const int WagonExit=10360, SquareBags=7880, SquareExit=11340,
+            Arch=2050, Formation=3960, HollandExit=9920, Luggage=10160;
+        internal const int InspectorStand=Luggage+690;
         internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
         static int LineStart(string id)=>id switch{
             "06.01" or "07.01" or "07.02" or "07.03" or "08.01"=>220,
@@ -203,7 +204,7 @@ namespace Kommunisty.Games1
             if(Baggage&&!Stamp){
                 // First gust after the warning. A miss pushes the player back for another try.
                 next=Math.Min(Luggage+193,next);
-                if(InspectorCycle>=2.55f&&InspectorCycle-dt<2.55f){
+                if(next>=Luggage-760&&InspectorCycle>=2.55f&&InspectorCycle-dt<2.55f){
                     if(Cover){Stamp=true;Reversal=1.25f;}
                     else {HurtPlayer(11,false);Recoil=.58f;}
                 }
@@ -222,7 +223,8 @@ namespace Kommunisty.Games1
             "06.01"=>Flow.Selected=="maxim"?(WorldX<4300?"Через вагоны    /    Зажмите ЛКМ или F":WorldX<7320?"Через вагон-ресторан":"К последнему тамбуру"):"Q    /    Выберите «Максим»",
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
-            "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":"Встаньте за тележкой",
+            "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":
+                WorldX<Luggage-760?"К багажной стойке":"Встаньте за тележкой",
             "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Ударьте бортпроводницей!":"Q    /    Бортпроводница",
             _ when GateLift>0=>"Шлагбаум открыт",
             _ when NeedFog=>Flow.Selected=="gas"?"ЛКМ или F    /    Выпустите облако":"E    /    Выберите газомёт",

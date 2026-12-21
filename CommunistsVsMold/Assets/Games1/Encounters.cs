@@ -45,6 +45,7 @@ namespace Kommunisty.Games1
             public int MaxHealth;
             public int Health;
             public float Stagger, Fall;
+            internal float DeathForce=1f;
             public bool Active, Crew;
             public Foe(int x,int style) {
                 World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
@@ -809,6 +810,11 @@ namespace Kommunisty.Games1
             if(e.Health>0)return;
             e.Fall=.82f;
             e.Knock=e.World>=WorldX?1:-1;
+            e.DeathForce=ArmedMold||RoadRam||e.Strain==FoeStrain.Explosive?1.55f:
+                !weapon?1.1f:Flow.Selected switch{
+                    "obrez"=>1.32f,"mosin"=>1.17f,"maxim"=>1.06f,
+                    "pistol" or "gas"=>.64f,"conductor"=>1.35f,_=>1f
+                };
             e.Sprint=e.Windup=0;
             if(e.NoReward)return;
             if(shawarma)DefeatShawarma();

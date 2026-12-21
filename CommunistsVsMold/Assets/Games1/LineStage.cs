@@ -176,7 +176,7 @@ namespace Kommunisty.Games1
         // Tapered lines leave the middle of each curl open for silhouettes and warnings.
         static readonly string[] MistInk={"A4CA6520","A4CA6536","A4CA654A","A4CA6560","A4CA6578"};
         static readonly string[] MistEdge={"DCF38332","DCF38357","DCF38378","DCF3839B","DCF383C6"};
-        static readonly string[] MistWash={"95C66709","95C66713","95C6671F","95C6672C","95C66738"};
+        static readonly string[] MistWash={"749F540C","749F541C","749F5430","749F5448","749F5464"};
         void Vapor(float x,float y,float w,float h,int tone,bool curlRight){
             // A translucent wash under a broken outline, like two successive ink passes.
             Cutout(x-w,y-h,2*w,2*h,MistWash[tone],
@@ -206,12 +206,21 @@ namespace Kommunisty.Games1
                 for(int i=-1;i<=1;i++)
                     Stroke(source,g.FogY+3*i,source+d*140*jet,g.FogY+(24*i-4)*jet,3,MistEdge[tone]);
             }
+            // Overlapping lobes form one rolling cloud, with distinct back and front ink passes.
+            for(int i=0;i<7;i++){
+                float u=(i-3)/3f;
+                float x=source+(center+401*u*d-source)*spread;
+                if(x< -180||x>1460)continue;
+                float y=g.FogY+(495-g.FogY)*spread-age*(29+i%3*13);
+                float w=(92+i%3*15)*(.26f+.74f*spread)*power;
+                Vapor(x,y,w,w*.69f,tone,i%2==0);
+            }
             for(int i=0;i<9;i++){
                 float u=(i-4)*.25f;
                 float x=source+(center+446*u*d-source)*spread;
                 if(x< -91||x>1371)continue;
                 float y=g.FogY+(520-g.FogY)*spread+(i*53%79-42)*spread-age*(29+i%3*13);
-                float w=(57+i%4*10)*(.26f+.74f*spread)*power;
+                float w=(67+i%4*12)*(.26f+.74f*spread)*power;
                 float h=w*(.58f+.16f*(float)Math.Sin(age*5+i*3));
                 Vapor(x,y,w,h,tone,i%3!=1);
                 if(i%2==0)Vapor(x-30*d*spread,y-h*1.1f,w*.48f,h*.64f,tone/2,i%3==1);
@@ -236,7 +245,7 @@ namespace Kommunisty.Games1
                     Box(x-116,268,232*Unit(g.InspectorCycle/2.55f),6,Red);
                 }
                 if(!g.Cover)LuggageCart(x,0);
-                float guard=SliceGame.SquareExit-102-g.CameraX;
+                float guard=SliceGame.InspectorStand-g.CameraX;
                 Inspector(guard);
                 float sign=g.Stamp?guard-75-(guard-75-x)*Unit((g.Reversal-.55f)/.7f):x;
                 Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);

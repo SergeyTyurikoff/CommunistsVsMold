@@ -23,8 +23,11 @@ namespace Kommunisty.Games1
         internal bool CanAddWater => !Flow.Campaign.ItemsConfiscated && drinks < WaterLimit;
         internal bool BagAvailable => !Exhibition&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12"
             && (OnRoad || Arena || Id == "03.05" || Id == "02.09" && !CellarOpen);
-        internal float StoreWorld => origin + Math.Min(100f, Math.Max(0, goal-origin)*.15f);
-        internal bool StorePresent => OnRoad && !Arena && !Mounted && !Exhibition && !TwinScene && Chapter>=2 && !Flow.Campaign.ItemsConfiscated;
+        // The last stop before Shawarma also has a kiosk. Both shops are at fixed world positions.
+        internal float StoreWorld => Id=="09.03"&&WorldX>(origin+goal)*.5f
+            ? goal-360f : origin + Math.Min(100f, Math.Max(0, goal-origin)*.15f);
+        internal bool StorePresent => OnRoad && !Arena && !Mounted && !Exhibition && !TwinScene && !ShawarmaFight &&
+            Chapter>=2 && !Flow.Campaign.ItemsConfiscated;
         internal bool StoreAvailable => BagAvailable && StorePresent && Math.Abs(WorldX-StoreWorld)<=160f;
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
         private bool BagOpen => supplyPanel == SupplyPanel.Bag && BagAvailable;

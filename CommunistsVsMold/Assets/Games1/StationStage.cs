@@ -61,8 +61,8 @@ namespace Kommunisty.Games1
                     }
                 }
             }else{
-                if(p<.52f)Burst(x,y,(fan?68:pierce?58:belt?45:42)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
-                if(g.HitTarget&&p>.16f)Burst(g.ImpactX,g.ImpactY,(fan?53:37)*(1.3f-p),g.ShotDir>0);
+                if(p<.45f)Burst(x,y,(fan?49:pierce?40:belt?34:34)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
+                if(g.HitTarget&&p>.16f&&p<.76f)Burst(g.ImpactX,g.ImpactY,(fan?41:26)*(1.3f-p),g.ShotDir>0);
             }
             if(belt||g.ShotItem=="pistol"){
                 float bx=x-ux*49-g.ShotDir*p*67,by=y-uy*49-42*p+91*p*p;

@@ -25,7 +25,7 @@ namespace Kommunisty.Games1
         bool screamDue;
         float screamDelay;
         internal const int LandmarkStep=1260, LandmarkOrigin=420;
-        internal const float DistantFireLife=4f;
+        internal const float DistantFireLife=6f;
 
         internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
         internal float PitLeft=>Id switch{

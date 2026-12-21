@@ -59,11 +59,11 @@ namespace Kommunisty.Games1
             DrawBreakables(g);
             Crates(g);
             if(g.StorePresent){
-                float shopX=g.ShawarmaFight?78:g.StoreWorld-g.CameraX;
+                float shopX=g.StoreWorld-g.CameraX;
                 if(shopX> -170&&shopX<1450){
-                    Art("fungus",shopX,612,g.ShawarmaFight?114:180,640,638,1244,1238);
+                    Art("fungus",shopX,612,180,640,638,1244,1238);
                     if(g.StoreAvailable&&!g.PanelOpen&&!holding)
-                        Box(g.ShawarmaFight?10:shopX-110,g.ShawarmaFight?461:400,g.ShawarmaFight?146:220,35,Black,"E   /   МАГАЗИН",g.ShawarmaFight?15:17,Gold,"store");
+                        Box(shopX-110,400,220,35,Black,"E   /   МАГАЗИН",17,Gold,"store");
                 }
             }
             if(!holding&&g.Chapter==4&&g.Id=="04.03"&&target<840)Carriage(target+620);
@@ -186,7 +186,7 @@ namespace Kommunisty.Games1
                     continue;
                 }
                 if(e.Health==0){
-                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World);
+                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World,e.DeathForce);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
                     if(!g.RoadRam&&g.Chain<2&&e.Paid>0&&(g.SprayLeft<=0||g.SprayLeft<SliceGame.SprayDuration-.24f))

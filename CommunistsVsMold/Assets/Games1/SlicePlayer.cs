@@ -74,6 +74,7 @@ namespace Kommunisty.Games1
             ResetAndroidControls();
 #endif
             session?.Pause();
+            renderFrame=null;
             if(effects)effects.Stop();
             if(music)music.Pause();
             if(voice)voice.Pause();
@@ -115,6 +116,7 @@ namespace Kommunisty.Games1
         readonly List<Text> labels = new List<Text>();
         int usedImages, usedLabels;
         float scale;
+        Vector2 stageCenter;
         AudioSource effects, music, voice;
         string playingScore, spoken;
         float duck=1, scoreMix=.4f;
@@ -185,7 +187,7 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat".Split(' '));
         Material printInk;
         void OnDestroy(){
             if(printInk)Destroy(printInk);
@@ -460,7 +462,12 @@ namespace Kommunisty.Games1
         void OnDisable()=>ResetAndroidControls();
 
         void OnApplicationPause(bool paused){
-            if(paused)ResetAndroidControls();
+            if(!paused)return;
+            ResetAndroidControls();
+            tracking=false;holdAim=false;waitNeutral=true;
+            session?.Pause();
+            renderFrame=null;
+            FlushSave(true);
         }
 
         bool ReadAndroidContacts(bool gameplay){
@@ -566,7 +573,7 @@ namespace Kommunisty.Games1
             runHeld|=ReadAndroidControl(RunButton,ref runFinger,out _,out _);
 
             if(AndroidButtonPressed(PauseButton))key="pause";
-            else if(AndroidButtonPressed(JumpButton))key="jump";
+            else if(AndroidButtonPressed(JumpButton)){key="jump";jumpPending=false;}
             else if(AndroidButtonPressed(HealButton))key="quickWater";
             else if(AndroidButtonPressed(SlideButton))key="slide";
             else if(AndroidButtonPressed(ReloadButton))key="reload";
@@ -596,10 +603,7 @@ namespace Kommunisty.Games1
         }
 
         Vector2 ScreenPoint(Vector2 local){
-            var center=sceneCamera.targetTexture
-                ?new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
-                :sceneCamera.pixelRect.center;
-            return new Vector2(center.x+(local.x-640)*scale,center.y-(local.y-360)*scale);
+            return new Vector2(stageCenter.x+(local.x-640)*scale,stageCenter.y-(local.y-360)*scale);
         }
         void DrawAndroidTouchControls(){
             if(session==null)return;
@@ -611,8 +615,8 @@ namespace Kommunisty.Games1
                 return;
             }
             if(!session.CanAim)return;
-            TouchStick(MoveArea.center,moveStick);
-            TouchStick(AimArea.center,aimStick);
+            TouchStick(MoveArea.center,moveStick,"ДВИЖЕНИЕ");
+            TouchStick(AimArea.center,aimStick,"ПРИЦЕЛ");
             TouchButton(JumpButton,"ПРЫЖОК",game.CanJump||game.CanKick);
             TouchButton(HealButton,"КИПЯТОК  ×"+game.Drinks,game.BagAvailable&&game.Drinks>0&&game.Life<game.MaxLife);
             TouchButton(RunButton,"БЕГ");
@@ -639,12 +643,14 @@ namespace Kommunisty.Games1
             return polygon;
         }
 
-        void TouchStick(Vector2 center,AndroidStick stick){
+        void TouchStick(Vector2 center,AndroidStick stick,string caption){
             Draw(new StageMark{x=center.x-StickRadius,y=center.y-StickRadius,w=2f*StickRadius,h=2f*StickRadius,
                 paper=ButtonPaper,polygon=StickBase});
             Vector2 knob=center+Vector2.ClampMagnitude(stick.Offset,1f)*StickRadius;
             Draw(new StageMark{x=knob.x-StickKnobRadius,y=knob.y-StickKnobRadius,w=2f*StickKnobRadius,h=2f*StickKnobRadius,
                 paper=stick.Finger.HasValue?"E5AC4A":"F6E7C4",polygon=StickKnob});
+            Draw(new StageMark{x=center.x-72,y=center.y+StickRadius-26,w=144,h=20,
+                ink="F6E7C4",size=13,text=caption});
         }
 
         void TouchButton(Rect area,string label,bool ready=true){
@@ -655,23 +661,37 @@ namespace Kommunisty.Games1
 #endif
         void Resize()
         {
-            scale = Mathf.Min(sceneCamera.pixelWidth/1280f, sceneCamera.pixelHeight/720f);
+            Rect viewport=sceneCamera.targetTexture
+                ?new Rect(0,0,sceneCamera.pixelWidth,sceneCamera.pixelHeight):sceneCamera.pixelRect;
+            Rect visible=viewport;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Keep the entire interface within the physical display's usable area.
+            if(!sceneCamera.targetTexture){
+                Rect safe=Screen.safeArea;
+                var clipped=Rect.MinMaxRect(Mathf.Max(viewport.xMin,safe.xMin),Mathf.Max(viewport.yMin,safe.yMin),
+                    Mathf.Min(viewport.xMax,safe.xMax),Mathf.Min(viewport.yMax,safe.yMax));
+                if(clipped.width>0&&clipped.height>0)visible=clipped;
+            }
+#endif
+            float nextScale = Mathf.Min(visible.width/1280f, visible.height/720f);
+            var nextOffset=visible.center-viewport.center;
+            if(Mathf.Approximately(scale,nextScale)&&stageCenter==visible.center&&stage.anchoredPosition==nextOffset)return;
+            scale=nextScale;
+            stageCenter=visible.center;
+            stage.anchoredPosition=nextOffset;
             stage.localScale = Vector3.one * scale;
         }
 
         Vector2 Local(Vector2 point)
         {
             if(scale<=0)return new Vector2(-1,-1);
-            var center = sceneCamera.targetTexture
-                ? new Vector2(sceneCamera.pixelWidth/2f,sceneCamera.pixelHeight/2f)
-                : sceneCamera.pixelRect.center;
-            return new Vector2(640 + (point.x-center.x)/scale, 360 - (point.y-center.y)/scale);
+            return new Vector2(640 + (point.x-stageCenter.x)/scale, 360 - (point.y-stageCenter.y)/scale);
         }
         static bool OnCanvas(Vector2 p)=>p.x>=0&&p.x<1280&&p.y>=0&&p.y<720;
         string Hit(Vector2 local)
         {
             if(!OnCanvas(local))return null;
-            var marks=session.Draw();
+            var marks=renderFrame??session.Draw();
             for(int i=marks.Count-1;i>=0;i--){
                 var m=marks[i];
                 if(m.action!=null&&new Rect(m.x,m.y,m.w,m.h).Contains(local))return m.action;
