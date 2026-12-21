@@ -13,7 +13,7 @@ namespace Kommunisty.Games1
         internal bool balloon, literalText, fixedSize, sceneryPrint;
         internal StageMark Copy()=> (StageMark)MemberwiseClone();
         internal string spokenText;
-        public float blendLeft,angle;
+        public float blendLeft,angle,transparency;
         public float[] polygon; // Triangle fan in local pixels; the first point is the anchor.
     }
 

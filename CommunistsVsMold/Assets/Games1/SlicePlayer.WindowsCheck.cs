@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls"))
+                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "square"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82");
+                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -997,6 +997,70 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            IEnumerator Square(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter2");
+                for(int beat=0;beat<12&&!Game.Training;beat++)yield return Press(Key.Enter);
+                Check(Game.Training&&Game.OnRoad,"square lesson");
+                for(int tick=0;tick<24*40&&Game.Id=="02.02"&&!Game.Lost;tick++){
+                    var keys=new KeyboardState(Key.D);
+                    if(tick%2==0){
+                        if(Game.LessonStep==1)keys.Set(Key.W,true);
+                        if(Game.LessonStep==2)keys.Set(Key.LeftShift,true);
+                        if(Game.LessonStep==3)keys.Set(Key.S,true);
+                        if(Game.Life<=Game.MaxLife-SliceGame.WaterHealing&&Game.Drinks>0)keys.Set(Key.Digit1,true);
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(Game.Id=="02.03"&&Game.OnRoad&&!Game.Lost,"square entered");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture(true));
+                bool rush=false,heal=false;
+                int upgrades=0;
+                for(int tick=0;tick<24*95&&Game.Id=="02.03"&&!Game.Lost;tick++){
+                    if(Game.Points>0&&Game.CanInspect){
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                        InputSystem.QueueStateEvent(mouse,new MouseState());
+                        yield return Press(Key.C);
+                        for(int purchaseIndex=0;purchaseIndex<9&&Game.StatsOpen&&Game.Points>0;purchaseIndex++){
+                            string purchase=Game.Defense<SliceGame.StatCap?"defense":Game.Vitality<SliceGame.StatCap?"vitality":"speed";
+                            yield return Click(purchase);
+                            upgrades++;
+                        }
+                        if(Game.StatsOpen)yield return Press(Key.Escape);
+                    }
+                    if(Game.Id!="02.03")break;
+                    var foe=Game.Nearest;
+                    var keys=new KeyboardState(Game.WorldX>=Game.Goal-90&&foe!=null&&foe.World<Game.WorldX?Key.A:Key.D);
+                    if(tick%2==0&&Game.Grounded&&foe!=null&&Math.Abs(foe.World-Game.WorldX)<140)
+                        keys.Set(Key.W,true);
+                    if(tick%2==0&&Game.Life<=Game.MaxLife-SliceGame.WaterHealing&&Game.Drinks>0){
+                        keys.Set(Key.Digit1,true);heal=true;
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    if(Game.CanHit&&foe!=null){
+                        float x=foe.World-Game.CameraX,y=foe.Foot-99*foe.Scale+Game.CameraLift;
+                        Vector2 point=player.stageCenter+player.scale*new Vector2(x-640,360-y);
+                        InputSystem.QueueStateEvent(mouse,new MouseState{position=point}.WithButton(MouseButton.Left));
+                    }else InputSystem.QueueStateEvent(mouse,new MouseState());
+                    yield return null;
+                    if(!rush&&Game.RushActive){rush=true;yield return Hold(.01f,"square-rush");}
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                yield return Hold(.01f,"square-finish");
+                player.StopCoroutine(recording);
+                liveMix?.Dispose();
+                Check(!Game.Lost&&Game.Id=="02.04"&&rush&&heal&&upgrades>0,
+                    $"square clear hp={Game.Life:F1} upgrades={upgrades}");
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Wide()
             {
                 Check(!Session.Saved && Profile=="","fresh wide");
@@ -1027,6 +1091,7 @@ namespace Kommunisty.Games1
                 else if(phase=="mirror")yield return Mirror(id);
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
+                else if(phase=="square")yield return Square(id);
                 else if(phase=="series")yield return Series();
                 else if(phase=="feast")yield return Feast(id);
                 else if(phase=="dialogue")yield return Dialogue(id);

@@ -92,8 +92,8 @@ namespace Kommunisty.Games1
             // Victory can advance the scene and reset its timers in the same tick.
             ulong cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
             // Hysteresis prevents repeated alarms from small heals near the threshold.
-            if (!sameGame || lost || attempt != g.Attempt || g.Life >= .32f * g.MaxLife) critical = false;
-            if (liveFrame && inField && !critical && g.Life <= .23f * g.MaxLife)
+            if (!sameGame || lost || attempt != g.Attempt || g.Life >= .42f * g.MaxLife) critical = false;
+            if (liveFrame && inField && !critical && g.Life <= .32f * g.MaxLife)
             {
                 critical = true;
                 cues |= Bit(Cue.Pulse);

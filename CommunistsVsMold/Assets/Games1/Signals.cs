@@ -39,9 +39,9 @@ namespace Kommunisty.Games1
                             SignalArrow(x+direction*travel,SignalGround-25,direction,11,TailSignal);
                     }
                 }else if(kind==LastKind.Chief){
-                    SignalLaunch(x,e.LockedPhase==3?522:e.SeedLane,direction,progress,SeedSignal);
+                    SignalLaunch(x,g.ChiefShot(e,0).y,e.Direction,progress,SeedSignal);
                 }else{
-                    int phase=LastBossPhase(e);
+                    int phase=SliceGame.LastBossPhase(e);
                     float launch=g.WorldX+SliceGame.CartOrbit(phase,g.Time+e.Cooldown);
                     var arc=SliceGame.CartAttack(phase,launch);
                     for(int i=1;i<=3;i++){

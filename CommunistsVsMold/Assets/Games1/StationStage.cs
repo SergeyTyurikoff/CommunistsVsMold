@@ -68,9 +68,12 @@ namespace Kommunisty.Games1
                 float bx=x-ux*49-g.ShotDir*p*67,by=y-uy*49-42*p+91*p*p;
                 Stroke(bx,by,bx+8*(float)Math.Cos(p*10),by+8*(float)Math.Sin(p*10),4,"F5BE53");
             }
-            for(int j=0;j<(fan?6:3);j++){
-                float sx=x+ux*(14+79*p+j*5),sy=y+uy*(14+79*p+j*5)-p*18;
-                Box(sx-8,sy-j*4,7+11*p,6+10*p,p<.52f?"FFF0CF88":"FFECD42A");
+            if(p>.12f&&p<1f){
+                float fade=Unit((1-p)/.72f);
+                float reach=14+53*p;
+                float smoke=fan?35:pierce?25:belt?20:17;
+                InkEffect(3,x+ux*reach,y+uy*reach+7-p*21,
+                    smoke*(.65f+p),smoke*(.48f+p),fade*.50f,g.ShotDir<0);
             }
         }
 

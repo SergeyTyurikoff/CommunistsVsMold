@@ -65,7 +65,10 @@ namespace Kommunisty.Games1
                 learned?"Турбо    "+(int)(100*g.Charge)+" %":"Турбо    /    закрыто",mold?Leaf:"236356");
 
             Divider(387);
-            Box(403,626,160,24,null,"ЗАПАСЫ",15,"D6BC93");
+            bool needWater=g.BagAvailable&&!g.Lost&&g.Life<=g.MaxLife*.46f;
+            string supplies=needWater?(g.Drinks>0?"1  /  КИПЯТОК":"НАЙДИТЕ КИПЯТОК"):"ЗАПАСЫ";
+            Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
+                needWater&&g.Drinks>0?"quickWater":null);
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
@@ -107,9 +110,9 @@ namespace Kommunisty.Games1
             Box(companion?1085:1055,655,companion?174:205,capacity>0?20:29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
             string detail=g.Mounted?"ЛКМ Огонь / F Таран":g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
-                    "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"F    /    Удар",
-                    "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
-                    "obrez"=>g.CanSwitch?"Q    /    Веер":"ЛКМ    /    Веер",_=>"A / D    Идти"
+                    "maxim"=>"Держи ЛКМ / F","gas"=>"ЛКМ    /    Облако","conductor"=>"ЛКМ / F    Удар",
+                    "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"ЛКМ    /    Навылет","pistol"=>"ЛКМ / Быстрый огонь",
+                    "obrez"=>"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })
                 +(capacity==0&&g.Ammo>0?"    × "+g.Ammo:"");
             Box(1055,capacity>0?675:683,205,capacity>0?17:24,null,detail,16,accent);

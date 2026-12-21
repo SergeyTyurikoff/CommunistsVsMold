@@ -323,19 +323,34 @@ namespace Kommunisty.Games1
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
                 if(id!=segment){local=0;segment=id;}
-                if(local>fps*95||g.Attempt>9||session.Screen!=null)
-                    throw new Exception($"Stalled in {id} x={g.WorldX} hp={g.Life} road={g.OnRoad} skill={g.Flow.Pending} item={g.Flow.Selected} tries={g.Attempt} screen={session.Screen}");
+                if(local>fps*(g.ShawarmaFight?130:95)||g.Attempt>9||session.Screen!=null)
+                    throw new Exception($"Stalled in {id} x={g.WorldX} hp={g.Life} road={g.OnRoad} skill={g.Flow.Pending} item={g.Flow.Selected} tries={g.Attempt} screen={session.Screen} facing={g.Facing} shots={g.ShotNumber} foes={string.Join(",",g.Enemies.Where(e=>e.Health>0).Select(e=>e.Health))}");
                 string action=null,click=null;
                 float x=0,y=0;
                 int axis=g.OnRoad||g.Arena?1:0;
-                if(g.Lost){Console.WriteLine($"retry {id} at {g.WorldX} after {local} ticks");action="retry";row.retries++;local=0;}
+                if(g.Lost){
+                    Console.WriteLine($"retry {id} at {g.WorldX} after {local} ticks: water={g.Drinks}, defeated={g.Defeated}, contact={g.ContactLoss}, thirst={g.Flow.Campaign.ThirstActive}");
+                    action="retry";row.retries++;local=0;
+                }
                 else if(g.Flow.Campaign.NeedsIntroChoice)action="wake";
-                else if(g.Id=="03.05")action=supply;
+                else if(g.Id=="03.05")action=supply=="drink"&&g.CanAddWater?"drink":"ammo";
                 else if(g.Id=="03.10")action="turbo";
                 else if(g.Id=="03.04"&&!g.OnRoad)action="fire";
                 else if(g.Arena){
                     action=g.Shield?"turbo":DuelChecks.Oil(g)?"jump":"fire";
                 }else if(g.OnRoad){
+                    // A normal run uses the supplies it collects and spends earned skill points.
+                    // These are the same inputs available to a player in the shipped interface.
+                    if(g.StatsOpen){
+                        action=g.Points==0?"close":g.Defense<SliceGame.StatCap?"defense":
+                            g.Vitality<SliceGame.StatCap?"vitality":"speed";axis=0;
+                    }else if(g.Height<0&&g.Grounded){
+                        action="jump";
+                    }else if(g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing){
+                        action="quickWater";axis=0;
+                    }else if(g.CanInspect&&g.Points>0&&!g.PanelOpen&&!g.Training){
+                        action="stats";axis=0;
+                    }else
                     if(g.Training){
                         g.PaceSeed(false,roll);
                         if(local==fps/2)action="jump";
@@ -346,15 +361,33 @@ namespace Kommunisty.Games1
                         if(g.Grounded&&(Math.Abs(g.CycleTime-1.42f)<.08f||Math.Abs(g.CycleTime-2.25f)<.08f))action="jump";
                         if(g.EngineTime>3.7f){click="aim";x=g.EngineWorld-g.CameraX;y=542;}
                     }else if(g.Chapter<6){
-                        if(g.CanHit&&!g.Flash){
+                        var threat=g.Nearest;
+                        if(g.Grounded&&threat!=null&&Math.Abs(threat.World-g.WorldX)<140&&g.CanJump)
+                            action="jump";
+                        else if(g.CanHit&&!g.Flash){
                             var e=g.Nearest;
                             click="aim";x=e.World-g.CameraX;y=e.Foot-99*e.Scale+g.CameraLift;
                         }
                     }else{
                         if(g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40)axis=0;
-                        if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)action=g.MirrorPattern==1?"slide":"jump";
+                        if(g.ShawarmaFight){
+                            axis=0;
+                            if(g.Flow.Selected!="maxim"&&g.CanSwitch)action="switch";
+                            else{
+                                var boss=g.Enemies.Single();
+                                if(SliceGame.ShawarmaColumnAttack(boss)&&Math.Abs(g.WorldX-boss.DropOrigin)<114)
+                                    axis=boss.DropOrigin<g.CameraX+400?1:-1;
+                                if(g.Grounded&&g.Hazards.Any(h=>h.kind==SliceGame.ShawarmaWave&&h.x>g.WorldX&&h.x-g.WorldX<154))
+                                    action="jump";
+                                else if(!g.Flash){
+                                    click="aim";x=boss.World-g.CameraX;y=boss.Foot-SliceGame.ShawarmaHeight*.5f;
+                                }
+                            }
+                        }else if(id=="07.03"&&g.Grounded&&g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<160))action="jump";
+                        else if(id=="09.02"&&g.Grounded&&g.Hazards.Any(h=>h.kind==0&&h.x>g.WorldX&&h.x-g.WorldX<145))action="jump";
+                        else if(g.MirrorThreat&&g.MirrorLead<.23f&&g.Grounded&&!g.Sliding)action=g.MirrorPattern==1?"slide":"jump";
                         else if(id=="10.08"&&DuelChecks.Seeds(g))action="slide";
-                        else if(g.WhiteMarch&&g.NeedFog!=(g.Flow.Selected=="gas"))action="secret";
+                        else if(g.WhiteMarch&&g.Flow.Selected!="gas")action="secret";
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
                     }
                 }

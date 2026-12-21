@@ -464,7 +464,7 @@ namespace Kommunisty.Games1
                 Ticket(30,609,233,"ВЫБОР ГЛАВЫ","chapters");
                 Ticket(271,609,233,"НАСТРОЙКИ","settings");
                 Ticket(30,659,474,"ДОСТИЖЕНИЯ   /   СТАТИСТИКА","records");
-                Box(1060,677,195,27,"211D19EC","БЕТА   /   122",16,Ivory);
+                Box(1060,677,195,27,"211D19EC","БЕТА   /   132",16,Ivory);
                 return;
             }
             Box(0,0,1280,720,"100D0AB8");

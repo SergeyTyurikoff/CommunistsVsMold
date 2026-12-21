@@ -187,7 +187,7 @@ namespace Kommunisty.Games1
         }
         bool Metal => Music?.StartsWith("g1_metal_",StringComparison.Ordinal)==true;
         bool SustainedFire=>Game.Streaming&&Game.ShotLeft>0;
-        public float ScoreGain => (Metal ? .56f : .40f)*(SustainedFire?.82f:1f);
+        public float ScoreGain => (Music=="g1_rock"?.52f:Metal?.56f:.40f)*(SustainedFire?.82f:1f);
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
             "g1_fx_wilhelm" => speaking ? .044f : .115f,

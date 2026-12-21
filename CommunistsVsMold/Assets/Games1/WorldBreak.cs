@@ -233,7 +233,7 @@ namespace Kommunisty.Games1
             bool palace=panel.t==1;
             var windows=palace?PalaceWindows:MurinoWindows;
             uint seed=unchecked((uint)seedKey)^0x62A9D9EDu;
-            float heat=Unit((2.3f-age)/.95f);
+            float heat=Unit((4.4f-age)/.95f);
             float X(float x)=>panel.x+(panel.flip?336-x:x)*px;
             float Y(float y)=>panel.y+y*py;
             int first=-1;
@@ -275,6 +275,7 @@ namespace Kommunisty.Games1
             if(heat>0){
                 float at=Y(impact.y);
                 DrawFacadeSmoke(cx,at-24,px*19,py*17,age,direction,seed);
+                InkEffect(2,cx,at+py*12,px*11,py*16,heat*.85f,direction<0);
                 float burst=Unit(1-age/.65f);
                 if(burst>0)for(int j=0;j<7;j++){
                     float v=(PrintRandom(ref seed)-.44f+direction*.10f)*128;
@@ -292,18 +293,18 @@ namespace Kommunisty.Games1
 
             float left=center-width*.5f;
             float ink=Math.Min(width,height);
-            float heat=Unit((3.7f-age)/1.25f);
+            float heat=Unit((5.2f-age)/1.25f);
             int direction=dir<0?-1:1;
             uint seed=unchecked((uint)seedKey)^0x62A9D9EDu;
 
             // The panorama still supplies the standing walls around the collapsed bays.
-            Cutout(left,roof,width,height,"492C2C",width*.16f,height*.34f,width*.24f,height*.24f,
+            Cutout(left,roof,width,height,"492C2CE4",width*.16f,height*.34f,width*.24f,height*.24f,
                 width*.28f,height*.12f,width*.44f,height*.21f,width*.52f,height*.10f,
                 width*.62f,height*.24f,width*.76f,height*.17f,width*.79f,height*.33f,
                 width*.88f,height*.44f,width*.80f,height*.56f,width*.85f,height*.74f,
                 width*.71f,height*.88f,width*.28f,height*.93f,width*.17f,height*.76f,
                 width*.23f,height*.62f,width*.12f,height*.51f);
-            Cutout(left,roof,width,height,"241C27",width*.22f,height*.37f,width*.30f,height*.27f,
+            Cutout(left,roof,width,height,"241C27DF",width*.22f,height*.37f,width*.30f,height*.27f,
                 width*.32f,height*.18f,width*.45f,height*.28f,width*.53f,height*.17f,
                 width*.61f,height*.31f,width*.73f,height*.23f,width*.74f,height*.38f,
                 width*.82f,height*.46f,width*.75f,height*.56f,width*.79f,height*.73f,
@@ -345,11 +346,8 @@ namespace Kommunisty.Games1
                 float x=center+width*(i==0?-.065f:.12f);
                 float foot=roof+height*(i==0?.66f:.74f);
                 float sway=(float)Math.Sin(age*13+i*2.7f);
-                float h=height*(.20f+sway*.045f)*heat,w=width*.13f*heat;
-                Cutout(x-w*.5f,foot-h,w,h,"B8432D",0,h,w*.10f,h*.54f,w*(.48f+sway*.18f),0,
-                    w*.67f,h*.52f,w*.90f,h*.36f,w,h*.83f,w*.83f,h);
-                Cutout(x-w*.24f,foot-h*.66f,w*.53f,h*.66f,"FFC468",0,h*.66f,
-                    w*(.22f+sway*.13f),0,w*.53f,h*.61f,w*.37f,h*.66f);
+                float h=height*(.26f+sway*.055f),w=width*.20f;
+                InkEffect(2,x,foot,w,h,heat,i==1);
             }
 
             float flash=Unit(1-age/.19f);
@@ -376,19 +374,17 @@ namespace Kommunisty.Games1
         }
 
         void DrawFacadeSmoke(float center,float roof,float width,float height,float age,int direction,uint seed){
-            float fade=Unit((3.7f-age)/.9f);
-            for(int i=3;i>=0;i--){
+            float fade=Unit((5.2f-age)/.9f);
+            for(int i=2;i>=0;i--){
                 float t=age-.06f-i*.24f;
                 float offset=(PrintRandom(ref seed)-.5f)*.16f;
                 if(t<=0)continue;
                 float rise=Unit(t/3);
                 float size=Unit(t*3)*fade;
-                float w=width*(.19f+rise*.17f)*size,h=height*(.10f+rise*.08f)*size;
-                float x=center+width*(offset+direction*rise*.21f)-w*.5f;
-                float y=roof+height*(.46f-rise*.33f+i*.022f)-h*.5f;
-                Cutout(x,y,w,h,i%2==0?"6C566CC8":"947076B8",0,h*.68f,w*.14f,h*.30f,
-                    w*.35f,h*.36f,w*.51f,0,w*.79f,h*.18f,w,h*.59f,w*.83f,h,w*.19f,h*.88f);
-                Stroke(x+w*.18f,y+h*.72f,x+w*.78f,y+h*.37f,Math.Min(w,h)*.07f,"C39B8A");
+                float w=width*(.25f+rise*.21f)*size,h=height*(.21f+rise*.10f)*size;
+                float x=center+width*(offset+direction*rise*.21f);
+                float y=roof+height*(.49f-rise*.52f+i*.052f);
+                InkEffect(3,x,y,w,h,fade*.66f,i%2==1);
             }
         }
 
@@ -551,20 +547,17 @@ namespace Kommunisty.Games1
         void DrawDistantFire(float x,float y,float age,int direction,uint seed){
             // Rising smoke is printed first so the flames and the initial flash stay legible.
             float fade=Unit((SliceGame.DistantFireLife-age)/.85f);
-            for(int i=4;i>=0;i--){
-                float delay=.06f+i*.29f;
+            for(int i=2;i>=0;i--){
+                float delay=.06f+i*.44f;
                 float offset=(PrintRandom(ref seed)-.5f)*22;
                 float t=age-delay;
                 if(t<=0)continue;
-                float w=(26+25*t)*Unit(t*4)*fade;
-                float h=w*.49f;
+                float w=(34+24*t)*Unit(t*4)*fade;
+                float h=w*.88f;
                 float px=x+offset+direction*SmokeDrift(t), py=y-29-39*t-i*5;
-                Cutout(px-w*.5f,py-h,w,h,i%2==0?"675561":"80656B",
-                    0,h*.72f,w*.15f,h*.28f,w*.43f,h*.37f,w*.61f,0,w*.85f,h*.19f,w,h*.66f,w*.74f,h,w*.17f,h*.91f);
-                Stroke(px-w*.32f,py-h*.27f,px+w*.22f,py-h*.49f,2*fade,"B19083");
-                Stroke(px-w*.21f,py-h*.13f,px+w*.29f,py-h*.30f,1.5f*fade,"B19083");
+                InkEffect(3,px,py,w,h,fade*.66f,i%2==0);
             }
-            float flame=Unit((3.45f-age)/.9f);
+            float flame=Unit((4.75f-age)/.9f);
             if(flame<=0)return;
             float flash=Unit(1-age/.33f);
             if(flash>0){
@@ -572,18 +565,9 @@ namespace Kommunisty.Games1
                 Stroke(x-radius,y-27,x-radius*.66f,y-35,3*flash,"E6A656");
                 Stroke(x+radius*.66f,y-35,x+radius,y-27,3*flash,"E6A656");
             }
-            for(int i=-1;i<=1;i++){
-                float sway=(float)Math.Sin(age*14+i*2.2f);
-                float cx=x+i*20*flame;
-                float h=(43-10*Math.Abs(i)+sway*10+flash*50)*flame;
-                float w=(23+flash*18)*flame;
-                float tip=w*(.54f+sway*.20f);
-                Cutout(cx-w*.5f,y-h,w,h,"8F372F",0,h,w*.11f,h*.54f,tip,0,
-                    w*.72f,h*.47f,w*.93f,h*.34f,w,h*.82f,w*.87f,h);
-                Cutout(cx-w*.28f,y-h*.78f,w*.66f,h*.78f,"E97B35",0,h*.78f,w*.09f,h*.49f,
-                    tip*.68f,0,w*.43f,h*.52f,w*.58f,h*.36f,w*.66f,h*.78f);
-                Stroke(cx-w*.12f,y-4*flame,cx+sway*w*.19f,y-h*.40f,3*flame,"F8C774");
-            }
+            float sway=(float)Math.Sin(age*14);
+            InkEffect(2,x,y,76+35*flash,65+sway*7+flash*50,flame,direction<0);
+            InkEffect(2,x+18*direction,y,49,46-sway*5,flame*.65f,direction>0);
             for(int i=0;i<9;i++){
                 float phase=PrintRandom(ref seed)*.72f;
                 float vx=(PrintRandom(ref seed)-.5f)*103;

@@ -94,6 +94,9 @@ namespace Kommunisty.Games1
             ribbonObjective=objective;
             ribbonHint=g.Training||g.Nearest!=null&&g.Nearest.World<g.WorldX?hint:
                 g.DoubleEnabled?(g.RushResult>0?"":g.Id=="02.03"?"W × 2   Двойной прыжок     S   Спуститься":""):null;
+            if(g.Height<0&&g.StationPitOpen)ribbonHint="W   /   Выберитесь из пролома";
+            else if(g.Id=="02.03"&&g.MustClear&&g.WorldX>=g.Goal-240)
+                ribbonHint="Зачистите оставшихся заражённых";
             if(g.Lost){
                 string reason=g.TimedOut?"ВРЕМЯ ВЫШЛО":g.ContactLoss?"ПОРАЖЕНИЕ":
                     g.Id=="03.12"?"СИЛЫ НА ИСХОДЕ":"ОБЕЗВОЖИВАНИЕ";

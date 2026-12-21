@@ -136,7 +136,7 @@ namespace Kommunisty.Games1
                 Expect(fight.ShowPhase==1&&fight.ShowIntro>0,"opening "+i);
                 if(i==1)fight.Boss=5;else fight.Enemies[0].Health=2;
                 fight.Tick(.02f,0);
-                Expect(fight.ShowPhase>=2&&fight.ShowBreakLeft[0]>0,"arena "+i);
+                Expect(fight.ShowPhase>=2&&fight.ShowCue>0&&(i==1?fight.ShowBreakLeft[0]>0:fight.ShowBreakLeft[0]==0),"arena "+i);
                 fight.AwardRelic(i-1);Expect(fight.RelicMask==0,"no trophies from rematches");
             }
             Console.WriteLine("PASS 13–15: lift, collapse, kettle, perfect dodge, bounce, stop, draft, v6 rollback, shop, rank and boss phases");

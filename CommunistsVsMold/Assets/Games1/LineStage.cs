@@ -173,27 +173,18 @@ namespace Kommunisty.Games1
         static readonly string[] WarmPrint={"AA603E","E79D67","F4C68B","D18552"};
         static readonly string[] GreenPrint={"3F6650","8EAF65","CADD97","779954"};
         // Keep the discharge in world space even if the rider jumps, turns or changes gear.
-        // Tapered lines leave the middle of each curl open for silhouettes and warnings.
-        static readonly string[] MistInk={"A4CA6520","A4CA6536","A4CA654A","A4CA6560","A4CA6578"};
         static readonly string[] MistEdge={"DCF38332","DCF38357","DCF38378","DCF3839B","DCF383C6"};
-        static readonly string[] MistWash={"749F540C","749F541C","749F5430","749F5448","749F5464"};
+        void InkEffect(int cell,float x,float foot,float w,float h,float opacity,bool flip=false){
+            if(w<=0||h<=0||opacity<=0)return;
+            var (l,t,r,b)=cell switch{
+                0=>(0,131,768,454),1=>(768,163,1536,444),
+                2=>(90,512,670,1009),_=>(899,512,1475,1024)
+            };
+            Art("inkfx",x,foot,h,l,t,r,b,flip,w);
+            marks[marks.Count-1].transparency=1-Unit(opacity);
+        }
         void Vapor(float x,float y,float w,float h,int tone,bool curlRight){
-            // A translucent wash under a broken outline, like two successive ink passes.
-            Cutout(x-w,y-h,2*w,2*h,MistWash[tone],
-                w,h, 0,h, w*.12f,h*.58f,w*.4f,h*.46f,w*.58f,h*.17f,w*.91f,0,
-                1.31f*w,h*.08f,1.52f*w,h*.42f,1.84f*w,h*.5f,2*w,h,
-                1.9f*w,h*1.41f,1.48f*w,h*1.52f,1.12f*w,h*1.87f,w*.7f,h*1.76f,
-                w*.5f,h*1.55f,w*.16f,h*1.53f,0,h);
-            float dx=curlRight?w:-w;
-            Cutout(x,y,w,h,MistInk[tone],0,-.8f*h,
-                -.74f*dx,-.31f*h,-.49f*dx,-.82f*h,-.12f*dx,-h,.29f*dx,-.95f*h,
-                .52f*dx,-.59f*h,.47f*dx,-.25f*h,.29f*dx,-.61f*h,0,-.8f*h);
-            Cutout(x,y,w,h,MistEdge[tone],.76f*dx,-.09f*h,.36f*dx,.16f*h,
-                .42f*dx,-.13f*h,.66f*dx,-.29f*h,.89f*dx,-.06f*h,.97f*dx,.24f*h,
-                .8f*dx,.5f*h,.87f*dx,.19f*h);
-            Stroke(x+.36f*dx,y+.16f*h,x+.58f*dx,y+.36f*h,1.8f,MistInk[tone]);
-            Stroke(x-.71f*dx,y+.19f*h,x-.34f*dx,y-.05f*h,2,MistInk[tone]);
-            Stroke(x-.61f*dx,y+.29f*h,x-.22f*dx,y+.04f*h,1.5f,MistEdge[tone]);
+            InkEffect(tone>=3?0:1,x,y+h,w*2,h*2,.18f+.13f*tone,!curlRight);
         }
         void GasPrint(SliceGame g){
             float age=SliceGame.MistDuration-g.Mist;
@@ -206,26 +197,15 @@ namespace Kommunisty.Games1
                 for(int i=-1;i<=1;i++)
                     Stroke(source,g.FogY+3*i,source+d*140*jet,g.FogY+(24*i-4)*jet,3,MistEdge[tone]);
             }
-            // Overlapping lobes form one rolling cloud, with distinct back and front ink passes.
-            for(int i=0;i<7;i++){
-                float u=(i-3)/3f;
-                float x=source+(center+401*u*d-source)*spread;
-                if(x< -180||x>1460)continue;
-                float y=g.FogY+(495-g.FogY)*spread-age*(29+i%3*13);
-                float w=(92+i%3*15)*(.26f+.74f*spread)*power;
-                Vapor(x,y,w,w*.69f,tone,i%2==0);
-            }
-            for(int i=0;i<9;i++){
-                float u=(i-4)*.25f;
-                float x=source+(center+446*u*d-source)*spread;
-                if(x< -91||x>1371)continue;
-                float y=g.FogY+(520-g.FogY)*spread+(i*53%79-42)*spread-age*(29+i%3*13);
-                float w=(67+i%4*12)*(.26f+.74f*spread)*power;
-                float h=w*(.58f+.16f*(float)Math.Sin(age*5+i*3));
-                Vapor(x,y,w,h,tone,i%3!=1);
-                if(i%2==0)Vapor(x-30*d*spread,y-h*1.1f,w*.48f,h*.64f,tone/2,i%3==1);
-                Box(x+.18f*w,y-h*1.41f,4*power,5*power,MistEdge[tone]);
-            }
+            // Layer three translucent prints. They drift and expand together without
+            // creating a separate polygon cloud for every particle.
+            float x=source+(center-source)*spread;
+            float foot=g.FogY+(586-g.FogY)*spread-age*32;
+            float span=240+760*spread;
+            float height=72+120*spread;
+            InkEffect(1,x+d*45*spread,foot-24,span,height*1.12f,power*.66f,d<0);
+            InkEffect(0,x-d*145*spread,foot,span*.68f,height,power*.58f,d<0);
+            InkEffect(1,x+d*240*spread,foot-8,span*.53f,height*.73f,power*.75f,d<0);
         }
         void LineFight(SliceGame g){
             if(g.Chapter>=8&&g.Chapter!=11&&g.Flow.Selected=="special"){

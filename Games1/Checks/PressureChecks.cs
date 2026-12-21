@@ -375,10 +375,10 @@ namespace Kommunisty.Games1
             if(!fog.AimFire(fog.X+300,410))throw new Exception("gas trigger");
             fog.Tick(.2f,0);fog.Facing=-1;
             var ink=SliceStage.Compose(fog);
-            if(fog.FogDirection!=1||!ink.Any(m=>m.paper=="A4CA6578"&&m.polygon!=null)||
+            if(fog.FogDirection!=1||!ink.Any(m=>m.art=="inkfx"&&m.t<512&&m.transparency>0&&m.transparency<1)||
                ink.Any(m=>m.paper=="BDDE96DB"))throw new Exception("gas print or reversal");
             for(int i=0;i<30;i++)fog.Tick(.05f,0);
-            if(fog.Mist>0||SliceStage.Compose(fog).Any(m=>m.paper?.StartsWith("A4CA65")==true))
+            if(fog.Mist>0||SliceStage.Compose(fog).Any(m=>m.art=="inkfx"&&m.t<512))
                 throw new Exception("gas did not dissipate");
             g.Height=90;
             g.Hazards.Add(new Hazard{kind=CartSkid,x=g.WorldX+5,y=587,dx=-615});
@@ -581,7 +581,8 @@ namespace Kommunisty.Games1
                 bool first=id=="02.03";
                 int orderReward=g.OrderDone?OrderCoins(g.Chapter):0;
                 Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:18)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
-                if(first)Expect(new[]{4680,5650,7420,8740,9660}.All(g.Water.Contains),"opening water points");
+                if(first)Expect(new[]{3950,4680,5650,7120,8740,9660}.All(g.Water.Contains)&&g.Water.Length<=8,
+                    "opening water points and limited supply");
                 else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=1450),"spaced road water");
                 Expect(g.Input("retry")&&g.Coins==cash&&g.Drinks==0&&g.Chain==0,"retry restores bag and chain");
 
@@ -643,9 +644,39 @@ namespace Kommunisty.Games1
             Expect(!fight.StorePresent&&!fight.Input("store")&&!fight.Tempted&&fight.LastObjective.Length>0,"focused arena");
             Console.WriteLine("PASS beta: legacy luggage save, long approach, gust reach, pre-boss kiosks and arena");
         }
+        static void ReleaseRouteChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("123–132: "+part);}
+            var square=new SliceGame(data);
+            Expect(square.Flow.RestoreCheckpoint("02.03","obrez",false,false),"square checkpoint");
+            square.ResetStage();square.WorldX=3750;square.StartRoad();
+            Expect(square.Water.Any(x=>x>square.origin&&x-square.origin<=260),"kettle before first rush");
+            square.Life=35;square.drinks=1;
+            Expect(SliceStage.Compose(square).Any(m=>m.text=="1  /  КИПЯТОК"&&m.action=="quickWater"),"urgent water prompt");
+            Expect(square.Input("quickWater")&&square.Life==53&&square.Drinks==0,"explicit kettle use");
+            foreach(int fps in new[]{15,30,60}){
+                var murino=new SliceGame(data);
+                Expect(murino.Flow.RestoreCheckpoint("10.02","maxim",false,false),"Murino checkpoint");
+                murino.ResetStage();murino.WorldX=LastStart("10.02");murino.StartRoad();
+                Expect(murino.ActiveCanopies.Any(p=>p.Height>=530),"upper Murino crossing");
+                var hood=murino.Enemies.First(e=>e.Kind==LastKind.Hood&&e.Pursuer);
+                var roof=murino.ActiveCanopies.Where(p=>p.Height>=90&&p.Height<=130).OrderBy(p=>p.Center).First();
+                murino.WorldX=roof.Center;murino.Height=roof.Height;hood.World=roof.Center-145;
+                hood.Active=true;hood.Cooldown=0;murino.Enemies=new[]{hood};
+                bool hop=false,pose=false;
+                for(int i=0;i<fps*3;i++){
+                    murino.Tick(1f/fps,0);
+                    if(hood.Hop<=0)continue;
+                    hop=true;
+                    pose|=SliceStage.Compose(murino).Any(m=>m.art=="hoodmove"&&m.t==514);
+                }
+                Expect(hop&&pose,"gopnik follows player and shows airborne pose at "+fps);
+            }
+            Console.WriteLine("PASS 123–132: first rush supplies, explicit healing prompt, upper Murino crossing and gopnik hop");
+        }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
             BetaRouteChecks(data);
+            ReleaseRouteChecks(data);
             EconomyBalanceChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");

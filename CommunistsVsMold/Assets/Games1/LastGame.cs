@@ -12,12 +12,16 @@ namespace Kommunisty.Games1
             internal LastKind Kind;
             internal float AttackPeriod;
             internal int LockedPhase, Volley, LastVolleyPhase;
-            internal float DropOrigin;
+            internal float DropOrigin, AdvanceSpeed;
             internal bool Alternate=>(Volley&1)!=0;
             internal float DropX(int i,int phase)=>DropOrigin+(phase==1
                 ? (i-2)*(Alternate?176:138)+(Alternate?82:0)
                 : (Alternate?-1:1)*(93+i*95));
-            internal float SeedLane=>Alternate?526:493;
+            internal int KingDrops=>LockedPhase==1?5:LockedPhase==2?4:0;
+            internal int KingWaves=>LockedPhase==3?2:1;
+            internal float KingDropY(int i)=>LockedPhase==1?52-45*Math.Abs(i-2):92-i*64;
+
+            internal int ChiefShots=>LockedPhase==1?7:LockedPhase==2?5:3;
             internal bool NoReward, LowBounce;
         }
         // Every pair is also the save point on entry and the exact boundary on exit.
@@ -64,7 +68,7 @@ namespace Kommunisty.Games1
             _ when Chapter==12=>null,_=>LineSound
         };
         internal string LastObjective=>Id switch{
-            "09.01"=>"К Александровской колонне","09.02"=>Defeated>0?"К Зимнему дворцу":"W    /    Перепрыгните волну",
+            "09.01"=>"К Александровской колонне","09.02"=>Defeated>0?"К Зимнему дворцу":"Победите Ящероголового",
             "09.03"=>"Под арку Главного штаба",
             SliceFlow.Shawarma=>ShawarmaWon?"Шаурма побеждена":"Победите Большую шаурму",
             "10.01"=>"Найдите другой подъезд",
@@ -140,6 +144,7 @@ namespace Kommunisty.Games1
         MirrorAttack CurrentMirrorAttack=>MirrorArsenal[mirrorMove];
         internal MirrorWeapon MirrorItem=>(MirrorWeapon)mirrorMove;
         internal int MirrorPattern=>CurrentMirrorAttack.High?1:0;
+        internal int MirrorAttackPhase=>mirrorAttackPhase;
         internal (float left,float right) MirrorImpactZone;
         internal bool MirrorThreat=>Duel&&MirrorLead>0;
         internal const float MirrorDodgeLead=.23f;
@@ -164,7 +169,7 @@ namespace Kommunisty.Games1
 
             hullReserve=4;hullTime=0;
             MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorRecoverySpan=MirrorFlash=mirrorTarget=0;
-            mirrorRearm=.68f;mirrorMove=mirrorPulse=MirrorStrikes=0;MirrorImpactZone=default;
+            mirrorRearm=.68f;mirrorMove=mirrorPulse=mirrorAttackPhase=MirrorStrikes=0;MirrorImpactZone=default;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=hoodShotDelay=0;
         }
         Canopy[] LastPlatforms(){
@@ -200,6 +205,7 @@ namespace Kommunisty.Games1
                     for(int i=0;i<5;i++){
                         Add(LastKind.Hood,437+201*i,3);
                         pack[i].HoodPose=i%3;
+                        pack[i].Pursuer=pack[i].HoodPose==2;
                         pack[i].Cooldown=(i%3)*.17f;
                     }
                     break;
@@ -242,9 +248,12 @@ namespace Kommunisty.Games1
             return (direction,jump,slide);
         }
 #endif
-        internal const float CartRamDelay=.62f;
+        internal const float CartRamDelay=.62f, CartOpeningTime=1.05f;
+        internal const float MedusaContactRange=357, MedusaContactHeight=90, MedusaRamGrace=.26f;
         internal bool CartRamInRange(Foe e)
             =>e.Health>0&&Math.Abs(e.World-WorldX)<=(e.Kind==LastKind.Medusa?568:598);
+        internal bool MedusaContactRisk(Foe e,float player)
+            =>e.World-player<MedusaContactRange&&Height<MedusaContactHeight&&Ram<=MedusaRamGrace;
 
         internal bool MedusaInReach{
             get{
@@ -356,7 +365,7 @@ namespace Kommunisty.Games1
         void LastHood(Foe e,float diff,float d,float dt){
             int dir=diff>0?1:-1;
             float screenX=e.World-CameraX;
-            bool inRange=d>=124&&d<=590&&screenX>=84&&screenX<=1196;
+            bool inRange=d>=124&&d<=590&&screenX>=84&&screenX<=1196&&Math.Abs(Height-e.Rise)<118;
             if(e.Windup>0){
                 if(!inRange||e.Direction!=dir){e.Windup=0;return;}
                 e.Windup=Math.Max(0,e.Windup-dt);
@@ -370,6 +379,12 @@ namespace Kommunisty.Games1
                 return;
             }
             e.Direction=dir;
+            e.HopWait=Math.Max(0,e.HopWait-dt);
+            float before=e.World;
+            if(e.Pursuer&&DoubleEnabled&&ChaseTier(e,e.World+diff,dt)){
+                e.AdvanceSpeed=dt>0?Math.Abs(e.World-before)/dt:0;
+                return;
+            }
             if(inRange&&e.Cooldown<=0&&hoodShotDelay<=0&&Array.Find(Enemies,
                 mate=>mate!=e&&mate.Kind==LastKind.Hood&&mate.Health>0&&mate.Windup>0)==null){
                 // Reserve the warning interval without depending on another foe's update.
@@ -387,6 +402,7 @@ namespace Kommunisty.Games1
                 bool closing=space>600&&e.Cooldown>0&&d<377;
                 float step=closing&&d>66?240:space<92?-115:d>288&&space>115?132:0;
                 float next=Math.Max(origin,Math.Min(goal-30,e.World+dir*step*dt));
+                e.AdvanceSpeed=dt>0?Math.Abs(next-e.World)/dt:0;
                 e.Travel+=Math.Abs(next-e.World);e.World=next;
             }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
@@ -408,6 +424,7 @@ namespace Kommunisty.Games1
             e.Active|=d<890;
             if(!e.Active)return true;
             e.Stagger=Math.Max(0,e.Stagger-dt);
+            e.AdvanceSpeed=0;
             e.Cooldown-=dt;
             if(Chapter==10&&e.Kind==LastKind.Hood){LastHood(e,diff,d,dt);return true;}
             e.Direction=diff>0?1:-1;
@@ -442,44 +459,34 @@ namespace Kommunisty.Games1
                     if(e.Cooldown<=0){
                         int phase=e.LockedPhase;
                         e.Cooldown=e.AttackPeriod=3.45f-.26f*arenaMode-(phase==3?.18f:0);
-                        HazardAt(0,KingWaveX(e,0),584,e.Direction*611);
-                        if(phase==3){
-                            HazardAt(0,KingWaveX(e,1),584,e.Direction*570);
-                        }else if(phase==2){
-                            for(int i=0;i<4;i++)HazardAt(1,e.DropX(i,phase),92-i*64,0,0,550);
-                        }else{
-                            for(int i=0;i<5;i++)HazardAt(1,e.DropX(i,phase),52-45*Math.Abs(i-2),0,0,550);
-                        }
+                        for(int i=0;i<e.KingWaves;i++)
+                            HazardAt(0,KingWaveX(e,i),584,e.Direction*(i==0?611:570));
+                        for(int i=0;i<e.KingDrops;i++)
+                            HazardAt(1,e.DropX(i,phase),e.KingDropY(i),0,0,550);
                     }
                     break;
                 case LastKind.Chief:
                     approach=d>148&&e.LockedPhase==0?196+24*(healthPhase-1):0;
                     if(e.Cooldown<=0){
-                        seedSound=.15f;e.Cooldown=2.97f-.29f*arenaMode;
-                        int phase=e.LockedPhase;
-                        if(phase==3){
-                            for(int j=0;j<3;j++)
-                                HazardAt(2,e.World-e.Direction*j*(e.Alternate?106:66),522-j*31,e.Direction*(420+35*arenaMode),35,490,1);
-                        }else{
-                            HazardAt(3,e.World,e.SeedLane,e.Direction*(380+arenaMode*50));
-                            if(phase==2){
-                                for(int j=0;j<4;j++)HazardAt(2,e.World,475-j*20,e.Direction*(330+36*j),-(e.Alternate?45:76)*j,330);
-                            }else{
-                                for(int j=1;j<=6;j++)HazardAt(2,e.World-j*(e.Alternate?45:61)*e.Direction,451+j*16,e.Direction*380);
-                            }
+                        seedSound=.15f;
+                        e.Cooldown=e.AttackPeriod=2.97f-.29f*arenaMode;
+                        for(int i=0;i<e.ChiefShots;i++){
+                            var shot=ChiefShot(e,i);
+                            HazardAt(shot.kind,shot.x,shot.y,shot.dx,shot.dy,shot.gravity,shot.bounces);
                         }
                     }
                     break;
                 case LastKind.Medusa:
-                    int medusaPhase=e.LockedPhase!=0?e.LockedPhase:FightPhase(e.Health,e.MaxHealth);
+                    int medusaPhase=LastBossPhase(e);
                     e.World=player+CartOrbit(medusaPhase,Time);
                     if(e.Cooldown<=0){
                         var arc=CartAttack(medusaPhase,e.World);
                         HazardAt(medusaPhase==3?CartSkid:4,arc.x,arc.y,arc.dx,arc.dy,arc.gravity);
                         e.Cooldown=e.AttackPeriod=1.99f-.18f*arenaMode;
+                        e.LastVolleyPhase=medusaPhase;
                         e.LockedPhase=0;e.Volley++;
                     }
-                    if(e.World-player<357&&Height<90&&Ram<=.26f)HurtPlayer(6,false);
+                    if(MedusaContactRisk(e,player))HurtPlayer(6,false);
                     return true;
             }
             if(e.LockedPhase!=0&&e.Cooldown>LastBossWindup){
@@ -489,13 +496,31 @@ namespace Kommunisty.Games1
                 // Bosses keep advancing through automatic fire. Only regular foes are stun-locked.
                 bool boss=e.Kind==LastKind.King||e.Kind==LastKind.Chief;
                 float step=approach*dt*(e.Stagger<=0?1:boss?.76f:0);
-                if(boss)step=Math.Min(step,Math.Max(0,d-BossGap(e)));
+                if(boss){
+                    step=Math.Min(step,Math.Max(0,d-BossGap(e)));
+                    e.AdvanceSpeed=dt>0?step/dt:0;
+                }
                 e.World+=e.Direction*step;e.Travel+=step;
             }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
             return true;
         }
+        internal (int kind,float x,float y,float dx,float dy,float gravity,int bounces) ChiefShot(Foe e,int i){
+            if(e.LockedPhase==3)
+                return (2,e.World-e.Direction*i*(e.Alternate?106:66),522-i*31,e.Direction*(420+35*arenaMode),35,490,1);
+            if(i==0)
+                return (3,e.World,e.Alternate?526:493,e.Direction*(380+arenaMode*50),0,0,0);
+            if(e.LockedPhase==2){
+                int j=i-1;
+                return (2,e.World,475-j*20,e.Direction*(330+36*j),-(e.Alternate?45:76)*j,330,0);
+            }
+            return (2,e.World-i*(e.Alternate?45:61)*e.Direction,451+i*16,e.Direction*380,0,0,0);
+        }
+
         internal const float LastBossWindup=.74f;
+        internal static int LastBossPhase(Foe e)=>e.LockedPhase!=0?e.LockedPhase:FightPhase(e.Health,e.MaxHealth);
+        internal bool LastBossPreparing(Foe e)=>e.Health>0&&e.LockedPhase>0&&e.Cooldown>0&&!WaitingForLastLine(e);
+        internal static int LastHazardHalfWidth(int kind)=>kind==3?77:49;
         internal static float KingWaveX(Foe e,int wave)=>e.World-(wave==0?0:e.Direction*(e.Alternate?286:166));
         internal static float BossGap(Foe e)=>e.Kind==LastKind.King?143:e.Kind==LastKind.Chief?118:108;
         internal float CartLimit=>origin+2130;
@@ -564,13 +589,13 @@ namespace Kommunisty.Games1
                 if(p.bounces>0&&p.y>=600){
                     p.y=600;p.dy=-215;p.bounces--;
                 }
-                bool near=Math.Abs(p.x-next)<(p.kind==3?77:49);
+                bool near=Math.Abs(p.x-next)<LastHazardHalfWidth(p.kind);
                 if(near&&!p.cleared&&RivalActive&&p.y>614-Height&&p.y<=612&&Height>40){
                     p.cleared=true;
                     if(p.kind==CartSkid){
                         // Jumping a skid frees the next ram before the normal recovery.
                         Ram=0;flash=0;
-                        if(Id=="11.06")CartOpening=1.05f;
+                        if(Id=="11.06")CartOpening=CartOpeningTime;
                     }
                     DodgeReply();
                     if(Id=="09.02"&&p.kind==0)TakeStar();
@@ -580,7 +605,7 @@ namespace Kommunisty.Games1
                 float head=612-Height-(FieldAction?221*FigureScale:186);
                 if(near&&p.y>=head-(p.kind==3?24:8)&&p.y<=614-Height){
                     if(Id=="10.08"&&Sliding&&(p.kind==2||p.kind==3))TakeStar();
-                    if(Id=="11.06"&&Ram>.26f)DodgeReply();
+                    if(Id=="11.06"&&Ram>MedusaRamGrace)DodgeReply();
                     else if(Ram<=0||Id=="11.06")
                         HurtPlayer(p.kind==ShawarmaWave?16:p.kind==3?10:7,p.kind==2||p.kind==3);
                     Hazards.RemoveAt(i);

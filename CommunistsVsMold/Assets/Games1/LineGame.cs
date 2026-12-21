@@ -228,7 +228,7 @@ namespace Kommunisty.Games1
             "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Ударьте бортпроводницей!":"Q    /    Бортпроводница",
             _ when GateLift>0=>"Шлагбаум открыт",
             _ when NeedFog=>Flow.Selected=="gas"?"ЛКМ или F    /    Выпустите облако":"E    /    Выберите газомёт",
-            _ when Flow.Selected=="gas"=>"E    /    Смените снаряжение",
+            _ when WhiteMarch&&Flow.Selected=="gas"=>"Белые ходоки     "+Defeated+" / "+Enemies.Length+"    ·    ЛКМ / газ",
             _=>"Белые ходоки     "+Defeated+" / "+Enemies.Length
         };
         public bool NeedFog{

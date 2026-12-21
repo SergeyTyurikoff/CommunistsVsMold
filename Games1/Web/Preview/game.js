@@ -43,7 +43,7 @@ function music(frame){
  }
  const now=performance.now();
  const dt=Math.min(.1,(now-lastMix)*.001),speaking=frame.mix[1]>0&&voice&&!voice.paused&&!voice.ended&&!voice.error;
- duck=speaking?Math.max(.15,duck-dt*22):Math.min(1,duck+dt*1.75);
+ duck=speaking?Math.max(.22,duck-dt*22):Math.min(1,duck+dt*1.75);
  scoreMix+=Math.max(-dt*1.1,Math.min(dt*1.1,frame.gain-scoreMix));
  lastMix=now;
  if(!frame.music){score?.pause();if(frame.feastEnded)playing=null;return}
@@ -95,7 +95,7 @@ $('#expand').onclick=async()=>{if(document.fullscreenElement)await document.exit
 document.addEventListener('fullscreenchange',()=>canvas.focus());
 const progress=n=>{$('#bar span').style.width=n+'%';$('#status').textContent='Загрузка игры · '+n+'%'};
 // Equivalent to Games1Linocut in sRGB. Press each source once, never during a frame.
-const printed=new Set('action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
+const printed=new Set('action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat'.split(' '));
 function pressSheet(key,image){
  if(!printed.has(key))return image;
  const sheet=document.createElement('canvas'),w=sheet.width=image.naturalWidth,h=sheet.height=image.naturalHeight;
@@ -118,6 +118,7 @@ function render(m){
  ctx.save();ctx.translate(x,y);if(angle)ctx.rotate(angle*Math.PI/180);
  if(key){
   const a=art[key];if(!a)throw Error('Нет изображения '+key);
+  ctx.globalAlpha=Math.max(0,Math.min(1,1-(m.transparency||0)));
   if(flip&&!blendLeft){ctx.translate(w,0);ctx.scale(-1,1)}
   if(!r){r=a.naturalWidth||a.width;b=a.naturalHeight||a.height}
   if(blendLeft>0){

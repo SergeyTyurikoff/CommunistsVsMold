@@ -70,7 +70,8 @@ namespace Kommunisty.Games1
 
         static void StepDeckFoe(Foe e, Canopy[] roofs, Canopy lift, Canopy fragile, float dt)
         {
-            if (e.Health <= 0 || e.Ceiling || e.Walker || e.Crew || e.Kind != LastKind.Plain) return;
+            if (e.Health <= 0 || e.Ceiling || e.Walker || e.Crew ||
+                e.Kind != LastKind.Plain && !(e.Kind == LastKind.Hood && e.Pursuer)) return;
             if (e.Hop > 0f)
             {
                 e.DeckSupport = null;
@@ -111,7 +112,7 @@ namespace Kommunisty.Games1
             if (e.Rise < 0 && RoadSupport(e.World) < 0) return false;
             if (!e.Pursuer || !OnRoad || Arena || string.CompareOrdinal(Id, "02.03") < 0 ||
                 e.Style < 0 || e.Style > Foe.Spitter || e.Strain != FoeStrain.None || e.Crew ||
-                e.Walker || e.Ceiling || e.Kind != LastKind.Plain || Entering(e) ||
+                e.Walker || e.Ceiling || e.Kind != LastKind.Plain && e.Kind != LastKind.Hood || Entering(e) ||
                 (Id == "05.02" && Enemies.Length > 0 && e == Enemies[0]) ||
                 e.TacticRole > TacticRank.Regular)
                 return false;
