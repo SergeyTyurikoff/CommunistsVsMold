@@ -68,7 +68,11 @@ namespace Kommunisty.Games1
             for(int i=0;i<Enemies.Length;i++){
                 var e=Enemies[i];
                 if(Id=="06.01"&&(i==1||i==4||i==7||i==12||i==17||i==22)){e.Ceiling=true;e.Rise=310;}
-                if(WhiteMarch){e.Walker=true;e.Rising=-1;}
+                if(e.Strain==FoeStrain.Climber)e.PounceEnabled=true;
+                if(WhiteMarch){
+                    e.Walker=true;e.Rising=-1;
+                    e.MaxHealth+=3;e.Health=e.MaxHealth;
+                }
             }
         }
         internal string LineSound=>Flow.Done?null:Id switch{
@@ -130,7 +134,10 @@ namespace Kommunisty.Games1
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
                         if(e.Walker){
                             if(e.Rising<0){e.Rising=1.05f;UsedFog=true;awakened++;}
-                            else if(e.Rising==0){Damage(e,2+PowerBonus,weapon:true);e.Stagger=.23f;}
+                            else if(e.Rising==0){
+                                Damage(e,2+PowerBonus,weapon:true);
+                                if(e.Health>0)e.Stagger=.23f;
+                            }
                         }else Damage(e,2+PowerBonus,weapon:true);
                     }
                     if(awakened>0&&OrderActive){
@@ -143,6 +150,19 @@ namespace Kommunisty.Games1
         }
         bool LineEnemy(Foe e,float next,float dt){
             if(e.Health<=0)return false;
+            if(e.Strain==FoeStrain.Climber&&(e.PounceWindup||e.PounceFlight)){
+                float previous=e.World,rise=e.Rise;
+                e.Stagger=Math.Max(0,e.Stagger-dt);
+                StepPounce(e,next,dt);
+                if(e.PounceFlight)e.Rise+=400f*e.PounceProgress*(1-e.PounceProgress);
+                e.World=KeepBelowRoad(previous,e.World,rise,e.Rise-rise);
+                return true;
+            }
+            if(e.Strain==FoeStrain.Sapper&&e.StrainTime>0){
+                e.Stagger=Math.Max(0,e.Stagger-dt);
+                float delta=next-e.World;
+                return StepBlast(e,next,delta,Math.Abs(delta),dt);
+            }
             if(e.Ceiling){
                 e.Active|=Math.Abs(next-e.World)<740;
                 if(!e.Active)return true;
@@ -151,7 +171,8 @@ namespace Kommunisty.Games1
                 if(e.Rise<=0)e.Ceiling=false;
                 return true;
             }
-            if(e.Dormant){
+            if(!e.Walker)return false;
+            if(e.Rising!=0){
                 if(e.Rising>0){
                     e.Rising=Math.Max(0,e.Rising-dt);
                     // The initial gas attack takes effect once the walker is above ground.
@@ -159,7 +180,14 @@ namespace Kommunisty.Games1
                 }
                 return true;
             }
-            return false;
+            e.Stagger=Math.Max(0,e.Stagger-dt);
+            if(e.Stagger>0)return true;
+            float toward=next-e.World,distance=Math.Abs(toward);
+            e.Direction=toward>=0?1:-1;
+            float move=Math.Min(132f*dt,Math.Max(0,distance-46));
+            e.World+=e.Direction*move;e.Travel+=move;
+            if(distance-move<64&&Height<62)HurtPlayer(e,10,true);
+            return true;
         }
         float LineStep(float next,float dt){
             Gust=Math.Max(0,Gust-dt);Mist=Math.Max(0,Mist-dt);Swing=Math.Max(0,Swing-dt);

@@ -147,7 +147,11 @@ namespace Kommunisty.Games1
             }
             string track=session.Music;
             music.volume=session.Volume*.01f*(session.MusicVolume*.01f)*scoreMix*duck;
-            if(track==null){if(music.isPlaying)music.Pause();return;}
+            if(track==null){
+                if(game.Id==SliceFlow.Shawarma&&(game.Lost||game.ShawarmaWon)){music.Stop();playingScore=null;}
+                else if(music.isPlaying)music.Pause();
+                return;
+            }
             if(track!=playingScore){
                 playingScore=track;
                 music.clip=Resources.Load<AudioClip>(track);
@@ -275,6 +279,7 @@ namespace Kommunisty.Games1
             else if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.LeftArrow))key="left";
             else if((session.Screen!=null||game.PanelOpen)&&Input.GetKeyDown(KeyCode.RightArrow))key="right";
             else if(Input.GetKeyDown(KeyCode.Escape))key="close";
+            else if(Input.GetKeyDown(KeyCode.Tab)&&session.Screen==null)key="reload";
             else if(Input.GetKeyDown(KeyCode.Alpha1))key="one";
             else if(Input.GetKeyDown(KeyCode.Alpha2))key="two";
             else if(Input.GetKeyDown(KeyCode.Alpha3))key=game.AtIntro?"chapter3":"ammo";

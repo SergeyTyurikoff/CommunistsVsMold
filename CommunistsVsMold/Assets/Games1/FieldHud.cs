@@ -105,7 +105,7 @@ namespace Kommunisty.Games1
             bool companion=g.Flow.Selected=="conductor";
             if(companion)Art("inspector",1068,683,29,430,0,767,310);
             Box(companion?1085:1055,655,companion?174:205,capacity>0?20:29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
-            string detail=g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
+            string detail=g.Mounted?"ЛКМ Огонь / F Таран":g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
                 :(g.Flow.Selected switch{
                     "maxim"=>"Держи ЛКМ / F","gas"=>"Q    /    Облако","conductor"=>"F    /    Удар",
                     "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"Q    /    Навылет","pistol"=>"Q    /    Быстрый",
@@ -118,7 +118,7 @@ namespace Kommunisty.Games1
                 Box(1055,693,205*Unit(g.ReloadProgress),17,"655340");
                 Box(1055,693,205,17,null,"Перезарядка",14,Cream);
             }else if(g.CanReload){
-                Box(1055,693,205,17,DarkBrass,"Перезарядить",14,Cream,"reload");
+                Box(1055,693,205,17,DarkBrass,"TAB / Перезарядить",14,Cream,"reload");
             }
             if(field&&!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
             if(g.Lost)Box(0,598,1280,122,"140B0938",key:"panel");

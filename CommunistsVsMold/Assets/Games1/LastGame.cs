@@ -333,7 +333,10 @@ namespace Kommunisty.Games1
 
         bool LastEnemy(Foe e,float player,float dt){
             if(e.Kind==LastKind.Plain)return false;
-            if(e.Kind==LastKind.Shawarma){ShawarmaStep(e,player,dt);return true;}
+            if(e.Kind==LastKind.Shawarma){
+                if(e.Health>0)ShawarmaStep(e,player,dt);
+                return true;
+            }
             if(e.Health>0&&e.Hop>0){
                 EnemyStep(e,player,dt);
                 return true;
@@ -468,6 +471,7 @@ namespace Kommunisty.Games1
         void DefeatShawarma(){
             ShawarmaBattleTime=Time;
             ShawarmaImpact=0;
+            Hazards.Clear();
             EndShowdown();
         }
 

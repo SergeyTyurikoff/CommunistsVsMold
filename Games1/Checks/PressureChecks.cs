@@ -261,10 +261,11 @@ namespace Kommunisty.Games1
                 s=Bout();g=s.Game;
                 var e=g.Enemies.Single();
                 for(int i=0;i<fps*3;i++)s.Frame(1f/fps,0,null,null,e.World-g.CameraX,350,true,0,0,0,0,0,false,false,true);
-                if(g.ShotNumber<30||g.ShotNumber>34||e.MaxHealth-e.Health<13||e.MaxHealth-e.Health>18||g.Ram>0)
+                if(g.ShotNumber!=g.MagazineCapacity||!g.Reloading||g.MagazineRounds!=0||e.MaxHealth-e.Health<10||g.Ram>0)
                     throw new Exception($"maxim {fps} fps shots={g.ShotNumber} damage={e.MaxHealth-e.Health}");
                 int n=g.ShotNumber;
-                for(int i=0;i<fps;i++)s.Frame(1f/fps,0,null,null,0,0,false,0,0,0,0,0);
+                for(int i=0;i<fps*3;i++)s.Frame(1f/fps,0,null,null,0,0,false,0,0,0,0,0);
+                if(g.Reloading||g.MagazineRounds!=g.MagazineCapacity)throw new Exception("cart belt did not reload");
                 if(g.ShotNumber!=n)throw new Exception("release belt");
             }
             s=Bout();g=s.Game;
@@ -389,8 +390,59 @@ namespace Kommunisty.Games1
             s=new GameSession(data,profile.Replace("|90|0|80","|-1|101|abc"));
             if(s.Volume!=50||s.MusicVolume!=100||s.VoiceVolume!=100||s.EffectsVolume!=100)throw new Exception("bad volumes");
         }
+        static void NewFoeAndEconomyChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("93-102: "+part);}
+            SliceGame Road(string scene,float start,string weapon="obrez"){
+                var g=new SliceGame(data);
+                Expect(g.Flow.RestoreCheckpoint(scene,weapon,false,false),"restore "+scene);
+                g.ResetStage();g.WorldX=start;g.StartRoad();return g;
+            }
+            var g=Road("03.01",220);
+            var explosive=g.Enemies.Single(e=>e.Strain==FoeStrain.Explosive);
+            g.WorldX=explosive.World-100;
+            float hp=g.Life;
+            Expect(g.StepBlast(explosive,g.WorldX,-100,100,.02f),"blast warning");
+            g.StepBlast(explosive,g.WorldX,-100,100,BlastFuse+.01f);
+            Expect(explosive.Health==0&&g.Life<hp,"single fatal explosion");
+            g=Road("07.03",220,"special");
+            var sapper=g.Enemies.Single(e=>e.Strain==FoeStrain.Sapper);
+            float charge=sapper.World;
+            g.WorldX=charge-100;hp=g.Life;
+            Expect(g.StepBlast(sapper,g.WorldX,-100,100,.02f),"sapper warning");
+            g.StepBlast(sapper,g.WorldX,g.WorldX-sapper.World,100,SapperFuse+.01f);
+            Expect(sapper.Health>0&&sapper.World>charge&&g.Life<hp,"fixed charge, escaping sapper");
+            g=Road("04.03",7360);
+            var poster=g.Enemies.Single(e=>e.Strain==FoeStrain.Summoner);
+            g.WorldX=poster.World-240;
+            Expect(g.StepSummon(poster,g.WorldX,240,.02f)&&g.StepSummon(poster,g.WorldX,240,.7f),"poster placement");
+            var print=g.Fixtures.Single(p=>p.Kind==MaterialPrint.Poster);
+            Expect(!print.Spent&&SliceStage.Compose(g).Any(m=>m.text=="ЛЕНИН — ВРАГ?"),"poster appears");
+            g.SmashAt(print.World,print.Floor-60,8,1);
+            Expect(print.Spent&&!SliceStage.Compose(g).Any(m=>m.text=="ЛЕНИН — ВРАГ?"),"poster can be destroyed");
+            g=Road("08.03",3960,"gas");
+            Expect(g.Enemies.All(e=>e.Walker&&e.MaxHealth>=5),"durable walkers");
+            var walker=g.Enemies[0];g.WorldX=walker.World-245;
+            Expect(g.Input("fire")&&walker.Rising>0,"gas awakens walkers");
+            g.LineEnemy(walker,g.WorldX,1.1f);
+            int wounded=walker.Health;float before=walker.World;
+            g.LineEnemy(walker,g.WorldX,.2f);
+            Expect(walker.World<before&&walker.Rising==0,"walker pursues");
+            g.flash=0;Expect(g.Input("fire")&&walker.Health<wounded,"gas damages active walker");
+            g=Road("06.01",220,"maxim");
+            Expect(g.Enemies.Any(e=>e.Strain==FoeStrain.Climber&&e.PounceEnabled),"climber pounce");
+            g=Road("02.08",9900,"obrez");
+            Expect(g.Enemies.Any(e=>e.Strain==FoeStrain.Medic),"medic placed");
+            var baseline=Road("04.02",3380);baseline.growth.xp=FloorXP(7);baseline.PrepareFoeLevels();
+            var trained=Road("04.02",3380);trained.growth.xp=FloorXP(7);trained.PrepareFoeLevels();
+            Expect(trained.Input("stats"),"level menu");
+            for(int i=0;i<3;i++)Expect(trained.Input("defense"),"spend point");
+            trained.Input("close");
+            baseline.HurtPlayer(baseline.Enemies[0],16,false);trained.HurtPlayer(trained.Enemies[0],16,false);
+            Expect(baseline.Points>trained.Points&&trained.Life>baseline.Life&&baseline.Enemies[0].Level>=6,"skill investment reduces scaled damage");
+            Console.WriteLine("PASS 93–102: new strains, destructible poster, gas, level and defense");
+        }
         internal static void PressureChecks(CampaignData data){
-            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);
+            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);
             foreach(int fps in new[]{15,30,60}){RouteExpansionChecks(data,fps);StrikeChecks(data,fps);PounceChecks(data,fps);}
             Console.WriteLine("PASS 71-73: tier cancellation, strike and independent channels");
             CheckRewards(data);

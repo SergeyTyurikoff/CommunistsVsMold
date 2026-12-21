@@ -34,6 +34,91 @@ namespace Kommunisty.Games1
             roadCanopies=decks.ToArray();
         }
 
+        // Extend established stairs with optional upper runs. PrepareFixtures calls this
+        // after the road's special decks have been set up.
+        private void AddSkywayTiers()
+        {
+            if (RivalActive) return;
+
+            switch (Id)
+            {
+                case "03.01":
+                    AddSkywayRun(1020, (1220, 208, 485), (1510, 260, 525), (1790, 220, 455));
+                    break;
+                case "03.03":
+                    AddSkywayRun(4070, (4310, 220, 514), (4605, 276, 518), (4895, 224, 460));
+                    break;
+                case "03.04":
+                    AddSkywayRun(6780, (7010, 222, 505), (7310, 282, 525), (7620, 242, 445));
+                    break;
+                case "04.02":
+                    AddSkywayRun(4620, (4850, 210, 518), (5135, 274, 525), (5435, 234, 480));
+                    break;
+                case "04.03":
+                    AddSkywayRun(9750, (9985, 218, 502), (10275, 268, 521), (10545, 210, 445));
+                    break;
+                case "06.01":
+                    AddSkywayRun(1490, (1730, 224, 516), (2015, 270, 515), (2300, 210, 430));
+                    AddSkywayRun(5180, (5420, 220, 514), (5710, 278, 526), (6010, 238, 446));
+                    AddSkywayRun(6740, (6970, 218, 520), (7260, 274, 526), (7560, 238, 444));
+                    break;
+                case "08.03":
+                    AddSkywayRun(4850, (5085, 222, 509), (5375, 270, 520), (5670, 240, 469));
+                    AddSkywayRun(7280, (7515, 220, 512), (7805, 270, 525), (8100, 238, 514));
+                    break;
+                case "09.01":
+                    AddSkywayRun(883, (1125, 220, 504), (1415, 270, 522), (1710, 238, 445), (2010, 254, 490));
+                    break;
+                case "09.03":
+                    AddSkywayRun(833, (1080, 220, 520), (1370, 270, 530), (1655, 220, 503));
+                    break;
+                case "10.01":
+                    AddSkywayRun(850, (1068, 202, 505), (1294, 190, 520));
+                    break;
+            }
+        }
+
+        private void AddSkywayRun(float anchor, params (float center, float width, float height)[] tiers)
+        {
+            float offset = Chapter >= 9 ? origin : 0f;
+            Canopy previous = Array.Find(roadCanopies, deck => deck.Home == anchor + offset &&
+                deck.Solid && deck.Sweep == 0f && deck.LiftRange == 0f && !deck.Fragile && !deck.StationBreakable);
+            if (previous == null) return;
+
+            float end = goal - (Id == "09.03" ? 650f : 450f);
+            var run = new Canopy[tiers.Length];
+            for (int i = 0; i < tiers.Length; i++)
+            {
+                var (center, width, height) = tiers[i];
+                float x = center + offset;
+                float left = x - width / 2f;
+                float right = x + width / 2f;
+                float gap = left - previous.Right;
+                if (left < origin + 540f || right > end || gap < 26f || gap > 100f ||
+                    Math.Abs(height - previous.Height) > 105f ||
+                    (HasStationPit && left < PitRight + 90f && right > PitLeft - 90f))
+                    return;
+
+                foreach (var deck in roadCanopies)
+                {
+                    // Reserve the entire swept footprint and lift travel, including clearance.
+                    bool moving = deck.Sweep > 0f || deck.LiftRange > 0f;
+                    float horizontal = deck.Half + deck.Sweep + (moving ? 36f : 26f);
+                    float vertical = moving ? 104f : 96f;
+                    if (left < deck.Home + horizontal && right > deck.Home - horizontal &&
+                        height > deck.HomeHeight - vertical && height < deck.HomeHeight + deck.LiftRange + vertical)
+                        return;
+                }
+
+                previous = run[i] = new Canopy(x, width, height);
+            }
+
+            // Commit the entire run so that a blocked deck cannot leave an isolated tier.
+            int count = roadCanopies.Length;
+            Array.Resize(ref roadCanopies, count + run.Length);
+            Array.Copy(run, 0, roadCanopies, count, run.Length);
+        }
+
         private Canopy[] BuildSkyways(Canopy[] existing)
         {
             if (!OnRoad || Arena)

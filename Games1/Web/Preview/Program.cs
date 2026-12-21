@@ -18,7 +18,7 @@ public class Program {
     var frame=session.Draw();
     return JsonSerializer.Serialize(new{ id=game.Id,music=session.Music,gain=session.ScoreGain,archive=session.VoiceFor(frame),paused=session.AudioPaused,sound=session.Audio,
         levels=session.Audio==null?null:Array.ConvertAll(session.Audio.Split(','),name=>new[]{session.EffectGain(name,false),session.EffectGain(name,true)}),volume=session.Volume,mix=new[]{session.MusicVolume,session.VoiceVolume,session.EffectsVolume},strikeKey=session.StrikeKey,menu=session.Screen,
-        keys=session.Bindings,binding=session.Binding,commands=GameSession.Commands,save=session.TakeSave(), done=game.Flow.Done, x=game.WorldX, beat=game.Beat, active=game.Active,
+        keys=session.Bindings,binding=session.Binding,commands=GameSession.Commands,save=session.TakeSave(), done=game.Flow.Done, feastEnded=game.Id==SliceFlow.Shawarma&&(game.Lost||game.ShawarmaWon), x=game.WorldX, beat=game.Beat, active=game.Active,
         panel=game.PanelOpen, canAim=session.CanAim, draw=frame},Opt);
  }
 }

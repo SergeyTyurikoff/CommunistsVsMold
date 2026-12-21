@@ -677,16 +677,16 @@ namespace Kommunisty.Games1
         readonly Dictionary<string,int> magazineRounds=new Dictionary<string,int>(StringComparer.Ordinal);
         string reloadItem;
         float reloadLeft;
-        internal int MagazineCapacity => CanUseGear&&!Mounted&&!ArmedMold&&
+        internal int MagazineCapacity => CanUseGear&&(!ArmedMold||Chapter==12)&&
             (OnRoad||Arena||Id=="02.09"||Id=="03.04"&&Flow.Selected=="mosin")
             ? Flow.Selected switch { "obrez"=>2, "pistol"=>8, "mosin"=>5, "maxim"=>24, _=>0 }
             : 0;
         internal int MagazineRounds => MagazineCapacity==0?0:
             magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
-        float ReloadTime => Flow.Selected switch { "pistol"=>.9f, "mosin"=>.76f, "maxim"=>1.8f, _=>.85f };
+        float ReloadTime => (Flow.Selected switch { "pistol"=>.9f, "mosin"=>.76f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f);
         public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
         internal float ReloadProgress => Reloading?1-reloadLeft/ReloadTime:0;
-        internal bool CanReload => !Lost&&!Flow.Done&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
+        internal bool CanReload => !Lost&&!Flow.Done&&!ShawarmaWon&&StunLeft<=0&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
         bool RoundReady => MagazineCapacity==0||(!Reloading&&MagazineRounds>0);
 
         void StartReload()

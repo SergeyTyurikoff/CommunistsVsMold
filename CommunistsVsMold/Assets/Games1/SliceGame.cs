@@ -509,6 +509,8 @@ namespace Kommunisty.Games1
                 next=LineStep(next,dt);
                 if(!wasReloading&&Reloading)AdvanceReload(Math.Max(0,dt-Math.Max(0,untilBurst)));
             }
+            // A queued Maxim round can end the fight inside LineStep.
+            if(ShawarmaWon)return;
             if(Chapter>=9)next=LastStep(next,dt);
             float lastVy=velocity,prior=Height;
             MoveTrolleys();

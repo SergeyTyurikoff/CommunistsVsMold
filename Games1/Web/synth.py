@@ -301,7 +301,7 @@ def strange(fx):
         fx.noise(delay, .43, gain, 100, filter_high, end=220, attack=.023, decay=2.6)
 
 
-# g1_rock.wav is a supplied recording. Never replace it during a foley rebuild.
+# g1_rock.mp3 is a supplied recording. Never replace it during a foley rebuild.
 def plate_hit(fx):
     fx.tone(0, .22, .94, 139, 43, decay=5)
     fx.noise(0, .115, .45, 93, 950, decay=6)

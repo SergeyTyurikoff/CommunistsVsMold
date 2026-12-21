@@ -6,14 +6,14 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal enum MaterialPrint { Pillar, Lamp, Flag, Freight, Drum, Impact, Water }
+        internal enum MaterialPrint { Pillar, Lamp, Flag, Freight, Drum, Impact, Water, Poster }
         internal enum FreightDetail { None, WagonPanel, WagonWheels, MineTimber, MineChute }
         internal sealed class Fixture
         {
             internal float World, Width, Height, Floor=612;
             internal MaterialPrint Kind;
             internal FreightDetail Detail;
-            internal float Age=-1, Delay;
+            internal float Age=-1, Delay, ExpiresAt=-1;
             internal float FireAge=-1, FireCamera;
             internal int Direction;
             internal bool Spent=>Age>=0;
@@ -82,6 +82,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(Training||Id=="03.12")return;
+            AddSkywayTiers();
             // Clusters occupy gaps in the street. Rewards and route markers stay independent.
             int step=Chapter<=3?2240:Chapter==4?1960:1560;
             int freightIndex=0;
@@ -98,6 +99,11 @@ namespace Kommunisty.Games1
                     break;
                 }
             }
+
+            // Fill street-level gaps after regular clusters have claimed their positions.
+            float extraDrum=Id switch {"06.01"=>7040f,"08.03"=>6120f,_=>0f};
+            if(extraDrum>0f&&!RivalActive&&extraDrum>=origin+305f&&extraDrum<=goal-215f&&FreeSpot(extraDrum))
+                Fixtures.Add(new Fixture{World=extraDrum,Kind=MaterialPrint.Drum,Height=100,Width=66});
         }
 
         FreightDetail DetailForFreight(int index){
@@ -126,6 +132,7 @@ namespace Kommunisty.Games1
         void Shatter(Fixture p,int dir){
             if(p.Spent)return;
             p.Age=0;p.Delay=0;p.Direction=dir<0?-1:1;
+            if(p.Kind==MaterialPrint.Poster)return;
             if(p.Kind<=MaterialPrint.Drum){
                 p.FireAge=0;
                 p.FireCamera=CameraX;
@@ -188,6 +195,7 @@ namespace Kommunisty.Games1
                     if(p.FireAge>=0&&p.FireAge<DistantFireLife)p.FireAge+=dt;
                     continue;
                 }
+                if(p.Kind==MaterialPrint.Poster&&Time>=p.ExpiresAt){p.Age=.86f;continue;}
                 if(p.Delay>0&&(p.Delay-=dt)<=0)Shatter(p,p.Direction);
             }
             if(Dashing||Sliding||Mushroom||Ram>0)
@@ -424,6 +432,16 @@ namespace Kommunisty.Games1
                         bursts++;
                         DrawBreakPrint(p,x);
                     }
+                    continue;
+                }
+                if(p.Kind==MaterialPrint.Poster){
+                    float left=x-p.Width*.5f, top=p.Floor-p.Height;
+                    Box(left,top,p.Width,p.Height,Black);
+                    Box(left+5,top+5,p.Width-10,p.Height-10,"E4C797");
+                    Box(left+12,top+12,p.Width-24,50,Red,"ЛЕНИН — ВРАГ?",23,Cream);
+                    Box(left+14,top+72,p.Width-28,8,Black);
+                    Box(left+14,top+94,p.Width-48,6,"6A442E");
+                    Box(left+14,top+113,p.Width-34,6,"6A442E");
                     continue;
                 }
                 if(p.Kind!=SliceGame.MaterialPrint.Freight&&p.Kind!=SliceGame.MaterialPrint.Drum)continue;

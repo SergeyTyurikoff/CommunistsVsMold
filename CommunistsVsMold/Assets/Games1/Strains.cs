@@ -5,16 +5,20 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal enum FoeStrain { None, FloatingSpore, Explosive, Guarded, Summoner }
+        internal enum FoeStrain { None, FloatingSpore, Explosive, Guarded, Summoner, Sapper, Medic, Climber }
 
         public sealed partial class Foe
         {
             internal FoeStrain Strain;
             internal float Hover, StrainTime, StrainFlash, CompanionTime;
             internal bool Braced => Strain == FoeStrain.Guarded && StrainTime > 0;
+            internal float ShieldX => World + Direction * 53;
+            internal float ShieldTop => Foot - 175;
         }
 
         internal const float BlastRadius = 158f, BlastFuse = .72f, BlastFlash = .29f;
+        internal const float SapperFuse = 1.05f, MedicReach = 236f;
+        const float MedicFlash = .33f;
         const float FloatingNear = 240f, FloatingFar = 340f, FloatingReach = 420f;
         const float FloatingRetreatSpeed = 210f, FloatingApproachSpeed = 286f;
         const float FloatingWindup = .64f, FloatingCooldown = 1.88f, FloatingShotSpeed = 435f;
@@ -26,9 +30,12 @@ namespace Kommunisty.Games1
             e.Strain = (Id, position) switch
             {
                 ("02.03", 8610) => FoeStrain.FloatingSpore,
+                ("02.08", 11070) => FoeStrain.Medic,
                 ("03.01", 2710) => FoeStrain.Explosive,
                 ("04.01", 2470) => FoeStrain.Guarded,
                 ("04.03", 11060) => FoeStrain.Summoner,
+                ("06.01", 6080) => FoeStrain.Climber,
+                ("07.03", 2610) => FoeStrain.Sapper,
                 _ => FoeStrain.None
             };
             if (e.Strain == FoeStrain.FloatingSpore) e.Hover = 78;
@@ -44,7 +51,10 @@ namespace Kommunisty.Games1
                     StepFloatingSpore(e, player, delta, distance, dt);
                     return true;
                 case FoeStrain.Explosive:
-                    return StepBlast(e, distance, dt);
+                case FoeStrain.Sapper:
+                    return StepBlast(e, player, delta, distance, dt);
+                case FoeStrain.Medic:
+                    return StepMedic(e, delta, distance, dt);
                 case FoeStrain.Guarded:
                     if (e.StrainTime > 0)
                     {
@@ -108,21 +118,61 @@ namespace Kommunisty.Games1
             e.Windup = e.WarningSpan = FloatingWindup * WarningScale;
         }
 
-        bool StepBlast(Foe e, float distance, float dt)
+        bool StepBlast(Foe e, float player, float delta, float distance, float dt)
         {
+            bool sapper = e.Strain == FoeStrain.Sapper;
             if (e.StrainTime <= 0)
             {
-                if (e.Cooldown > 0 || distance > 145) return false;
-                e.StrainTime = BlastFuse;
+                if (e.Cooldown > 0 || distance > 145 || e.Rise != 0 || !Visible(e) || Hidden(e))
+                    return false;
+                e.Direction = delta >= 0 ? 1 : -1;
+                e.MarkX = e.World;
+                e.StrainTime = sapper ? SapperFuse : BlastFuse;
                 return true;
+            }
+            if (sapper)
+            {
+                // Back away from the charge without moving its marked blast area.
+                float next = Math.Max(origin, Math.Min(goal, e.World - e.Direction * 205 * Math.Min(dt, e.StrainTime)));
+                e.Travel += Math.Abs(next - e.World);
+                e.World = next;
             }
             e.StrainTime = Math.Max(0, e.StrainTime - dt);
             if (e.StrainTime == 0)
             {
-                e.StrainFlash = BlastFlash;
-                e.Cooldown = 2.3f;
-                if (distance <= BlastRadius && Height < 68) HurtPlayer(12, false);
+                float center = sapper ? e.MarkX : e.World;
+                if (sapper)
+                {
+                    e.StrainFlash = BlastFlash;
+                    e.Cooldown = 3.2f;
+                }
+                else Damage(e, e.Health);
+                SmashAt(center,612,BlastRadius,e.Direction);
+                if (Math.Abs(player - center) <= BlastRadius && Height < 68)
+                    HurtPlayer(12, false, e.AttackBonus, center);
             }
+            return true;
+        }
+
+        bool StepMedic(Foe e, float delta, float distance, float dt)
+        {
+            if (e.StrainFlash > 0) return true;
+            if (e.StrainTime <= 0)
+            {
+                if (e.Cooldown > 0 || distance > MedicReach || Height >= 88 || e.Rise != 0 || !Visible(e) || Hidden(e))
+                    return false;
+                e.Direction = delta >= 0 ? 1 : -1;
+                e.StrainTime = .78f * WarningScale;
+                return true;
+            }
+            e.StrainTime = Math.Max(0, e.StrainTime - dt);
+            if (e.StrainTime > 0) return true;
+
+            e.StrainFlash = MedicFlash;
+            e.Cooldown = 2.65f;
+            float forward = delta * e.Direction;
+            if (forward >= 0 && forward <= MedicReach && Height < 88)
+                HurtPlayer(e, 9, false);
             return true;
         }
 
@@ -151,6 +201,10 @@ namespace Kommunisty.Games1
             {
                 e.CompanionTime = CompanionDuration;
                 e.Cooldown = CompanionDuration + 1.25f;
+                // The planted poster sits in the world and can be torn down by any attack.
+                Fixtures.RemoveAll(p=>p.Kind==MaterialPrint.Poster&&p.Spent&&p.Age>=.86f);
+                Fixtures.Add(new Fixture {Kind=MaterialPrint.Poster, World=e.World, Floor=482,
+                    Height=154, Width=260, ExpiresAt=Time+CompanionDuration});
             }
             return true;
         }
@@ -163,8 +217,9 @@ namespace Kommunisty.Games1
 
         void RoadHit(Foe e, Foe aimedNearest)
         {
-            // Aimed fire at the nearest target can find a gap in the shield.
-            if (!ArmedMold && e.Braced && e != aimedNearest && (WorldX - e.World) * e.Direction >= 0)
+            // Aimed fire at the nearest target can pass above or below the shield.
+            if (!ArmedMold && e.Braced && (WorldX - e.ShieldX) * e.Direction >= 0 &&
+                (e != aimedNearest || InLine(e.ShieldX - CameraX, 24, e.ShieldTop, 0, e.ShieldTop + 119)))
             {
                 e.StrainFlash = .19f;
                 return;
@@ -188,21 +243,43 @@ namespace Kommunisty.Games1
                     label = warning ? "ВЫСТРЕЛ!" : "ПАРЯЩАЯ СПОРА";
                     break;
                 case FoeStrain.Explosive:
-                    DrawBlast(e, e.World - g.CameraX);
+                    DrawBlast(e, e.World - g.CameraX, SliceGame.BlastFuse);
                     label = warning ? "ВЗРЫВ! ПРЫГАЙ!" : "ВЗРЫВНОЙ";
                     break;
+                case FoeStrain.Sapper:
+                    float chargeX = e.MarkX - g.CameraX;
+                    DrawBlast(e, chargeX, SliceGame.SapperFuse);
+                    if (warning)
+                    {
+                        Box(chargeX - 18, 577, 36, 22, Black);
+                        Box(chargeX - 14, 581, 28, 14, Red);
+                        Box(chargeX - 4, 573, 8, 8, Sun);
+                    }
+                    label = warning ? "ЗАРЯД! ПРЫГАЙ!" : "САПЁР";
+                    break;
+                case FoeStrain.Medic:
+                    DrawMedic(e, x, e.World - g.CameraX);
+                    label = warning ? "ГАЗ! ПРЫГАЙ!" : "САНИТАР";
+                    break;
+                case FoeStrain.Climber:
+                    if (e.PounceFlight || e.Hop > 0) return;
+                    bar -= 26; // Leave room for the standard courier's pounce warning.
+                    warning = e.PounceWindup;
+                    label = "АЛЬПИНИСТ";
+                    break;
                 case FoeStrain.Guarded:
-                    if (warning) DrawShield(e, x);
-                    label = warning ? "ЦЕЛЬСЯ!" : "ПАНЦИРНИК";
+                    DrawShield(e, e.ShieldX - g.CameraX);
+                    label = warning ? "В ОБХОД ЩИТА!" : "ЩИТОНОСЕЦ";
                     break;
                 case FoeStrain.Summoner:
+                    DrawBanner(e, x);
                     if (warning)
                     {
                         Spore(x - 58, e.Foot - 98, 25);
                         Spore(x + 58, e.Foot - 98, 25);
                     }
                     if (e.CompanionTime > 0) DrawCompanions(g, e);
-                    label = warning ? "ПРИЗЫВ!" : "ПРИЗЫВАТЕЛЬ";
+                    label = warning ? "ПОДЗЫВАЕТ!" : "ПЛАКАТЧИК";
                     break;
                 default:
                     return;
@@ -225,11 +302,11 @@ namespace Kommunisty.Games1
             Spore(mouthX, mouthY, 23 + 21 * charge);
         }
 
-        void DrawBlast(SliceGame.Foe e, float x)
+        void DrawBlast(SliceGame.Foe e, float x, float fuse)
         {
             if (e.StrainTime <= 0 && e.StrainFlash <= 0) return;
             float radius = SliceGame.BlastRadius;
-            float lit = e.StrainTime > 0 ? 1 - e.StrainTime / SliceGame.BlastFuse : 1;
+            float lit = e.StrainTime > 0 ? 1 - e.StrainTime / fuse : 1;
             Box(x - radius, 601, 2 * radius, 11, Red);
             Box(x - radius, 603, 2 * radius * lit, 7, Sun);
             if (e.StrainFlash <= 0) return;
@@ -242,13 +319,42 @@ namespace Kommunisty.Games1
             Burst(x, 584, 39);
         }
 
-        void DrawShield(SliceGame.Foe e, float x)
+        void DrawShield(SliceGame.Foe e, float edge)
         {
-            float edge = x + e.Direction * 53, top = e.Foot - 175;
+            float top = e.ShieldTop + (e.Braced ? 0 : 35);
             Cutout(edge - 24, top, 48, 119, Black, 0, 12, 24, 0, 48, 12, 44, 94, 24, 119, 4, 94);
             Cutout(edge - 19, top + 6, 38, 104, Gold, 0, 10, 19, 0, 38, 10, 35, 83, 19, 104, 3, 83);
             Box(edge - 3, top + 18, 6, 65, Cream);
             if (e.StrainFlash > 0) Burst(edge, top + 52, 23);
+        }
+
+        void DrawMedic(SliceGame.Foe e, float x, float jetX)
+        {
+            float tank = x - e.Direction * 48, top = e.Foot - 153;
+            Box(tank - 16, top, 32, 79, Black);
+            Box(tank - 12, top + 5, 24, 69, "406951");
+            Box(tank - 12, top + 16, 24, 8, Cream);
+            Box(tank - 7, top - 8, 14, 10, Black);
+            if (e.StrainTime <= 0 && e.StrainFlash <= 0) return;
+
+            // The jet is anchored to the same lane used by the damage check.
+            float lane = jetX + (e.Direction < 0 ? -SliceGame.MedicReach : 0);
+            Box(lane, 601, SliceGame.MedicReach, 10, Black);
+            Box(lane, 604, SliceGame.MedicReach, 4, e.StrainTime > 0 ? Sun : Lime);
+            if (e.StrainFlash <= 0) return;
+            for (int i = 0; i < 5; i++)
+                Spore(jetX + e.Direction * (32 + i * 42), e.Foot - 43 - i % 2 * 16, 35 + i * 4);
+        }
+
+        void DrawBanner(SliceGame.Foe e, float x)
+        {
+            float pole = x - e.Direction * 46, top = e.Foot - 205;
+            Box(pole - 4, top, 8, 136, Black);
+            float sign = pole + (e.Direction < 0 ? 0 : -77);
+            Box(sign, top, 77, 52, Black);
+            Box(sign + 4, top + 4, 69, 44, Red);
+            Box(sign + 12, top + 17, 53, 5, Cream);
+            Box(sign + 12, top + 30, 34, 5, Cream);
         }
 
         void DrawCompanions(SliceGame g, SliceGame.Foe e)

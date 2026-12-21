@@ -736,7 +736,12 @@ namespace Kommunisty.Games1
                 "conductor" or "special"=>g.CanSnap?"ЛКМ  /  УДАР      T  /  КРОКОДИЛ":"ЛКМ  /  УДАР",
                 "gas"=>"ЛКМ  /  ОБЛАКО","maxim"=>"ЛКМ  /  ОЧЕРЕДЬ",_=>"ЛКМ  /  ОГОНЬ"
             };
-            Box(788,678,322,27,"2A231C",use+"     ∞",16,Ivory);
+            if(g.MagazineCapacity>0){
+                Box(788,678,150,27,"2A231C",$"МАГАЗИН   {g.MagazineRounds} / {g.MagazineCapacity}",14,Ivory);
+                Box(942,678,168,27,DarkBrass,key:g.CanReload?"reload":"panel");
+                if(g.Reloading)Box(942,678,168*Unit(g.ReloadProgress),27,Leaf);
+                Box(942,678,168,27,null,g.Reloading?"Перезарядка":g.CanReload?"TAB / Зарядить":"ЛКМ / Огонь",14,Cream);
+            }else Box(788,678,322,27,"2A231C",use,16,Ivory);
 
             Box(1124,639,143,66,DarkBrass,key:"retry");
             Box(1126,641,139,62,Black,"R  /  СНОВА",18,Gold);

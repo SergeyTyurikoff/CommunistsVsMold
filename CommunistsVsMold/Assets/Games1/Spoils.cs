@@ -42,6 +42,7 @@ namespace Kommunisty.Games1
         private readonly List<SpoilsDrop> spoilsDrops = new List<SpoilsDrop>();
         private readonly HashSet<Foe> spoilsDefeated = new HashSet<Foe>();
         private float chainTime;
+        private int kettleCandidates;
 
         internal int Chain { get; private set; }
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
@@ -59,6 +60,7 @@ namespace Kommunisty.Games1
             spoilsDrops.Clear();
             ComboPulse=0;
             spoilsDefeated.Clear();
+            kettleCandidates=0;
             BreakChain();
         }
 
@@ -87,7 +89,10 @@ namespace Kommunisty.Games1
                 Foe.Brute or 1 => SpoilsKind.Coin,
                 _ => SpoilsKind.Coin
             };
-            spoilsDrops.Add(new SpoilsDrop(e.World, kind, deck));
+            // The first eligible enemy on a route supplies water; every second eligible enemy after that.
+            // Reinforcements already pay experience and wave rewards, so they cannot farm supplies.
+            if(!e.Reinforcement && (kind!=SpoilsKind.Water || kettleCandidates++%2==0))
+                spoilsDrops.Add(new SpoilsDrop(e.World, kind, deck));
 
             if (Lost)
                 return;

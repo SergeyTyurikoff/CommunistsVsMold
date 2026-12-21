@@ -320,8 +320,10 @@ internal static class RouteChecks
                     var e=g.Nearest;
                     int hp=e.Health;
                     var aim=e.World-g.CameraX;
-                    Check(g.AimFire(aim,e.Foot-99*e.Scale+g.CameraLift),"mouse shot");
-                    Check(g.HitTarget&&e.Health==Math.Max(0,hp-g.RoadPower),"individual health");
+                    float aimY=(e.Braced?e.Foot-15:e.Foot-99*e.Scale)+g.CameraLift;
+                    Check(g.AimFire(aim,aimY),"mouse shot");
+                    bool shieldBlocked=e.Braced&&e.StrainFlash>0&&e.Health==hp;
+                    Check(g.HitTarget&&(shieldBlocked||e.Health==Math.Max(0,hp-g.RoadPower)),"individual health or shield block");
                     Check(!g.Input("slide"),"slide lock");
                 }
                 Frame(axis);
@@ -461,7 +463,16 @@ internal static class RouteChecks
             }
             Press("switch");Wait(.2f);
         }
-        Walk();Next();Next();Walk();Next();Walk();
+        Walk();Next();Next();
+        if(g.Points>0&&g.Input("stats")){
+            while(g.Input("defense")){}
+            g.Input("close");
+        }
+        if(g.Drinks<2&&g.Input("store")){
+            while(g.Drinks<2&&g.Input("buyWater")){}
+            g.Input("close");
+        }
+        Walk();Next();Walk();
         Until("04.06");
         Check(!g.Input("next")&&!g.Input("turbo")&&!g.Flow.Campaign.Items.Contains("tablet"),"battle gate");
         int ammo=g.Ammo;
@@ -541,6 +552,16 @@ internal static class RouteChecks
         Press("turbo");Check(!g.Mushroom&&g.Bounced&&!g.Input("turbo"),"bounce cooldown");
         Wait(1.76f);Check(g.Height>0&&g.Echo>0,"imitator returned pulse");
         Wait(.6f);Walk();Check(g.Id=="05.03","reach train");Next();
+        // Buy supplies and allocate earned defense points before a long boss encounter.
+        if(g.Points>0&&g.Input("stats")){
+            while(g.Input("defense")){}
+            while(g.Input("vitality")){}
+            g.Input("close");
+        }
+        if(g.Drinks<2&&g.Input("store")){
+            while(g.Drinks<2&&g.Input("buyWater")){}
+            g.Input("close");
+        }
         for(int i=0;i<fps*48&&g.Id=="05.03"&&!g.Lost;i++){
             if(g.Height<0&&g.Grounded)g.Input("jump");
                 if(g.Life<50&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
@@ -594,7 +615,7 @@ internal static class RouteChecks
                 if(road=="07.03"&&g.Grounded&&g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<160))g.Input("jump");
                 bool stay=g.Baggage&&!g.Stamp&&g.WorldX>=SliceGame.Luggage-40;
                 if(!g.Flash&&!g.Switching&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<800)){
-                    if(g.WhiteMarch&&g.NeedFog!=(g.Flow.Selected=="gas"))Press(auto?"secret":"switch");
+                    if(g.WhiteMarch&&g.Flow.Selected!="gas")Press(auto?"secret":"switch");
                     else g.Input("fire");
                 }
                 sawGust|=g.UsedGust;sawGas|=g.UsedFog;sawStamp|=g.Stamp;sawBite|=g.AutoMold;

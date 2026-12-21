@@ -208,6 +208,17 @@ namespace Kommunisty.Games1
                 Expect(old.ShawarmaFight==(scene==SliceFlow.Shawarma)&&old.Id==scene,"legacy resume "+scene);
             }
             VerifyOldGate(SliceFlow.Shawarma);
+            // A queued bullet and an incoming wave can resolve in the same physics step.
+            var lastShot=new SliceGame(data);
+            Expect(lastShot.Flow.RestoreCheckpoint(SliceFlow.Shawarma,"maxim",false,false),"feast fixture");
+            lastShot.ResetStage();lastShot.WorldX=LastStart(SliceFlow.Shawarma);lastShot.StartRoad();
+            lastShot.EndDialogue();lastShot.Life=1;
+            var lastBoss=lastShot.Enemies.Single();
+            lastBoss.World=lastShot.WorldX+110;lastBoss.Health=1;lastBoss.Cooldown=.001f;
+            lastShot.burst=1;lastShot.burstGap=.001f;
+            lastShot.HazardAt(ShawarmaWave,lastShot.WorldX+1,583,-600);
+            lastShot.Tick(.02f,0);
+            Expect(lastShot.ShawarmaWon&&!lastShot.Lost&&lastShot.Life==1&&lastBoss.Volley==0&&lastShot.Hazards.Count==0,"last shot precedes wave and contact");
             var bossSave=bossRun.Checkpoint();
             var resumed=new SliceGame(data);
             Expect(resumed.RestoreCheckpoint(bossSave)&&resumed.ShawarmaFight&&

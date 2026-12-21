@@ -16,7 +16,7 @@ site = out / "wwwroot"
 shutil.copyfile(web.parent / "Docs/Audio-64.md", site / "shots.txt")
 art = site / "art"
 art.mkdir(exist_ok=True)
-for cue in (file.name for mask in ("*.wav","g1_metal_*.ogg") for file in resources.glob(mask)):
+for cue in (file.name for mask in ("*.wav","g1_metal_*.ogg","g1_rock.mp3") for file in resources.glob(mask)):
     shutil.copyfile(resources / cue,art / cue)
 names = ["iskria"]
 shutil.copyfile(resources / "Games1Art" / "iskria.jpg", art / "iskria.jpg")
