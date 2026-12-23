@@ -158,7 +158,6 @@ namespace Kommunisty.Games1
                     break;
                 case "06.01":
                     DrawRoadMusician(g, 6600f, 1);
-                    DrawCloudpants(g, 8250f);
                     break;
                 case "03.07":
                     DrawCloudpants(g, 9250f);

@@ -222,6 +222,8 @@ namespace Kommunisty.Games1
                     if(e.Level>0)Box(x+11,bar,41,14,null,"УР. "+e.Level,11,Gold);
                 }
                 StrainMarks(g,e,x,bar);TacticMarks(g,e,x,bar);RankSeal(e,x,bar);
+                if(e.Walker&&e.Windup>0)
+                    Box(Math.Max(6,Math.Min(1114,x-80)),bar-26,160,26,Red,"ХВАТКА!  /  S",15,Cream);
                 bool lessonHop=g.Training&&e.Style==SliceGame.Foe.Courier&&e.Hop>0&&!e.PounceWindup;
                 if(lessonHop){
                     // The landing marker comes from Alerts. The short trail belongs to the foe.
@@ -231,7 +233,7 @@ namespace Kommunisty.Games1
                         Stroke(px-side*11,py+5,px,py,2,"FFE3AECA");
                     }
                 }
-                if(e.Style>=SliceGame.Foe.Courier&&!lessonHop){
+                if(e.Style>=SliceGame.Foe.Courier&&!lessonHop&&!e.Cloudpants){
                     string name=e.PackLeader?(e.Windup>0?"ПРЫГАЙ!":"ВОЖАК"):e.Crew?(e.Windup>0?"S    ПОДКАТ":"РАСЧЁТ"):e.Style switch{
                         SliceGame.Foe.Spitter=>e.Windup>0?(e.Lob?"НАВЕС!":"СПОРА!"):"СПОРОВИК",
                         SliceGame.Foe.Courier=>e.PounceWindup?"НАСКОК!":e.Hop>0?"ПРЫЖОК!":e.Windup>0?"РЫВОК!":"КУРЬЕР",

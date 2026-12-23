@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Kommunisty.Games1
 {
@@ -66,7 +67,7 @@ namespace Kommunisty.Games1
 
         public sealed partial class Foe
         {
-            internal bool Ceiling,Walker;
+            internal bool Ceiling,Walker,WalkerAssault;
             internal float Rising;
             internal bool Dormant=>Walker&&Rising!=0&&Health>0;
         }
@@ -155,7 +156,7 @@ namespace Kommunisty.Games1
                     foreach(var e in Enemies){
                         if(e.Health<=0||Math.Abs(e.World-FogX)>(Mastered?643:506))continue;
                         if(e.Walker){
-                            if(e.Rising<0){e.Rising=1.05f;UsedFog=true;awakened++;}
+                            if(e.Rising<0){e.Rising=1.05f+(e.WalkerAssault?e.FieldDelay:0);UsedFog=true;awakened++;}
                             else if(e.Rising==0){
                                 Damage(e,2+PowerBonus,weapon:true);
                                 if(e.Health>0)e.Stagger=.23f;
@@ -209,12 +210,28 @@ namespace Kommunisty.Games1
             if(StepStationPitFoe(e,next,dt))return true;
             if(e.Stagger>0)return true;
             float toward=next-e.World,distance=Math.Abs(toward);
+            bool assault=e.WalkerAssault;
+            if(assault){
+                e.Cooldown=Math.Max(0,e.Cooldown-dt);
+                if(e.Windup>0){
+                    e.Windup=Math.Max(0,e.Windup-dt);
+                    if(e.Windup==0){
+                        if(distance<82&&Math.Abs(Height-e.Rise)<62)HurtPlayer(e,10,true);
+                        e.Cooldown=1.38f;
+                        EndFieldAttack(e);
+                    }
+                    return true;
+                }
+            }
             e.Direction=toward>=0?1:-1;
             float move=Math.Min(132f*dt,Math.Max(0,distance-46));
             float destination=KeepBelowRoad(e.World,e.World+e.Direction*move,e.Rise,0);
             e.Travel+=Math.Abs(destination-e.World);
             e.World=destination;
-            if(Math.Abs(next-e.World)<64&&Math.Abs(Height-e.Rise)<62)HurtPlayer(e,10,true);
+            if(Math.Abs(next-e.World)<64&&Math.Abs(Height-e.Rise)<62){
+                if(!assault)HurtPlayer(e,10,true);
+                else if(e.Cooldown<=0&&!FieldAttackBusy(e,next))e.Windup=e.WarningSpan=.52f*WarningScale;
+            }
             return true;
         }
         float LineStep(float next,float dt){
@@ -274,6 +291,8 @@ namespace Kommunisty.Games1
             "06.01" when Flow.Selected!="maxim"=>"Q    /    Выберите «Максим»",
             "06.01" when WorldX<4300=>"Через вагоны    /    Зажмите ЛКМ или F",
             "06.01" when WorldX<7320=>"Через вагон-ресторан",
+            "06.01" when WorldX>=14040&&WorldX<14210&&
+                !Enemies.Any(e=>e.Health>0&&e.Active&&Math.Abs(e.World-WorldX)<420)=>"Передышка перед грузовым настилом",
             "06.01" when WorldX<Beta152WagonExit=>"Через хвостовые вагоны",
             "06.01" when WorldX<WagonExit-390=>"По грузовым полкам или по полу",
             "06.01"=>"К последнему тамбуру",
@@ -283,6 +302,8 @@ namespace Kommunisty.Games1
                 WorldX<Luggage-760?"К багажной стойке":"Встаньте за тележкой",
             "08.01"=>UsedGust?"Пройдите под аркой":Flow.Selected=="conductor"?"ЛКМ или F    /    Ударьте бортпроводницей!":"Q    /    Бортпроводница",
             _ when GateLift>0=>"Шлагбаум открыт",
+            "08.03" when WorldX>=12380&&WorldX<12720&&
+                !Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-WorldX)<420)=>"Передышка перед последней шеренгой",
             _ when NeedFog=>Flow.Selected=="gas"?"ЛКМ или F    /    Выпустите облако":"E    /    Выберите газомёт",
             _ when WhiteMarch&&Flow.Selected=="gas"=>"Белые ходоки     "+Defeated+" / "+Enemies.Length+"    ·    ЛКМ / газ",
             _=>"Белые ходоки     "+Defeated+" / "+Enemies.Length

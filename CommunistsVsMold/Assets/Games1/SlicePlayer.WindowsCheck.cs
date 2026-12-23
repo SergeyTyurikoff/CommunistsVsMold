@@ -1081,7 +1081,7 @@ namespace Kommunisty.Games1
                 yield return Click("chapters");
                 yield return Click(white?"chapter8":"chapter6");
                 string target=white?"08.03":"06.01";
-                float oldEnd=white?9920:10360;
+                float oldEnd=white?SliceGame.Beta152HollandExit:SliceGame.Beta152WagonExit;
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
@@ -1109,8 +1109,8 @@ namespace Kommunisty.Games1
                     yield return null;
                     if(recording!=null&&g.Id==target&&g.WorldX>oldEnd+150){
                         reached=true;
-                        if(!visible&&(white?Session.Draw().Any(m=>m.art=="whitewalk"):
-                            g.Enemies.Any(e=>e.Health>0&&e.World>oldEnd&&g.Visible(e)))){
+                        if(!visible&&g.ActiveCanopies.Any(c=>c.Home>oldEnd&&Math.Abs(c.Center-g.WorldX)<500)&&
+                            (!white||Session.Draw().Any(m=>m.art=="whitewalk"))){
                             visible=true;
                             yield return Hold(.01f,white?"white-walk":"extended-wagon");
                         }

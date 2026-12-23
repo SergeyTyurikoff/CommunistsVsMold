@@ -37,8 +37,8 @@ namespace Kommunisty.Games1
             internal int Paid;
             public float Foot=>612-Rise-Hover;
             public int Direction=-1;
-            public float Width=>Kind==LastKind.Shawarma?ShawarmaHalfWidth:Scale*(Style==Brute?96:58);
-            public float Top=>Foot-(Kind==LastKind.Shawarma?ShawarmaHeight:Scale*(Style==Brute?261:Style==Courier?190:221));
+            public float Width=>Kind==LastKind.Shawarma?ShawarmaHalfWidth:Scale*(Cloudpants?64:Style==Brute?96:58);
+            public float Top=>Foot-(Kind==LastKind.Shawarma?ShawarmaHeight:Scale*(Cloudpants?154:Style==Brute?261:Style==Courier?190:221));
             public readonly int Style;
             public int Level { get; internal set; }
             internal int AttackBonus;
@@ -47,7 +47,7 @@ namespace Kommunisty.Games1
             public float Stagger, Fall;
             internal float DeathForce=1f;
             public bool Active, Crew;
-            internal bool FieldFoe;
+            internal bool FieldFoe, Cloudpants;
             internal float FieldDelay, FieldReadyAt = -1f, FieldFollowUpAt;
             public Foe(int x,int style) {
                 World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
@@ -119,7 +119,7 @@ namespace Kommunisty.Games1
             // Append reserves so the train's index-based ceiling drops keep their places.
             int[] reserves=Id switch{
                 "05.03"=>new[]{5650,6355},
-                "06.01"=>new[]{2465,6870,8630},
+                "06.01"=>new[]{2465,6870,8250,8630},
                 "07.03"=>new[]{2230,4370,5610},
                 "08.03"=>new[]{6280,9220},
                 _=>Array.Empty<int>()
@@ -132,7 +132,7 @@ namespace Kommunisty.Games1
             for(int i=0;i<positions.Length;i++){
                 int x=positions[i];
                 int style=(Id,x) switch{
-                    ("05.03",5650) or ("06.01",2465 or 8630) or ("07.03",2230 or 4370)=>Foe.Spitter,
+                    ("05.03",5650) or ("06.01",2465 or 8250 or 8630) or ("07.03",2230 or 4370)=>Foe.Spitter,
                     ("05.03",6355) or ("07.03",5610)=>Foe.Courier,
                     ("05.02",3730)=>Foe.Courier, ("05.03",6220)=>Foe.Spitter, ("05.03",_)=>2,
                     ("06.01",4580 or 6080 or 7900 or 9230) or ("07.03",4020 or 6090 or 7160)=>Foe.Courier,
@@ -155,13 +155,14 @@ namespace Kommunisty.Games1
                 };
                 var enemy=Enemies[i]=new Foe(x,style);
                 PrepareStrain(enemy,x);
+                if((Id,x)==("06.01",8250))PrepareCloudpants(enemy);
                 if((Id,x)==("06.01",6870))enemy.Strain=FoeStrain.Sapper;
                 if((Id,x)==("07.03",5610))enemy.Strain=FoeStrain.Climber;
                 enemy.PounceEnabled=style==Foe.Courier && (Id,x) is
                     ("04.01",1820) or ("04.02",5500) or ("04.03",8710) or ("05.02",3730) or
                     ("06.01",7900) or ("07.03",6090);
                 // Mixed formations keep the old straight shot and short slam too.
-                enemy.Lob=style==Foe.Spitter&&x is 1690 or 7570 or 1530 or 9100 or 5480 or 9490;
+                enemy.Lob|=style==Foe.Spitter&&x is 1690 or 7570 or 1530 or 9100 or 5480 or 9490;
                 enemy.Breaker=style==Foe.Brute&&x is 6790 or 10600 or 6290 or 5010;
                 enemy.Crew=Id=="05.03"&&x==6220;
                 int perch=x;
@@ -203,17 +204,17 @@ namespace Kommunisty.Games1
                     (10840,Foe.Courier,.25f), (11060,Foe.Spitter,.65f), (11240,1,.95f),
                     (12100,0,.25f), (12320,Foe.Brute,.65f), (12540,Foe.Courier,.95f),
                     (13300,Foe.Courier,.25f), (13520,Foe.Spitter,.65f), (13700,1,.95f),
-                    (14650,Foe.Courier,.25f), (WagonBreakDeck,Foe.Spitter,.65f)
+                    (14650,Foe.Courier,.18f), (WagonBreakDeck,Foe.Spitter,.60f), (15145,Foe.Brute,1.10f)
                 },
                 "07.03"=>new (int, int, float)[]{
                     (8240,Foe.Courier,.25f), (8430,1,.65f),
                     (9220,0,.25f), (9430,Foe.Brute,.65f), (9600,Foe.Courier,.95f),
-                    (10380,Foe.Courier,.25f), (10540,1,.65f)
+                    (10380,Foe.Spitter,.25f), (10540,1,.65f)
                 },
                 "08.03"=>new (int, int, float)[]{
                     (10260,1,0f), (10440,1,0f), (10620,1,0f),
                     (11530,1,0f), (11720,1,0f), (11910,1,0f),
-                    (13170,1,0f), (13300,1,0f), (13500,1,0f)
+                    (13170,1,.12f), (13300,1,.46f), (13500,1,.82f)
                 },
                 _=>Array.Empty<(int, int, float)>()
             };
@@ -225,7 +226,15 @@ namespace Kommunisty.Games1
                 var e=enemies[stock++]=new Foe(x,style){
                     FieldFoe=true, FieldDelay=delay, Scale=FigureScale
                 };
-                if(WhiteMarch)PrepareWalker(e);
+                if(WhiteMarch){
+                    PrepareWalker(e);
+                    e.WalkerAssault=delay>0;
+                }
+                if((Id,x)==("07.03",10380))PrepareCloudpants(e);
+                if((Id,x)==("06.01",14650)){
+                    e.Strain=FoeStrain.Climber;
+                    e.PounceEnabled=true;
+                }
                 if(style==Foe.Spitter){
                     e.Lob=true;
                     foreach(var roof in ActiveCanopies)

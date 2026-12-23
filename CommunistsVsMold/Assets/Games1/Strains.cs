@@ -41,6 +41,14 @@ namespace Kommunisty.Games1
             if (e.Strain == FoeStrain.FloatingSpore) e.Hover = 78;
         }
 
+        static void PrepareCloudpants(Foe e)
+        {
+            e.Cloudpants = true;
+            e.Strain = FoeStrain.FloatingSpore;
+            e.Hover = 78;
+            e.Lob = true;
+        }
+
         // Return true when the strain takes over the regular encounter behavior.
         bool StepStrain(Foe e, float player, float delta, float distance, float dt)
         {
@@ -86,6 +94,7 @@ namespace Kommunisty.Games1
                 e.OrbY = e.MouthY;
                 e.Returning = false;
                 LaunchSpore(e, e.MarkX, e.MarkY, FloatingShotSpeed);
+                EndFieldAttack(e);
                 e.Cooldown = FloatingCooldown;
                 return;
             }
@@ -111,7 +120,7 @@ namespace Kommunisty.Games1
             e.Direction = player == next ? side : Math.Sign(player - next);
 
             if (e.Cooldown > 0 || e.OrbTime > 0 || Math.Abs(player - next) > FloatingReach ||
-                !Visible(e) || Hidden(e)) return;
+                !Visible(e) || Hidden(e) || FieldAttackBusy(e, player)) return;
 
             e.MarkX = player;
             e.MarkY = 612 - 102 * FigureScale - Height;
@@ -249,6 +258,10 @@ namespace Kommunisty.Games1
         static readonly int[] strikeCenters={270,244,258,245,279,240};
         bool StrainActor(SliceGame.Foe e,float x,bool flip)
         {
+            if(e.Cloudpants){
+                Art("cloudpants",x,e.Foot,154,flip:flip,width:148);
+                return true;
+            }
             int cell=e.Strain switch {
                 FoeStrain.Explosive=>0,FoeStrain.Sapper=>1,FoeStrain.Medic=>2,
                 FoeStrain.Climber=>3,FoeStrain.Guarded=>4,FoeStrain.Summoner=>5,_=>-1
@@ -282,9 +295,10 @@ namespace Kommunisty.Games1
             {
                 case FoeStrain.FloatingSpore:
                     warning = e.Windup > 0;
-                    Spore(x, e.Foot - 17, 44);
-                    if (warning) DrawFloatingAim(g, e);
-                    label = warning ? "ВЫСТРЕЛ!" : "ПАРЯЩАЯ СПОРА";
+                    if(!e.Cloudpants)Spore(x, e.Foot - 17, 44);
+                    if (warning&&!e.Cloudpants) DrawFloatingAim(g, e);
+                    label = e.Cloudpants ? (warning ? "ЗАЛП СВЕРХУ!" : "ОБЛАКО В ШТАНАХ")
+                        : warning ? "ВЫСТРЕЛ!" : "ПАРЯЩАЯ СПОРА";
                     break;
                 case FoeStrain.Explosive:
                     DrawBlast(e, e.World - g.CameraX, SliceGame.BlastFuse);

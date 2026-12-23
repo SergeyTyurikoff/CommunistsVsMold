@@ -513,10 +513,24 @@ namespace Kommunisty.Games1
             foreach(string id in new[]{"02.04","02.05"})
                 Expect(SliceStage.Compose(Scene(id,220,false)).Any(m=>m.art=="bender"),"Bender "+id);
             foreach(var (id,start,where) in new[]{("02.03",3750,6700),("02.08",9900,12200),
-                ("03.07",8250,9250),("06.01",220,8250),("10.05",5330,6230)}){
+                ("03.07",8250,9250),("06.01",220,8250),("07.03",220,10380),("10.05",5330,6230)}){
                 var g=Scene(id,start,true);g.WorldX=where;
                 Expect(SliceStage.Compose(g).Count(m=>m.art=="cloudpants")==1,"cloudpants "+id);
             }
+            foreach(string id in new[]{"06.01","07.03"}){
+                var g=Scene(id,220,true);
+                var cloud=g.Enemies.Single(e=>e.Cloudpants);
+                g.WorldX=cloud.World-300;g.Enemies=new[]{cloud};
+                g.StepFloatingSpore(cloud,g.WorldX,-300,300,.03f);
+                Expect(SliceStage.Compose(g).Any(m=>m.text=="ЗАЛП СВЕРХУ!"),"cloud warning "+id);
+                g.StepFloatingSpore(cloud,g.WorldX,-300,300,.85f);
+                Expect(cloud.OrbTime>0&&cloud.Gravity>0,"cloud fires an arcing shot "+id);
+            }
+            var wagon=Scene("06.01",220,true);
+            Expect(wagon.Enemies.Any(e=>e.World==14650&&e.Strain==FoeStrain.Climber&&e.PounceEnabled)&&
+                wagon.Enemies.Any(e=>e.World==WagonBreakDeck&&e.Lob&&e.Rise>400)&&
+                wagon.Enemies.Any(e=>e.World==15145&&e.TacticRole==TacticRank.Ring),
+                "climber, upper spitter and ring captain in the final wagon group");
             foreach(var (id,start,where,cell) in new[]{("02.03",3750,5420,0),("06.01",220,6600,1),("10.01",220,1270,2)}){
                 var g=Scene(id,start,true);g.WorldX=where;
                 var musician=SliceStage.Compose(g).SingleOrDefault(m=>m.art=="iskriapeople");
@@ -526,7 +540,7 @@ namespace Kommunisty.Games1
             foreach(var (id,start,role,cell) in new[]{("03.01",220,FoeStrain.Explosive,0),("07.03",220,FoeStrain.Sapper,1),
                 ("02.08",9900,FoeStrain.Medic,2),("06.01",220,FoeStrain.Climber,3),
                 ("04.01",220,FoeStrain.Guarded,4),("04.03",7360,FoeStrain.Summoner,5)}){
-                var g=Scene(id,start,true);var e=g.Enemies.Single(f=>f.Strain==role);g.WorldX=e.World-110;e.Active=true;
+                var g=Scene(id,start,true);var e=g.Enemies.First(f=>f.Strain==role);g.WorldX=e.World-110;e.Active=true;
                 for(int i=0;i<8&&(g.Hidden(e)||g.ArrivalWarning(e));i++)g.Tick(.2f,0);
                 e.StrainTime=e.Stagger=0;e.PounceFlight=e.PounceWindup=false;e.Travel=0;
                 Expect(SliceStage.Compose(g).Any(m=>m.art=="newfoes"&&m.l==512*(cell%3)&&m.t==512*(cell/3)),"distinct sprite "+role);
@@ -558,6 +572,40 @@ namespace Kommunisty.Games1
                 Expect(arsenal==127&&g.MirrorStrikes>=9&&!g.Lost&&foe.Health==0,"seven weapons, renewed attacks and victory at "+fps);
             }
             Console.WriteLine("PASS 101: Bender, cloudpants, musicians, workers, six new silhouettes, seven twin weapons at 15/30/60");
+        }
+
+        static void LineAssaultChecks(CampaignData data,int fps){
+            void Expect(bool ok,string part){if(!ok)throw new Exception($"155 at {fps} fps: {part}");}
+            var g=new SliceGame(data);
+            Expect(g.Flow.RestoreCheckpoint("08.03","gas",false,false),"gas checkpoint");
+            g.ResetStage();g.WorldX=Formation;g.StartRoad();
+            var wave=g.Enemies.Where(e=>e.WalkerAssault).ToArray();
+            Expect(wave.Length==3&&wave.All(e=>e.Dormant),"three sleeping assault walkers");
+            g.Enemies=wave;g.WorldX=12900;
+            Expect(g.Input("fire")&&wave[0].Rising>0&&wave[0].Rising<wave[1].Rising&&
+                wave[1].Rising<wave[2].Rising,"one cloud wakes the three in order");
+            foreach(var e in wave){
+                e.Rising=0;e.World=g.WorldX+54;
+            }
+            g.LineEnemy(wave[0],g.WorldX,1f/fps);
+            g.LineEnemy(wave[1],g.WorldX,1f/fps);
+            Expect(wave[0].Windup>0&&wave[1].Windup==0&&
+                SliceStage.Compose(g).Any(m=>m.text=="ХВАТКА!  /  S"),"one telegraphed grab at a time");
+            float hp=g.Life;
+            float before=g.WorldX;
+            g.WorldX-=160;
+            for(int i=0;i<fps&&wave[0].Windup>0;i++)g.LineEnemy(wave[0],g.WorldX,1f/fps);
+            Expect(wave[0].Windup==0&&g.Life==hp,"moving out avoids the grab");
+            g.WorldX=before;
+            g.LineEnemy(wave[1],g.WorldX,1f/fps);
+            Expect(wave[1].Windup==0,"grab recovery leaves a reply window");
+            g.WorldX-=160;
+            for(int i=0;i<fps&&g.Time<=wave[0].FieldFollowUpAt;i++)g.Tick(1f/fps,0);
+            g.WorldX=before;
+            wave[1].World=before+54;
+            g.LineEnemy(wave[1],g.WorldX,1f/fps);
+            Expect(wave[1].Windup>0,$"second attacker can take its turn, time={g.Time} cooldown end={wave[0].FieldFollowUpAt}");
+            Console.WriteLine($"PASS 155 at {fps} fps: staggered wakes, grab warning, dodge and follow-up");
         }
         static void EconomyBalanceChecks(CampaignData data){
             foreach(var (id,start,level,price,rareKey,rareCost) in new[]{
@@ -748,6 +796,7 @@ namespace Kommunisty.Games1
         }
         internal static void PressureChecks(CampaignData data){
             MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
+            foreach(int fps in new[]{15,30,60})LineAssaultChecks(data,fps);
             BetaRouteChecks(data);
             ReleaseRouteChecks(data);
             PrintReleaseChecks(data);
