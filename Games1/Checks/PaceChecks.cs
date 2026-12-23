@@ -278,6 +278,8 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
+            bool arenaWater=stats.EndsWith("+arena",StringComparison.Ordinal);
+            if(arenaWater)stats=stats.Substring(0,stats.Length-6);
             // Default legacy behavior unchanged; explicit gate route compares movement separately from purchasing.
             bool gateRoute=stats.EndsWith("+gate",StringComparison.Ordinal);
             if(gateRoute)stats=stats.Substring(0,stats.Length-5);
@@ -355,6 +357,10 @@ namespace Kommunisty.Games1
                 else if(g.Id=="03.04"&&!g.OnRoad)action="fire";
                 else if(g.Arena){
                     action=g.Shield?"turbo":DuelChecks.Oil(g)?"jump":"fire";
+                    // The station duel exposes the same water slot as the road. Compare using it without buying supplies.
+                    if(arenaWater&&g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing&&!g.Mushroom&&!(g.Shield&&g.CanTransform)){
+                        action="quickWater";axis=0;
+                    }
                 }else if(g.OnRoad){
                     // A normal run uses the supplies it collects and spends earned skill points.
                     // These are the same inputs available to a player in the shipped interface.
