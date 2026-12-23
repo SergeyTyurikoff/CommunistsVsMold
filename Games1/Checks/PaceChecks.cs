@@ -278,7 +278,10 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
-            bool shop=stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2;
+            // Default legacy behavior unchanged; explicit no-shop separates difficulty from purchasing.
+            bool noShop=stats.EndsWith("+noshop",StringComparison.Ordinal);
+            if(noShop)stats=stats.Substring(0,stats.Length-7);
+            bool shop=!noShop&&(stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2);
             if(stats.EndsWith("+shop",StringComparison.Ordinal))stats=stats.Substring(0,stats.Length-5);
             string[] priority=stats switch{
                 "defense"=>new[]{"defense","vitality","speed"},
