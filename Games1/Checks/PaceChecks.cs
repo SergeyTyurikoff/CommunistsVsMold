@@ -278,7 +278,10 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
-            // Default legacy behavior unchanged; explicit no-shop separates difficulty from purchasing.
+            // Default legacy behavior unchanged; explicit gate route compares movement separately from purchasing.
+            bool gateRoute=stats.EndsWith("+gate",StringComparison.Ordinal);
+            if(gateRoute)stats=stats.Substring(0,stats.Length-5);
+            // Explicit no-shop separates difficulty from purchasing.
             bool noShop=stats.EndsWith("+noshop",StringComparison.Ordinal);
             if(noShop)stats=stats.Substring(0,stats.Length-7);
             bool shop=!noShop&&(stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2);
@@ -307,6 +310,7 @@ namespace Kommunisty.Games1
             var effects=new HashSet<string>();
             int ticks=0,local=0;
             string segment=null;
+            bool retreat=false;
             while(!g.Flow.Done&&ticks<fps*1800){
                 string id=g.Id;
                 visited.Add(id);
@@ -335,7 +339,7 @@ namespace Kommunisty.Games1
                 }
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
-                if(id!=segment){local=0;segment=id;}
+                if(id!=segment){local=0;segment=id;retreat=false;}
                 if(local>fps*(g.ShawarmaFight?130:95)||g.Attempt>9||session.Screen!=null)
                     throw new Exception($"Stalled in {id} x={g.WorldX} hp={g.Life} road={g.OnRoad} skill={g.Flow.Pending} item={g.Flow.Selected} tries={g.Attempt} screen={session.Screen} facing={g.Facing} shots={g.ShotNumber} foes={string.Join(",",g.Enemies.Where(e=>e.Health>0).Select(e=>e.Health))}");
                 string action=null,click=null;
@@ -421,6 +425,14 @@ namespace Kommunisty.Games1
                         else if(g.WhiteMarch&&g.Flow.Selected!="gas")action="secret";
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
                     }
+                }
+                // In the timed 10.02 encounter, walking into the end gate cannot exit while the timer is active.
+                // Exercise a different ordinary movement path, without changing game mechanics or using the shop.
+                if(gateRoute&&id=="10.02"&&g.OnRoad&&g.RushActive&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    if(g.WorldX>=g.Goal-180)retreat=true;
+                    if(g.WorldX<=g.Goal-1500)retreat=false;
+                    axis=retreat?-1:1;
+                    if(g.Grounded&&g.CanJump&&g.Nearest!=null&&Math.Abs(g.Nearest.World-g.WorldX)<110){action="jump";click=null;}
                 }
                 float life=g.Life;
                 int water=g.Drinks,coins=g.Coins;
