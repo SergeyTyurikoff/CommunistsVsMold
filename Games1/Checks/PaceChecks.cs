@@ -278,6 +278,10 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
+            bool roadNine=stats.EndsWith("+road9",StringComparison.Ordinal);
+            if(roadNine)stats=stats.Substring(0,stats.Length-6);
+            bool cartRoute=stats.EndsWith("+cart",StringComparison.Ordinal);
+            if(cartRoute)stats=stats.Substring(0,stats.Length-5);
             bool arenaWater=stats.EndsWith("+arena",StringComparison.Ordinal);
             if(arenaWater)stats=stats.Substring(0,stats.Length-6);
             // Default legacy behavior unchanged; explicit gate route compares movement separately from purchasing.
@@ -430,6 +434,23 @@ namespace Kommunisty.Games1
                         }
                         else if(g.WhiteMarch&&g.Flow.Selected!="gas")action="secret";
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
+                    }
+                }
+                // Compare an ordinary aimed and evasive route on 09.03.
+                if(roadNine&&id=="09.03"&&g.OnRoad&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    var foe=g.Nearest;
+                    if(foe!=null){
+                        if(g.Grounded&&g.CanJump&&Math.Abs(foe.World-g.WorldX)<160){action="jump";click=null;}
+                        else if(g.CanHit&&!g.Flash){action=null;click="aim";x=foe.World-g.CameraX;y=foe.Foot-92*foe.Scale+g.CameraLift;}
+                    }
+                }
+                // On the cart, Fire is ram; aim uses the player's selected ranged attack.
+                if(cartRoute&&id=="11.06"&&g.OnRoad&&g.Mounted&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    var boss=g.Enemies.FirstOrDefault(e=>e.Health>0&&e.Kind==LastKind.Medusa);
+                    if(boss!=null){
+                        if(g.Grounded&&g.CanJump&&g.Hazards.Any(h=>h.kind==SliceGame.CartSkid&&h.x>=g.WorldX&&h.x-g.WorldX<180)){action="jump";click=null;}
+                        else if(g.MedusaInReach&&g.Ram<=0){action="fire";click=null;}
+                        else {action=null;click="aim";x=boss.World-g.CameraX;y=359+g.CameraLift;}
                     }
                 }
                 // In the timed 10.02 encounter, walking into the end gate cannot exit while the timer is active.
