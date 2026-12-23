@@ -6,7 +6,16 @@ using System.Linq;
 class RealCampaign {
     static void Check(bool ok,string msg){if(!ok)throw new Exception(msg);}
     static string State(CampaignFlow f) => string.Join("/", f.CurrentScene.id,f.Form,f.Blackout,f.InChariot,f.ThirstActive,f.ItemsConfiscated,f.TabletInHand,string.Join(",",f.Items),string.Join(",",f.Skills));
+    // Automated regressions are allowed to fail; never invoke Windows' unhandled-exception dialog.
     static int Main(string[] args) {
+        try {
+            return RunChecks(args);
+        } catch(Exception error) {
+            Console.Error.WriteLine("CHECK FAILED: " + error);
+            return 1;
+        }
+    }
+    static int RunChecks(string[] args) {
         if(CampaignFlowChecks.Main()!=0) return 1;
         var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
 #if LONG_LEVELS
