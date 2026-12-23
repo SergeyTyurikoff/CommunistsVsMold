@@ -4,6 +4,14 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceStage
     {
+        void StationShutter(float width){
+            if(width<=0)return;
+            Box(0,0,width,622,"110E0C");
+            Box(1280-width,0,width,622,"110E0C");
+            Box(width-4,94,4,528,Brass);
+            Box(1280-width,94,4,528,Brass);
+        }
+
         void LineStory(SliceGame g){
             float t=g.Time;
             int beat=g.Beat;
@@ -21,10 +29,21 @@ namespace Kommunisty.Games1
             switch(g.Id){
                 case "06.01":
                     if(beat==0){
-                        float fall=Unit(t/.74f);
-                        Pose(244,0);marks[marks.Count-1].y-=600*(1-fall*fall);
+                        float fall=Unit(t/.86f);
+                        float opening=1-Unit(t/.92f);
+                        Cutout(405,76,470,82,"1B1811",0,17,118,0,381,12,470,42,397,82,74,68);
+                        for(int i=0;i<6;i++){
+                            float x=452+i*65;
+                            Stroke(x,114,x+37,93+i%3*8,4,i%2==0?Gold:Cream);
+                            if(fall<1)Stroke(x,114+t*(120+i*39),x+14,105+t*(120+i*39),4,Brass);
+                        }
+                        Pose(644-400*fall,0);marks[marks.Count-1].y-=600*(1-fall*fall);
                         Art("maxim",458,597,121,450,162,1530,708,width:239);
                         Wheels(482,571,t*6,1,16);
+                        if(opening>0f){
+                            Box(0,0,430*opening,622,Ink);
+                            Box(1280-430*opening,0,430*opening,622,Ink);
+                        }
                     }else{
                         Porter(320,612,t,1);
                         Cell(0,(int)(t*8)%4,1120-84*t,612,205,false);
@@ -63,11 +82,15 @@ namespace Kommunisty.Games1
                     Art("vosstanie",640,622,622,width:1280);
                     LuggageCart(1270-428*t,t*6);
                     float shutter=346+294*Unit((t-2.1f)/.8f);
-                    Box(0,0,shutter,622,"110E0C");Box(1280-shutter,0,shutter,622,"110E0C");
+                    StationShutter(shutter);
                     Box(0,0,1280,94,"110E0C");
                     label="САНКТ-ПЕТЕРБУРГ    /    МОСКОВСКИЙ ВОКЗАЛ";break;
                 case "07.01":case "07.02":case "07.03":
                     Mosaic(g,314,612,g.Id=="07.03"&&t>.76f);
+                    if(g.Id=="07.01"){
+                        StationShutter(640*(1-Unit(t/.92f)));
+                        label="ПЛОЩАДЬ ВОССТАНИЯ";
+                    }
                     if(g.Id=="07.02")Talk("ЛЕНИН","И что теперь делать? Опа, у меня остались только эти таблетки.");
                     if(g.Id=="07.03")label="ВПЛОТНУЮ К ВРАГУ    /    ЛКМ ИЛИ F";
                     break;

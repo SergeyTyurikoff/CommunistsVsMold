@@ -202,7 +202,8 @@ namespace Kommunisty.Games1
                 "06.01"=>new (int, int, float)[]{
                     (10840,Foe.Courier,.25f), (11060,Foe.Spitter,.65f), (11240,1,.95f),
                     (12100,0,.25f), (12320,Foe.Brute,.65f), (12540,Foe.Courier,.95f),
-                    (13300,Foe.Courier,.25f), (13520,Foe.Spitter,.65f), (13700,1,.95f)
+                    (13300,Foe.Courier,.25f), (13520,Foe.Spitter,.65f), (13700,1,.95f),
+                    (14650,Foe.Courier,.25f), (WagonBreakDeck,Foe.Spitter,.65f)
                 },
                 "07.03"=>new (int, int, float)[]{
                     (8240,Foe.Courier,.25f), (8430,1,.65f),
@@ -211,7 +212,8 @@ namespace Kommunisty.Games1
                 },
                 "08.03"=>new (int, int, float)[]{
                     (10260,1,0f), (10440,1,0f), (10620,1,0f),
-                    (11530,1,0f), (11720,1,0f), (11910,1,0f)
+                    (11530,1,0f), (11720,1,0f), (11910,1,0f),
+                    (13170,1,0f), (13300,1,0f), (13500,1,0f)
                 },
                 _=>Array.Empty<(int, int, float)>()
             };
@@ -578,6 +580,19 @@ namespace Kommunisty.Games1
                 HurtPlayer(e,LateFieldCombat&&!Talking?12:8,false);
         }
 
+        void StepFoeHop(Foe e,float dt){
+            if(e.PounceEnabled)e.CancelPounce();
+            float start=1-e.Hop/HopDuration;
+            e.Hop=Math.Max(0,e.Hop-dt);
+            float t=1-e.Hop/HopDuration;
+            float next=e.HopFromX+(e.HopToX-e.HopFromX)*t;
+            float progress=t-start;
+            float rise=(e.HopToY-e.HopFromY+e.HopArc*(1f-2f*start))*progress;
+            e.World=KeepBelowRoad(e.World,next,e.Rise,rise,-e.HopArc*progress*progress);
+            e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+e.HopArc*t*(1-t);
+            if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;e.HopArc=372f;}
+        }
+
         void EnemyStep(Foe e,float player,float dt)
         {
             e.Fall=Math.Max(0,e.Fall-dt);
@@ -597,19 +612,7 @@ namespace Kommunisty.Games1
             e.Stagger=Math.Max(0,e.Stagger-dt);
             e.Cooldown=Math.Max(0,e.Cooldown-dt);
             e.HopWait=Math.Max(0,e.HopWait-dt);
-            if(e.Hop>0){
-                if(e.PounceEnabled)e.CancelPounce();
-                float start=1-e.Hop/HopDuration;
-                e.Hop=Math.Max(0,e.Hop-dt);
-                float t=1-e.Hop/HopDuration;
-                float next=e.HopFromX+(e.HopToX-e.HopFromX)*t;
-                float progress=t-start;
-                float rise=(e.HopToY-e.HopFromY+e.HopArc*(1f-2f*start))*progress;
-                e.World=KeepBelowRoad(e.World,next,e.Rise,rise,-e.HopArc*progress*progress);
-                e.Rise=e.HopFromY+(e.HopToY-e.HopFromY)*t+e.HopArc*t*(1-t);
-                if(e.Hop==0){e.Rise=e.HopToY;e.HopWait=.35f;e.HopArc=372f;}
-                return;
-            }
+            if(e.Hop>0){StepFoeHop(e,dt);return;}
             if(e.PounceWindup || e.PounceFlight || e.PounceImpact>0){
                 StepPounce(e,player,dt);
                 return;

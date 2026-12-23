@@ -5,9 +5,10 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         const int WagonExtensionStart=10360, SquareExtensionStart=7880, HollandExtensionStart=9920;
-        internal const int WagonExit=WagonExtensionStart+4100, SquareBags=SquareExtensionStart+3100,
+        internal const int Beta152WagonExit=14460, Beta152HollandExit=12820;
+        internal const int WagonExit=Beta152WagonExit+1200, SquareBags=SquareExtensionStart+3100,
             SquareExit=SquareBags+3460, Arch=2050, Formation=3960,
-            HollandExit=HollandExtensionStart+2900, Luggage=SquareBags+2280;
+            HollandExit=Beta152HollandExit+1200, Luggage=SquareBags+2280;
         internal const int InspectorStand=Luggage+690;
         internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
         int LineExtensionStart=>Id switch{
@@ -202,12 +203,18 @@ namespace Kommunisty.Games1
                 return true;
             }
             e.Stagger=Math.Max(0,e.Stagger-dt);
+            e.HopWait=Math.Max(0,e.HopWait-dt);
+            e.Active=true;
+            if(e.Hop>0){StepFoeHop(e,dt);return true;}
+            if(StepStationPitFoe(e,next,dt))return true;
             if(e.Stagger>0)return true;
             float toward=next-e.World,distance=Math.Abs(toward);
             e.Direction=toward>=0?1:-1;
             float move=Math.Min(132f*dt,Math.Max(0,distance-46));
-            e.World+=e.Direction*move;e.Travel+=move;
-            if(distance-move<64&&Height<62)HurtPlayer(e,10,true);
+            float destination=KeepBelowRoad(e.World,e.World+e.Direction*move,e.Rise,0);
+            e.Travel+=Math.Abs(destination-e.World);
+            e.World=destination;
+            if(Math.Abs(next-e.World)<64&&Math.Abs(Height-e.Rise)<62)HurtPlayer(e,10,true);
             return true;
         }
         float LineStep(float next,float dt){
@@ -267,7 +274,8 @@ namespace Kommunisty.Games1
             "06.01" when Flow.Selected!="maxim"=>"Q    /    Выберите «Максим»",
             "06.01" when WorldX<4300=>"Через вагоны    /    Зажмите ЛКМ или F",
             "06.01" when WorldX<7320=>"Через вагон-ресторан",
-            "06.01" when WorldX<WagonExit-1200=>"Через хвостовые вагоны",
+            "06.01" when WorldX<Beta152WagonExit=>"Через хвостовые вагоны",
+            "06.01" when WorldX<WagonExit-390=>"По грузовым полкам или по полу",
             "06.01"=>"К последнему тамбуру",
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",

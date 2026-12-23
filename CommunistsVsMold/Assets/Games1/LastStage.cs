@@ -965,6 +965,8 @@ namespace Kommunisty.Games1
             if(e.Health<=0){
                 Art("poses",other,613,124,44,15,432,499,true,182);
                 MoldAt(g.X,612,238);
+                TwinMeters(g,e);
+                TwinCue("ЗЕРКАЛО ДАЛО ТРЕЩИНУ");
                 return;
             }
             if(g.MirrorThreat)TwinWarningLane(g);
@@ -1005,7 +1007,42 @@ namespace Kommunisty.Games1
                     Stroke(other-86,544,other-48,575,7,Gold);
                 }
             }
-            // Equal, anonymous meters leave the identity of the two figures unresolved.
+            TwinMeters(g,e);
+            if(g.Time<1.1f&&!g.MirrorThreat&&g.MirrorRecovery<=0)
+                TwinCue("ПРОТИВ СВОЕГО ОТРАЖЕНИЯ");
+            Box(0,622,1280,98,"162619",key:"panel");
+            Box(0,622,1280,3,Leaf);
+            Box(12,627,110,89,Lime);
+            Art("hudfaces",67,712,81,890,3,1771,884);
+            RankBar(g,Lime);
+            Box(141,686,232,25,DarkBrass,"ПЛЕСНЕВАЯ ФОРМА",15,Lime);
+            Box(399,646,450,31,Soot,"A / D  ДВИЖЕНИЕ     ·     ЛКМ / F  АТАКА",16,Cream);
+            Box(399,681,450,25,Soot,"W  ПРЫЖОК     ·     S  ПОДКАТ",16,Gold);
+            string item=HeldName(g);
+            Box(873,642,385,32,Black,"Q    /    "+item+"   ×3",18,Lime,g.CanSwitch?"switch":"panel");
+            if(g.MagazineCapacity>0){
+                Box(873,676,178,25,Black,$"{g.MagazineRounds} / {g.MagazineCapacity}",16,Gold);
+                Box(1051,676,207,25,DarkBrass,key:g.CanReload?"reload":"panel");
+                if(g.Reloading)Box(1051,676,207*Unit(g.ReloadProgress),25,Leaf);
+                Box(1051,676,207,25,null,g.Reloading?"Перезарядка":"TAB / Зарядить",14,Cream);
+            }else if(g.Flow.Selected=="special"&&g.FirstHit){
+                if(g.CanSnap)Box(873,676,385,25,Black,"T  /  КРОКОДИЛ",16,Lime,"turbo");
+                else{
+                    float progress=g.AutoMold?Unit(g.Croc/5):Unit(g.Charge);
+                    Box(873,676,385,5,Black);
+                    if(progress>0)Box(873,676,385*progress,5,g.AutoMold?Lime:Gold);
+                }
+            }
+            if(g.Hurt>0)Box(0,0,1280,622,"81232422");
+        }
+
+        void TwinCue(string text){
+            Box(378,162,524,52,"151312EF",text,27,Gold);
+            Box(408,212,464,3,Brass);
+        }
+
+        void TwinMeters(SliceGame g,SliceGame.Foe e){
+            // The life meters belong to the fight, not to the subsequent story.
             void Meter(float x,int value,int max,string color,bool right){
                 Box(x,24,454,33,Black);
                 float width=444*Unit(value/(float)max);
@@ -1015,25 +1052,6 @@ namespace Kommunisty.Games1
             }
             Meter(98,(int)Math.Ceiling(g.Life),g.MaxLife,"45602C",false);
             Meter(728,e.Health,e.MaxHealth,Red,true);
-            string item=g.Flow.Selected switch{
-                "mosin"=>"Винтовка","maxim"=>"Максим","pistol"=>"Пистолет",
-                "gas"=>"Газомёт","special"=>"Член","conductor"=>"Бортпроводница",_=>"Обрез"
-            };
-            Box(493,642,294,32,Black,"Q    /    "+item+"   ×3",18,Lime,"switch");
-            if(g.MagazineCapacity>0){
-                Box(493,676,156,25,Black,$"{g.MagazineRounds} / {g.MagazineCapacity}",16,Gold);
-                Box(650,676,137,25,DarkBrass,key:g.CanReload?"reload":"panel");
-                if(g.Reloading)Box(650,676,137*Unit(g.ReloadProgress),25,Leaf);
-                Box(650,676,137,25,null,g.Reloading?"Перезарядка":"TAB / Зарядить",14,Cream);
-            }else if(g.Flow.Selected=="special"&&g.FirstHit){
-                if(g.CanSnap)Box(493,676,294,25,Black,"T  /  КРОКОДИЛ",16,Lime,"turbo");
-                else{
-                    float progress=g.AutoMold?Unit(g.Croc/5):Unit(g.Charge);
-                    Box(493,676,294,5,Black);
-                    if(progress>0)Box(493,676,294*progress,5,g.AutoMold?Lime:Gold);
-                }
-            }
-            if(g.Hurt>0)Box(0,0,1280,720,"81232422");
         }
     }
 }

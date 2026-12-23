@@ -65,7 +65,7 @@ namespace Kommunisty.Games1
                 (extra!=null&&!RunLog.Read(extra,stats.Level,hasOrders,extended,out restored)) ||
                 (!legacy && !TryCheckpointInt(fields[12],7,out prints)) ||
                 !TryCheckpointInt(fields[2], legacy?7:15, out int flags) ||
-                !TryCheckpointFloat(fields[3], 220, 14500, out float position) ||
+                !TryCheckpointFloat(fields[3], 220, WagonExit, out float position) ||
                 !TryCheckpointFloat(fields[4], 0, stats.Health-((restored.cards&(1<<Cuts))!=0?10:0), out float life) || life <= 0 ||
                 !TryCheckpointInt(fields[5], CoinLimit, out int coins) ||
                 !TryCheckpointInt(fields[6], WaterLimit, out int water) ||
@@ -85,10 +85,10 @@ namespace Kommunisty.Games1
             // Old saves store the exact boundary, never an arbitrary mid-level position.
             if(chapter>=6&&chapter<=8){
                 int boundary=LineStart(scene);
-                if((boundary==WagonExit&&(position==4650||position==10360))||
+                if((boundary==WagonExit&&(position==4650||position==10360||position==Beta152WagonExit))||
                    (boundary==SquareBags&&(position==3550||position==7880))||
                    (boundary==SquareExit&&(position==5100||position==10080||position==11340))||
-                   (boundary==HollandExit&&(position==6890||position==9920)))
+                   (boundary==HollandExit&&(position==6890||position==9920||position==Beta152HollandExit)))
                     position=boundary;
             }
             if ((tea&&!foundSecret) || chapter<1||chapter>12||

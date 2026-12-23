@@ -5,6 +5,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         Canopy[] fieldCover = Array.Empty<Canopy>();
+        private const int WagonBreakDeck=14890, HollandBreakDeck=13290;
 
         Canopy[] AddFieldCover(Canopy[] existing)
         {
@@ -321,7 +322,8 @@ namespace Kommunisty.Games1
                     (11580, 200, 306), (11850, 170, 196), (12080, 186, 102),
                     (12300, 144, 206), (12540, 146, 310), (12790, 196, 414),
                     (13070, 168, 301), (13300, 164, 203), (13520, 152, 303),
-                    (13770, 192, 407), (14040, 182, 302)
+                    (13770, 192, 407), (14040, 182, 302),
+                    (14310, 168, 201), (14580, 256, 302), (WagonBreakDeck, 224, 409), (15145, 176, 300), (15305, 148, 198)
                 },
                 "07.03" => new (float, float, float)[]
                 {
@@ -359,7 +361,8 @@ namespace Kommunisty.Games1
                     (8140, 153, 217), (8390, 144, 322), (8640, 164, 413),
                     (10110, 174, 105), (10330, 154, 205), (10560, 148, 308), (10810, 194, 410),
                     (11080, 182, 302), (11340, 164, 203), (11570, 194, 103),
-                    (11800, 150, 203), (12030, 156, 306), (12280, 184, 409), (12470, 156, 304)
+                    (11800, 150, 203), (12030, 156, 306), (12280, 184, 409), (12470, 156, 304),
+                    (12730, 172, 201), (13000, 214, 309), (HollandBreakDeck, 238, 411), (13550, 180, 307), (13700, 116, 200)
                 },
                 "09.01" => new (float, float, float)[]
                 {
@@ -418,7 +421,9 @@ namespace Kommunisty.Games1
                     result = new Canopy[existing.Length + layout.Length];
                     Array.Copy(existing, result, existing.Length);
                 }
-                result[count++] = new Canopy(x, width, height);
+                bool breakable = (scene == "06.01" && center == WagonBreakDeck) ||
+                    (scene == "08.03" && center == HollandBreakDeck);
+                result[count++] = new Canopy(x, width, height) { StationBreakable = breakable };
             }
 
             if (count < result.Length)

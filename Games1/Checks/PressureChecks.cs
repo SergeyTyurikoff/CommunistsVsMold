@@ -94,11 +94,11 @@ namespace Kommunisty.Games1
             }
             Expect(ready&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"reload completion sound");
             Expect(g.Input("retry")&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"retry magazine");
-            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","07.03","09.03"}){
+            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","07.03","08.03","09.03"}){
                 foreach(int dir in new[]{-1,1}){
                     g=new SliceGame(data);
                     Expect(g.Flow.Campaign.JumpToScene(id),"scene "+id);
-                    g.WorldX=id switch {"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"09.03"=>4660,_=>220};
+                    g.WorldX=id switch {"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"08.03"=>Formation,"09.03"=>4660,_=>220};
                     g.StartRoad();g.Enemies=Array.Empty<Foe>();
                     if(id=="07.03")g.FirstHit=true;
                     Expect(g.HasStationPit,"supports "+id);
@@ -128,7 +128,39 @@ namespace Kommunisty.Games1
             Expect(!bridge.Solid&&lower.Solid,"isolated platform destruction");
             for(int i=0;i<fps/2;i++)g.Tick(1f/fps,0);
             Expect(g.Height<bridge.Height,"fall through broken crossing");
-            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 8 pit resets and 16 exits, high crossing and collapse");
+            foreach(var (scene,start,lowerX,bridgeX,nextX) in new[]{
+                ("06.01",220,14580,WagonBreakDeck,15145),("08.03",Formation,13000,HollandBreakDeck,13550)}){
+                g=new SliceGame(data);
+                Expect(g.Flow.Campaign.JumpToScene(scene),"new route "+scene);
+                g.WorldX=start;g.StartRoad();g.Enemies=Array.Empty<Foe>();
+                lower=g.ActiveCanopies.Single(c=>c.Home==lowerX);
+                bridge=g.ActiveCanopies.Single(c=>c.Home==bridgeX&&c.StationBreakable);
+                var exit=g.ActiveCanopies.Single(c=>c.Home==nextX);
+                g.WorldX=lower.Right-15;g.Height=lower.Height;g.velocity=0;
+                Expect(g.Input("jump"),"jump onto new crossing "+scene);
+                for(int i=0;i<fps*2&&!(g.Grounded&&g.Height==bridge.Height);i++)
+                    g.Tick(1f/fps,g.WorldX<bridge.Center?1:0);
+                Expect(g.Grounded&&g.Height==bridge.Height&&g.CameraLift>115,"new crossing and camera "+scene);
+                g.SmashStationSupports(g.WorldX,612-bridge.Height,55,1);
+                Expect(!bridge.Solid&&lower.Solid&&exit.Solid,"only the middle deck collapses "+scene);
+            }
+            g=new SliceGame(data);
+            Expect(g.Flow.Campaign.JumpToScene("08.03"),"holland pit");
+            g.WorldX=Formation;g.StartRoad();
+            float center=(g.PitLeft+g.PitRight)*.5f;
+            g.SmashStationSupports(center,612,105,1);
+            g.WorldX=center;
+            var walker=new Foe((int)center,1){Walker=true,Active=true};
+            g.Enemies=new[]{walker};
+            for(int i=0;i<fps*2&&walker.Rise!=StationPitBottom;i++)g.Tick(1f/fps,0);
+            Expect(walker.Rise==StationPitBottom,"walker falls to the floor of Holland pit");
+            g.WorldX=g.PitLeft-210;g.Height=g.velocity=0;
+            for(int i=0;i<fps*5&&walker.World>=g.PitLeft;i++){
+                g.Tick(1f/fps,0);
+            }
+            Expect(walker.World<g.PitLeft&&walker.Rise>=0,
+                $"walker climbs out of Holland pit: x={walker.World} rise={walker.Rise}");
+            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 18 pit exits, new crossings, camera and collapse");
         }
 
         static void StrikeChecks(CampaignData data,int fps){
@@ -511,6 +543,10 @@ namespace Kommunisty.Games1
                 Expect(g.Flow.RestoreCheckpoint("12.06","maxim",false,false),"twin checkpoint");
                 g.ResetStage();g.WorldX=LastStart("12.06");g.StartRoad();g.BoostForCheck();g.Streaming=true;
                 var foe=g.Enemies.Single();int arsenal=0;
+                var duelFrame=SliceStage.Compose(g);
+                Expect(duelFrame.Any(m=>m.text=="ПРОТИВ СВОЕГО ОТРАЖЕНИЯ")&&
+                    duelFrame.Any(m=>m.art=="hudfaces")&&duelFrame.Any(m=>m.x==873&&m.y==676&&m.text?.Contains(" / ")==true)&&
+                    duelFrame.Count(m=>m.y==29&&m.text?.Contains(" / ")==true)==2,"twin meters and protagonist HUD");
                 for(int i=0;i<fps*48&&foe.Health>0&&!g.Lost;i++){
                     if(g.MirrorThreat){
                         Expect((int)g.MirrorItem==g.MirrorStrikes%7,"attack order");
@@ -625,15 +661,18 @@ namespace Kommunisty.Games1
                 resumed.WorldX==SquareExit,"legacy luggage checkpoint");
             foreach(var (scene,item,oldBoundary,boundary) in new[]{
                 ("06.02","maxim",10360,WagonExit),("07.04","special",7880,SquareBags),
-                ("07.07","special",11340,SquareExit),("08.04","gas",9920,HollandExit)}){
+                ("07.07","special",11340,SquareExit),("08.04","gas",9920,HollandExit),
+                ("06.02","maxim",Beta152WagonExit,WagonExit),("08.04","gas",Beta152HollandExit,HollandExit)}){
                 var prior=new SliceGame(data);
                 Expect(prior.Flow.RestoreCheckpoint(scene,item,false,false),"legacy boundary scene "+scene);
                 prior.ResetStage();prior.WorldX=boundary;
-                string[] record=prior.Checkpoint().Split('|');record[0]="3";record[3]=oldBoundary.ToString();
+                string[] record=prior.Checkpoint().Split('|');
+                if(oldBoundary!=Beta152WagonExit&&oldBoundary!=Beta152HollandExit)record[0]="3";
+                record[3]=oldBoundary.ToString();
                 string legacyBody=string.Join("|",record.Take(record.Length-1));
                 var upgraded=new SliceGame(data);
                 Expect(upgraded.RestoreCheckpoint(legacyBody+"|"+CheckpointChecksum(legacyBody).ToString("X8"))&&
-                    upgraded.WorldX==boundary&&upgraded.Flow.Selected==item,"beta142 boundary migration "+scene);
+                    upgraded.WorldX==boundary&&upgraded.Flow.Selected==item,"beta142/152 boundary migration "+scene);
             }
             foreach(var (scene,start,item,oldEnd,newEnd) in new[]{
                 ("06.01",220,"maxim",10360,WagonExit),("07.03",220,"special",7880,SquareBags),

@@ -204,7 +204,7 @@ namespace Kommunisty.Games1
                             Art("minitrain",584,610+211*f*f,96,width:202);
                             Art("poses",684,612+295*f*f,224,1059,16,1444,499);
                         }
-                        if(p>.67f)Box(0,0,1280,622,Ink);
+                        if(p>.67f&&p<.92f)Box(0,0,1280,622,"17120BB0");
                     }
                     break;
                 case "05.05":
@@ -213,6 +213,12 @@ namespace Kommunisty.Games1
                     if(fall>0)Passenger(936,612-643*(1-fall*fall),208,360*fall-11*Unit((g.Time-1.6f)*3),g.Time>1.17f&&g.Time<1.66f?1:0);
                     if(g.Time>=2.1f&&g.Time<2.65f)Box(742,357,146,46,Black,"Тук-тук.",23);
                     if(g.Time>=3.3f)Box(532,495,158,46,Ink,"Тук-тук.",23,Gold);
+                    if(g.Time>3.74f){
+                        // Close in around the breach after the answering knock.
+                        float margin=430*Unit((g.Time-3.74f)/.58f);
+                        Box(0,0,margin,622,Ink);
+                        Box(1280-margin,0,margin,622,Ink);
+                    }
                     break;
             }
             Box(0,622,1280,98,Black);Box(0,622,1280,4,Gold);
