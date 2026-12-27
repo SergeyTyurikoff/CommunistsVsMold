@@ -100,7 +100,7 @@ namespace Kommunisty.Games1
 
         private void Panorama(SliceGame g)
         {
-            float offset = g.CameraX * Scroll + g.TrainOffset;
+            float offset = g.SkylineOffset;
             float overlap = g.Chapter == 1 ? 96f : 160f;
             float halfOverlap = overlap / 2f;
             int first = Math.Max(0, (int)Math.Floor((offset - halfOverlap) / Tile));
@@ -256,12 +256,18 @@ namespace Kommunisty.Games1
                 Box(right-8,RoadFloor,8,depth,"4A4036");
                 Box(left,RoadFloor+depth,right-left,18,"3F4844");
                 Box(left,RoadFloor+depth,right-left,4,"9D9E7A");
+                if(g.EarlyControls&&!g.EarlyPitCollected)Box((left+right)*.5f-45,RoadFloor+depth-31,90,25,"39271A","ТАЙНИК",15,Gold);
                 if(g.StationPitAge<.45f)
                     DrawStationFragments(left,RoadFloor,right-left,g.StationPitAge,1,depth);
                 return;
             }
             Box(left,RoadFloor,right-left,13,"685747");
+            if(g.Id=="02.08"){
+                Box(left,594,right-left,18,Black);
+                for(float x=left+5;x<right-8;x+=17)Stroke(x,608,x+6,595,6,Gold);
+            }
             Box(left,RoadFloor,right-left,3,"C8A375");
+            if(g.EarlyControls&&g.EarlyPitDamage>0)Box(left,RoadFloor+3,(right-left)*g.EarlyPitDamage/SliceGame.EarlyPitLimit,4,Red);
             for(float x=left+10;x<right-16;x+=35)
                 Stroke(x,RoadFloor+2,x+10,RoadFloor+12,2,"312A25");
         }
@@ -339,6 +345,7 @@ namespace Kommunisty.Games1
             }else if(g.Chapter==4 || canopy.Link)
                 Box(x+2,y,width-4,4,"F1C06F");
             else Ledge(g.Chapter,center,y,width);
+            if(canopy.EarlySupportDamage>0)Box(x,y+5,width*canopy.EarlySupportDamage/SliceGame.EarlyDeckLimit,4,Red);
             if(canopy.StationBreakable)
                 for(float seam=x+20;seam<x+width-10;seam+=27)
                     Stroke(seam,y+1,seam+6,y+12,2,frame);
@@ -384,6 +391,8 @@ namespace Kommunisty.Games1
             internal float LiftRange, WarningLeft, RepairLeft;
             internal bool Fragile, Link;
             internal bool StationBreakable;
+            internal int EarlySupportDamage;
+            internal float EarlyImpactAt=-10;
             internal float StationBrokenAt=-1f;
             internal int StationBreakDirection;
             internal bool Solid => RepairLeft == 0f && StationBrokenAt < 0f;
@@ -421,7 +430,7 @@ namespace Kommunisty.Games1
         internal const float CanopyFeedbackDuration = .78f;
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
         private Canopy liftDropThrough;
-        internal Canopy[] ActiveCanopies => Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
+        internal Canopy[] ActiveCanopies => InVault ? vaultDecks : Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
 
         public bool Grounded => GroundedAt(WorldX);
         bool GroundedAt(float at)
@@ -438,6 +447,7 @@ namespace Kommunisty.Games1
             liftDropThrough = null;
             StationPitOpen = false;
             stationPitBrokenAt = 0f;
+            earlyPitDamage=0;earlyPitImpactAt=-10;EarlyPitCollected=false;
             roadCanopies = Id switch
             {
                 _ when Chapter>=9=>LastPlatforms(),
@@ -486,6 +496,8 @@ namespace Kommunisty.Games1
                 _ => Array.Empty<Canopy>()
             };
             roadCanopies=BuildSkyways(roadCanopies);
+            if(EarlyControls&&!Training)foreach(var deck in roadCanopies)
+                if(!deck.Link&&!deck.Fragile&&deck.LiftRange==0&&deck.Sweep==0)deck.StationBreakable=true;
         }
 
         private static float RoadHeightAt(float height, float speed, float time) =>

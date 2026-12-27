@@ -94,17 +94,43 @@ namespace Kommunisty.Games1
             }
             Expect(ready&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"reload completion sound");
             Expect(g.Input("retry")&&!g.Reloading&&g.MagazineRounds==g.MagazineCapacity,"retry magazine");
-            foreach(string id in new[]{"02.08","03.07","04.01","04.02","04.03","06.01","07.03","08.03","09.03"}){
+            foreach(string id in new[]{"01.06","02.03","02.08","03.07","04.01","04.02","04.03","06.01","07.03","08.03","09.03"}){
                 foreach(int dir in new[]{-1,1}){
                     g=new SliceGame(data);
                     Expect(g.Flow.Campaign.JumpToScene(id),"scene "+id);
-                    g.WorldX=id switch {"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"08.03"=>Formation,"09.03"=>4660,_=>220};
+                    g.WorldX=id switch {"01.06"=>2820,"02.03"=>3750,"02.08"=>9900,"03.07"=>8250,"04.02"=>3380,"04.03"=>7360,"08.03"=>Formation,"09.03"=>4660,_=>220};
                     g.StartRoad();g.Enemies=Array.Empty<Foe>();
                     if(id=="07.03")g.FirstHit=true;
                     Expect(g.HasStationPit,"supports "+id);
                     g.WorldX=(g.PitLeft+g.PitRight)*.5f;
-                    g.SmashStationSupports(g.WorldX,612,105,dir);
+                    if(g.EarlyControls){
+                        g.rushStart=0;g.RushLeft=0; // geometry fixture only; no reinforcement during six impacts
+                        // Chapter I–II earth now deliberately needs six ordinary
+                        // 4-unit world impacts, not one. Repeated samples during
+                        // the same impact window must not accumulate damage.
+                        for(int hit=1;hit<=6;hit++){
+                            g.SmashStationSupports(g.WorldX,612,105,dir);
+                            g.SmashStationSupports(g.WorldX,612,105,dir);
+                            Expect(g.EarlyPitDamage==hit*4&&g.StationPitOpen==(hit==6),"early soil impact count "+id);
+                            if(hit<6){
+                                Expect(g.Height==0,"solid early soil before opening "+id);
+                                for(int i=0;i<(fps+1)/2;i++)g.Tick(1f/fps,0);
+                                Expect(g.Height==0&&!g.StationPitOpen,"no premature early pit fall "+id);
+                            }
+                        }
+                    }else g.SmashStationSupports(g.WorldX,612,105,dir);
                     for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
+                    if(id=="02.08"){
+                        Expect(g.InDrain&&g.Grounded,"broken grate leads underground");
+                        if(dir>0)g.WorldX=VaultEnd;
+                        Expect(g.Input("jump"),"shaft jump");
+                        for(int i=0;i<fps/3;i++)g.Tick(1f/fps,0);
+                        Expect(g.Input("jump"),"shaft double jump");
+                        for(int i=0;i<fps&&g.InVault;i++)g.Tick(1f/fps,0);
+                        Expect(!g.InVault&&g.WorldX==(dir>0?11960:g.PitLeft-95),"surface return "+dir);
+                        Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"grate reset");
+                        continue;
+                    }
                     Expect(g.Height==StationPitBottom&&g.Input("jump"),"pit fall "+id);
                     for(int i=0;i<fps*2/3;i++)g.Tick(1f/fps,dir);
                     Expect((dir<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight)&&g.Height>=0,$"pit exit {id} dir={dir} x={g.WorldX} y={g.Height} left={g.PitLeft} panel={g.PanelOpen} time={g.Time} life={g.Life}");
@@ -160,7 +186,7 @@ namespace Kommunisty.Games1
             }
             Expect(walker.World<g.PitLeft&&walker.Rise>=0,
                 $"walker climbs out of Holland pit: x={walker.World} rise={walker.Rise}");
-            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 18 pit exits, new crossings, camera and collapse");
+            Console.WriteLine($"PASS {fps} fps: impact, stun, slide, magazine, 22 pit exits, new crossings, camera and collapse");
         }
 
         static void StrikeChecks(CampaignData data,int fps){
@@ -169,7 +195,11 @@ namespace Kommunisty.Games1
             g.WorldX=g.goal;g.Arrive();
             while(!g.OnRoad&&g.Id=="04.02")g.Input("next");
             g.Enemies=Array.Empty<Foe>();
-            if(g.Input("pounce")||g.StrikeCooldown>0)throw new Exception("spent empty strike");
+            float start=g.WorldX;
+            if(!g.Input("pounce")||!g.Pouncing||g.Input("pounce"))throw new Exception("free strike input");
+            for(int i=0;i<fps;i++)g.Tick(1f/fps,0);
+            if(g.WorldX<=start+150||g.Pouncing||g.StrikeCooldown<=0)throw new Exception("free strike motion");
+            if(!g.Input("retry"))throw new Exception("restart strike test");
             var heavy=new Foe((int)g.WorldX+254,Foe.Brute){Active=true,Health=15,Stagger=2};
             g.Enemies=new[]{heavy};
             if(!g.Input("pounce")||g.Input("pounce"))throw new Exception("strike input");
@@ -239,7 +269,9 @@ namespace Kommunisty.Games1
                 var target=Dummy(dir*260);
                 var left=Dummy(dir*260-95);var right=Dummy(dir*260+95);
                 var remote=Dummy(dir*260+178);
-                var above=Dummy(dir*260+19);above.Rise=142;
+                var above=Dummy(dir*260+19);above.Rise=240;
+                // The elevated dummy must stand on a real floor now that unsupported enemies fall.
+                g.roadCanopies=new[]{new Canopy((int)above.World,120,240)};
                 var overlap=Dummy(dir*260);overlap.Kind=LastKind.Hood;
                 var dead=Dummy(dir*260-60);dead.Health=2;
                 g.Enemies=new[]{target};
@@ -285,6 +317,37 @@ namespace Kommunisty.Games1
                     throw new Exception($"courier mode={mode} hp={hp-g.Life} hits={hits} fps={fps}");
             }
             Console.WriteLine($"PASS 74-75: {fps} fps, both directions, five hits, dodge, interrupt and recovery");
+        }
+        static void MedusaPhaseHandoffChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("Medusa phase handoff: "+part);}
+            foreach(int fps in new[]{15,30,60}){
+                float dt=1f/fps;
+                var g=new SliceGame(data);
+                Expect(g.Flow.RestoreCheckpoint("11.06","mosin",false,false),"enter race");
+                g.ResetStage();g.WorldX=LastStart("11.06");g.StartRoad();
+                var boss=g.Enemies.Single();
+                boss.World=g.WorldX+400;
+                boss.Volley=1;boss.LastVolleyPhase=1;
+                boss.Health=boss.MaxHealth/2;boss.Cooldown=1.6f;
+                g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.LockedPhase==0&&Math.Abs(boss.Cooldown-MedusaPhaseHandoff)<.001f,"phase 2 rearm");
+                while(boss.LockedPhase==0&&boss.Cooldown>0)g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.LockedPhase==2&&boss.Cooldown>=LastBossWindup-dt-.001f,"phase 2 full warning");
+                boss.Health=boss.MaxHealth/4;
+                g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.LockedPhase==2,"damage must not replace the warned phase");
+                while(boss.Volley==1&&boss.Cooldown>0)g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.Volley==2&&boss.LastVolleyPhase==2&&g.Hazards.Any(h=>h.kind==4&&h.dx==-515f),"warned arc launches");
+                g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.LockedPhase==0&&Math.Abs(boss.Cooldown-MedusaPhaseHandoff)<.001f,"phase 3 rearm");
+                while(boss.LockedPhase==0&&boss.Cooldown>0)g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.LockedPhase==3&&boss.Cooldown>=LastBossWindup-dt-.001f,"phase 3 full warning");
+                while(boss.Volley==2&&boss.Cooldown>0)g.LastEnemy(boss,g.WorldX,dt);
+                Expect(boss.Volley==3&&boss.LastVolleyPhase==3&&g.Hazards.Any(h=>h.kind==CartSkid&&h.gravity==0),"ground attack follows arc");
+                float cooldown=boss.Cooldown;
+                g.LastEnemy(boss,g.WorldX,dt);
+                Expect(Math.Abs(boss.Cooldown-(cooldown-dt))<.001f,"ordinary cooldown unchanged");
+            }
         }
         static void CartArsenal(CampaignData data){
             GameSession Bout(){
@@ -527,6 +590,27 @@ namespace Kommunisty.Games1
                 Expect(cloud.OrbTime>0&&cloud.Gravity>0,"cloud fires an arcing shot "+id);
             }
             var wagon=Scene("06.01",220,true);
+            wagon.Flow.RestoreSelection("maxim");
+            foreach(float lift in new[]{0f,260f}){
+                wagon.CameraLift=lift;
+                var frame=SliceStage.Compose(wagon,false);
+                var veil=frame.Single(m=>m.paper=="87602F66");
+                int veilIndex=frame.IndexOf(veil);
+                Expect(veil.x==0&&veil.y==0&&veil.w==1280&&veil.h==720&&veil.action==null,
+                    "wagon veil stays screen-fixed without capturing input");
+                Expect(frame.FindLastIndex(m=>m.art=="wagon")<veilIndex&&frame.FindLastIndex(m=>m.art=="maxim")>veilIndex,
+                    "wagon backdrop below veil, player above it");
+            }
+            Expect(!SliceStage.Compose(Scene("07.03",220,true),false).Any(m=>m.paper=="87602F66"),
+                "contrast veil limited to the wagon");
+
+            foreach(int number in new[]{1,10,13}){
+                wagon.WorldX=(number-1)*1200+220;
+                string title="БРОНЕПОЕЗД / ВАГОН "+number;
+                var caption=SliceStage.Compose(wagon,false).Single(m=>m.x==34&&m.y==17&&m.w==271);
+                Expect(caption.text==title&&caption.size>=14&&caption.text.Length*.8f*caption.size<=caption.w-18,
+                    "full wagon caption "+number);
+            }
             Expect(wagon.Enemies.Any(e=>e.World==14650&&e.Strain==FoeStrain.Climber&&e.PounceEnabled)&&
                 wagon.Enemies.Any(e=>e.World==WagonBreakDeck&&e.Lob&&e.Rise>400)&&
                 wagon.Enemies.Any(e=>e.World==15145&&e.TacticRole==TacticRank.Ring),
@@ -681,10 +765,18 @@ namespace Kommunisty.Games1
                 loaded.WorldX=loaded.StoreWorld+161;
                 Expect(!loaded.Input("store")&&!loaded.Input("buyWater")&&!loaded.Input(rareKey),"distant store denied");
                 loaded.WorldX=loaded.StoreWorld+160;
+                if(id=="04.02"||id=="10.01"){
+                    Expect(!loaded.StorePresent&&!loaded.Input("store"),"no duplicate road kiosk");
+                    continue;
+                }
                 Expect(loaded.Input("store")&&loaded.WaterPrice==price&&
                     SliceStage.Compose(loaded).Any(m=>m.action=="buyWater"&&m.text==$"Купить · {price}"),"nearby shop and displayed price");
-                Expect(loaded.Input("buyWater")&&loaded.Coins==80-price&&loaded.Drinks==3&&loaded.Life==life&&
-                    !loaded.Input("buyWater"),"purchase stores a dose up to the saved stock limit");
+                Expect(loaded.Input("buyWater")&&loaded.Coins==80-price&&loaded.Drinks==3&&loaded.Life==life,"buy without consuming");
+                var bulk=Road(level);
+                bulk.WorldX=bulk.StoreWorld;bulk.Coins=200;
+                Expect(bulk.Input("store"),"reenter store");
+                for(int d=0;d<6;d++)Expect(bulk.Input("buyWater"),"six purchases in one visit");
+                Expect(!bulk.Input("buyWater")&&bulk.Drinks==6&&bulk.Coins==200-price*6,"capacity and price");
                 Expect(loaded.Input(rareKey)&&loaded.Coins==80-price-rareCost,"merchant upgrade cost");
                 int heal=18+loaded.HealBonus;
                 loaded.Life=45;
@@ -794,8 +886,37 @@ namespace Kommunisty.Games1
                 throw new Exception("142 facade damage survived checkpoint retry");
             Console.WriteLine("PASS 139: textured architectural breach, rubble and checkpoint reset");
         }
+        static void MoldReverseGripChecks(CampaignData data){
+            void Expect(bool ok,string part){if(!ok)throw new Exception("Mold reverse grip: "+part);}
+            var g=new SliceGame(data);
+            Expect(g.Flow.RestoreCheckpoint("12.06","mosin",false,false),"enter duel");
+            g.ResetStage();g.WorldX=LastStart("12.06");g.StartRoad();
+            Expect(g.Grounded&&g.ArmedMold&&g.Flow.Selected=="mosin","armed ground pose");
+            g.Running=true;
+            static (string,int,int,int,int,bool,float,float,float,float,float) Ink(StageMark m)
+                =>(m.art,m.l,m.t,m.r,m.b,m.flip,m.x,m.y,m.w,m.h,m.angle);
+            (StageMark body,StageMark arm) Frame(int beat,bool reverse){
+                g.Stride=60*beat;
+                g.MovingBackwards=reverse;
+                var frame=SliceStage.Compose(g,false);
+                return (frame.Single(m=>m.art=="moldrun"||m.art=="moldswing"||m.art=="moldrest"),
+                    frame.Single(m=>m.art=="arms"&&!m.equipmentIcon));
+            }
+            foreach(int direction in new[]{-1,1}){
+                g.Facing=direction;
+                for(int beat=0;beat<8;beat++){
+                    var forward=Frame(beat,false);
+                    var mirroredBeat=Frame(7-beat,false);
+                    var backward=Frame(beat,true);
+                    Expect(Ink(forward.body)!=Ink(backward.body),"different atlas cell");
+                    Expect(Ink(backward.body)==Ink(mirroredBeat.body)&&Ink(backward.arm)==Ink(mirroredBeat.arm),
+                        $"body and grip share the reversed beat {beat}, facing {direction}");
+                    Expect(backward.body.flip==(direction<0)&&backward.arm.flip==(direction<0),"aim direction preserved");
+                }
+            }
+        }
         internal static void PressureChecks(CampaignData data){
-            MixChecks(data);CartChecks(data);CartArsenal(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
+            MixChecks(data);CartChecks(data);MedusaPhaseHandoffChecks(data);CartArsenal(data);MoldReverseGripChecks(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
             foreach(int fps in new[]{15,30,60})LineAssaultChecks(data,fps);
             BetaRouteChecks(data);
             ReleaseRouteChecks(data);

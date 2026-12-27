@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
@@ -6,6 +7,107 @@ namespace Kommunisty.Games1
     {
         Canopy[] fieldCover = Array.Empty<Canopy>();
         private const int WagonBreakDeck=14890, HollandBreakDeck=13290;
+
+        bool EarlySkywayRoad => OnRoad && !Arena && !RivalActive && !Duel && !Training && !Baggage &&
+            Id is ("02.03" or "02.08" or "03.01" or "03.03" or "03.04" or "03.07" or "03.13" or
+                "04.01" or "04.02" or "04.03");
+
+        void PrepareEarlySkyway()
+        {
+            if (!EarlySkywayRoad) return;
+
+            // Each crossing has a lower span and a stair to the street at either end.
+            switch (Id)
+            {
+                case "02.03":
+                    AddEarlySkyway(8050, 8170, (7300,142,69), (7470,150,116), (7665,148,216), (7860,126,317),
+                        (8050,142,240), (8270,156,335), (8490,148,243), (8655,148,144), (8830,145,54));
+                    break;
+                case "02.08":
+                    AddEarlySkyway(11045, 11070, (10230,144,74), (10425,144,165), (10620,140,251),
+                        (10835,122,355), (11045,136,258), (11260,154,350), (11275,146,279),
+                        (11275,146,177), (11305,150,88));
+                    break;
+                case "03.01":
+                    AddEarlySkyway(1020, 1150, (430,124,98), (565,116,194), (810,136,293), (1020,150,293),
+                        (1215,166,320), (1235,166,228), (1395,148,132), (1545,154,48));
+                    break;
+                case "03.03":
+                    AddEarlySkyway(4070, 4040, (3385,124,57), (3440,168,108), (3650,132,210), (3855,138,312),
+                        (4070,154,239), (4245,152,330), (4440,152,228), (4640,148,130), (4815,150,60));
+                    break;
+                case "03.04":
+                    AddEarlySkyway(6780, 6790, (5985,124,66), (6120,146,123), (6325,114,225), (6560,132,317),
+                        (6780,164,242), (7015,154,334), (7025,154,265), (7135,134,208), (7235,178,152), (7425,148,75));
+                    break;
+                case "03.07":
+                    AddEarlySkyway(9000, 8870, (8430,112,96), (8600,130,141), (8745,108,208),
+                        (8960,154,170), (9105,132,205), (9115,138,105));
+                    break;
+                case "03.13":
+                    AddEarlySkyway(13555, 13370, (12675,106,103), (12825,142,156), (12990,112,227), (13135,142,265),
+                        (13270,126,301), (13555,212,236), (13770,144,328), (13830,156,275), (13950,138,193),
+                        (13950,138,111), (14110,138,65));
+                    break;
+                case "04.01":
+                    // This stair starts beyond the tutorial's first roof and drop.
+                    AddEarlySkyway(1556, -1, (1324,132,314), (1450,120,369),
+                        (1556,150,270), (1765,158,342), (1870,142,252), (1925,134,155), (2080,160,63));
+                    break;
+                case "04.02":
+                    AddEarlySkyway(4620, 4590, (4200,138,88), (4285,133,172), (4200,138,251), (4410,124,354),
+                        (4620,140,255), (4800,150,344), (4960,158,248), (5090,140,181), (5070,190,110), (5250,142,62));
+                    break;
+                case "04.03":
+                    AddEarlySkyway(9750, 9820, (8840,140,95), (9040,140,156), (9240,120,231), (9480,126,311),
+                        (9750,220,238), (9960,154,335), (9990,152,258), (10210,132,155), (10400,150,65));
+                    break;
+            }
+        }
+
+        void AddEarlySkyway(float crest, float sentry, params (float Center, float Width, float Height)[] stairs)
+        {
+            var bridge = Array.Find(roadCanopies, deck => deck.Home == crest && deck.Height >= 260f &&
+                FixedSkywayDeck(deck));
+            if (bridge == null) return;
+
+            // Lay out the whole bypass before changing the bridge or any existing deck.
+            var added = new List<Canopy>(stairs.Length);
+            for (int i = 0; i < stairs.Length; i++)
+            {
+                var (center, width, height) = stairs[i];
+                var step = Array.Find(roadCanopies, deck => deck.Home == center && deck.Height == height &&
+                    deck != bridge && deck.Solid);
+                if (step == null)
+                {
+                    step = new Canopy(center, width, height) { CoinTaken = true };
+                    if (step.Left <= origin || step.Right >= goal ||
+                        (HasStationPit && step.Left < PitRight && step.Right > PitLeft))
+                        return;
+                    // A procedural connector can already occupy this rung.
+                    if (Array.Exists(roadCanopies, d => d.Link &&
+                        Math.Abs(d.Home-center) <= d.Half+step.Half && Math.Abs(d.Height-height)<92f))
+                        continue;
+                    added.Add(step);
+                }
+            }
+
+            int count = roadCanopies.Length;
+            Array.Resize(ref roadCanopies, count + added.Count);
+            added.CopyTo(roadCanopies, count);
+            bridge.StationBreakable = true;
+
+            // Keep the original encounter and tactic assignment, with one foe guarding the span.
+            if (sentry < 0) return; // Keep the moving trolley lesson clear.
+            var guard = Array.Find(Enemies, e => e.World == sentry && e.Rise == 0f && e.Kind == LastKind.Plain &&
+                e.Strain == FoeStrain.None && !e.Crew && !e.Dormant);
+            if (guard == null) return;
+            guard.World = Math.Max(bridge.Left + 18f, Math.Min(bridge.Right - 18f, guard.World));
+            guard.Rise = bridge.Height;
+        }
+
+        static bool FixedSkywayDeck(Canopy deck) => deck.Solid && !deck.StationBreakable && !deck.Fragile &&
+            deck.Sweep == 0f && deck.LiftRange == 0f;
 
         Canopy[] AddFieldCover(Canopy[] existing)
         {
@@ -244,7 +346,8 @@ namespace Kommunisty.Games1
                     (4165, 120, 224), (4700, 136, 302), (4960, 132, 410), (5210, 155, 274),
                     (5330, 150, 108), (5515, 136, 188), (6240, 138, 248), (6470, 124, 352),
                     (6675, 144, 431), (7110, 136, 105), (7665, 148, 216), (7860, 126, 317),
-                    (8050, 142, 420), (9320, 132, 270), (9530, 136, 367)
+                    (8050, 142, 420), (8270, 156, 335), (8490, 148, 243),
+                    (8720, 138, 357), (8950, 166, 417), (9130, 130, 312), (9320, 132, 270), (9530, 136, 367)
                 },
                 "02.08" => new (float, float, float)[]
                 {

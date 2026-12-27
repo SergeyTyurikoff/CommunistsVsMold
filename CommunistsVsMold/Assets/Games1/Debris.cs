@@ -181,7 +181,10 @@ namespace Kommunisty.Games1
                 _ => ("E7EDAF", "82994B", "C5AA6A")
             };
             uint grain = falling ? (uint)e.World : (uint)(397 * e.Style + 127 * e.Health + 1);
-            for (int i = 0; i < (falling ? 15 : 6); i++)
+            // Keep a few spores in the death burst when the blood fountain already fills the space.
+            int flecks = falling && !g.ShowsHitBlood(e) ? 15 : 6;
+            string alpha = ((int)(225f * fade)).ToString("X2");
+            for (int i = 0; i < flecks; i++)
             {
                 int kind = i % 3;
                 float scatter = PrintRandom(ref grain) - .5f;
@@ -193,7 +196,6 @@ namespace Kommunisty.Games1
                     : PrintFall(startY + scatter * 34f, vy, e.Foot - 9f, elapsed);
                 if (py < Math.Max(155f, e.Top + 12f) || NearMoldBar(g, px, py, size + 3f)) continue;
 
-                string alpha = ((int)(225f * fade)).ToString("X2");
                 if (kind == 0)
                     Box(px - size * .5f, py - size * .5f, size, size, spore + alpha);
                 else if (kind == 1)

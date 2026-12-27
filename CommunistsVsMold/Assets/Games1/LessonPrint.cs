@@ -13,10 +13,10 @@ namespace Kommunisty.Games1
                     cue = "Держи D и иди";
                     break;
                 case 1:
-                    cue = "Жми W и прыгай";
+                    cue = g.EarlyControls?"Пробел / W — прыжок":"Жми W и прыгай";
                     break;
                 case 2:
-                    cue = "Жми Shift и рвани";
+                    cue = g.EarlyControls?"Держи Shift и беги":"Жми Shift и рвани";
                     break;
                 case 3:
                     cue = g.OnDeck ? "Жми S для спуска" : "Жми S и скользи";
@@ -34,7 +34,7 @@ namespace Kommunisty.Games1
 
             DrawStep(0, "Ход");
             DrawStep(1, "Прыжок");
-            DrawStep(2, "Рывок");
+            DrawStep(2, g.EarlyControls?"Бег":"Рывок");
             DrawStep(3, "Подкат");
             DrawStep(4, "Кипяток");
 

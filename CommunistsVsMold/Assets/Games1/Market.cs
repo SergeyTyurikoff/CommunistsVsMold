@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Kommunisty.Games1
 {
@@ -26,6 +27,8 @@ namespace Kommunisty.Games1
             }
 
             internal string ForgeAction(int level) => "forge" + level + Key.Substring(3);
+            internal string SellAction => "sell" + Key.Substring(3);
+            internal int Refund => Cost / 2;
         }
 
         private static readonly MarketRare[] marketRares =
@@ -76,16 +79,50 @@ namespace Kommunisty.Games1
         internal float RareSpeed => HasRare(RareInsoles) ? 1f + InsoleSpeedPercent / 100f : 1f;
         internal float RareDamageScale => HasRare(RareCharm) ? 1f - CharmGuardPercent / 100f : 1f;
 
+        internal bool CanEquipFromBag(string item) =>
+            (BagOpen || StoreOpen) && !CellarOpen && !StreetOpen && CanSwitch &&
+            Id is not ("03.05" or "03.11" or "03.14") && (Id != "02.06" || Beat > 0) &&
+            item != Flow.Selected && OwnsGear(Array.IndexOf(Equipment,item));
+
         // All existing actions, including "master", continue down the caller's input path.
         internal bool MarketInput(string key)
         {
-            if (!StoreOpen || CellarOpen)
+            if(InventoryOpen&&key!=null&&key.StartsWith("pack:",StringComparison.Ordinal)){
+                if(!int.TryParse(key.Substring(5),out int id)||Pack.Cell(id)<0)return false;
+                if(id>=7){ PackPin=id;return true; }
+                key="equip:"+Equipment[id];
+            }
+            const string equipPrefix = "equip:";
+            if (key != null && key.StartsWith(equipPrefix, StringComparison.Ordinal))
+            {
+                string item = key.Substring(equipPrefix.Length);
+                if (!CanEquipFromBag(item))
+                    return false;
+
+                Flow.RestoreSelection(item);
+                if (Flow.Selected != item)
+                    return false;
+                CancelReload();
+                burst = 0;
+                return true;
+            }
+
+            if (!StoreOpen || CellarOpen || StreetOpen)
                 return false;
             if (BazaarInput(key))
                 return true;
 
             foreach (var rare in marketRares)
             {
+                if (key == rare.SellAction)
+                {
+                    if (ForgeLevel(rare) != 1 || !CanReceiveSale(rare.Refund))
+                        return false;
+
+                    RareMask &= ~rare.Bit;
+                    Coins += rare.Refund;
+                    return true;
+                }
                 if (rare.Key != key)
                     continue;
                 int price = RarePrice(rare);
@@ -105,223 +142,237 @@ namespace Kommunisty.Games1
         private const string MarketInk = "251D19", MarketPaper = "F3DEAE", MarketIvory = "FFECC6";
         private const string MarketBrick = "813527", MarketPine = "234C43", MarketGold = "E6AE57";
         private const string MarketFaded = "DDD0AB", MarketMuted = "514336", MarketCut = "C9A677";
-        private const int MarketCenter = 334, MarketRight = 794, MarketWidth = 442;
-
-        void Market(SliceGame g)
-        {
-            if (!g.PanelOpen || !g.BagAvailable || g.StatsOpen || g.CellarOpen)
-                return;
-
-            bool shop = g.StoreOpen;
-            string accent = shop ? MarketPine : MarketBrick;
-            Box(0, 0, 1280, 720, "15110ED9", key: "close");
-            Box(24, 24, 1232, 672, MarketInk, key: "panel");
-            Box(28, 28, 1224, 664, MarketCut);
-            Box(34, 34, 1212, 652, MarketPaper);
-            Box(40, 40, 1200, 84, accent);
-            Box(40, 120, 1200, 4, MarketGold);
-            Box(48, 42, 270, 76, null, shop ? "ЛАВКА" : "РЮКЗАК", 44, MarketIvory);
-
-            MarketButton(334, 57, 162, "I  /  Рюкзак", shop ? "bag" : null, active: !shop);
-            MarketButton(506, 57, 162, g.StoreAvailable ? "B  /  Лавка" : "Лавка закрыта",
-                g.StoreAvailable && !shop ? "store" : null, active: shop);
-            Box(684, 57, 154, 48, MarketInk, $"Монеты  {g.Coins}", 20, MarketGold);
-            Box(848, 57, 191, 48, MarketInk, $"ОЗ  {(int)Math.Ceiling(g.Life)} / {g.MaxLife}", 20, MarketIvory);
-            MarketButton(1055, 57, 173, "Esc  /  Закрыть", "close");
-
-            MarketPoster(g, shop, accent);
-            MarketHeading(MarketCenter, 142, "РАСХОДНИКИ", accent);
-            MarketWater(g);
-
-            MarketHeading(MarketCenter, 360, "ПЕЧАТИ", accent);
-            MarketPrint(g, 400, SliceGame.PowerPrint, "Печать силы", "+1 к урону оружия", "buyPower");
-            MarketPrint(g, 480, SliceGame.LongDash, "Длинный рывок", "+33% к длине рывка", "buyDash");
-            MarketPrint(g, 560, SliceGame.GuardPrint, "Печать защиты", "−25% урона от врагов", "buyGuard");
-
-            MarketHeading(MarketRight, 142, "РЕДКОСТИ", accent);
-            int y = 182;
-            int rareCount = 0;
-            foreach (var rare in SliceGame.MarketRares)
-            {
-                MarketRareSlot(g, y, rare);
-                if (g.HasRare(rare.Bit))
-                    rareCount++;
-                y += 86;
+        private const string MarketSlate = "382E25", MoonGreen = "80C66C";
+        const int GoodsX=37, GoodsWidth=578, GoodsCell=284;
+        void MarketFrame(int x,string title,string subtitle){
+            Box(x,6,622,708,"0F0C0B",key:"panel");
+            Art("pillframe",x+311,713,706,width:620);
+            Box(x+19,24,584,671,"1C120FB8");
+            Box(x+23,28,576,43,MarketBrick);
+            Box(x+23,71,576,2,MarketGold);
+            Box(x+31,28,285,43,null,title,25,MarketIvory);
+            Box(x+326,33,265,32,"301C15",subtitle,16,MarketGold);
+            for(int i=0;i<2;i++){
+                int r=x+(i==0?25:597);
+                Box(r-3,46,6,6,MarketGold);
+                Box(r-3,676,6,6,MarketGold);
             }
-            MarketMaster(g);
-
-            BazaarFooter(g, shop, rareCount);
         }
 
-        private void MarketButton(int x, int y, int width, string label, string key, bool active = false)
-        {
-            string paper = active ? MarketGold : MarketInk;
-            Box(x, y, width, 48, paper, label, 19, active ? MarketInk : MarketIvory, key ?? "panel");
-        }
-
-        private void MarketHeading(int x, int y, string title, string accent)
-        {
-            Box(x, y, MarketWidth, 32, accent, title, 19, MarketIvory);
-            Cutout(x + 9, y + 10, 30, 12, MarketGold, 0, 6, 30, 0, 24, 12);
-            Cutout(x + MarketWidth - 39, y + 10, 30, 12, MarketGold, 0, 0, 30, 6, 6, 12);
-        }
-
-        private void MarketPoster(SliceGame g, bool shop, string accent)
-        {
-            string title = "НА ПРИВАЛЕ", place = null;
-            if (shop)
-            {
-                (title, place, accent) = g.CurrentMerchant switch
-                {
-                    SliceGame.MarketMerchant.Kiosk => ("КИОСКЁР", "Киоск у дороги", MarketBrick),
-                    SliceGame.MarketMerchant.Quartermaster => ("ИНТЕНДАНТ", "Походный склад", "5A4329"),
-                    SliceGame.MarketMerchant.Attendant => ("ПРОВОДНИЦА", "Лавка в пути", MarketPine),
-                    _ => ("СТАРЬЁВЩИК", "Рынок на обочине", "59374B")
+        void Market(SliceGame g){
+            if(!g.InventoryOpen)return;
+            g.SyncPack();
+            Box(0,0,1280,720,g.StoreOpen?"100B09BB":"100B0948",key:"close");
+            if(g.StoreOpen){
+                string merchant=(g.Guest,g.CurrentMerchant) switch{
+                    (1,_)=>"ТРАВНИЦА",(2,_)=>"ЧАСОВЩИК",
+                    (_,SliceGame.MarketMerchant.Kiosk)=>"КИОСК У ДОРОГИ",
+                    (_,SliceGame.MarketMerchant.Quartermaster)=>"ПОХОДНЫЙ СКЛАД",
+                    (_,SliceGame.MarketMerchant.Attendant)=>"ЛАВКА В ПУТИ",_=>"РЫНОК НА ОБОЧИНЕ"
                 };
+                MarketFrame(15,merchant,$"В кошельке   {g.Coins} мон.");
+                int right=GoodsX+GoodsWidth-GoodsCell;
+                MarketSupply(g,GoodsX,90,false);
+                MarketSupply(g,right,90,true);
+                MarketPrint(g,GoodsX,188,SliceGame.PowerPrint,"Печать силы","+1 к урону оружия","buyPower");
+                MarketPrint(g,right,188,SliceGame.LongDash,"Длинный рывок","+33% к длине рывка","buyDash");
+                MarketPrint(g,GoodsX,286,SliceGame.GuardPrint,"Печать защиты","−25% урона от врагов","buyGuard");
+                MarketMaster(g,right,286);
+                for(int i=0;i<4;i++)MarketRareOffer(g,i%2==0?GoodsX:right,384+98*(i/2),SliceGame.MarketRares[i]);
+                Box(38,582,576,26,MarketInk,"ДРУГИЕ ТОРГОВЦЫ",14,MarketCut);
+                Box(38,613,283,41,g.BazaarHerbalist?MarketPine:MarketSlate,g.BazaarHerbalist?"Травница  ·  сбор и оберег":$"Травница  ·  с гл. {SliceGame.HerbalistChapter}, разговор E",15,MarketIvory,g.BazaarHerbalist?"guest1":"panel");
+                Box(331,613,283,41,g.BazaarWatchmaker?MarketPine:MarketSlate,g.BazaarWatchmaker?"Часовщик  ·  бирка и стельки":$"Часовщик  ·  победы {g.Wins}/{SliceGame.WatchmakerWins}",15,MarketIvory,g.BazaarWatchmaker?"guest2":"panel");
+                Box(38,660,576,29,MarketInk,g.Guest==0?"I    /    Оставить только рюкзак":"←    К лавочнику",16,MarketGold,g.Guest==0?"bag":"guest0");
             }
-
-            if(shop&&g.Guest==1)(title,place,accent)=("ТРАВНИЦА","Тайная аптека","295244");
-            if(shop&&g.Guest==2)(title,place,accent)=("ЧАСОВЩИК","Мастерская","473458");
-            Box(44, 142, 272, 486, MarketInk);
-            Box(48, 146, 264, 478, accent);
-            Box(55, 153, 250, 464, MarketGold);
-            Box(58, 156, 244, 458, accent);
-            Box(58, 160, 244, 56, null, title, 29, MarketIvory);
-            Box(72, 218, 216, 2, MarketGold);
-
-            // Carved rays leave an uninterrupted centre for the existing portraits and icon.
-            for (int i = 0; i < 9; i++)
-            {
-                int y = 240 + 24 * i;
-                int skew = 3 * (4 - i);
-                Cutout(62, y, 92, 26, MarketGold, 0, 12, 92, 12 + skew, 0, 17);
-                Cutout(206, y, 92, 26, MarketGold, 0, 12 + skew, 92, 12, 92, 17);
-            }
-            Cutout(112, 248, 136, 176, MarketGold, 68, 0, 136, 62, 125, 127, 68, 176, 12, 130, 0, 63);
-            Cutout(132, 266, 96, 142, MarketPaper, 48, 0, 96, 48, 88, 104, 48, 142, 9, 107, 0, 49);
-
-            if(shop&&g.Guest!=0)GuestBadge(g.Guest);
-            else if (shop)
-                MarketMerchantPortrait(g.CurrentMerchant);
-            else
-                HudIcon(6, 180, 453, 196);
-
-            Cutout(58, 455, 244, 41, MarketInk, 0, 15, 244, 0, 244, 41, 0, 41);
-            for (int i = 0; i < 12; i++)
-            {
-                int x = 68 + 19 * i;
-                Cutout(x, 476, 12, 9, MarketCut, 0, 8, 8, 0, 12, 0, 4, 9);
-            }
-
-            Box(58, 496, 244, 118, MarketInk);
-            if (shop)
-            {
-                Box(62, 505, 236, 42, null, place, 23, MarketIvory);
-                Box(62, 550, 236, 29, null, $"Глава {g.Chapter}", 18, MarketGold);
-                if(g.Guest==0)Box(62, 581, 236, 25, null, "Улучшайте купленные редкости", 15, MarketIvory);
-                else Box(65,577,230,31,MarketGold,"Вернуться в лавку",16,Black,"guest0");
-            }
-            else
-            {
-                int count = g.Drinks;
-                string status = count == 0 ? "Расходников нет" : g.Life < g.MaxLife ? "Можно лечиться" : "Здоровье полное";
-                Box(62, 505, 236, 42, null, $"Кипяток   {count} / {SliceGame.WaterLimit}", 23, MarketIvory);
-                Box(62, 550, 236, 29, null, status, 18, MarketGold);
-            }
+            MarketBag(g);
         }
 
-        private void MarketMerchantPortrait(SliceGame.MarketMerchant merchant)
-        {
-            switch (merchant)
-            {
-                case SliceGame.MarketMerchant.Kiosk:
-                    Art("squarecast", 180, 472, 243, 68, 642, 532, 1230);
-                    break;
-                case SliceGame.MarketMerchant.Quartermaster:
-                    Art("officer", 178, 471, 241, 170, 13, 598, 712, flip: true);
-                    break;
-                case SliceGame.MarketMerchant.Attendant:
-                    Art("inspector", 180, 469, 235, flip:true, width:157);
-                    break;
-                case SliceGame.MarketMerchant.Salvager:
-                    Art("stationcast",180,470,235,74,0,493,626);
-                    break;
+        void PaperSlot(SliceGame g,int x,int y,string caption,int id){
+            Box(x,y,114,85,id>=0?MarketGold:"846641");
+            Box(x+2,y+2,110,81,"16130FEF");
+            Box(x+3,y+3,108,22,id>=0?MarketPine:MarketSlate,caption,14,MarketIvory);
+            if(id<0){
+                Box(x+4,y+29,106,47,null,"—",24,MarketCut);return;
+            }
+            ItemIcon(id,x+57,y+47,92,39);
+            Box(x+3,y+65,108,18,null,id switch{2=>"Мосина",5=>"Проводница",6=>"Навык",9=>"Стельки",10=>"Оберег",_=>g.ItemName(id)},13,MarketGold);
+            Box(x,y,114,85,null,key:id<7?"equip:"+SliceGame.Equipment[id]:"pack:"+id);
+        }
+
+        private void MarketBag(SliceGame g){
+            MarketFrame(646,"РЮКЗАК",$"ОЗ   {(int)Math.Ceiling(g.Life)} / {g.MaxLife}     ·     {g.Coins} мон.");
+            int equipped=g.Equipped;
+            int reserve=-1;
+            for(int i=0;i<7;i++)if(i!=equipped&&g.Pack.Cell(i)>=0){reserve=i;break;}
+            // Cut the standing figure directly from the player's existing pose sheet.
+            Box(829,82,256,207,"20161495");
+            for(int i=0;i<12;i++){
+                double a=i*Math.PI/6;
+                Stroke(957,181,957+99*(float)Math.Cos(a),181+95*(float)Math.Sin(a),1,"B88D493D");
+            }
+            Art("poses",957,293,214,44,15,432,499);
+            void CharmSlot(int x,int y,int id,string hint){
+                bool owned=g.Pack.Cell(id)>=0;
+                Box(x,y,48,48,owned?MarketGold:"926B3D",key:owned?"pack:"+id:"panel");
+                Box(x+2,y+2,44,44,owned?MarketPine:"231C16D8");
+                if(owned)ItemIcon(id,x+24,y+24,40,40);
+                else Box(x+2,y+2,44,44,null,hint,13,MarketCut);
+            }
+            Stroke(804,148,912,165,1,MarketCut);
+            Stroke(1114,148,995,166,1,MarketCut);
+            Stroke(804,236,927,238,1,MarketCut);
+            Stroke(1114,236,983,232,1,MarketCut);
+            CharmSlot(886,144,7,"Сбор");
+            CharmSlot(987,199,8,"Бирка");
+            PaperSlot(g,692,107,"В РУКЕ",equipped);
+            PaperSlot(g,1110,107,"ЗАПАС",reserve);
+            PaperSlot(g,692,198,"ОБЕРЕГ",g.Pack.Cell(10)>=0?10:-1);
+            PaperSlot(g,1110,198,"ОБУВЬ",g.Pack.Cell(9)>=0?9:-1);
+            Box(820,264,274,24,"211814EC","В. И. ЛЕНИН   ·   УР. "+g.Level,15,MarketGold);
+            Box(682,298,550,24,"52341C",$"1   КИПЯТОК   {g.Drinks}/{SliceGame.WaterLimit}                         2   САМОГОНКА   {g.Medkits}/{SliceGame.MedkitLimit}",15,MarketIvory);
+            for(int i=0;i<8;i++)MarketBeltCell(g,682+69*i,i>=6,i>=6?i-6<g.Medkits:i<g.Drinks);
+            Box(682,370,550,2,MarketCut);
+            for(int c=0;c<40;c++){
+                int x=SliceGame.GridX+c%10*SliceGame.CellW,y=SliceGame.GridY+c/10*SliceGame.CellH;
+                Box(x,y,54,47,"76583A");
+                Box(x+1,y+1,52,45,"161411");
+                Box(x+3,y+3,48,41,"221F19");
+            }
+            for(int i=0;i<PackGrid.Count;i++){
+                int c=g.Pack.Cell(i);
+                if(c<0)continue;
+                int x=682+c%10*55,y=384+c/10*48,w=PackGrid.Width(i)*55-1,h=PackGrid.Height(i)*48-1;
+                bool selected=i==equipped||i==g.PackPin;
+                Box(x,y,w,h,i==g.PackHover?MarketIvory:selected?MarketGold:"90744B",key:"pack:"+i);
+                Box(x+2,y+2,w-4,h-4,selected?"513A20":i>=7?"193B33":"2E2921");
+                ItemIcon(i,x+w/2,y+h/2,w-8,h-5);
+                if(selected)Box(x+4,y+4,7,7,MarketGold);
+            }
+            int first=g.PackPin>=0?g.PackPin:equipped;
+            int second=g.PackHover>=0&&g.PackHover!=first?g.PackHover:first!=equipped?equipped:reserve;
+            Comparison(g,682,first,g.PackPin>=0?"ВЫБРАНО":"В РУКЕ");
+            Comparison(g,962,second,"СРАВНИТЬ");
+            Box(682,638,550,20,null,"ЛКМ  ·  взять или перетащить      ПКМ  ·  закрепить для сравнения",14,MarketIvory);
+            Box(682,661,265,29,g.StoreAvailable?MarketPine:MarketSlate,g.StoreOpen?"I   /   Только рюкзак":g.StoreAvailable?"B   /   Открыть лавку":"Лавка далеко",16,MarketIvory,g.StoreOpen?"bag":g.StoreAvailable?"store":"panel");
+            Box(963,661,269,29,MarketBrick,"Esc   /   Закрыть",16,MarketIvory,"close");
+            if(g.PackDrag>=0){
+                int drag=g.PackDrag,cell=g.PackTarget;
+                int w=PackGrid.Width(drag)*55,h=PackGrid.Height(drag)*48;
+                if(cell>=0&&cell%10+PackGrid.Width(drag)<=10&&cell/10+PackGrid.Height(drag)<=4)
+                    Box(682+cell%10*55,384+cell/10*48,w-1,h-1,g.Pack.CanMove(drag,cell)?"65DB8180":"DD443788");
+                float px=Math.Max(w/2,Math.Min(1280-w/2,g.PackX)),py=Math.Max(h/2,Math.Min(720-h/2,g.PackY));
+                Box(px-w/2,py-h/2,w,h,"0F0C0DBB");
+                ItemIcon(drag,px,py,w-6,h-6);
             }
         }
-
-        private void MarketWater(SliceGame g)
-        {
-            const int y = 182;
-            bool shop = g.StoreOpen;
-            int count = g.Drinks, limit = SliceGame.WaterLimit, price = g.WaterPrice;
-            string unavailable;
-            if (shop)
-                unavailable = count >= limit ? "Рюкзак полон" : MarketShortfall(g, price);
-            else
-                unavailable = count == 0 ? "Нет запаса" : g.Life >= g.MaxLife ? "Здоровье полное" : null;
-
-            string label = shop ? MarketBuyLabel(price) : "Выпить";
-            string key = unavailable == null ? (shop ? "buyWater" : "useWater") : null;
-            int heal = SliceGame.WaterHealing + g.HealBonus;
-            int restored = Math.Min(heal, Math.Max(0, g.MaxLife-(int)Math.Ceiling(g.Life)));
-            string detail = shop ? $"{count} / {limit}   ·   до +{heal} ОЗ" :
-                $"{count} / {limit}   ·   сейчас +{(count>0?restored:0)} ОЗ";
-            MarketSlot(MarketCenter, y, 76, "Кипяток", detail, unavailable ?? label, key, shop ? MarketPine : MarketBrick);
-            HudIcon(4, MarketCenter + 36, y + 68, 60);
+        void Comparison(SliceGame g,int x,int id,string role){
+            Box(x,581,270,54,"181511");
+            if(id<0){Box(x,581,270,54,null,"Пусто",15,MarketCut);return;}
+            Box(x,581,270,25,null,role+"   ·   "+g.ItemName(id),14,MarketGold);
+            Box(x,605,270,27,null,g.ItemDetail(id),15,MarketIvory);
         }
 
-        private void MarketPrint(SliceGame g, int y, int print, string name, string effect, string buyKey)
+        private void MarketBeltCell(SliceGame g, int x, bool moon, bool filled)
         {
-            bool owned = g.HasPrint(print);
+            const int y = 323;
+            bool available = filled && (!moon || g.MoonshineUnlocked);
+            string key = available && g.Life < g.MaxLife ? (moon ? "useMoon" : "useWater") : "panel";
+            Box(x, y, 66, 48, available ? MarketGold : MarketCut, key: key);
+            Box(x + 2, y + 2, 62, 44, MarketInk);
+            if (filled && !moon)
+                HudIcon(4, x + 33, y + 45, 42);
+            if (moon)
+                MarketBottle(x + 33, y + 5, available ? MoonGreen : "46604A");
+        }
+
+        private void MarketBottle(int cx, int y, string color)
+        {
+            Box(cx - 5, y, 10, 5, MarketGold);
+            Box(cx - 4, y + 5, 8, 10, color);
+            Cutout(cx - 11, y + 13, 22, 24, color, 7, 0, 15, 0, 22, 7, 22, 24, 0, 24, 0, 7);
+            Box(cx - 8, y + 22, 16, 8, MarketPine);
+        }
+
+        private void MarketSupply(SliceGame g, int x, int y, bool moon)
+        {
+            string name = moon ? "Самогонка" : "Кипяток";
+            int count = moon ? g.Medkits : g.Drinks;
+            int limit = moon ? SliceGame.MedkitLimit : SliceGame.WaterLimit;
+            int price = moon ? g.MoonshinePrice : g.WaterPrice;
+            int heal = moon ? SliceGame.MoonshineHealing : SliceGame.WaterHealing + g.HealBonus;
+            bool unlocked = !moon || g.MoonshineUnlocked;
+            int refund = price / 2;
+            string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "После первого превращения";
+            string buyStatus = !unlocked ? "Закрыто" : count >= limit ? $"Полный запас · {price}" : MarketShortfall(g, price);
+            bool hasStock = unlocked && count > 0;
+            bool canSell = hasStock && g.CanReceiveSale(refund);
+            string sellStatus = hasStock && !canSell ? "Лимит монет" : $"Продать · {refund}";
+            MarketOffer(x, y, name, detail, buyStatus ?? MarketBuyLabel(price),
+                buyStatus == null ? (moon ? "buyMoon" : "buyWater") : null,
+                sellStatus, canSell ? (moon ? "sellMoon" : "sellWater") : null, moon ? MoonGreen : MarketPaper);
+        }
+
+        private void MarketPrint(SliceGame g, int x, int y, int print, string name, string effect, string key)
+        {
             int price = g.Price(print);
-            string status = owned ? "Действует" : g.StoreOpen ? MarketShortfall(g, price) : "Нет печати";
-            MarketSlot(MarketCenter, y, 68, name, effect, status ?? MarketBuyLabel(price),
-                status == null ? buyKey : null, MarketBrick);
-
-            int x = MarketCenter + 36;
-            if (print == SliceGame.LongDash)
-                HudIcon(1, x, y + 60, 53);
-            else if (print == SliceGame.GuardPrint)
-                MarketShield(x, y + 34);
-            else
-            {
-                Cutout(x - 20, y + 14, 40, 40, MarketGold, 20, 0, 27, 20, 20, 40, 13, 20);
-                Cutout(x - 20, y + 14, 40, 40, MarketGold, 0, 20, 20, 13, 40, 20, 20, 27);
-            }
+            string status = g.HasPrint(print) ? "Действует" : !g.StoreOpen ? $"В лавке · {price}" : MarketShortfall(g, price);
+            MarketOffer(x, y, name, effect, status ?? MarketBuyLabel(price), status == null ? key : null);
         }
 
-        private void MarketMaster(SliceGame g)
+        private void MarketMaster(SliceGame g, int x, int y)
         {
-            const int y = 530;
-            int bit = g.MasterBit;
-            bool hasOffer = bit != 0;
-            bool owned = hasOffer && (g.MasterMask & bit) != 0;
-            int price = hasOffer ? g.MasterPrice : 0;
-            string status = owned ? "Действует" : !hasOffer ? "Нет улучшения"
-                : g.StoreOpen ? MarketShortfall(g, price) : "В лавке";
+            int price = g.MasterPrice;
+            string status = g.MasterBit == 0 ? "Выберите оружие" : g.Mastered ? "Действует" :
+                !g.StoreOpen ? $"В лавке · {price}" : MarketShortfall(g, price);
+            MarketOffer(x, y, g.MasterBit == 0 ? "Мастерство" : g.MasterName,
+                g.MasterBit == 0 ? "Для предмета в руках" : g.MasterEffect,
+                status ?? MarketBuyLabel(price), status == null ? "master" : null);
+        }
 
-            Box(MarketRight, y, MarketWidth, 98, MarketInk);
-            Box(MarketRight + 2, y + 2, MarketWidth - 4, 94, MarketIvory);
-            Box(MarketRight + 4, y + 4, 5, 90, MarketBrick);
-            Box(MarketRight + 14, y + 5, 268, 22, null, "СПЕЦИАЛИЗАЦИЯ", 16, MarketBrick);
-            string name = hasOffer ? g.MasterName ?? "Предмет в руках" : "Предмет в руках";
-            string effect = hasOffer ? g.MasterEffect : "Для выбранного предмета нет улучшения";
-            Box(MarketRight + 14, y + 27, 268, 24, null, name, MarketTextSize(name, 268, 21), MarketInk);
-            MarketAction(MarketRight + MarketWidth - 152, y + 7, status ?? MarketBuyLabel(price),
-                status == null ? "master" : null, MarketBrick);
-
-            const int effectWidth = MarketWidth - 30;
-            string copy = effect ?? "";
-            if (copy.Length > 42 && copy.IndexOf('\n') < 0)
-            {
-                int middle = copy.Length / 2;
-                int left = copy.LastIndexOf(' ', middle);
-                int right = copy.IndexOf(' ', middle);
-                int split = left <= 0 || (right >= 0 && right - middle < middle - left) ? right : left;
-                if (split > 0)
-                    copy = copy.Substring(0, split) + "\n" + copy.Substring(split + 1);
+        private void MarketRareOffer(SliceGame g, int x, int y, SliceGame.MarketRare rare)
+        {
+            int level = g.ForgeLevel(rare);
+            int price = g.RarePrice(rare);
+            string status = level > 0 ? $"В рюкзаке · ур. {level}" :
+                !g.MerchantStocks(rare.Bit) ? "В другой лавке" : MarketShortfall(g, price);
+            string detail = level > 0 && level < SliceGame.MaxForgeLevel
+                ? $"{rare.Effect}\n{SliceGame.ForgeStepLabel(rare.Bit)}" : rare.Effect;
+            bool canSell = level == 1 && g.CanReceiveSale(rare.Refund);
+            string primary=status??MarketBuyLabel(price);
+            string buy=status==null?rare.Key:null;
+            if(level>0&&level<SliceGame.MaxForgeLevel){
+                int cost=g.ForgePrice(rare,level+1);
+                primary=$"Ур. {level+1} · {cost} мон.";
+                if(g.Coins>=cost)buy=rare.ForgeAction(level+1);
             }
-            Box(MarketRight + 14, y + 51, effectWidth, 40, null, copy, MarketTextSize(copy, effectWidth, 18), MarketMuted);
+            string sell = level > 1 ? "Улучшено" : level == 1 && !canSell ? "Лимит монет" : $"Продать · {rare.Refund}";
+            MarketOffer(x, y, rare.Name, detail, primary, buy,
+                sell, canSell ? rare.SellAction : null);
+        }
+
+        private void MarketOffer(int x, int y, string title, string detail, string label, string key,
+            string secondary = null, string secondaryKey = null, string titlePaper = MarketPaper)
+        {
+            Box(x, y, GoodsCell, 88, MarketCut);
+            Box(x + 2, y + 2, GoodsCell - 4, 84, MarketInk);
+            // All stock remains visible in one panel, with a matching icon on each card.
+            Box(x+4,y+4,GoodsCell-8,23,titlePaper,title,17,MarketInk);
+            int kind=(y-90)/98*2+(x==GoodsX?0:1);
+            if(kind==0)HudIcon(4,x+24,y+55,28);
+            else if(kind==1)MarketBottle(x+24,y+14,MoonGreen);
+            else if(kind>=6)MarketRareSeal(x+27,y+30,SliceGame.MarketRares[kind-6].Bit);
+            else HudIcon(kind switch{2=>2,3=>1,4=>6,_=>3},x+24,y+55,28);
+            Box(x + 44, y + 27, GoodsCell - 49, 30, null, detail, MarketTextSize(detail, GoodsCell - 49, 14), MarketIvory);
+            int actionWidth = secondary == null ? GoodsCell - 8 : (GoodsCell-12)/2;
+            MarketTradeButton(x + 4, y + 57, actionWidth, label, key);
+            if (secondary != null)
+                MarketTradeButton(x + 8 + actionWidth, y + 57, actionWidth, secondary, secondaryKey);
+        }
+
+        private void MarketTradeButton(int x, int y, int width, string label, string key)
+        {
+            Box(x, y, width, 27, key == null ? MarketSlate : MarketPine, label,
+                MarketTextSize(label, width, 16), key == null ? MarketCut : MarketIvory, key ?? "panel");
         }
 
         private static int MarketTextSize(string value, int width, int preferred)
@@ -334,22 +385,6 @@ namespace Kommunisty.Games1
 
         private static string MarketBuyLabel(int price) => $"Купить · {price}";
         private static string MarketShortfall(SliceGame g, int price) => g.Coins < price ? $"Нужно {price} мон." : null;
-
-        private void MarketSlot(int x, int y, int height, string name, string effect, string status, string key, string accent)
-        {
-            Box(x, y, MarketWidth, height, MarketInk);
-            Box(x + 2, y + 2, MarketWidth - 4, height - 4, MarketIvory);
-            Box(x + 5, y + 5, 62, height - 10, accent);
-            Box(x + 71, y + 5, 214, (height - 10) / 2, null, name, 22, MarketInk);
-            Box(x + 71, y + height / 2, 214, (height - 8) / 2, null, effect, 16, MarketMuted);
-            MarketAction(x + MarketWidth - 152, y + (height - 44) / 2, status, key, accent);
-        }
-
-        private void MarketAction(int x, int y, string label, string key, string accent)
-        {
-            Box(x, y, 142, 44, key == null ? MarketFaded : accent, label, 16,
-                key == null ? MarketMuted : MarketIvory, key ?? "panel");
-        }
 
         private void MarketRareSeal(int x, int y, int bit)
         {

@@ -34,7 +34,7 @@ namespace Kommunisty.Games1
                 "02.02"=>"Дойдите до чайника","02.03" when g.MustClear=>"Заражённые    "+g.Defeated+" / "+g.ClearGoal,
                 "02.03"=>"Найдите киоск","02.08"=>"К выставке проектов",
                 "03.01"=>"В подземный переход","03.03"=>"Выйдите из тоннеля","03.04"=>"К лавке",
-                "03.07"=>"Пройдите стройку","03.12"=>"Преодолейте стройку","03.13"=>"К вокзалу",
+                "03.07"=>"Пройдите стройку","03.12"=>"Снесите толпу справа   "+g.Scattered+" / "+SliceGame.RushPoints.Length,"03.13"=>"К вокзалу",
                 "04.01"=>"К товарному поезду","04.02"=>"Вдоль цистерн","04.03"=>"Догоните состав",
                 "05.01"=>"Доберитесь до второго вагона",
                 "05.02"=>!g.Bounced?"T    /    Плесневый подскок":g.Echo>0?"W    /    Перепрыгните волну":"Бегите к броневагону",
@@ -57,6 +57,25 @@ namespace Kommunisty.Games1
             Street(g);
             DrawFixtures(g);
             DrawBreakables(g);
+            if(!holding)GroundBlood(g);
+            HatchView(g);
+            if(g.Id=="02.08"&&g.HasStationPit){
+                float center=(g.PitLeft+g.PitRight)*.5f-g.CameraX;
+                if(center>0&&center<1280){
+                    Box(center-136,294,272,36,Black,g.StationPitOpen?"↓   В ВОДОСБРОС":"СТРЕЛЯЙТЕ В РЕШЁТКУ",17,Gold);
+                    if(!g.StationPitOpen)Box(center-136,330,272*g.EarlyPitDamage/SliceGame.EarlyPitLimit,5,Red);
+                    for(int i=-1;i<=1;i++)Cutout(center-11+48*i,342,22,14,Gold,0,0,22,0,11,14);
+                }
+            }
+            DrawTitan(g);
+            if(g.Training&&g.WorldX<SliceGame.LessonTargetX+290){
+                float x=SliceGame.LessonTargetX-g.CameraX;
+                Box(x-6,541,12,71,"553325");
+                Blot(x,516,42,Black);Blot(x,516,38,Cream);
+                Blot(x,516,28,Red);Blot(x,516,17,Cream);Blot(x,516,9,Red);
+                if(g.LessonHit){Blot(x,516,12,Black);Burst(x,516,22);}
+                Box(x-131,421,262,36,Black,g.LessonHit?"В ЯБЛОЧКО!":"ЛКМ / X   ·   ВЫСТРЕЛ",18,Gold);
+            }
             Crates(g);
             if(g.StorePresent){
                 float shopX=g.StoreWorld-g.CameraX;
@@ -77,8 +96,10 @@ namespace Kommunisty.Games1
                     if(x< -130||x>1370)continue;
                     float hit=g.RushHits[i];
                     if(hit>0&&g.Time-hit>=.82f)continue;
-                    Art("squarecast",x,609,148,50,34,521,600);
-                    if(hit>0)PrintBurst(g.Time-hit,1,609,SliceGame.RushPoints[i]);
+                    float floor=610-(i%3)*9;
+                    if(hit<=0)Cell(i%4,(int)(g.Time*7+i)%4,x,floor,103+(i%4)*7,true);
+                    else if(i%3==0)PrintBurst(g.Time-hit,1,floor,SliceGame.RushPoints[i]);
+                    else if(g.Time-hit<.26f)ShowFragments(x,floor-60,(g.Time-hit)/.26f,Red,4);
                 }
             }
             if(g.Chapter>=9)LastEffects(g);
@@ -94,7 +115,10 @@ namespace Kommunisty.Games1
             ribbonObjective=objective;
             ribbonHint=g.Training||g.Nearest!=null&&g.Nearest.World<g.WorldX?hint:
                 g.DoubleEnabled?(g.RushResult>0?"":g.Id=="02.03"?"W × 2   Двойной прыжок     S   Спуститься":""):null;
-            if(g.Height<0&&g.StationPitOpen)ribbonHint="W   /   Выберитесь из пролома";
+            if(g.AtHatch)ribbonHint="E   Спуститься в коллектор";
+            else if(g.Id=="02.08"&&g.StationPitOpen&&g.WorldX<g.PitLeft&&g.WorldX>g.PitLeft-550)
+                ribbonHint="W   Перепрыгнуть пролом или спуститься вниз";
+            else if(g.Height<0&&g.StationPitOpen)ribbonHint="W   /   Выберитесь из пролома";
             else if(g.Id=="02.03"&&g.MustClear&&g.WorldX>=g.Goal-240)
                 ribbonHint="Зачистите оставшихся заражённых";
             if(g.Lost){
@@ -198,7 +222,7 @@ namespace Kommunisty.Games1
                     continue;
                 }
                 if(e.Health==0){
-                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World,e.DeathForce);
+                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World,g.EarlyControls?Math.Max(1f,e.DeathForce):e.DeathForce,e.DetachedArm);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
                     if(!g.RoadRam&&g.Chain<2&&e.Paid>0&&(g.SprayLeft<=0||g.SprayLeft<SliceGame.SprayDuration-.24f))
@@ -490,6 +514,39 @@ namespace Kommunisty.Games1
             Box(920,20,360,44,Black,"ЖИЗНЬ     "+(int)Math.Ceiling(g.Life)+" / "+g.MaxLife,18);
             Box(920,64,360f*g.Life/g.MaxLife,8,g.Flow.Campaign.ThirstActive?Red:Lime);
         }
+        void MoonTable(){
+            // Cut paper table, glinting green glass and an oil-drop seal.
+            int first=marks.Count;
+            Box(764,489,22,123,"44291D");Box(1042,489,22,123,"44291D");
+            Box(734,463,360,35,"341D15");Box(738,466,352,12,"C88A4A");
+            Box(745,483,338,6,"855330");Box(783,454,244,10,"291F19");
+            Box(893,311,42,44,"112913");Box(898,315,32,49,"669841");
+            Box(890,300,48,17,"492B13");Box(893,300,42,9,"DBA555");
+            Cutout(860,345,108,119,"10240F",0,28,34,0,74,0,108,28,108,114,97,119,10,119,0,114);
+            Cutout(865,350,98,108,"58A532",0,27,32,0,66,0,98,27,98,103,88,108,10,108,0,103);
+            Box(870,377,88,75,"386F1C");Box(873,369,8,76,"B8F574");
+            Box(866,388,96,44,"FFE5AA");
+            Cutout(902,391,24,36,Black,12,0,24,22,22,31,12,36,2,31,0,22);
+            Box(886,439,61,4,"97CF40");
+            Box(692,229,444,53,"241A11","самогонка, но это не точно",24,"DFFF94");
+            for(int i=first;i<marks.Count;i++)marks[i].fixedSize=true;
+        }
+        void MushroomButton(SliceGame g,bool ready){
+            int first=marks.Count;
+            float x=CastX(LockedX(g.X))+5,y=CastY(474);
+            float r=ready?22+2*(float)Math.Sin(g.Time*6):22*Unit(g.Time*1.6f);
+            if(r<1)return;
+            Blot(x,y+3,r+5,Black);Blot(x,y,r+3,Gold);Blot(x,y,r,"224827");
+            Blot(x,y-2,r*.84f,"89CC43");
+            Cutout(x-r*.67f,y-r*.56f,r*1.34f,r*.66f,"183520",0,r*.66f,r*.12f,r*.27f,r*.44f,0,r*.9f,0,r*1.22f,r*.27f,r*1.34f,r*.66f);
+            Box(x-r*.13f,y,r*.26f,r*.43f,"183520");
+            if(ready){
+                Box(x-38,y-38,76,76,null,key:"turbo");
+                Box(x+40,y-19,148,38,Black,"←   Нажать",19,Lime,"turbo");
+            }
+            for(int i=first;i<marks.Count;i++)marks[i].fixedSize=true;
+        }
+
         void Shop(float x)=>Art("fungus",x,608,389,640,638,1244,1238);
         // Each pose has a different trimmed footprint. Offsets follow the hips, not the coat tails.
         // Contact, compression, push-off and flight repeat on the opposite leg.
@@ -529,16 +586,18 @@ namespace Kommunisty.Games1
             }
             Head(g.X+g.Facing*22*g.FigureScale,bottom-236*g.FigureScale);
             bool left=g.Facing<0;
+            int frame=(int)(g.Stride/60)%gait.Length;
+            if(g.MovingBackwards)frame=gait.Length-1-frame;
             if(!g.Grounded)Art("moldlenin",g.X,bottom,228,1232,12,2069,682,left);
             else{
                 if(g.Height==g.RoadSupport(g.WorldX))ContactShadow(g.X,105,bottom);
                 if(!g.Running)Art("moldrest",g.X+(left?12:-12),bottom,236,1050,5,1550,865,left);
-                else MoldStride(g.X,bottom,left,(int)(g.Stride/60));
+                else MoldStride(g.X,bottom,left,frame);
             }
             if(g.ArmedMold&&(!g.Duel||g.Enemies[0].Health>0)){
                 var body=marks[marks.Count-1];
                 // Use the measured front fist in every infected form, including before the quarry.
-                var hitGrip=!g.Grounded?(2028f,122f):!g.Running?(1477f,472f):MoldHands[(int)(g.Stride/60)%8];
+                var hitGrip=!g.Grounded?(2028f,122f):!g.Running?(1477f,472f):MoldHands[frame];
                 var hand=Socket(body,(hitGrip.Item1-body.l)/(body.r-body.l),(hitGrip.Item2-body.t)/(body.b-body.t));
                 int direction=g.Facing;
                 switch(g.Flow.Selected){
@@ -597,38 +656,34 @@ namespace Kommunisty.Games1
                     Button(758,212,"Q   /   Смена","switch","584131");return;
                 case "03.05":
                     Shop(896);
-                    Talk("СО СВОЕЙ КРУЖКОЙ",g.CanAddWater?"Возьмите один предмет.":"Возьмите патроны, чтобы продолжить.");
-                    if(g.CanAddWater)
-                        Button(240,380,"1    /    Кипяток в рюкзак","one","325D6D");
-                    else
-                        Box(240,380,386,58,Black,g.Flow.Campaign.ItemsConfiscated?"Кипяток   /   Рюкзак изъят":"Кипяток   /   Рюкзак полон",20,Gold);
-                    Button(650,380,"2    /    В запас   +6 патронов","two");return;
+                    Talk("СО СВОЕЙ КРУЖКОЙ",g.CanAddWater?"Кипяток и патроны за счёт заведения.":"Рюкзак полон. Патроны поместятся.");
+                    Button(425,430,g.CanAddWater?"Забрать всё   ·   кипяток и 6 патронов":"Взять 6 патронов","two","325D6D");return;
                 case "03.06":case "03.07":
-                    Art("fungus",726,562,306,145,648,483,1242);
-                    Box(800,302,395,118,Cream);
-                    Box(805,315,385,40,null,"ДЛЯ УВЕЛИЧЕНИЯ ЧЛЕНА",22,Black);
-                    Box(805,358,385,44,null,"на водной основе",id=="03.06"?15:24,Leaf);
+                    MoonTable();
                     if(id=="03.07")StoryLine("03.07",0);
-                    if(g.Supply=="drink")footer="КИПЯТОК    /    +1 ПОРЦИЯ В РЮКЗАКЕ";
-                    else if(g.Supply=="ammo")footer="ПАТРОНЫ    /    +6 В ЗАПАС";
-                    else if(g.Supply=="medkit")footer="ПРИПАСЫ ИЗ СТАРОГО СОХРАНЕНИЯ";
+                    else Talk("ОБМЕННЫЙ ПУНКТ","РОТшильду — нефть. Народу — зелёный самогон.");
+                    footer="ВЧЕРА — ОПАСНО.   СЕГОДНЯ — МОЖНО.   ЗАВТРА — НОРМА.";
                     break;
-                case "03.08":Talk("ЖАЖДА ПРОШЛА","Здоровье больше не убывает.");break;
-                case "03.09":Talk("ЛЕНИН","А что это за кнопка выросла?");break;
+                case "03.08":
+                    Talk("СНОВА ЖИВ!","Лечит, но превращает людей в плесень. В газете пишут, что так и надо.");
+                    footer="САМОГОНКА    /    ВТОРОЙ ВИД ЛЕЧЕНИЯ";break;
+                case "03.09":
+                    Talk("ЛЕНИН","А что это за кнопка выросла?");
+                    MushroomButton(g,false);return;
                 case "03.10":
-                    Talk("НОВАЯ СПОСОБНОСТЬ","Турбо расходует здоровье. Разгоните троих заражённых.");
-                    return;
+                    Talk("ЛЕНИН","А ну-ка, нажмём…");
+                    MushroomButton(g,true);return;
                 case "03.11":
                     if(g.Time>.38f)Talk("ЛЕНИН","Ох, сейчас бы поугнетать!");
                     return;
-                case "03.13":Talk("ЛЕНИН","Вот это вштырило.");return;
+                case "03.13":Talk("ГРИБ","Вот это вштырило! Жми T и беги сквозь врагов. Дождись полной зарядки.");return;
                 case "03.14":
                     Box(705,228,425,76,"244D46","МОСКОВСКИЙ ВОКЗАЛ    →",24);
-                    Art("fungus",g.X+81,520,55,145,648,483,1242);
-                    footer="ПУЗЫРЁК ОСТАЁТСЯ В КАРМАНЕ";break;
+
+                    footer="2   /   ЗЕЛЁНАЯ САМОГОНКА В РЮКЗАКЕ";break;
             }
-            if(!g.Flow.Campaign.ThirstActive && (id!="03.08"||g.Time>.32f)){
-                Box(920,84,255,48,Leaf,"ТУРБО",18);
+            if(id=="03.14"){
+                Box(920,84,255,48,Leaf,"ГРИБ",18);
                 Art("moldlenin",956,124,36,594,38,874,306);
                 Box(920,132,255*(id=="03.14"?g.Charge:1),5,Lime);
             }

@@ -1,0 +1,105 @@
+using System;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal sealed class Titan
+        {
+            internal readonly bool Upper;
+            internal readonly float Home;
+            internal float At, Wind, Recovery, Wound;
+            internal int Hp=8;
+            internal Titan(float x,bool upper){Home=At=x;Upper=upper;}
+            internal float Reach=>Upper?212:278;
+            internal float Swing=>Math.Max(0,(Recovery-1.42f)/.28f);
+        }
+        Titan bruiser,miner;
+        internal bool InVault {get;private set;}
+        internal Titan Giant=>OnRoad&&!InDrain&&Id=="02.08"?(InVault?miner:bruiser):null;
+        internal int Slams,Collapses;
+
+        void ResetTitans(){
+            ResetVault();
+            bruiser=new Titan(13060,false);
+            miner=new Titan(1690,true);
+        }
+
+        bool TitanShot(){
+            var t=Giant;
+            if(t==null||t.Hp<=0||Math.Abs(t.At-WorldX)>RoadReach+65)return false;
+            float x=t.At-CameraX;
+            if(x<0||x>1280||!InLine(x,75,322)||(!aimed&&LaunchY<322))return false;
+            bool weak=aimed?InLine(x,38,333,0,403):LaunchY>=333&&LaunchY<=403;
+            Emit(X,x,true);
+            if(!aimed)ImpactY=weak?365:487;
+            SpendRound();flash=ShotHold;
+            SmashAlongShot();
+            t.Hp=Math.Max(0,t.Hp-RoadPower*(weak?3:1));
+            t.Wound=.22f;
+            if(!SuppressBlood){
+                Blood.Spill(t.At,612-ImpactY,Facing,ShotNumber,t.Hp==0);
+                Blood.Lens.Burst(x,ImpactY+CameraLift,Facing,ShotNumber,t.Hp==0);
+                if(t.Hp==0)Blood.SplashAtFeet(t.At,0,Facing);
+            }
+            if(t.Hp==0){
+                t.Wind=0;
+                Collapses++;
+                Reward(6);
+                Defeated++;
+                MarkMove("ВЕЛИКАН   +6 мон.",1.3f);
+            }
+            return true;
+        }
+
+        void TickTitan(float dt){
+            var t=Giant;
+            if(t==null||Lost)return;
+            t.Wound=Math.Max(0,t.Wound-dt);
+            if(t.Hp==0)return;
+            float gap=t.At-WorldX;
+            if(t.Recovery>0){t.Recovery=Math.Max(0,t.Recovery-dt);return;}
+            if(t.Wind==0){
+                if(gap>t.Reach&&gap<650&&t.At>t.Home-88)t.At-=dt*48;
+                if(gap>t.Reach||gap<0)return;
+            }
+            t.Wind+=dt/.82f;
+            if(t.Wind<1)return;
+            t.Wind=0;t.Recovery=1.70f;
+            Slams++;
+            float center=t.At-t.Reach/2;
+            bool pit=false;
+            DamageEarlySupports(center,498,t.Reach/2,-1,EarlyDeckLimit,null,ref pit);
+            if(gap<0||gap>t.Reach||Height>(t.Upper?202:162)||(!t.Upper&&Sliding)||dash>0)return;
+            // Another enemy may have just spent the damage window. Preserve that
+            // immunity without letting a stray spore cancel the giant's impulse.
+            HurtPlayer(10,false);
+            if(!Lost)LaunchTitan(t.Upper);
+        }
+    }
+
+    public sealed partial class SliceStage
+    {
+        void DrawTitan(SliceGame g){
+            var t=g.Giant;
+            if(t==null)return;
+            float x=t.At-g.CameraX;
+            if(x< -180||x>1480)return;
+            if(t.Hp==0){
+                if(t.Wound>0)PrintBurst(.22f-t.Wound,-1,612,(int)t.At);
+                return;
+            }
+            if(t.Wind>0){
+                Box(x-t.Reach,602,t.Reach,10,Red);
+                Box(x-t.Reach,602,t.Reach*t.Wind,6,Gold);
+                for(float dx=14;dx<t.Reach;dx+=32)Stroke(x-dx,602,x-dx+9,590,4,Gold);
+                Box(x-t.Reach-52,213,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
+            }
+            TitanPrint(x,612,true,t.Upper,t.Wind,t.Swing,g.Time,t.Wound/.22f);
+            Box(x-102,261,204,38,Black,t.Upper?"ПРОХОДЧИК":"ГРОМИЛА",17,Gold);
+            Box(x-98,291,196,5,Red);
+            Box(x-98,291,196*t.Hp/8f,5,Gold);
+            if(t.Wound>0)Burst(x,376,25);
+        }
+    }
+}

@@ -23,6 +23,29 @@ namespace Kommunisty.Games1
             Check(session.Saved && !string.IsNullOrEmpty(save), "Starting chapter II saves a checkpoint");
             CheckSavedHome(data, save, session.Game.Id);
             CheckPause(session);
+            CheckSleepMenu(data);
+            CheckManualSave(data);
+        }
+
+        static void CheckSleepMenu(CampaignData data){
+            var s=new GameSession(data);Key(s,"next");
+            for(int i=0;i<20&&s.Game.Id!="01.03";i++)Key(s,"next");
+            Check(s.Game.Id=="01.03","Chapter I reaches the choice");
+            string saved=s.TakeSave();Check(s.SavedScene=="01.03","Choice checkpoint saved");
+            Key(s,"sleep");Check(s.SleepEnding,"Sleep is a joke ending");
+            Check(s.Draw().Exists(m=>m.action=="home"&&m.text=="Вернуться в меню"),"Ending exposes the real menu action");
+            s.Advance(0,0,null,"home",0,0,true);
+            Check(s.Screen=="home"&&s.SavedScene=="01.03","Return opens Home and preserves choice checkpoint");
+            Check(string.IsNullOrEmpty(s.TakeSave()),"Joke ending does not overwrite the save");
+            Key(s,"next");Check(s.Screen==null&&s.Game.Id=="01.03","Continue resumes choice");
+        }
+        static void CheckManualSave(CampaignData data){
+            var s=new GameSession(data);Key(s,"next");s.TakeSave();
+            Key(s,"close");Check(s.Screen=="pause","Can pause at intro");
+            s.Advance(0,0,null,"save",0,0,true);
+            string pending=s.TakeSave();Check(!string.IsNullOrEmpty(pending)&&s.Screen=="pause","Manual save requests a profile write without changing gameplay");
+            var restored=new GameSession(data,pending);Check(restored.Saved&&restored.SavedScene==s.SavedScene,"Manual save restores in a new session");
+            Key(s,"close");Check(s.Screen==null,"Manual save does not trap the UI");
         }
 
         static GameSession OpenChapters(CampaignData data)
@@ -52,8 +75,13 @@ namespace Kommunisty.Games1
         static void CheckPause(GameSession session)
         {
             var game = session.Game;
-            for (int i = 0; i < 12 && !game.OnRoad; i++)
-                Key(session, "next");
+            for (int i = 0; i < 32 && !game.OnRoad; i++){
+                // The new goal card has a real reading window; zero-time
+                // synthetic Enter pulses must not bypass that transition.
+                if(game.Id=="02.01"&&game.Beat==3)
+                    session.Advance(.25f,0,"next",null,0,0,false);
+                else Key(session, "next");
+            }
             Check(game.OnRoad && !game.Lost && session.CanAim, "Chapter II reaches a playable road");
             session.Advance(.125f, 1, null, null, 0, 0, false);
             session.TakeSave();
@@ -110,7 +138,7 @@ namespace Kommunisty.Games1
         static void CheckPauseActions(GameSession session)
         {
             foreach (var mark in session.Draw())
-                Check(mark.action is null or "" or "resume" or "settings" or "chapters" or "home" or "journal" or "close",
+                Check(mark.action is null or "" or "resume" or "settings" or "chapters" or "home" or "journal" or "save" or "close",
                     "Pause exposes a background action: " + mark.action);
         }
 

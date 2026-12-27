@@ -93,12 +93,98 @@ namespace Kommunisty.Games1
         }
     }
 
+    // Two independent chapter-practice worlds advance from one shared frame.
+    // This is a local race, not a shared-world co-op or a hotseat mode.
+    internal struct CompetitiveInput
+    {
+        internal int Axis { get; set; }
+        internal int Buttons { get; set; }
+        internal string Key { get; set; }
+        internal float Lx { get; set; }
+        internal float Ly { get; set; }
+        internal float Rx { get; set; }
+        internal float Ry { get; set; }
+        internal bool Run { get; set; }
+        internal bool Fire { get; set; }
+    }
+
+    internal sealed class CompetitiveMatch
+    {
+        internal const int Chapter=6;
+        internal const float Limit=240;
+        internal static bool TryLaunch(string[] args,bool manual,out bool launch){
+            const string flag="-games1-competitive";launch=false;
+            for(int i=1;i<args.Length;i++){
+                string arg=args[i], normalized=arg.StartsWith("--",StringComparison.Ordinal)?arg.Substring(1):arg;
+                if(!normalized.Equals(flag,StringComparison.OrdinalIgnoreCase)&&!normalized.StartsWith(flag+"=",StringComparison.OrdinalIgnoreCase))continue;
+                if(arg!=flag||launch)return false;
+                launch=true;
+            }
+            return !launch||!manual&&Array.IndexOf(args,"-games1-check")<0;
+        }
+        internal sealed class Side
+        {
+            internal readonly GameSession Session;
+            internal int Points;
+            internal float? FinishedAt;
+            internal Side(CampaignData data){
+                Session=new GameSession(data);
+                void Choose(string key)=>Session.Advance(0,0,key,null,0,0,false);
+                Choose("chapters");Choose("mode");Choose("chapter6");
+                if(!Session.InPractice||Session.Game.Chapter!=Chapter||Session.Screen!=null)
+                    throw new InvalidOperationException("Competitive chapter setup failed");
+            }
+        }
+        internal readonly Side Left,Right;
+        readonly int sceneCount;
+        internal float Elapsed {get;private set;}
+        internal bool Paused {get;set;}
+        internal bool Ended=>Elapsed>=Limit||Left.FinishedAt.HasValue&&Right.FinishedAt.HasValue;
+        // -1 left, +1 right, 0 tie. Finish order, then furthest progress, kills, fewer deaths.
+        internal int Leader=>Compare(Left,Right);
+        internal CompetitiveMatch(CampaignData data){
+            Left=new Side(data);Right=new Side(data);
+            foreach(var scene in data.scenes)if(SliceGame.ChapterOf(scene.id)==Chapter)sceneCount++;
+            if(sceneCount==0)throw new InvalidOperationException("Competitive chapter missing");
+        }
+        internal void Step(float dt,CompetitiveInput left,CompetitiveInput right){
+            if(Paused||Ended||float.IsNaN(dt)||float.IsInfinity(dt)||dt<0)return;
+            float tick=Math.Min(Math.Min(.25f,dt),Limit-Elapsed);
+            Elapsed+=tick;
+            Advance(Left,left,tick);Advance(Right,right,tick);
+        }
+        void Advance(Side side,CompetitiveInput input,float tick){
+            if(side.FinishedAt.HasValue)return;
+            var s=side.Session;
+            s.Frame(tick,input.Axis,input.Key,null,0,0,false,input.Buttons,
+                input.Lx,input.Ly,input.Rx,input.Ry,input.Run,input.Fire);
+            // Deliberately discard any in-memory snapshot; there is no persistence host.
+            s.TakeSave();
+            var g=s.Game;
+            if(g.Flow.Done||s.Screen=="chapterResult"){
+                side.FinishedAt=Elapsed;side.Points=1000;return;
+            }
+            int line=int.Parse(g.Id.Substring(3,2));
+            float fraction=g.OnRoad&&g.Goal>220?Math.Max(0,Math.Min(.999f,(g.WorldX-220)/(g.Goal-220))):0;
+            int points=(int)(1000*(line-1+fraction)/sceneCount);
+            side.Points=Math.Max(side.Points,Math.Min(999,points));
+        }
+        static int Compare(Side a,Side b){
+            if(a.FinishedAt.HasValue!=b.FinishedAt.HasValue)return a.FinishedAt.HasValue?-1:1;
+            if(a.FinishedAt.HasValue&&a.FinishedAt.Value!=b.FinishedAt.Value)
+                return a.FinishedAt.Value.CompareTo(b.FinishedAt.Value);
+            if(a.Points!=b.Points)return b.Points.CompareTo(a.Points);
+            if(a.Session.RunKills!=b.Session.RunKills)return b.Session.RunKills.CompareTo(a.Session.RunKills);
+            return a.Session.RunDeaths.CompareTo(b.Session.RunDeaths);
+        }
+    }
+
     public sealed partial class SliceStage
     {
         void RunOverlay(GameSession s){
             if(s.Game.AtIntro)marks.RemoveAll(m=>m.action!=null&&m.action.StartsWith("chapter",StringComparison.Ordinal));
             if(s.SleepRoute){
-                foreach(var m in marks)if(m.action=="restart")m.text="К итогам главы";
+                foreach(var m in marks)if(m.action=="restart"||m.action=="home"){m.action="restart";m.text="К итогам главы";}
                 return;
             }
             if(s.Game.TwinScene||s.Game.PanelOpen||s.Game.Lost)return;

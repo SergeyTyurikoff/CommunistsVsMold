@@ -24,8 +24,8 @@ namespace Kommunisty.Games1
         internal bool HasAirJump=>(OnRoad&&Chapter!=11&&Id!="03.12")||Arena;
         internal bool AirReady=>HasAirJump&&!airUsed;
         internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>0;
-        internal const float StreetScale=.57f;
-        internal float FigureScale=>FieldAction?StreetScale:1;
+        internal const float StreetScale=.51f;
+        internal float FigureScale=>FieldAction||Arena?StreetScale:1;
         public float CameraLift {get;private set;}
         internal float AirKick, Touchdown;
         bool airUsed;
@@ -309,7 +309,7 @@ namespace Kommunisty.Games1
             e.Cooldown=.24f;
             if(!leader && (role==1||role==3)){
                 foreach(var roof in ActiveCanopies){
-                    if(roof.StationBreakable&&!roof.Solid)continue;
+                    if(!roof.Solid)continue;
                     if(roof.Center-next<445||roof.Center-next>880||roof.Height<105||roof.Height>305)continue;
                     e.World=roof.Center;e.Rise=roof.Height;break;
                 }

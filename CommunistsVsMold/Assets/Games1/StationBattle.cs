@@ -52,7 +52,7 @@ namespace Kommunisty.Games1
                 float dx=aimX-X, dy=aimY-ShotY;
                 float length=(float)Math.Sqrt(dx*dx+dy*dy);
                 if(length<.1f){dx=Facing;dy=0;length=1;}
-                float reach=Math.Min(1300f/length,Math.Abs(dy)<.01f?float.PositiveInfinity:
+                float reach=Math.Min((EarlyControls&&OnRoad?RoadReach:1300f)/length,Math.Abs(dy)<.01f?float.PositiveInfinity:
                     ((dy>0?614:80-CameraLift)-ShotY)/dy);
                 if(hit){
                     if(Math.Abs(dx)>.01f)reach=Math.Min(reach,Math.Max(0,(target-X)/dx));
@@ -224,6 +224,7 @@ namespace Kommunisty.Games1
 
         void SpillOil(float x,float height)
         {
+            SmashStationSupports(CameraX+x,612-height,67,1);
             SlickX[spill]=x;
             SlickHeight[spill]=height;
             SlickRadius[spill]=PairedOil?PairedOilRadius:SingleOilRadius;

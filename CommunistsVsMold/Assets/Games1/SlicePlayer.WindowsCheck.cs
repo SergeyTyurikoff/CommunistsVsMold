@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
+                || (args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> save|resume|feast|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|wagon152|white152");
+                throw new ArgumentException("Expected -games1-check <guid:N> pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|deep184|wagon152|white152");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -139,6 +139,7 @@ namespace Kommunisty.Games1
                 Check(Session.Screen == "pause", "pad pause");
                 yield return Signal(false, "paused");
                 Check(Session.Volume == 50 && Session.Saved && SnapshotMatches(), "saved");
+                Debug.Log($"G1SAVE id={Game.Id} coins={Game.Coins} weapon={Game.Flow.Selected} ammo={Game.Ammo}");
             }
 
             bool SnapshotMatches()
@@ -252,6 +253,7 @@ namespace Kommunisty.Games1
                 yield return Hold(1.7f, "menu");
                 yield return Button(GamepadButton.South);
                 Check(Session.Screen == null && Game.OnRoad && SnapshotMatches(), "continue");
+                Debug.Log($"G1SAVE id={Game.Id} coins={Game.Coins} weapon={Game.Flow.Selected} ammo={Game.Ammo}");
                 string checkpoint = Game.Checkpoint();
                 float start = Game.WorldX;
                 yield return Press(Key.L, 33);
@@ -290,13 +292,17 @@ namespace Kommunisty.Games1
                 yield return Hold(.8f,"eighth");
                 yield return Click("chapter2");
                 for(int beat=0;beat<10&&!Game.Training;beat++)yield return Press(Key.Enter);
+                for(int tick=0;tick<24*35&&!Game.Training;tick++)yield return null;
                 Check(Game.Training&&Game.OnRoad,"lesson");
                 Debug.Log($"G1WIN lesson start {frame}");
                 yield return Hold(.8f,"lessonStart");
                 yield return Press(Key.W);
                 yield return Hold(.93f,"lessonJump");
                 yield return Press(Key.L,17);
-                yield return Press(Key.LeftShift);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.L,Key.LeftShift));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 yield return Hold(.46f,"lessonDash");
                 yield return Press(Key.S);
                 yield return Hold(.66f,"lessonWater");
@@ -997,12 +1003,15 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
-            IEnumerator Square(Guid id)
+            IEnumerator Square(Guid id,bool benchmark=false,bool deep=false,Coroutine continuous=null)
             {
                 Time.captureFramerate=24;
-                yield return Click("chapters");
-                yield return Click("chapter2");
-                for(int beat=0;beat<12&&!Game.Training;beat++)yield return Press(Key.Enter);
+                if(continuous==null){
+                    yield return Click("chapters");
+                    yield return Click("chapter2");
+                    for(int beat=0;beat<12&&!Game.Training;beat++)yield return Press(Key.Enter);
+                }
+                for(int tick=0;tick<24*35&&!Game.Training;tick++)yield return null;
                 Check(Game.Training&&Game.OnRoad,"square lesson");
                 for(int tick=0;tick<24*40&&Game.Id=="02.02"&&!Game.Lost;tick++){
                     var keys=new KeyboardState(Key.D);
@@ -1019,10 +1028,23 @@ namespace Kommunisty.Games1
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
-                var recording=player.StartCoroutine(Capture(true));
-                bool rush=false,heal=false;
+                Game.SuppressBlood=dryRun;
+                if(benchmark)Time.captureFramerate=0;
+                var recording=benchmark?null:continuous??player.StartCoroutine(Capture(deep));
+                if(deep){
+                    yield return null;
+                    Check(player.music.clip&&player.music.clip.name=="g1_metal_furnace"&&player.music.isPlaying,"furnace live");
+                }
+                bool rush=false,heal=false,armSeen=false,poolSeen=false,lensSeen=false;
+                double start=Time.realtimeSinceStartupAsDouble;
+                int measuredFrames=0;
+                var times=new System.Collections.Generic.List<float>();
                 int upgrades=0;
-                for(int tick=0;tick<24*95&&Game.Id=="02.03"&&!Game.Lost;tick++){
+                for(int tick=0;tick<(benchmark?36000:24*95)&&Game.Id=="02.03"&&!Game.Lost;tick++){
+                    if(benchmark){
+                        times.Add(Time.unscaledDeltaTime);
+                        measuredFrames++;
+                    }
                     if(Game.Points>0&&Game.CanInspect){
                         InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                         InputSystem.QueueStateEvent(mouse,new MouseState());
@@ -1049,15 +1071,512 @@ namespace Kommunisty.Games1
                         InputSystem.QueueStateEvent(mouse,new MouseState{position=point}.WithButton(MouseButton.Left));
                     }else InputSystem.QueueStateEvent(mouse,new MouseState());
                     yield return null;
-                    if(!rush&&Game.RushActive){rush=true;yield return Hold(.01f,"square-rush");}
+                    if(!rush&&Game.RushActive){rush=true;if(!benchmark)yield return Hold(.01f,"square-rush");}
+                    if(!lensSeen&&!benchmark&&Game.Blood.Lens.Count>=5&&Game.Blood.Drops.Any(p=>p.Jet&&p.Y>260)){
+                        lensSeen=true;yield return Hold(.01f,"jets");
+                    }
+                    if(!armSeen&&Game.ArmLineLeft>0&&Game.ArmLineLeft<1.46f&&
+                        Session.Draw().Any(m=>m.spokenText==SliceGame.LostArmLine)){
+                        armSeen=true;
+                        if(!benchmark)yield return Hold(.01f,"arm");
+                    }
+                    if(!poolSeen&&Game.Blood.Drops.Count(p=>p.Pool)>=4&&Game.ArmLineLeft<1.10f){
+                        poolSeen=true;
+                        if(!benchmark)yield return Hold(.01f,"ground");
+                    }
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 InputSystem.QueueStateEvent(mouse,new MouseState());
-                yield return Hold(.01f,"square-finish");
-                player.StopCoroutine(recording);
-                liveMix?.Dispose();
                 Check(!Game.Lost&&Game.Id=="02.04"&&rush&&heal&&upgrades>0,
                     $"square clear hp={Game.Life:F1} upgrades={upgrades}");
+                Check(armSeen&&(dryRun?!poolSeen:poolSeen),"detached arm line and pool setting");
+                if(!benchmark)Check(lensSeen,"air jets and screen spray");
+                if(benchmark){
+                    double duration=Time.realtimeSinceStartupAsDouble-start;
+                    times.Sort();
+                    Debug.Log($"G1FPS 02.03 blood={!dryRun} frames={measuredFrames} duration={duration:F2} mean={measuredFrames/duration:F1} p95ms={times[(int)(times.Count*.95)]*1000:F1} gpu={SystemInfo.graphicsDeviceName} quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} vsync={QualitySettings.vSyncCount}");
+                }else{
+                    yield return Hold(.01f,"square-finish");
+                    for(int i=0;i<24*30&&Game.Id!="02.07";i++)yield return null;
+                    Check(Game.Id=="02.07","gazette");
+                    yield return Hold(.35f,"map");
+                    if(deep)yield return DeepRoute();
+                    if(continuous==null)player.StopCoroutine(recording);
+                    for(int i=0;i<24*65&&Game.Id!="03.01"&&!Game.Lost;i++){
+                        if(Game.OnRoad){
+                            var keys=new KeyboardState(Key.D,Key.LeftShift);
+                            if(Game.StationPitOpen&&Game.Grounded&&Game.WorldX>=Game.PitLeft-119&&Game.WorldX<Game.PitLeft)
+                                keys.Set(Key.W,true);
+                            if(i%6==0&&Game.Life<=Game.MaxLife-SliceGame.WaterHealing&&Game.Drinks>0)keys.Set(Key.Digit1,true);
+                            InputSystem.QueueStateEvent(keyboard,keys);
+                        }else InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                        yield return null;
+                    }
+                    Check(Game.Id=="03.01","chapter 2 exit");
+                    if(continuous!=null)player.StopCoroutine(recording);
+                }
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
+            IEnumerator Duo185(Guid id)
+            {
+                Time.captureFramerate=24;
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                yield return Click("chapters");yield return Click("chapter4");
+                for(int n=0;n<16&&!Game.OnRoad;n++)yield return Press(Key.Enter);
+                yield return Press(Key.Escape);yield return Click("save");
+                yield return Click("home");
+                string saved=Profile;
+                Check(Session.Saved&&saved.Length>0,"saved before duo");
+                bool rejected=false;
+                try{player.WriteProfile("invalid",()=>throw new PlayerPrefsException("simulated storage error"));}
+                catch(PlayerPrefsException){rejected=true;}
+                Check(rejected&&Profile==saved,"failed write rollback");
+                var recording=player.StartCoroutine(Capture(true));
+                yield return Hold(.35f,"duo-menu");
+                yield return Click("squareDuo");
+                var w=Session.SharedRace;
+                Check(w!=null&&w.Square,"shared square");
+                yield return Press(Key.Escape);
+                float elapsed=w.Elapsed;
+                yield return Hold(.28f,"duo-pause");
+                Check(w.Paused&&elapsed==w.Elapsed,"pause");
+                // Probe both layouts through the real keyboard reader without moving the heroes.
+                foreach(bool num in new[]{false,true}){
+                    var chord=num?new KeyboardState(Key.Numpad4,Key.Numpad8,Key.Numpad0,Key.NumpadEnter)
+                        :new KeyboardState(Key.LeftArrow,Key.UpArrow,Key.RightCtrl,Key.RightShift);
+                    InputSystem.QueueStateEvent(keyboard,chord);
+                    yield return null;
+                    var a=player.SharedInput(false,null);
+                    var b=player.SharedInput(true,null);
+                    Check(a.Axis==0&&!a.Strike&&!a.Jump&&!a.Run&&b.Axis==-1&&b.Jump&&b.Run&&b.Strike,
+                        num?"P2 numpad":"P2 arrows");
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(num?Key.Numpad6:Key.RightArrow));
+                    yield return null;
+                    b=player.SharedInput(true,null);
+                    Check(b.Axis==1&&!b.Jump&&!b.Run&&!b.Strike,"P2 right and release");
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    yield return null;
+                }
+                yield return Press(Key.Escape);
+                bool up=false,back=false,high=false,wide=false;
+                for(int tick=0;tick<24*90&&!w.Ended;tick++){
+                    var keys=new KeyboardState();
+                    void Control(SharedRaceWorld.Hero h,bool first){
+                        bool num=w.Wave%2==0;
+                        var e=w.Enemies.Where(t=>t.Wave==w.Wave&&t.Body.Health>0)
+                            .OrderBy(t=>Math.Abs(t.Body.World-h.World)).FirstOrDefault();
+                        float gap=e==null?9999:e.Body.World-h.World;
+                        if(gap< -15)keys.Set(first?Key.A:num?Key.Numpad4:Key.LeftArrow,true);
+                        else if(gap>178||h.Facing<0)keys.Set(first?Key.D:num?Key.Numpad6:Key.RightArrow,true);
+                        if(e!=null&&(!e.Giant||(e.Upper?up:back)))keys.Set(first?Key.F:num?Key.Numpad0:Key.RightCtrl,true);
+                        keys.Set(first?Key.LeftShift:num?Key.NumpadEnter:Key.RightShift,true);
+                        if(h.Height<0&&tick%2==0)keys.Set(first?Key.W:num?Key.Numpad8:Key.UpArrow,true);
+                        if(h.Flying){if(h.Vertical)up=true;else back=true;}
+                    }
+                    Control(w.Left,true);Control(w.Right,false);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!high&&Math.Max(w.Left.Height,w.Right.Height)>1340){high=true;yield return Hold(.01f,"duo-high");}
+                    if(!wide&&Math.Abs(w.Left.World-w.Right.World)>2150){wide=true;yield return Hold(.01f,"duo-wide");}
+                    if(tick==66)yield return Hold(.01f,"duo-play");
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(w.Ended&&w.Defeated==w.Enemies.Count&&up&&back&&high&&wide,
+                    $"duo finish wave={w.Wave} x={w.Left.World}/{w.Right.World} up={up} back={back} high={high} wide={wide}");
+                yield return Hold(2,"duo-score");
+                yield return Press(Key.F2);
+                Check(!Session.SharedRace.Ended&&Session.SharedRace.Defeated==0,"rematch");
+                yield return Press(Key.Tab);
+                Check(Session.SharedRace==null&&Session.Screen=="home"&&saved==Profile,"slot unchanged");
+                player.StopCoroutine(recording);
+                yield return Click("continue");
+                Check(Game.Id=="04.01"&&SnapshotMatches(),"story intact");
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
+            bool probeDrain, dryRun;
+            IEnumerator Echo(Guid id,bool wagon){
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click(wagon?"chapter6":"chapter4");
+                for(int n=0;n<40&&!Game.OnRoad;n++)yield return Press(Key.Enter);
+                Check(Game.Id==(wagon?"06.01":"04.01")&&Game.OnRoad,"echo scene");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture(true));
+                int screams=0,heard=-1;
+                for(int n=0;n<600&&!Game.Lost;n++){
+                    var foe=Game.Enemies.Where(e=>e.Health>0&&!e.NoReward&&!e.Dormant)
+                        .OrderBy(e=>Math.Abs(e.World-Game.WorldX)).FirstOrDefault();
+                    float dx=foe==null?9999:Math.Abs(foe.World-Game.WorldX);
+                    var keys=new KeyboardState();
+                    bool move=heard<0&&dx>370;
+                    if(move)keys.Set(Key.D,true);
+                    if(wagon&&Game.Flow.Selected!="maxim"&&n%9==0&&Game.CanSwitch)keys.Set(Key.Q,true);
+                    if(heard<0&&n%5==0&&Game.Height<0)keys.Set(Key.W,true);
+                    if(Game.Drinks>0&&Game.Life<=Game.MaxLife-SliceGame.WaterHealing&&n%6==0)keys.Set(Key.Digit1,true);
+                    float x=foe==null?980:foe.World-Game.CameraX;
+                    float y=foe==null?480:(foe.Top+foe.Foot)*.5f;
+                    var point=player.stageCenter+player.scale*new Vector2(x-640,360-y-Game.CameraLift);
+                    InputSystem.QueueStateEvent(mouse,new MouseState{position=point}.WithButton(MouseButton.Left,heard<0&&dx<=720));
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(Session.Audio?.Contains("g1_fx_wilhelm")==true){
+                        Check(Game.Defeated>=1,"scream on enemy death");
+                        screams++;heard=n;
+                        Debug.Log($"G1SCREAM {Game.Id} frame={frame} rate=24 kills={Game.Defeated} crashes={Game.Crashes}");
+                        Check(player.effects.isPlaying&&player.clips["g1_fx_wilhelm"].length>1,"Wilhelm clip and output");
+                        yield return Hold(.02f,"echo-"+Game.Chapter);
+                    }
+                    if(heard>=0&&n-heard>55)break;
+                }
+                Check(screams==1,$"Wilhelm once count={screams} crashes={Game.Crashes} weapon={Game.Flow.Selected}");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+            IEnumerator DrainRoute(){
+                for(int n=0;n<240&&Game.WorldX<Game.PitLeft-146;n++)yield return Press(Key.D,2);
+                for(int n=0;n<480&&!Game.StationPitOpen&&!Game.Lost;n++){
+                    float x=Game.PitLeft+105-Game.CameraX;
+                    var aim=player.stageCenter+player.scale*new Vector2(x-640,360-612-Game.CameraLift);
+                    InputSystem.QueueStateEvent(mouse,Game.CanHit?new MouseState{position=aim}.WithButton(MouseButton.Left):new MouseState());
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                Check(Game.StationPitOpen,$"floor opened damage={Game.EarlyPitDamage} weapon={Game.Flow.Selected}");
+                yield return Hold(.12f,"breach");
+                for(int n=0;n<120&&!Game.InVault;n++)yield return Press(Key.D,2);
+                Check(Game.InDrain,"automatic drainage entry");
+                for(int n=0;n<160&&Game.WorldX<1935;n++){
+                    var keys=new KeyboardState(Key.D);
+                    if(n==27||n==35||n==65||n==73)keys.Set(Key.W,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(n==24)yield return Hold(.01f,"drain");
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                for(int n=0;n<60&&!Game.AtPump;n++)yield return null;
+                Check(Game.AtPump,"pump ready");
+                yield return Hold(.22f,"pump");
+                yield return Press(Key.E);
+                Check(Game.InVault&&!Game.InDrain,"connected galleries");
+                for(int n=0;n<96&&Game.WorldX>1515;n++)yield return Press(Key.A,2);
+            }
+
+            IEnumerator DeepRoute()
+            {
+                for(int i=0;i<24*40&&!Game.AtHatch&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(Game.Id=="02.08"&&Game.OnRoad){
+                        keys.Set(Key.D,true);
+                        if(i%2==0&&Game.Life<=Game.MaxLife-SliceGame.WaterHealing&&Game.Drinks>0)keys.Set(Key.Digit1,true);
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(Game.AtHatch,$"hatch x={Game.WorldX} hp={Game.Life}");
+                Check(player.music.clip&&player.music.clip.name=="g1_metal_fault"&&player.music.isPlaying,"fault live");
+                if(probeDrain)yield return DrainRoute();
+                else yield return Press(Key.E);
+                Check(Game.InVault,"entered collector");
+                bool high=false,landed=false,wind=false;
+                int jump=-1;
+                float top=0;
+                for(int i=0;i<24*32&&Game.InVault&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(!wind&&Game.Giant.Wind>.28f){
+                        wind=true;
+                        yield return Hold(.01f,"miner");
+                    }
+                    if(Game.UpperFlight){
+                        top=Math.Max(top,Game.ThrowDistance);
+                        high=true;
+                    }else if(high)landed=true;
+                    if((Game.WorldX<1520f||landed)&&Game.WorldX<3540)keys.Set(Key.D,true);
+                    if(Game.WorldX>=3540){
+                        jump++;
+                        if(jump%24==0||jump%24==8)keys.Set(Key.W,true);
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                Check(landed&&top>1438&&!Game.InVault,$"return from collector top={top} x={Game.WorldX} hp={Game.Life}");
+                bool seen=false;
+                for(int i=0;i<24*10&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(Game.WorldX<12798&&!Game.Flying)keys.Set(Key.D,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    if(!seen&&Game.Giant!=null&&Game.Giant.Wind>.22f){
+                        seen=true;
+                        yield return Hold(.01f,"bruiser");
+                    }
+                    if(Game.Flying)break;
+                }
+                Debug.Log($"G1WIN 184 collector exit peak={top} x={Game.WorldX} hp={Game.Life} fist={Game.Slams} music={Session.Music}");
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(Game.Flying&&!Game.UpperFlight,"horizontal throw");
+                for(int i=0;i<60&&Game.Flying;i++)yield return null;
+                Check(!Game.Flying&&Game.WorldX<10450,"landed on square");
+                Check(player.clips.ContainsKey("g1_fx_crush")&&player.clips["g1_fx_crush"]&&
+                      player.clips.ContainsKey("g1_fx_fist")&&player.clips["g1_fx_fist"],"impact clips loaded");
+            }
+
+            IEnumerator Review190(Guid id,bool late)
+            {
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click(late?"chapter8":"chapter4");
+                for(int n=0;n<40&&!Game.OnRoad;n++)yield return Press(Key.Enter);
+                Check(Game.OnRoad,"direct chapter start");
+                var rec=player.StartCoroutine(Capture());
+                yield return Hold(.8f,"rack");
+                int shots=Game.ShotNumber;
+                yield return Click("quick:pistol");
+                yield return Hold(.55f,"pistol");
+                Check(Game.Flow.Selected=="pistol"&&Game.ShotNumber==shots,"direct pistol no shot");
+                yield return Click("quick:mosin");
+                yield return Hold(.65f,"rifle");
+                Check(Game.Flow.Selected=="mosin"&&Game.ShotNumber==shots,"direct rifle no shot");
+                yield return Press(Key.I);
+                Check(Game.InventoryOpen&&!Game.StoreOpen,"bag right");
+                Check(Game.WheelGear(1)==null,"no wheel through inventory");
+                yield return Hold(.8f,"bag");
+                Vector2 Point(float x,float y)=>player.stageCenter+player.scale*new Vector2(x-640,360-y);
+                int start=Game.Pack.Cell(0);
+                float fromX=SliceGame.GridX+55*(start%10)+24,fromY=SliceGame.GridY+48*(start/10)+20;
+                for(int i=0;i<=24;i++){
+                    var state=new MouseState{position=Point(Mathf.Lerp(fromX,1145,i/24f),Mathf.Lerp(fromY,547,i/24f))};
+                    InputSystem.QueueStateEvent(mouse,state.WithButton(MouseButton.Left));
+                    yield return null;
+                    if(i==19)yield return Hold(.32f,"drag");
+                }
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=Point(1145,547)});
+                yield return null;yield return null;
+                Check(Game.Pack.Cell(0)==38&&Game.Flow.Selected=="mosin","drop without switching");
+                yield return Hold(.85f,"moved");
+                int first=Game.Pack.Cell(1);
+                var pinPoint=Point(706+55*(first%10),404+48*(first/10));
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=pinPoint}.WithButton(MouseButton.Right));
+                yield return null;
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=Point(1145,547)});
+                yield return Hold(.8f,"compare");
+                Check(Game.PackPin==1&&Game.PackHover==0&&Game.Flow.Selected=="mosin","compare two without equip");
+                yield return Click("pack:0");
+                Check(Game.Flow.Selected=="obrez","equip in bag");
+                yield return Hold(.5f);
+                yield return Press(Key.B);
+                Check(Game.StoreOpen,"shop left");
+                yield return Hold(1.2f,"trade");
+                if(!late){
+                    yield return Click("buyWater");
+                    Check(Game.Drinks==1,"buy water once");
+                    yield return Hold(.65f,"belt");
+                    yield return Click("sellWater");
+                    Check(Game.Drinks==0,"sell water once");
+                }
+                yield return Press(Key.Escape);
+                Check(!Game.PanelOpen,"return to play");
+                yield return Click("quick:pistol");
+                yield return Hold(.24f);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
+                yield return Hold(.38f,"pistol-run");
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D,Key.Space));
+                yield return Hold(.25f,"pistol-jump");
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.A));
+                yield return Hold(.5f,"pistol-left");
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                for(int n=0;n<40&&!Game.Grounded;n++)yield return null;
+                if(!late){
+                    yield return Press(Key.S);
+                    yield return Hold(.06f,"slide");
+                    yield return Hold(.4f);
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                if(late){
+                    foreach(string item in new[]{"maxim","conductor"}){
+                        yield return Click("quick:"+item);
+                        yield return Hold(.2f);
+                        Check(Game.Flow.Selected==item,"select "+item);
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
+                        yield return Hold(.4f,item);
+                        InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    }
+                }
+                yield return Hold(.25f);
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=Point(620,330),scroll=new Vector2(0,-120)});
+                yield return Hold(.24f);
+                Check(Game.Flow.Selected==(late?"special":"mosin"),"wheel selects next available weapon");
+                player.StopCoroutine(rec);
+            }
+
+            IEnumerator Review189(Guid id,bool shop)
+            {
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter3");
+                for(int n=0;n<12&&!Game.OnRoad;n++)yield return Press(Key.Enter);
+                Check(Game.OnRoad&&Game.Id=="03.01","chapter entrance");
+                if(shop){
+                    var rec=player.StartCoroutine(Capture());
+                    yield return Hold(.4f,"road");
+                    yield return Press(Key.B);
+                    Check(Game.StoreOpen,"open kiosk");
+                    yield return Hold(1.1f,"shop");
+                    int before=Game.Drinks;
+                    yield return Click("buyWater");
+                    Check(Game.Drinks==before+1&&Game.StoreOpen,"purchase");
+                    yield return Click("sellWater");
+                    Check(Game.Drinks==before&&Game.StoreOpen,"sale");
+                    yield return Hold(.55f);
+                    yield return Press(Key.Escape);
+                    yield return Press(Key.C);
+                    Check(Game.StatsOpen,"stats");
+                    yield return Hold(1.1f,"stats");
+                    player.StopCoroutine(rec);
+                    yield break;
+                }
+                // Reach the actual scripted stop using the same keyboard path as manual play.
+                for(int i=0;i<24*115&&!Game.Lost&&Game.Id!="03.05";i++){
+                    var state=new KeyboardState();
+                    if(Game.OnRoad){
+                        state.Set(Key.D,true);state.Set(Key.LeftShift,true);
+                        if(i%5==0)state.Set(Key.F,true);
+                        if(i%31==0)state.Set(Key.Space,true);
+                        if(Game.Life<55&&Game.Drinks>0&&i%11==0)state.Set(Key.Digit1,true);
+                    }else if(i%6==0){
+                        if(Game.Id=="03.04")state.Set(Game.Flow.Selected=="mosin"?Key.F:Key.Q,true);
+                        else state.Set(Key.Enter,true);
+                    }
+                    InputSystem.QueueStateEvent(keyboard,state);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                Check(Game.Id=="03.05","supply event");
+                var recording=player.StartCoroutine(Capture());
+                yield return Hold(.7f,"supplies");
+                yield return Click("two");
+                Check(Game.Id=="03.06"&&Game.Ammo==6,"collect supplies");
+                yield return Hold(1.2f,"bottle");
+                yield return Press(Key.Enter);
+                yield return Press(Key.Enter);
+                for(int i=0;i<480&&Game.Id=="03.07"&&!Game.Lost;i++){
+                    var state=new KeyboardState(Key.D,Key.LeftShift);
+                    if(i%6==0)state.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,state);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                Check(Game.Id=="03.08"&&Game.Medkits>0,"moonshine");
+                yield return Hold(.9f,"cured");
+                yield return Press(Key.Enter);
+                yield return Hold(.9f);
+                yield return Press(Key.Enter);
+                Check(Game.Id=="03.10","button ready");
+                yield return Hold(.8f,"button");
+                yield return Click("turbo");
+                yield return Hold(.8f,"morph");
+                yield return Press(Key.Enter);
+                Check(Game.Mushroom&&Game.Id=="03.12","first fungus");
+                for(int i=0;i<150&&Game.Id=="03.12";i++){
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
+                    yield return null;
+                    if(i==13)yield return Hold(.05f,"crowd");
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                Check(Game.Scattered==30&&!Game.Mushroom&&Game.Id=="03.13","thirty contacts");
+                yield return Hold(1.2f,"return");
+                yield return Press(Key.Enter);
+                yield return Press(Key.T);
+                Check(Game.RoadRam&&Game.Mutant,"shared mushroom");
+                yield return Hold(.55f,"fungus");
+                player.StopCoroutine(recording);
+            }
+
+            IEnumerator Opening181(Guid id,bool continuous=false)
+            {
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                yield return Click("chapters");
+                yield return Click("chapter1");
+                if(continuous){
+                    Time.captureFramerate=24;
+                    for(int n=0;n<24*40&&Game.Id!="01.03";n++)yield return null;
+                }else{
+                    var center=new MouseState{position=player.sceneCamera.pixelRect.center};
+                    InputSystem.QueueStateEvent(mouse,center);
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse,center.WithButton(MouseButton.Left));
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse,center.WithButton(MouseButton.Left,false));
+                    yield return null;
+                    Check(Game.Id=="01.02"&&Game.Beat==0,"cinematic click advances exactly once");
+                    for(int n=0;n<16&&Game.Id!="01.03";n++)yield return Press(Key.Enter);
+                }
+                Check(Game.Id=="01.03","pills");
+                Time.captureFramerate=24;
+                var recording=player.StartCoroutine(Capture());
+                yield return Hold(.55f,"pills");
+                yield return Click("wake");
+                if(continuous){
+                    for(int n=0;n<24*14&&!Game.EarlyInstruction;n++)yield return null;
+                    Check(Game.EarlyInstruction,"instruction visible");
+                    yield return Click("closeControls");
+                    Check(!Game.EarlyInstruction,"instruction dismissed");
+                }
+                bool jumped=false,left=false,car=false,picked=false,answer=false,door=false;
+                for(int i=0;i<24*92&&Game.Chapter==1&&!Game.Lost;i++){
+                    var keys=new KeyboardState();
+                    if(Game.OnRoad){
+                        keys.Set(Key.D,true);
+                        keys.Set(Key.LeftShift,true);
+                        if(!door&&Game.Id=="01.08"&&Game.WorldX>6500&&Game.Grounded){
+                            InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                            for(int side=1;side>=-1;side-=2){
+                                Vector2 aim=player.stageCenter+player.scale*new Vector2(Game.X+side*245-640,35);
+                                InputSystem.QueueStateEvent(mouse,new MouseState{position=aim});
+                                yield return null;
+                                yield return Hold(.18f,side==1?"door":"door-left");
+                                Check(Game.Tracking&&Game.Facing==side,"armed idle at the door");
+                            }
+                            InputSystem.QueueStateEvent(mouse,new MouseState());
+                            door=true;
+                        }
+                        if(Game.WorldX>570&&!jumped){keys.Set(Key.Space,true);jumped=true;}
+                        if(jumped&&!left&&Game.Height>60){
+                            yield return Hold(.04f,"jump-right");
+                            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.A));
+                            yield return Hold(.08f,"jump-left");
+                            left=true;
+                        }
+                        if(Game.Id=="01.06"&&Game.WorldX>3500&&!picked){
+                            keys.Set(Key.Space,true);picked=true;
+                        }
+                    }else if(!answer&&Game.Id=="01.08"&&Game.Beat==1&&Game.Time>.45f){
+                        yield return Hold(.05f,"answer");answer=true;
+                    }else if(!car&&Game.Id=="01.06"&&Game.Beat==0&&Game.Time>1){
+                        yield return Hold(.08f,"driver");car=true;
+                    }
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(jumped&&left&&car&&picked&&answer&&door&&Game.Id=="02.01","first chapter automatic and two jumps");
+                if(continuous){yield return Square(id,false,true,recording);yield break;}
+                player.StopCoroutine(recording);
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
@@ -1133,18 +1652,26 @@ namespace Kommunisty.Games1
                 yield return new WaitForSecondsRealtime(.6f);
                 Check(Session.Screen == "home", "menu");
                 Debug.Log($"G1WIN size {player.sceneCamera.pixelWidth}x{player.sceneCamera.pixelHeight}");
-                if(phase=="counter76")yield return CounterRun(id);
+                if(phase=="pack190"||phase=="arms190")yield return Review190(id,phase=="arms190");
+                else if(phase=="fungus189"||phase=="shop189")yield return Review189(id,phase=="shop189");
+                else if (phase=="duo185")yield return Duo185(id);
+                else if(phase=="echo4"||phase=="echo6")yield return Echo(id,phase=="echo6");
+                else if(phase=="dry188"){dryRun=true;yield return Square(id,true);}
+                else if(phase=="drain187"){probeDrain=true;yield return Square(id,false,true);}
+                else if(phase=="route186")yield return Opening181(id,true);
+                else if(phase=="counter76")yield return CounterRun(id);
                 else if(phase=="rush73"||phase=="cart73"||phase=="cart82")yield return StrikeRun(id,phase!="rush73",phase=="cart82");
                 else if(phase=="mirror")yield return Mirror(id);
                 else if(phase=="controls")yield return Controls(id);
                 else if(phase=="arsenal")yield return Arsenal(id);
-                else if(phase=="square")yield return Square(id);
+                else if(phase=="square"||phase=="pace182"||phase=="deep184")yield return Square(id,phase=="pace182",phase=="deep184");
                 else if(phase=="wagon152"||phase=="white152")yield return ExtendedRoute(id,phase=="white152");
                 else if(phase=="series")yield return Series();
                 else if(phase=="feast")yield return Feast(id);
                 else if(phase=="dialogue")yield return Dialogue(id);
                 else if(phase=="street")yield return Street(id);
                 else if(phase=="drill")yield return Drill(id);
+                else if(phase=="opening181")yield return Opening181(id);
                 else if(phase=="wide")yield return Wide();
                 else if(phase=="save")yield return Save();
                 else yield return Resume(id);

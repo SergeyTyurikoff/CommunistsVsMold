@@ -32,11 +32,22 @@ namespace Kommunisty.Games1
             if(string.IsNullOrEmpty(saved)||saved.Length>65536)return;
             RestoreProfile(saved);
         }
-        void Save(){
-            if(InMatch||InPractice)return;
+        // The joke ending is not a permanent replacement for the choice checkpoint.
+        internal bool SleepEnding=>Game.Id=="01.04"&&Game.Flow.Done;
+        internal string ManualSaveNotice {get;private set;}
+        bool Save(){
+            if(InMatch||InPractice||SleepEnding)return false;
             var value=Game.Checkpoint();
-            if(string.IsNullOrEmpty(value))return;
-            checkpoint=value;SavedScene=Game.Id;Store();
+            if(string.IsNullOrEmpty(value))return false;
+            checkpoint=value;SavedScene=Game.Id;Store();return true;
+        }
+        void SaveFromPause(){
+            var value=Game.Lost?null:Game.Checkpoint();
+            // Refuse to replace a durable slot unless the candidate restores into a fresh isolated session.
+            var valid=!string.IsNullOrEmpty(value)&&new SliceGame(data).RestoreCheckpoint(value);
+            ManualSaveNotice=!valid||!Save()?"Сохранение недоступно · прежняя точка сохранена":
+                "Контрольная точка подготовлена · "+SavedScene;
+            focus="save";
         }
         SliceGame CreateGame(string action){
             var next=new SliceGame(data){Difficulty=Difficulty};
@@ -64,10 +75,10 @@ namespace Kommunisty.Games1
             if(action!="continue")Save();
         }
         // A menu owns input until it closes. Game controls beneath the pause card are inert.
-        static readonly string[] Home={"new","continue","chapters","settings","records","slots","bill"};
-        static readonly string[] Completed={"new","continue","chapters","settings","records","slots","bill","plus"};
+        static readonly string[] Home={"new","continue","chapters","settings","records","slots","bill","squareDuo"};
+        static readonly string[] Completed={"new","continue","chapters","settings","records","slots","bill","squareDuo","plus"};
         static readonly string[] RecordsPage={"close"};
-        static readonly string[] Paused={"resume","settings","chapters","home","journal","close"};
+        static readonly string[] Paused={"resume","settings","chapters","journal","save","home","close"};
         const int ChapterRows=4;
         static readonly string[] Chapters={
             "chapter1","chapter2","chapter3","chapter4","chapter5","chapter6","chapter7","chapter8",
@@ -97,6 +108,7 @@ namespace Kommunisty.Games1
             });
         }
         public void Pause(){
+            ManualSaveNotice=null;
             if(Screen==null&&!AtEnding)Show(InMatch?"matchPause":InPractice?"chapterPause":"pause","resume");
             Audio=null;
         }
@@ -107,11 +119,11 @@ namespace Kommunisty.Games1
             if(Screen=="home"){
                 // Match the printed rows: slots / rematch, play, chapters / settings, records.
                 if(horizontal){
-                    index=index switch{0=>Saved?1:3,1=>0,2=>3,3=>2,5=>6,6=>5,_=>index};
+                    index=index switch{0=>Saved?1:3,1=>0,2=>3,3=>2,5=>6,6=>5,7=>Finished?8:7,8=>7,_=>index};
                 }else if(direction=="up"){
-                    index=index switch{0=>5,1=>6,2=>0,3=>Saved?1:6,4=>2,7=>4,_=>Finished?7:4};
+                    index=index switch{0=>5,1=>6,2=>0,3=>Saved?1:6,4=>2,7 or 8=>4,6=>Finished?8:7,_=>7};
                 }else{
-                    index=index switch{0=>2,1=>3,2 or 3=>4,4=>Finished?7:5,5=>0,6=>Saved?1:3,_=>5};
+                    index=index switch{0=>2,1=>3,2 or 3=>4,4=>7,5=>0,6=>Saved?1:3,8=>6,_=>5};
                 }
             }else if(Screen=="chapters"&&horizontal){
                 int target=index+(direction=="right"?ChapterRows:-ChapterRows);
@@ -178,6 +190,8 @@ namespace Kommunisty.Games1
             switch(k){
                 case "resume":Show(null);break;
                 case "home":Show("home");break;
+                case "squareDuo":SharedRace=new SharedRaceWorld(true);break;
+                case "save":if(Screen=="pause")SaveFromPause();break;
                 case "chapters":OpenRoute();break;
                 case "settings":case "records":back=Screen;Show(k);break;
                 case "audio":Show("audio",AudioChoices[0]);break;
@@ -220,6 +234,7 @@ namespace Kommunisty.Games1
         internal float InkTime { get; private set; }
         public void Advance(float dt,int axis,string key,string click,float x,float y,bool pointer,bool repeat=false,bool ram=false){
             Audio=null;
+            if(SharedRace!=null)return;
             if(Screen!=null){
                 if(Screen=="home"&&Camera&&dt>0&&dt<1)InkTime=(InkTime+dt)%12;
                 if(!Binding&&pointer&&click==null&&key==null)Hover(x,y);
@@ -234,6 +249,10 @@ namespace Kommunisty.Games1
                 }
                 if(IsJump(key))key=null;
                 if(IsJump(click))click=null;
+            }
+            // The chapter-I joke returns to the actual home menu; a practice run still shows its report.
+            if(SleepEnding&&!InPractice&&(key=="next"||key=="restart"||key=="close"||key=="home"||click=="home"||click=="restart")){
+                Show("home");return;
             }
             if(InMatch&&g.WonBout&&g.Closing>0&&!g.Lost){
                 g.RollPrint(dt);
@@ -347,6 +366,7 @@ namespace Kommunisty.Games1
             return g.Id switch{
                 "01.02" when g.Beat==0 && (Cross(.14f)||Cross(1.14f))=>"g1_fx_clock",
                 "01.06" when g.Beat==0&&Cross(.07f)=>"g1_fx_brakes",
+                "01.06" when g.Beat==0&&Cross(2.50f)=>"g1_obrez",
                 "01.06" when g.Beat==1&&Cross(.08f)=>"g1_fx_shatter",
                 "04.07" when g.Beat==2&&Cross(2.15f)=>"g1_fx_whistle",
                 "10.01" when Cross(.28f)=>"g1_fx_laugh",
@@ -361,7 +381,7 @@ namespace Kommunisty.Games1
                 _=>null
             };
         }
-        public List<StageMark> Draw()=>Hints(SliceStage.SessionView(this));
+        public List<StageMark> Draw()=>SharedRace!=null?SliceStage.SharedRaceFrame(SharedRace):Hints(SliceStage.SessionView(this));
     }
 
     public sealed partial class SliceStage
@@ -456,15 +476,16 @@ namespace Kommunisty.Games1
                         hot?Black:key==null?"988C76":Ivory,key);
                     Box(x,y,4,43,key==null?"544B42":"D4331B");
                 }
+                Ticket(30,459,233,"ВДВОЁМ   /   II","squareDuo");
                 if(s.Finished)Ticket(271,459,233,"НОВАЯ ИГРА +","plus");
-                Ticket(30,509,233,"ДЕЛО   № 0"+(s.Slot+1)+"   /   3","slots");
+                Ticket(30,509,233,"СОХРАНЕНИЕ  0"+(s.Slot+1)+" / 3","slots");
                 Ticket(271,509,233,"РЕВАНШ","bill");
                 Ticket(30,559,233,"НОВАЯ ИГРА","new");
                 Ticket(271,559,233,s.Saved?"ПРОДОЛЖИТЬ  "+s.SavedScene:"ПРОДОЛЖИТЬ",s.Saved?"continue":null);
                 Ticket(30,609,233,"ВЫБОР ГЛАВЫ","chapters");
                 Ticket(271,609,233,"НАСТРОЙКИ","settings");
                 Ticket(30,659,474,"ДОСТИЖЕНИЯ   /   СТАТИСТИКА","records");
-                Box(1060,677,195,27,"211D19EC","БЕТА   /   152",16,Ivory);
+                Box(1060,677,195,27,"211D19EC","БЕТА   /   188",16,Ivory);
                 return;
             }
             Box(0,0,1280,720,"100D0AB8");
@@ -501,10 +522,10 @@ namespace Kommunisty.Games1
                 default:
                     Row(0,"Продолжить","resume");Row(1,"Настройки","settings");
                     Tab(395,357,239,"Выбор главы","chapters");Tab(646,357,239,"Журнал","journal");
-                    Row(3,"Главное меню","home");break;
+                    Tab(395,429,239,"Сохранить","save");Tab(646,429,239,"Главное меню","home");break;
             }
             Row(4,"Esc    /    Назад","close");
-            if(s.Screen=="pause")Box(380,566,520,34,null,"Время за этот сеанс    "+s.PlayingTime,18,Gold);
+            if(s.Screen=="pause")Box(380,566,520,34,null,s.ManualSaveNotice??("Время за этот сеанс    "+s.PlayingTime),17,Gold);
         }
     }
 }

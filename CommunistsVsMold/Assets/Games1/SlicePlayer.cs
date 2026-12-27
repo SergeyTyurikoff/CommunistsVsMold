@@ -56,6 +56,13 @@ namespace Kommunisty.Games1
     {
         SliceGame game;
         GameSession session;
+        CompetitiveMatch competition;
+        CampaignData competitionData;
+        SharedRaceWorld SharedRace=>session?.SharedRace;
+        readonly StageLayers competitionLeft=new StageLayers(), competitionRight=new StageLayers(), competitionOverlay=new StageLayers();
+#if ENABLE_INPUT_SYSTEM
+        Gamepad competitionPad1,competitionPad2;
+#endif
         string saveKey="games1.story.v1";
         partial void ConfigureWindowsCheck();
         Vector2 cursor;
@@ -65,7 +72,63 @@ namespace Kommunisty.Games1
         bool isolatedCheck=false;
         string unsaved;
         float retryAt;
+        SliceGame packOwner;
+        int picked=-1, grabColumn, grabRow;
+        Vector2 pressPoint;
+        string packLayout="";
+        void CancelPackDrag(){
+            if(packOwner!=null){packOwner.PackHover=packOwner.PackDrag=packOwner.PackTarget=-1;}
+            picked=-1;
+        }
+        void PackPointer(Vector2 pos,bool down,bool held,bool pin,string key,ref string action){
+            if(game!=packOwner){
+                CancelPackDrag();packOwner=game;
+                if(packLayout.Length>0)game.Pack.Restore(packLayout);
+            }
+            if(session.Screen!=null||!game.InventoryOpen||key=="close"||key=="pause"||key=="bag"||key=="store"){
+                if(picked>=0)action=null;
+                CancelPackDrag();return;
+            }
+            game.SyncPack();
+            int cell=SliceGame.GridCell(pos.x,pos.y);
+            int hover=game.Pack.At(cell);
+            game.PackHover=hover;
+            if(pin&&hover>=0)game.PackPin=game.PackPin==hover?-1:hover;
+            if(down&&hover>=0){
+                picked=hover;pressPoint=pos;
+                grabColumn=cell%10-game.Pack.Cell(picked)%10;
+                grabRow=cell/10-game.Pack.Cell(picked)/10;
+                game.PackPin=-1;
+            }
+            if(picked<0)return;
+            action=null;
+            if(game.Pack.Cell(picked)<0){CancelPackDrag();return;}
+            if((pos-pressPoint).sqrMagnitude>36||game.PackDrag>=0){
+                game.PackDrag=picked;
+                game.PackX=pos.x;game.PackY=pos.y;
+                int col=cell%10-grabColumn,row=cell/10-grabRow;
+                game.PackTarget=cell>=0&&col>=0&&row>=0?row*10+col:-1;
+            }
+            if(held)return;
+            if(game.PackDrag<0){
+                if(hover==picked)action="pack:"+picked;
+            }else if(picked<7&&pos.x>=692&&pos.x<806&&pos.y>=107&&pos.y<192){
+                action="pack:"+picked;
+            }else if(game.Pack.Move(picked,game.PackTarget)){
+                packLayout=game.Pack.Save();
+                if(!isolatedCheck){
+                    try{PlayerPrefs.SetString(saveKey+".pack",packLayout);PlayerPrefs.Save();}
+                    catch(PlayerPrefsException){Debug.LogWarning("Games1: раскладка сохранена только до выхода.");}
+                }
+            }
+            CancelPackDrag();
+        }
+
         void OnApplicationFocus(bool focus){
+            if(!focus)CancelPackDrag();
+            if(!focus)ReleaseMenuCursor();
+            if(SharedRace!=null){unfocused=!focus;if(!focus){SharedRace.Paused=true;if(music)music.Pause();}return;}
+            if(competition!=null){unfocused=!focus;if(!focus)competition.Paused=true;return;}
             if(isolatedCheck)return;
             unfocused=!focus;
             if(focus)return;
@@ -84,6 +147,7 @@ namespace Kommunisty.Games1
             FlushSave(true);
         }
         void OnApplicationQuit(){
+            ReleaseMenuCursor();
             FlushSave(true);
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR && ENABLE_MONO
             // 2D Animation 14.0.3 registers a fallback even in our UI-only scene.
@@ -102,14 +166,30 @@ namespace Kommunisty.Games1
 #endif
         }
         void FlushSave(bool force=false){
+            if(SharedRace!=null)return;
+            if(competition!=null)return;
             if(unsaved==null||!force&&Time.unscaledTime<retryAt)return;
             try{
-                PlayerPrefs.SetString(saveKey,unsaved);
-                PlayerPrefs.Save();
+                WriteProfile(unsaved,PlayerPrefs.Save);
                 unsaved=null;retryAt=0;
             }catch(PlayerPrefsException){
                 if(retryAt==0)Debug.LogWarning("Games1: не удалось записать профиль.");
                 retryAt=Time.unscaledTime+2;
+            }
+        }
+        void WriteProfile(string candidate,Action persist){
+            string previous=PlayerPrefs.HasKey(saveKey)?PlayerPrefs.GetString(saveKey):null;
+            try{
+                PlayerPrefs.SetString(saveKey,candidate);
+                persist();
+            }catch(PlayerPrefsException){
+                // Save may fail after SetString has changed Unity's in-memory cache.
+                // Keep the candidate for retry but prevent a later flush of the wrong slot.
+                try{
+                    if(previous==null)PlayerPrefs.DeleteKey(saveKey);
+                    else PlayerPrefs.SetString(saveKey,previous);
+                }catch(PlayerPrefsException){Debug.LogWarning("Games1: не удалось восстановить профиль в памяти.");}
+                throw;
             }
         }
         Camera sceneCamera;
@@ -126,6 +206,12 @@ namespace Kommunisty.Games1
                 for(int i=UsedImages;i<Images.Count;i++)Images[i].enabled=false;
                 for(int i=UsedLabels;i<Labels.Count;i++)Labels[i].enabled=false;
             }
+            // Disabled pooled graphics otherwise keep Unity texture references alive.
+            public void CollectLiveArt(HashSet<Texture> keep){
+                for(int i=0;i<UsedImages;i++)if(Images[i].texture)keep.Add(Images[i].texture);
+                for(int i=UsedImages;i<Images.Count;i++)Images[i].texture=null;
+            }
+
         }
         readonly StageLayers stage=new StageLayers();
         static readonly StageMark SaveWarning=new StageMark{x=365,y=548,w=550,h=42,paper="902517",ink="FFF0CD",size=19,
@@ -133,8 +219,8 @@ namespace Kommunisty.Games1
         float scale;
         Vector2 stageCenter;
         AudioSource effects, music, voice;
-        string playingScore, spoken;
-        float duck=1, scoreMix=.4f;
+        string playingScore, spoken, playedReel;
+        float duck=1, scoreMix=.4f, screamMixLeft;
         List<StageMark> renderFrame;
         void SyncMusic(List<StageMark> frame){
             if(session.AudioPaused || session.Volume==0){
@@ -144,6 +230,15 @@ namespace Kommunisty.Games1
                 return;
             }
             var line=session.VoiceFor(frame);
+            // Combat captions come and go every few frames. They shouldn't restart
+            // the same archive take or keep the music ducked for the entire fight.
+            string reel=session.Archive;
+            if(reel==null)playedReel=null;
+            else if(line==null&&spoken==reel)line=reel;
+            else if(line==reel){
+                if(playedReel==reel&&spoken!=reel)line=null;
+                else playedReel=reel;
+            }
             if(spoken!=line){
                 voice.Stop();
                 spoken=line;
@@ -155,7 +250,10 @@ namespace Kommunisty.Games1
             voice.volume=session.Volume*.01f*(session.VoiceVolume*.01f);
             voice.UnPause();
             bool audible=voice.isPlaying&&session.VoiceVolume>0;
-            duck=Mathf.MoveTowards(duck,audible?.22f:1,Time.unscaledDeltaTime*(audible?22:1.75f));
+            if(session.EffectsVolume>0&&session.Audio?.Contains("g1_fx_wilhelm")==true)screamMixLeft=1.15f;
+            else screamMixLeft=Mathf.Max(0,screamMixLeft-Time.unscaledDeltaTime);
+            float targetGain=audible?.22f:screamMixLeft>0?.48f:1f;
+            duck=Mathf.MoveTowards(duck,targetGain,Time.unscaledDeltaTime*(targetGain<duck?22:1.75f));
             scoreMix=Mathf.MoveTowards(scoreMix,session.ScoreGain,Time.unscaledDeltaTime*1.1f);
             effects.volume=session.Volume*.01f*(session.EffectsVolume*.01f);
             if(session.Audio!=null&&session.Volume>0&&!session.AudioPaused)foreach(string cue in session.Audio.Split(',')){
@@ -165,7 +263,7 @@ namespace Kommunisty.Games1
             string track=session.Music;
             music.volume=session.Volume*.01f*(session.MusicVolume*.01f)*scoreMix*duck;
             if(track==null){
-                if(game.Id==SliceFlow.Shawarma&&(game.Lost||game.ShawarmaWon)){music.Stop();playingScore=null;}
+                if(game.Id=="01.11"&&game.Beat==0||game.Id==SliceFlow.Shawarma&&(game.Lost||game.ShawarmaWon)){music.Stop();playingScore=null;}
                 else if(music.isPlaying)music.Pause();
                 return;
             }
@@ -200,14 +298,113 @@ namespace Kommunisty.Games1
             return mask;
         }
         readonly Dictionary<string,Texture2D> art=new Dictionary<string,Texture2D>();
+        // Experiment, off by default. Windows A/B uses -games1-art-cache;
+        // a separate Android test build can set G1_CHAPTER_ART_CACHE.
+        bool chapterArtCache, artProfile;
+        int artChapter=-1,artBoundary;
+        AsyncOperation artSweep;
+        bool artSweepPending;
+        readonly HashSet<Texture> liveArt=new HashSet<Texture>();
+        readonly List<string> staleArt=new List<string>();
+        readonly float[] artFrameMs=new float[120];
+        int artFrameCount,profileChapter=-1;
+        void ConfigureArtExperiment(){
+            var args=System.Environment.GetCommandLineArgs();
+            chapterArtCache=System.Array.IndexOf(args,"-games1-art-cache")>=0;
+            artProfile=System.Array.IndexOf(args,"-games1-art-profile")>=0;
+#if G1_CHAPTER_ART_CACHE
+            chapterArtCache=true;
+#endif
+#if G1_ART_PROFILE
+            artProfile=true;
+#endif
+        }
+        void MaintainChapterArt(){
+            if(!chapterArtCache)return;
+            // Run after the new frame is drawn: preserve anything used by its
+            // graphics, including menu/cut transitions and shared art.
+            if(session.Screen!=null||artChapter==game.Chapter)return;
+            if(artChapter!=-1){
+                artBoundary++;
+                liveArt.Clear();staleArt.Clear();
+                stage.CollectLiveArt(liveArt);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                touchLayers.CollectLiveArt(liveArt);
+#endif
+                foreach(var pair in art)if(!pair.Value||!liveArt.Contains(pair.Value))staleArt.Add(pair.Key);
+                foreach(string name in staleArt)art.Remove(name);
+                liveArt.Clear();
+                // Ask Unity to unload unused assets (not an individual asset
+                // that could still be shared with another scene or preview).
+                if(staleArt.Count>0)artSweepPending=true;
+                if(artProfile)Debug.Log($"G1ART trim chapter={game.Chapter} boundary={artBoundary} removed={staleArt.Count} kept={art.Count}");
+                staleArt.Clear();
+                // Starting an unload can hitch. If the previous operation is
+                // still busy, retain the request until ANOTHER chapter boundary,
+                // never start a second sweep later in the middle of combat.
+                if(artSweepPending){
+                    if(artSweep==null||artSweep.isDone){
+                        artSweepPending=false;artSweep=Resources.UnloadUnusedAssets();
+                        if(artProfile)Debug.Log($"G1ART sweep chapter={game.Chapter} boundary={artBoundary} state=started");
+                    }else if(artProfile)Debug.Log($"G1ART sweep chapter={game.Chapter} boundary={artBoundary} state=deferred");
+                }
+            }
+            artChapter=game.Chapter;
+        }
+        void SampleArtProfile(){
+            if(!artProfile)return;
+            if(profileChapter!=game.Chapter){profileChapter=game.Chapter;artFrameCount=0;}
+            artFrameMs[artFrameCount++]=Time.unscaledDeltaTime*1000f;
+            if(artFrameCount<artFrameMs.Length)return;
+            artFrameCount=0;System.Array.Sort(artFrameMs);
+            long cachedBytes=0;
+            foreach(var pair in art)if(pair.Value)cachedBytes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(pair.Value);
+            Debug.Log(System.FormattableString.Invariant($"G1ART sample chapter={game.Chapter} scene={game.Id} cache={chapterArtCache} textures={art.Count} cached_native_bytes={cachedBytes} unity_allocated_bytes={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} median_ms={artFrameMs[59]:F3} p95_ms={artFrameMs[113]:F3} max_ms={artFrameMs[119]:F3} sweep={artSweep!=null&&!artSweep.isDone}"));
+        }
+
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
             "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
+            ReleaseMenuCursor();
+
             if(printInk)Destroy(printInk);
         }
+        void OnDisable(){
+            ReleaseMenuCursor();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ResetAndroidControls(true);
+#endif
+        }
         void Awake(){
+            // Resolve the manual test profile before ANY preference access and
+            // before configuring the automated Windows check. Invalid requests
+            // never create a session or fall through to the ordinary save.
+            var launchArgs=System.Environment.GetCommandLineArgs();
+            if(!ManualTestProfile.TryResolve(launchArgs,out var manualSuffix,out var profileError)){
+                Debug.LogError("G1MANUAL "+profileError);enabled=false;Application.Quit(2);return;
+            }
+            if(!CompetitiveMatch.TryLaunch(launchArgs,manualSuffix!=null,out var competitiveLaunch)){
+                Debug.LogError("G1COMPETITIVE requires a single flag, without a manual or automated profile");enabled=false;Application.Quit(2);return;
+            }
+            if(!SharedRaceWorld.TryLaunch(launchArgs,manualSuffix!=null,competitiveLaunch,out var sharedLaunch)){
+                Debug.LogError("G1SHARED invalid launch or conflicting profile/mode");enabled=false;Application.Quit(2);return;
+            }
+#if !(UNITY_STANDALONE_WIN && !UNITY_EDITOR && ENABLE_INPUT_SYSTEM)
+            if(sharedLaunch){Debug.LogError("G1SHARED requires the Windows Input System player");enabled=false;Application.Quit(2);return;}
+            if(competitiveLaunch){Debug.LogError("G1COMPETITIVE requires the Windows Input System player");enabled=false;Application.Quit(2);return;}
+#endif
+            if(manualSuffix!=null){
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                saveKey+=manualSuffix;
+                Time.captureFramerate=0;
+                Debug.Log("G1MANUAL isolated profile, manual controls, captureFramerate=0");
+#else
+                Debug.LogError("G1MANUAL supported only in the Windows player");enabled=false;Application.Quit(2);return;
+#endif
+            }
+            ConfigureArtExperiment();
 #if UNITY_ANDROID && !UNITY_EDITOR
             LoadLayout();
             // Games1 is authored for a wide, 16:9 canvas. Keep the phone in landscape
@@ -224,13 +421,31 @@ namespace Kommunisty.Games1
             }
             var file=Resources.Load<TextAsset>("Games1Campaign");
             if(file==null)throw new InvalidOperationException("Не найден Games1Campaign.json");
-            ConfigureWindowsCheck();
-            string profile=PlayerPrefs.GetString(saveKey);
-#if UNITY_EDITOR
-            if(UnityEditor.SessionState.GetBool("G1.Batch",false)){profile=null;isolatedCheck=true;}
+            var data=JsonUtility.FromJson<CampaignData>(file.text);
+            if(sharedLaunch){
+                competitionData=data;session=GameSession.StartSharedRace(data);Time.captureFramerate=0;
+#if ENABLE_INPUT_SYSTEM
+                if(Gamepad.all.Count>0)competitionPad1=Gamepad.all[0];
+                if(Gamepad.all.Count>1)competitionPad2=Gamepad.all[1];
 #endif
-            session=new GameSession(JsonUtility.FromJson<CampaignData>(file.text),profile);
-            game=session.Game;
+                Debug.Log("G1SHARED one wagon arcade world, two heroes, no profile access");
+            }else if(competitiveLaunch){
+                competitionData=data;competition=new CompetitiveMatch(data);Time.captureFramerate=0;
+#if ENABLE_INPUT_SYSTEM
+                if(Gamepad.all.Count>0)competitionPad1=Gamepad.all[0];
+                if(Gamepad.all.Count>1)competitionPad2=Gamepad.all[1];
+#endif
+                Debug.Log("G1COMPETITIVE local two-world race, no profile access");
+            }else{
+                if(manualSuffix==null)ConfigureWindowsCheck();
+                string profile=PlayerPrefs.GetString(saveKey);
+#if UNITY_EDITOR
+                if(UnityEditor.SessionState.GetBool("G1.Batch",false)){profile=null;isolatedCheck=true;}
+#endif
+                if(!isolatedCheck)packLayout=PlayerPrefs.GetString(saveKey+".pack","");
+                session=new GameSession(data,profile);
+                game=session.Game;
+            }
             effects=gameObject.AddComponent<AudioSource>();
             effects.playOnAwake=false;
             effects.volume=.43f;
@@ -254,6 +469,11 @@ namespace Kommunisty.Games1
             stage.Root=new GameObject("Stage",typeof(RectTransform),typeof(RectMask2D)).GetComponent<RectTransform>();
             stage.Root.SetParent(canvas.transform,false);
             stage.Root.sizeDelta=new Vector2(1280,720);
+            if(competition!=null){
+                SetupCompetitionLayer(competitionLeft,"Player 1",8,138,.4875f,true);
+                SetupCompetitionLayer(competitionRight,"Player 2",648,138,.4875f,true);
+                SetupCompetitionLayer(competitionOverlay,"Competition scoreboard",0,0,1,false);
+            }
 #if UNITY_ANDROID && !UNITY_EDITOR
             touchLayers.Root=new GameObject("Touch Controls",typeof(RectTransform)).GetComponent<RectTransform>();
             touchLayers.Root.SetParent(canvas.transform,false);
@@ -263,6 +483,8 @@ namespace Kommunisty.Games1
         }
         void Update(){
             if(unfocused)return;
+            if(SharedRace!=null){Resize();UpdateSharedRace();return;}
+            if(competition!=null){Resize();UpdateCompetition();return;}
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(androidPaused)return;
 #endif
@@ -349,15 +571,15 @@ namespace Kommunisty.Games1
 #if ENABLE_INPUT_SYSTEM
             var mouse=Mouse.current;
             if(mouse!=null){point=mouse.position.ReadValue();click=mouse.leftButton.wasPressedThisFrame;}
-            fire=k!=null&&!session.Binding&&PressLetter(session.Bindings[5]);
-            fireHeld=k!=null&&!session.Binding&&HeldLetter(session.Bindings[5]);
+            fire=k!=null&&!session.Binding&&PressLetter(session.FireKey);
+            fireHeld=k!=null&&!session.Binding&&HeldLetter(session.FireKey);
             runHeld=k!=null&&!session.Binding&&HeldLetter(session.Bindings[4]);
             mouseHeld=mouse!=null&&mouse.leftButton.isPressed;
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            fireHeld=!session.Binding&&HeldLetter(session.Bindings[5]);
+            fireHeld=!session.Binding&&HeldLetter(session.FireKey);
             runHeld=!session.Binding&&HeldLetter(session.Bindings[4]);
             mouseHeld=Input.GetMouseButton(0);
-            point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.Bindings[5]);
+            point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.FireKey);
 #endif
             bool touchInput=false;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -376,7 +598,21 @@ namespace Kommunisty.Games1
             if(fire&&!game.Mounted)tracking=false;
             cursor=point;
             string action=click?Hit(local):fire&&key!="fire"?"fire":null;
+            bool pin=false;float wheel=0;
+#if ENABLE_INPUT_SYSTEM
+            pin=mouse!=null&&mouse.rightButton.wasPressedThisFrame;
+            if(mouse!=null)wheel=mouse.scroll.ReadValue().y;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            pin=Input.GetMouseButtonDown(1);wheel=Input.mouseScrollDelta.y;
+#endif
+            if(!touchInput)PackPointer(local,click,mouseHeld,pin,key,ref action);
+            if(wheel!=0&&inside&&!touchInput&&!mouseHeld&&!click&&key==null&&session.Screen==null)
+                action=game.WheelGear(wheel<0?1:-1);
             if(click)holdAim=action=="aim";
+            if(action!=null&&action.StartsWith("quick:",StringComparison.Ordinal)){
+                tracking=holdAim=fireHeld=false;
+                if(key=="fire")key=null;
+            }
             if(!mouseHeld||!inside||!session.CanAim)holdAim=false;
             int mask=Controller(out var left,out var right);
             if(waitNeutral){
@@ -398,6 +634,7 @@ namespace Kommunisty.Games1
             int touchAttempt=game.Attempt;
             bool touchWasGameplay=session.CanAim, touchWasRoad=game.OnRoad, touchWasMounted=game.Mounted;
 #endif
+
             if(moved)session.MouseMoved();
             session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,pointer,
                 mask,left.x,-left.y,right.x,-right.y,runHeld,fireHeld,aimHeld);
@@ -407,6 +644,12 @@ namespace Kommunisty.Games1
                 touchWasMounted!=session.Game.Mounted)ResetAndroidControls(androidTouchDown);
 #endif
             game=session.Game;
+            if(SharedRace!=null){
+                ReleaseMenuCursor();renderFrame=null;
+                BeginSquareAudio();
+                return;
+            }
+
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(session.CanAim)LayoutAndroidButtons();
 #endif
@@ -479,7 +722,7 @@ namespace Kommunisty.Games1
             Add(true,2,PrimaryRow,"slide",game.CanDrop?"СПУСК":"ПОДКАТ",game.CanSlide||game.CanDrop,game.Sliding);
             Add(false,0,PrimaryRow,"jump","ПРЫЖОК",!session.InPractice);
             Add(false,1,UpperRow,"dash","РЫВОК",game.CanDash,game.Dashing);
-            Add(true,2,UpperRow,"turbo",game.CanRam?"ТАРАН":game.CanSnap?"КРОКОДИЛ":game.CanBounce?"ПОДСКОК":"ТУРБО",
+            Add(true,2,UpperRow,"turbo",game.CanSnap?"КРОКОДИЛ":game.CanBounce?"ПОДСКОК":"ГРИБ",
                 active:game.Mushroom||game.AutoMold);
             bool canSwitch=game.CanSwitch&&(game.Id!="02.06"||game.Beat>0)&&game.Id!="03.11"&&game.Id!="03.14";
             Add(true,0,UpperRow,"switch","СМЕНА",canSwitch,game.Switching);
@@ -564,8 +807,6 @@ namespace Kommunisty.Games1
             waitTouchNeutral|=waitForRelease;
         }
 
-        void OnDisable()=>ResetAndroidControls(true);
-
         void OnApplicationPause(bool paused){
             androidPaused=paused;
             if(paused)SuspendPlayer();
@@ -584,7 +825,9 @@ namespace Kommunisty.Games1
                 bool held=phase!=UnityEngine.InputSystem.TouchPhase.Ended;
                 if(phase==UnityEngine.InputSystem.TouchPhase.None||phase==UnityEngine.InputSystem.TouchPhase.Canceled||
                     !held&&!began){
-                    touched|=touch.press.wasReleasedThisFrame;
+                    // Cancellation can arrive without a press-release edge. It still
+                    // belongs to the touch lane, never to the emulated mouse lane.
+                    touched|=phase==UnityEngine.InputSystem.TouchPhase.Canceled||touch.press.wasReleasedThisFrame;
                     continue;
                 }
                 touched=true;
@@ -660,7 +903,9 @@ namespace Kommunisty.Games1
             bool touched=ReadAndroidContacts(out androidTouchDown,out bool pressed);
             if(waitTouchNeutral){
                 waitTouchNeutral=androidTouchDown;
-                return touched;
+                // The neutralizing frame also consumes synthetic mouse events from
+                // the old contact, including the first frame after a focus change.
+                return true;
             }
             if(!session.CanAim){
                 foreach(var contact in androidContacts){
@@ -843,6 +1088,8 @@ namespace Kommunisty.Games1
                 var m=marks[i];
                 if(m.action!=null&&new Rect(m.x,m.y,m.w,m.h).Contains(local))return m.action;
             }
+            // A choice or a button above always consumes the click first.
+            if(session.Screen==null&&!game.PanelOpen&&game.Cinematic)return "next";
             return session.CanAim?"aim":null;
         }
 
@@ -881,6 +1128,8 @@ namespace Kommunisty.Games1
 
         void LateUpdate()
         {
+            if(SharedRace!=null){stage.Begin();foreach(var mark in SliceStage.SharedRaceFrame(SharedRace))Draw(mark,stage);stage.End();return;}
+            if(competition!=null){DrawCompetition();return;}
             if (game == null) return;
             stage.Begin();
             renderFrame??=session.Draw();
@@ -895,6 +1144,97 @@ namespace Kommunisty.Games1
             if(unsaved!=null)Draw(SaveWarning,stage);
 #endif
             stage.End();
+            MaintainChapterArt();
+            SampleArtProfile();
+        }
+
+        void SetupCompetitionLayer(StageLayers layers,string name,float x,float y,float zoom,bool clip){
+            var root=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(stage.Root,false);
+            root.anchorMin=root.anchorMax=root.pivot=Vector2.up;
+            root.anchoredPosition=new Vector2(x,-y);root.sizeDelta=new Vector2(1280,720);
+            root.localScale=Vector3.one*zoom;
+            if(clip)root.gameObject.AddComponent<RectMask2D>();
+            layers.Root=root;
+        }
+#if ENABLE_INPUT_SYSTEM
+        CompetitiveInput CompetitionInput(bool right,CompetitiveMatch.Side side,Gamepad pad){
+            var result=new CompetitiveInput();
+            var keyboard=Keyboard.current;
+            bool Press(Key key)=>keyboard!=null&&keyboard[key].wasPressedThisFrame;
+            bool Held(Key key)=>keyboard!=null&&keyboard[key].isPressed;
+            Key left=right?Key.LeftArrow:Key.A, move=right?Key.RightArrow:Key.D;
+            Key up=right?Key.UpArrow:Key.W, down=right?Key.DownArrow:Key.S;
+            Key confirm=right?Key.Enter:Key.Space, fire=right?Key.RightCtrl:Key.F;
+            var s=side.Session;var g=s.Game;
+            bool menu=g.PanelOpen||s.Screen!=null;
+            result.Axis=menu?0:(Held(move)?1:0)-(Held(left)?1:0);
+            if(menu){
+                result.Key=Press(up)?"up":Press(down)?"down":Press(left)?"left":Press(move)?"right":
+                    Press(confirm)?"next":Press(right?Key.H:Key.G)?"close":null;
+            }else{
+                result.Key=Press(right?Key.L:Key.R)?"retry":
+                    Press(up)||Press(confirm)?(g.OnRoad||g.Arena?"jump":"next"):
+                    Press(down)?"slide":Press(right?Key.K:Key.Q)?"switch":
+                    Press(right?Key.O:Key.E)?"secret":Press(right?Key.P:Key.T)?"turbo":
+                    Press(right?Key.N:Key.B)?"bag":Press(right?Key.M:Key.C)?"stats":
+                    Press(right?Key.J:Key.Tab)?"reload":null;
+                if(result.Key==null&&Press(right?Key.RightShift:Key.LeftShift))result.Key="dash";
+            }
+            result.Fire=Held(fire);
+            if(pad!=null&&pad.added){
+                var l=pad.leftStick.ReadValue();var r=pad.rightStick.ReadValue();
+                result.Lx=l.x;result.Ly=-l.y;result.Rx=r.x;result.Ry=-r.y;
+                int mask=0;
+                void Set(int bit,bool pressed){if(pressed)mask|=1<<bit;}
+                Set(0,pad.buttonSouth.isPressed);Set(1,pad.buttonEast.isPressed);
+                Set(2,pad.buttonWest.isPressed);Set(3,pad.buttonNorth.isPressed);
+                Set(4,pad.leftShoulder.isPressed);Set(5,pad.rightShoulder.isPressed);
+                Set(6,pad.leftTrigger.isPressed);Set(7,pad.rightTrigger.isPressed);
+                Set(8,pad.selectButton.isPressed); // Start belongs to the shared pause, never either world.
+                Set(10,pad.leftStickButton.isPressed);Set(11,pad.rightStickButton.isPressed);
+                Set(12,pad.dpad.up.isPressed);Set(13,pad.dpad.down.isPressed);
+                Set(14,pad.dpad.left.isPressed);Set(15,pad.dpad.right.isPressed);
+                result.Buttons=mask;
+            }
+            return result;
+        }
+#endif
+        void UpdateCompetition(){
+#if ENABLE_INPUT_SYSTEM
+            var keyboard=Keyboard.current;
+            bool Start(Gamepad pad)=>pad!=null&&pad.added&&pad.startButton.wasPressedThisFrame;
+            if(!competition.Ended&&((keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame)||Start(competitionPad1)||Start(competitionPad2)))
+                competition.Paused=!competition.Paused;
+            if(competition.Ended&&keyboard!=null&&keyboard.f2Key.wasPressedThisFrame){competition=new CompetitiveMatch(competitionData);return;}
+            competition.Step(Time.unscaledDeltaTime,CompetitionInput(false,competition.Left,competitionPad1),
+                CompetitionInput(true,competition.Right,competitionPad2));
+#endif
+        }
+        void DrawCompetition(){
+            void World(StageLayers layers,CompetitiveMatch.Side side){
+                layers.Begin();foreach(var mark in side.Session.Draw())Draw(mark,layers);layers.End();
+            }
+            World(competitionLeft,competition.Left);World(competitionRight,competition.Right);
+            competitionOverlay.Begin();
+            void Label(float x,float y,float w,float h,string paper,string text,int size,string ink="F6E7C4")=>
+                Draw(new StageMark{x=x,y=y,w=w,h=h,paper=paper,text=text,size=size,ink=ink},competitionOverlay);
+            var left=competition.Left;var right=competition.Right;
+            string winner=competition.Leader<0?"Игрок 1":competition.Leader>0?"Игрок 2":"Ничья";
+            string time=GameSession.ClockText((int)((CompetitiveMatch.Limit-competition.Elapsed)*1000));
+            Label(0,0,1280,50,"211D19",(competition.Ended?"ИТОГ: ":competition.Paused?"ПАУЗА • лидер: ":"ГОНКА • лидер: ")+winner+"   |   "+time,28);
+            string Stats(CompetitiveMatch.Side side)=>$"{side.Points}/1000   •   Убито {side.Session.RunKills}   •   Поражений {side.Session.RunDeaths}";
+            Label(8,54,624,72,"244A3B","ИГРОК 1  |  "+Stats(left),20);
+            Label(648,54,624,72,"56372B","ИГРОК 2  |  "+Stats(right),20);
+            string Result(CompetitiveMatch.Side side)=>side.FinishedAt.HasValue?"Финиш  "+GameSession.ClockText((int)(side.FinishedAt.Value*1000)):
+                "Прогресс  "+(side.Points/10)+"%   •   Серия ×"+side.Session.RunChain;
+            Label(8,506,624,44,"244A3B",Result(left),22);
+            Label(648,506,624,44,"56372B",Result(right),22);
+            Label(8,558,624,68,"211D19","A/D ход · W/ПРОБЕЛ прыжок/далее · F огонь · Q оружие · R повтор",15);
+            Label(648,558,624,68,"211D19","←/→ ход · ↑/ENTER прыжок/далее · правый CTRL огонь · K оружие · L повтор",15);
+            Label(8,631,1264,64,"211D19",competition.Ended?"F2 — новый заезд   •   Закройте окно для выхода":
+                "ESC / START — общая пауза   •   Глава VI   •   Две независимые карты, без сохранения",20,"E5AC4A");
+            competitionOverlay.End();
         }
 
         Color Tint(string value){
@@ -909,6 +1249,7 @@ namespace Kommunisty.Games1
                     texture=Resources.Load<Texture2D>("Games1Art/"+m.art);
                     art[m.art]=texture;
                     if(!texture)Debug.LogError("Нет Games1Art/"+m.art);
+                    else if(artProfile)Debug.Log($"G1ART load name={m.art} size={texture.width}x{texture.height} format={texture.format} native_bytes={UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(texture)}");
                 }
                 if(!texture)return;
                 // UVs refer to the unscaled sheet, even when Unity imports at 2048.
@@ -922,7 +1263,8 @@ namespace Kommunisty.Games1
                 picture.material=printed.Contains(m.art)?printInk:null;
                 picture.texture = texture;
                 picture.uvRect = uv;
-                picture.color = new Color(1,1,1,1-Mathf.Clamp01(m.transparency));
+                var tint=m.artTint==null?Color.white:Tint(m.artTint);
+                picture.color = new Color(tint.r,tint.g,tint.b,1-Mathf.Clamp01(m.transparency));
                 return;
             }
             if(m.paper!=null){

@@ -37,16 +37,17 @@ namespace Kommunisty.Games1
 
         bool StepStationPitFoe(Foe e,float player,float dt)
         {
-            if(!HasStationPit||!WithinStationPit(e.World)||e.Crew||e.Dormant||e.Ceiling||e.Kind!=LastKind.Plain)return false;
+            bool overPit=HasStationPit&&WithinStationPit(e.World);
+            if((!overPit&&e.Rise<=0)||e.Crew||e.Dormant||e.Ceiling||e.Kind!=LastKind.Plain||e.DeckFalling)return false;
             if(e.Hop>0f||e.PounceFlight){
                 e.StationFallSpeed=0f;
                 return false;
             }
 
             float floor=RoadSupport(e.World);
-            bool changed=StationPitOpen;
+            bool changed=overPit&&StationPitOpen;
             foreach(var deck in ActiveCanopies){
-                changed|=deck.StationBrokenAt>=0f;
+                changed|=deck.StationBrokenAt>=0f&&e.World>=deck.Left&&e.World<=deck.Right;
                 if(deck.Height<=e.Rise&&deck.Height>floor&&deck.Contains(e.World))floor=deck.Height;
             }
             if(!changed)return false;

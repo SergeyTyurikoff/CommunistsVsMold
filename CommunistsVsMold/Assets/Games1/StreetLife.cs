@@ -417,7 +417,8 @@ namespace Kommunisty.Games1
             }
             if(chapter==6||chapter==9)
                 Art("inspector",x,y,size,flip:!road,width:2*size/3);
-            else if(chapter==1||chapter==8||chapter==11)
+            else if(chapter==1)WatchmanPrint(x,y,size);
+            else if(chapter==8||chapter==11)
                 Art("officer",x,y,size,170,13,598,712,flip:!road);
             else if(chapter==10)
                 Art("stationcast",x,y,size,74,0,493,626,flip:!road);

@@ -7,10 +7,11 @@ namespace Kommunisty.Games1
     public sealed class StageMark
     {
         public string art, paper, ink, text, action;
+        internal string artTint; // Optional only for the shared arcade hero distinction.
         public float x,y,w,h;
         public int l,t,r,b,size;
         public bool flip;
-        internal bool balloon, literalText, fixedSize, sceneryPrint;
+        internal bool equipmentIcon, balloon, literalText, fixedSize, sceneryPrint;
         internal StageMark Copy()=> (StageMark)MemberwiseClone();
         internal string spokenText;
         public float blendLeft,angle,transparency;
@@ -60,7 +61,7 @@ namespace Kommunisty.Games1
             if(game.CellarOpen){stage.Cellar(game);return stage.marks;}
             // Let the fragments finish, then carry the title into the existing poster beat.
             if(game.Id=="01.11"&&!game.PanelOpen&&!game.Lost&&
-                ((game.Beat==0&&game.Time>=OfficerBurstEnd)||game.Beat==1)){
+                game.Beat==1){
                 stage.BloodTitle();
                 return stage.marks;
             }
@@ -74,13 +75,14 @@ namespace Kommunisty.Games1
             stage.ProjectField(game);
             stage.FrameCast(game);
             if(motion&&!game.TwinScene)stage.KickCamera(game);
-            if(motion&&!game.Lost&&!game.PanelOpen){
+            if(motion&&!game.SuppressBlood&&!game.Lost&&!game.PanelOpen){
+                if(game.Blood.Lens.Count>0&&(game.OnRoad||game.Id=="01.11"))stage.LensBlood(game.Blood.Lens);
                 if(game.OnRoad&&game.SprayLeft>0)
                     stage.BloodPrint(SliceGame.SprayDuration-game.SprayLeft,game.SprayX,game.SprayY,game.SpraySeed);
                 else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=OfficerBurstStart&&game.Time<1.23f)
                     stage.BloodPrint(game.Time-OfficerBurstStart,stage.CastX(907),stage.CastY(482),17);
             }
-            if(game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
+            if(!game.SuppressBlood&&game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
             if(game.Talking){
                 // Flying debris and the palace cornice must stay behind the reply, even mid-jump.
@@ -99,6 +101,10 @@ namespace Kommunisty.Games1
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
+            if((game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f){
+                string aid=!game.BagAvailable?"":game.Drinks>0?"    1 · Кипяток":game.Medkits>0?"    2 · Самогонка":"    Найдите кипяток";
+                stage.Box(349,79,582,33,"931D19","У Ленина заканчивается жизнь!"+aid,18,"FFF3C9");
+            }
             if(game.OnRoad||game.Arena)stage.ChainBadge(game);
             if(game.Cinematic&&!game.TwinScene)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             if(game.Lost)stage.LossPrint(game,game.Attempt);
@@ -116,11 +122,14 @@ namespace Kommunisty.Games1
                 stage.MovePrint(game);
             }
             if(game.CanSkip)stage.Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
+            stage.QuickRack(game);
             stage.BagOverlay(game);
             // Keep speech above tracers, impacts, and the inventory print. This is
             // presentation only, so the playfield remains live and click-to-aim is unchanged.
             if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game,health,hudStart,hudEnd);
+            stage.ArmLine(game,health);
             stage.DrawSpeech(game,stage.speaker==null?health:null);
+            if(game.EarlyInstruction)stage.EarlyControlsPrint();
             return stage.marks;
         }
         void GameTitle()=>Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");
@@ -441,16 +450,37 @@ namespace Kommunisty.Games1
             }
             ScaleArt(start,g.X,612-g.Height,g.FigureScale,g.Chapter==7);
             FlightInk(g);
+            // The rear sleeve is drawn before the body, but is not the head anchor.
             var body=marks[start];
+            if(start+1<marks.Count&&(marks[start+1].art=="torso"||marks[start+1].art=="maxim"))body=marks[start+1];
             Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
         }
         void PlayerPose(SliceGame g){
             if(g.Chapter>=6&&LinePose(g))return;
             float x=g.X;bool f=g.Facing<0;
+            if(!g.Grounded&&!g.Sliding){
+                // The old action cell includes an obrez; it must not appear when
+                // the held item is empty or a different weapon. Use the clean
+                // full unarmed print, or the aiming layers for an equipped weapon.
+                if(g.Flow.Selected.Length>0)PointerPose(g);
+                else Art("run",x,612,236,1024,0,1536,512,f);
+                return;
+            }
             if(g.Switching){Pose(x,3,f);return;}
-            if((g.Tracking||g.Flash||g.ShotLeft>0||g.Reloading)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
-            if(g.Sliding){Art("action",x,612,146,30,189,598,569,f);return;}
-            if(!g.Grounded){Art("action",x,612,188,672,66,1095,493,f);return;}
+            if((g.Tracking||g.Flash||g.ShotLeft>0||g.Reloading||g.Running&&g.EarlyControls)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
+            if(g.Sliding){
+                if(g.Flow.Selected=="obrez")Art("action",x,612,146,30,189,598,569,f);
+                else{
+                    // The slide print has an obrez baked in. Combine just its legs
+                    // with the matching upper body for the other loadouts.
+                    Art("action",x,612,44,30,455,598,569,f);
+                    if(g.Flow.Selected=="pistol")Art("poses",x,576,113,548,16,938,317,f);
+                    else if(g.Flow.Selected=="mosin")Art("poses",x,576,113,38,528,492,831,f);
+                    else Art("poses",x,576,113,44,15,432,317,f);
+                }
+                return;
+            }
+
             if(!g.Running){
                 if(g.Flow.Selected=="mosin")Art("poses",x,612,224,38,528,492,1019,f);
                 else Pose(x,g.Flow.Selected=="pistol"?1:g.Flow.Selected==""?0:2,f);
@@ -473,17 +503,29 @@ namespace Kommunisty.Games1
         };
         static readonly int[] strideLift={0,0,0,22,0,0,0,16};
 
+        static readonly (int x,int y)[] sideGrip={
+            (367,156),(347,172),(374,136),(371,151),(363,151),(333,162),(364,169),(375,124)
+        };
+
         void CarryStride(SliceGame g)
         {
             int kit=g.Flow.Selected=="pistol"?1:g.Flow.Selected=="mosin"?2:0;
             string atlas=kit==1?"rushside":kit==2?"rushlong":"rushshort";
             int frame=(int)(g.Stride/40);
+            if(g.MovingBackwards)frame=7-frame;
             int l=frame%4*443, t=frame<4?0:444;
             float scale=kit==1?.536f:.521f;
             float offset=kit==2?-8:-16;
             int bottom=bootLine[kit][frame];
             Art(atlas,g.X+(g.Facing<0?-offset:offset),612-strideLift[frame],
                 bottom*scale,l,t,l+443,t+bottom,g.Facing<0);
+            if(kit==1){
+                // rushside is a bare-fist print. Follow the moving front knuckles.
+                var (px,py)=sideGrip[frame];
+                float gripX=g.X+g.Facing*(offset+(px-221.5f)*scale);
+                float gripY=612-strideLift[frame]-(bottom-py)*scale;
+                HeldPrint(g,g.Facing<0,612,(gripX,gripY));
+            }
         }
 
         void Poster(){
@@ -494,6 +536,7 @@ namespace Kommunisty.Games1
         }
 
         void Paint(SliceGame g){
+            if(g.InVault){VaultView(g);return;}
             string id=g.Id;int n=g.Beat;
             bool hall=id.StartsWith("01",StringComparison.Ordinal);
             if((id=="01.01" && g.Time<1.6f) || (id=="01.11" && n==1)){
@@ -513,14 +556,18 @@ namespace Kommunisty.Games1
             if(g.Chapter==4){Station(g);return;}
             Box(105,20,287,44,Black,hall?"I   /   МАВЗОЛЕЙ":"II   /   КРАСНАЯ ПЛОЩАДЬ",18);
             if(hall)Hall(g,id,n);else Square(g,id,n);
-            if(g.AtIntro){
-                Box(693,20,174,44,Black,"Глава II",17,Gold,"chapter2");
-                Box(874,20,174,44,Black,"3   /   Глава III",17,Gold,"chapter3");
-                Box(1055,20,205,44,Black,"4   /   Глава IV",17,Gold,"chapter4");
+            if(g.AtIntro&&id!="01.03"){
+                // The opening date and sleeping figure lead the first shot. Keep
+                // the optional chapter shortcuts available, but secondary.
+                string shortcutInk=id=="01.01"?"D6BC93":Gold;
+                string shortcutPaper=id=="01.01"?"29231F":Black;
+                Box(693,20,174,44,shortcutPaper,"Глава II",17,shortcutInk,"chapter2");
+                Box(874,20,174,44,shortcutPaper,"3   /   Глава III",17,shortcutInk,"chapter3");
+                Box(1055,20,205,44,shortcutPaper,"4   /   Глава IV",17,shortcutInk,"chapter4");
             }
             if(g.Flow.Done){
                 Talk("ПОБЕДА","Вы выиграли. Можете скачать другую игру.");
-                Button(465,350,"Вернуться в Мавзолей","restart");return;
+                Button(465,350,id=="01.04"?"Вернуться в меню":"Вернуться в Мавзолей",id=="01.04"?"home":"restart");return;
             }
             if(id=="01.03"){castEnd=marks.Count;SandwichChoice();return;}
             if(id=="02.09"){
@@ -564,16 +611,32 @@ namespace Kommunisty.Games1
                 case "01.07":case "01.08":case "01.09":case "01.10":
                     Pose(400,2);
                     if(id=="01.07"||id=="01.08")Art("officer",id=="01.07"?775:940,612,233,767,10,1295,714,id=="01.08");
-                    else Art("officer",907,612,230,1518,83,2081,708);
-                    if(id=="01.07")Talk(n==0?"ЛЕНИН":"ВОЕННЫЙ",n==0?"Ах ты, бродяга, смертный прыщ!":"А-а-а-а, сыкотно!");
-                    if(id=="01.08")Talk("ЛЕНИН","Что за мазафака тут происходит? Что ты хотел показать?");
+                    else if(id=="01.09"&&g.Time<1.10f){
+                        Art("officer",907,612,230,767,10,1295,714);
+                        Talk("ВОЕННЫЙ","А-а-а-а, сыкотно!");
+                    }else{
+                        Art("officer",907,612,230,1518,83,2081,708);
+                        if(id=="01.09"){
+                            float spread=Unit((g.Time-1.1f)/1.45f);
+                            for(int i=0;i<12;i++){
+                                float radius=Unit(spread*2-i/7f);
+                                if(radius<=0)continue;
+                                float dx=(i%2==0?1:-1)*(12+i*14);
+                                Blot(907+dx,610-i%3*3,16*radius,"42522B");
+                                Blot(907+dx,606-i%3*3,9*radius,"9DA744");
+                            }
+                        }
+                    }
+                    if(id=="01.07"&&n==0)Talk("ЛЕНИН","Ах ты, бродяга, смертный прыщ!");
+                    if(id=="01.08")Talk(n==0?"ЛЕНИН":"ВОЕННЫЙ",n==0?"Что за мазафака тут происходит? Что ты хотел показать?":"Пойдём, пойдём...");
                     if(id=="01.10")Talk(n==0?"ПЛЕСНЕВЫЙ ВОЕННЫЙ":"ЛЕНИН",n==0?"Я хотел показать, как ты сдохнешь!":"Сильное заявление. Проверять я его, конечно, не буду.");
                     break;
                 case "01.11":
+                    GroundBlood(g,true);
                     Pose(400,g.ShotLeft>0?4:2);
                     if(g.Time<OfficerBurstEnd){
                         Art("officer",907,612,230,1518,83,2081,708);
-                        if(g.Time>=OfficerBurstStart)PrintBurst(g.Time-OfficerBurstStart,1,612,17);
+                        if(g.Time>=OfficerBurstStart)PrintBurst(g.Time-OfficerBurstStart,1,612,17,1.35f);
                     }
                     break;
             }
@@ -581,8 +644,15 @@ namespace Kommunisty.Games1
         void Square(SliceGame g,string id,int n){
             if(id=="02.01"){
                 Pose(255,2);
-                if(n==0)Talk("РАЗОБРАТЬСЯ, ЧТО ПРОИСХОДИТ   /   ВЫЖИТЬ   /   НЕ ПЛАКАТЬ","Ленин долго лежал. У него чудовищное похмелье и обезвоживание.");
-                else Talk("ЛЕНИН",n==1?"Сколько я проспал?":"Ядрёная же эта самогонка.");
+                if(n==0)Talk("ГЛАВА II · ЖИЗНЬ ПО КАПЛЕ","Ленин долго лежал. У него чудовищное похмелье и обезвоживание.");
+                else if(n<3)Talk("ЛЕНИН",n==1?"Сколько я проспал?":"Ядрёная же эта самогонка.");
+                else{
+                    Box(398,104,688,214,Black);
+                    Box(410,115,664,35,Red,"ЦЕЛИ",23,Cream);
+                    string[] objectives={"Разобраться, что происходит","Выжить","Не плакать"};
+                    for(int i=0;i<objectives.Length;i++)if(g.Time>=i*1.05f)
+                        Box(422,162+i*48,640,40,"42352B",(i+1)+".  "+objectives[i],22,Gold);
+                }
                 return;
             }
             if(id=="02.09"){
@@ -590,19 +660,12 @@ namespace Kommunisty.Games1
                 Player(g);return;
             }
             if(!stopX.HasValue)Art("squarecast",1040,597,411,68,642,532,1230);
-            if (id == "02.04" || id == "02.05")
-                Art("bender", 750, 609, 180, width: 360);
-            else
-                Art("squarecast",750,609,182,605,800,1236,1148);
+            Art("bender",750,609,180,width:360);
             Player(g);
             if(id=="02.04")Talk("ИЗ-ЗА КИОСКА","Хр-р-р…");
             if(id=="02.05")Talk("СО СКАМЬИ","Я дам вам парабеллум.");
             if((id=="02.06"&&n==0)||id=="02.07"){
-                Box(345,117,512,247,Cream);
-                Box(358,141,486,38,null,"ВЧЕРАШНЯЯ ГАЗЕТА",21,Black);
-                Box(370,188,462,4,Black);
-                Box(358,201,486,76,null,id=="02.07"?"ПРОДАЛ":"Ленин продал нас американцам",25,Red);
-                Box(358,280,486,54,null,"МОСКВА   —   ПЕТЕРБУРГ   —   ×  КАРЬЕР",18,Black);
+                QuarryMap(id=="02.07");
             }
             if(id=="02.06"&&n==1)Talk("ЛЕНИН","А деньги где, мазафака?");
             if(id=="02.08")StoryLine("02.08",0);

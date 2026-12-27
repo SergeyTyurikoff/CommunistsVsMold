@@ -4,6 +4,32 @@ using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
+    // Pure command-line contract, also exercised by the standalone C# QA.
+    internal static class ManualTestProfile
+    {
+        internal const string Flag="-games1-test-profile";
+        internal static bool TryResolve(string[] args,out string suffix,out string error){
+            suffix=null;error=null;
+            int index=-1;
+            for(int i=1;i<args.Length;i++){
+                string arg=args[i];
+                // Recognise accidental equals, doubled dash and case variants so
+                // malformed test launches cannot silently use the ordinary save.
+                string normalized=arg.StartsWith("--",StringComparison.Ordinal)?arg.Substring(1):arg;
+                if(!normalized.Equals(Flag,StringComparison.OrdinalIgnoreCase)&&
+                   !normalized.StartsWith(Flag+"=",StringComparison.OrdinalIgnoreCase))continue;
+                if(arg!=Flag||index>=0){error="Expected exactly one "+Flag+" <guid:N>";return false;}
+                index=i;
+            }
+            if(index<0)return true;
+            if(Array.IndexOf(args,"-games1-check")>=0||index+1>=args.Length||
+               args[index+1].Length!=32||!Guid.TryParseExact(args[index+1],"N",out var id)||id==Guid.Empty){
+                error="Expected "+Flag+" <nonzero guid:N>, without -games1-check";return false;
+            }
+            suffix=".manual."+id.ToString("N");return true;
+        }
+    }
+
     public sealed partial class GameSession
     {
         readonly string[] slots=new string[3];
@@ -16,7 +42,7 @@ namespace Kommunisty.Games1
         internal int binding=-1,tab,folio=1;
         string returnTo;
         internal static readonly string[] Commands={"left","right","jump","slide","dash","fire","secret","switch","turbo","retry","bag","store","stats","journal","mutation","deal"};
-        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок / бег","Атака","Действие","Смена предмета","Способность","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Мутация","Взять премию"};
+        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок / бег","Атака","Действие","Смена предмета","Гриб / навык","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Гриб (дубль)","Взять премию"};
         static readonly string[] SlotKeys={"slot1","slot2","slot3","close"};
         static readonly string[] EndKeys={"plus","home","close"};
         static readonly string[] KeyChoices=Buttons("bind",16,"defaults","close");
@@ -28,9 +54,14 @@ namespace Kommunisty.Games1
             return v;
         }
         internal static string KeyName(char c)=>c=='!'?"Shift":c.ToString();
+        // The revised early chapters use the requested physical defaults without
+        // rewriting save bindings or changing the proven late routes.
+        internal bool EarlyKeyboard=>Game!=null&&Game.EarlyControls&&Bindings==Defaults;
+        internal char FireKey=>EarlyKeyboard?'X':Bindings[5];
         // Reserve the first unused key without changing the saved sixteen bindings.
         public char StrikeKey {
             get {
+                if(EarlyKeyboard)return 'F';
                 foreach(char c in "XZGJLUKOPYNABCDEFGHIJKLMNOPQRSTUVWXYZ")
                     if(Bindings.IndexOf(c)<0)return c;
                 return 'X';
@@ -38,6 +69,11 @@ namespace Kommunisty.Games1
         }
         public string Physical(char c){
             if(Binding)return "raw"+c;
+            if(EarlyKeyboard){
+                if(c=='F')return "pounce";
+                if(c=='X')return "fire";
+                if(c=='!')return null; // hold-to-run, no key-down dash
+            }
             if(c==StrikeKey)return "pounce";
             int k=Bindings.IndexOf(c);
             return k<2?null:Commands[k];
@@ -200,13 +236,20 @@ namespace Kommunisty.Games1
         }
 
         List<StageMark> Hints(List<StageMark> list){
-            if(Screen!=null||(!padActive&&Bindings==Defaults))return list;
+            if(Screen!=null||(!padActive&&Bindings==Defaults&&!EarlyKeyboard))return list;
             foreach(var m in list){
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
+                if(Game.EarlyControls&&!EarlyKeyboard&&!padActive&&m.text.StartsWith("A / D  —")){
+                    m.text=KeyName(Bindings[0])+" / "+KeyName(Bindings[1])+"  —  влево / вправо\n"+
+                        KeyName(Bindings[4])+" (держать)  —  бег\nПробел / "+KeyName(Bindings[2])+"  —  прыжок\n"+
+                        StrikeKey+"  —  наскок\nЛКМ / "+FireKey+"  —  атака    ·    "+KeyName(Bindings[6])+" — действие";
+                    continue;
+                }
                 if(m.action=="pounce"){
                     m.text=m.text.Replace("X  /",padActive?(Game.Tempted?"Клик":"↑  /"):StrikeKey+"  /");
                     continue;
                 }
+                if(EarlyKeyboard&&!padActive&&m.action=="fire")m.text=m.text.Replace("F    /", "X    /");
                 if(padActive){
                     if(Game.Mounted){
                         if(m.text.StartsWith("R "))m.text="СНАЧАЛА";
@@ -220,6 +263,7 @@ namespace Kommunisty.Games1
                         "Держи D и иди"=>"Стик вправо",
                         "Жми W и прыгай"=>"A  /  Прыжок",
                         "Жми Shift и рвани"=>"RB  /  Рывок",
+                        "Держи Shift и беги"=>"RB  /  Бег",
                         "Жми S для спуска"=>"B  /  Спуск",
                         "Жми S и скользи"=>"B  /  Подкат",
                         _=>m.text
@@ -261,7 +305,7 @@ namespace Kommunisty.Games1
                 Box(x,y,w,h,hot?Gold:"3D3126",text,19,hot?Black:Ivory,key);
             }
             if(keys){
-                Box(134,126,1012,54,null,s.Binding?"Нажмите букву или Shift    /    Esc отменяет назначение":"A–Z и Shift   •   Занятые клавиши меняются местами. Стрелки, пробел и Esc остаются.",18,Gold);
+                Box(134,126,1012,54,null,s.Binding?"Нажмите букву или Shift    /    Esc отменяет назначение":s.EarlyKeyboard?"Главы I–II (по умолчанию): F — наскок, X — атака, Shift — бег. Ниже общие привязки.":"A–Z и Shift   •   Занятые клавиши меняются местами. Стрелки, пробел и Esc остаются.",18,Gold);
                 for(int i=0;i<GameSession.Commands.Length;i++){
                     int x=150+500*(i/8),y=183+i%8*50;
                     Box(x,y,338,44,"27201A",GameSession.LabelsKey[i],19);

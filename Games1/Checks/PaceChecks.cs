@@ -135,7 +135,9 @@ namespace Kommunisty.Games1
             var s=new GameSession(data);
             void K(string key=null,int dir=0,string tap=null)=>s.Advance(.01f,dir,key,tap,0,0,false);
             K("chapters");K("chapter2");var g=s.Game;
-            for(int i=0;i<8&&!g.Training;i++)K("next");
+            for(int i=0;i<32&&!g.Training;i++){
+                if(g.Id=="02.01"&&g.Beat==3)s.Advance(.25f,0,"next",null,0,0,false);else K("next");
+            }
             Expect(g.Training&&g.OnRoad,"entry");
             K("turbo",0,"jump");
             Expect(g.LessonMask==2&&g.Flow.Pending=="move","mouse jump despite unavailable key");
@@ -153,7 +155,9 @@ namespace Kommunisty.Games1
             Expect(g.LessonMask==0&&g.LessonStep==0,"lesson reset");
             for(int mode=0;mode<=2;mode++){
                 g=new SliceGame(data){Difficulty=mode};g.Input("chapter2");
-                for(int i=0;i<8&&!g.Training;i++)g.Input("next");
+                for(int i=0;i<32&&!g.Training;i++){
+                    if(g.Id=="02.01"&&g.Beat==3)g.Tick(.25f,0);else g.Input("next");
+                }
                 g.checkpointLife=g.Life=35;
                 for(int i=0;i<3;i++)g.Input("retry");
                 Expect(g.Life==35,"manual repeat");
@@ -168,7 +172,10 @@ namespace Kommunisty.Games1
             var full=new SliceGame(data);
             Expect(full.Flow.Campaign.JumpToScene("03.05"),"full bag supply scene");
             full.drinks=WaterLimit;
-            Expect(!full.Input("one")&&full.Input("two")&&full.Supply=="ammo"&&full.Ammo==6,"full bag still allows ammo and progression");
+            var supplyMarks=SliceStage.Compose(full);
+            var ammoButton=supplyMarks.SingleOrDefault(m=>m.action=="two");
+            Expect(ammoButton!=null&&!supplyMarks.Any(m=>m.action=="ammo"||m.action=="one"),"full bag exposes ammo UI action two, not ammo or water");
+            Expect(full.Input(ammoButton.action)&&full.Supply=="ammo"&&full.Ammo==6&&full.Id=="03.06","full bag still allows ammo and progression");
             var range=new GameSession(data);
             range.Advance(0,0,"chapter9",null,0,0,false);
             var shooter=range.Game;
@@ -251,6 +258,8 @@ namespace Kommunisty.Games1
             Console.WriteLine("PASS 25-30: tutorial, jump buffer, timer, checkpoint retry and cameo cue sequence");
         }
 
+        internal float PaceTraceVoiceHold=>voiceHold;
+
         internal void PaceSeed(bool reset,int seed){
             if(reset)rushAttempts=seed;
             if(Training)run.seed=seed;
@@ -278,7 +287,23 @@ namespace Kommunisty.Games1
             void Step(string key)=>session.Advance(0,0,key,null,0,0,false);
             if(fps<15||fps>240||difficulty<0||difficulty>2||
                 (supply!="ammo"&&supply!="drink"))throw new ArgumentException("fps 15..240, difficulty 0..2, drink|ammo");
-            bool shop=stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2;
+            // Optional test-only logging. Strip before interpreting the original strategy.
+            const string traceSuffix="+trace-medusa";
+            bool traceMedusa=stats.EndsWith(traceSuffix,StringComparison.Ordinal);
+            if(traceMedusa)stats=stats.Substring(0,stats.Length-traceSuffix.Length);
+            bool roadNine=stats.EndsWith("+road9",StringComparison.Ordinal);
+            if(roadNine)stats=stats.Substring(0,stats.Length-6);
+            bool cartRoute=stats.EndsWith("+cart",StringComparison.Ordinal);
+            if(cartRoute)stats=stats.Substring(0,stats.Length-5);
+            bool arenaWater=stats.EndsWith("+arena",StringComparison.Ordinal);
+            if(arenaWater)stats=stats.Substring(0,stats.Length-6);
+            // Default legacy behavior unchanged; explicit gate route compares movement separately from purchasing.
+            bool gateRoute=stats.EndsWith("+gate",StringComparison.Ordinal);
+            if(gateRoute)stats=stats.Substring(0,stats.Length-5);
+            // Explicit no-shop separates difficulty from purchasing.
+            bool noShop=stats.EndsWith("+noshop",StringComparison.Ordinal);
+            if(noShop)stats=stats.Substring(0,stats.Length-7);
+            bool shop=!noShop&&(stats.EndsWith("+shop",StringComparison.Ordinal)||difficulty==2);
             if(stats.EndsWith("+shop",StringComparison.Ordinal))stats=stats.Substring(0,stats.Length-5);
             string[] priority=stats switch{
                 "defense"=>new[]{"defense","vitality","speed"},
@@ -301,9 +326,17 @@ namespace Kommunisty.Games1
             var voices=new HashSet<string>();
             var barks=new HashSet<string>();
             var emptyFrame=new List<StageMark>();
+            void TraceMedusa(string edge,int tick,string action,string click){
+                var state=session.Game;
+                var boss=state.Enemies.FirstOrDefault(e=>e.Kind==LastKind.Medusa);
+                string cue=session.VoiceFor(emptyFrame)??"-";
+                Console.Error.WriteLine(FormattableString.Invariant($"MEDUSA_TRACE,{edge},{tick},{state.Id},{state.Attempt},{state.Time:F3},{state.OnRoad},{state.Talking},{boss?.Health??-1},{boss?.MaxHealth??-1},{state.ShowPhase},{state.VoicePhase},{state.PaceTraceVoiceHold:F3},{cue},{action??"-"},{click??"-"}"));
+            }
+            if(traceMedusa)Console.Error.WriteLine("MEDUSA_TRACE,edge,tick,scene,attempt,time,on_road,talking,boss_hp,boss_max_hp,show_phase,voice_phase,voice_hold,cue,action,click");
             var effects=new HashSet<string>();
             int ticks=0,local=0;
             string segment=null;
+            bool retreat=false;
             while(!g.Flow.Done&&ticks<fps*1800){
                 string id=g.Id;
                 visited.Add(id);
@@ -326,13 +359,13 @@ namespace Kommunisty.Games1
                     if(line!=null&&line.StartsWith("g1_line_"))voices.Add(line.Substring(8));
                     if(!g.OnRoad&&(id=="01.07"||id=="04.03"||id=="09.02")){
                         var actor=frame.First(m=>m.art=="poses");
-                        if(Math.Abs(actor.h-224*.57f)>.1f || Math.Abs(actor.y+actor.h-612)>2)
+                        if(Math.Abs(actor.h-224*SliceGame.StreetScale)>.1f || Math.Abs(actor.y+actor.h-612)>2)
                             throw new Exception($"Scale {id} {actor.h} foot {actor.y+actor.h}");
                     }
                 }
                 var row=splits[g.Chapter-1];
                 bool field=g.Active;
-                if(id!=segment){local=0;segment=id;}
+                if(id!=segment){local=0;segment=id;retreat=false;}
                 if(local>fps*(g.ShawarmaFight?130:95)||g.Attempt>9||session.Screen!=null)
                     throw new Exception($"Stalled in {id} x={g.WorldX} hp={g.Life} road={g.OnRoad} skill={g.Flow.Pending} item={g.Flow.Selected} tries={g.Attempt} screen={session.Screen} facing={g.Facing} shots={g.ShotNumber} foes={string.Join(",",g.Enemies.Where(e=>e.Health>0).Select(e=>e.Health))}");
                 string action=null,click=null;
@@ -348,6 +381,10 @@ namespace Kommunisty.Games1
                 else if(g.Id=="03.04"&&!g.OnRoad)action="fire";
                 else if(g.Arena){
                     action=g.Shield?"turbo":DuelChecks.Oil(g)?"jump":"fire";
+                    // The station duel exposes the same water slot as the road. Compare using it without buying supplies.
+                    if(arenaWater&&g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing&&!g.Mushroom&&!(g.Shield&&g.CanTransform)){
+                        action="quickWater";axis=0;
+                    }
                 }else if(g.OnRoad){
                     // A normal run uses the supplies it collects and spends earned skill points.
                     // These are the same inputs available to a player in the shipped interface.
@@ -419,8 +456,34 @@ namespace Kommunisty.Games1
                         else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))action="fire";
                     }
                 }
+                // Compare an ordinary aimed and evasive route on 09.03.
+                if(roadNine&&id=="09.03"&&g.OnRoad&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    var foe=g.Nearest;
+                    if(foe!=null){
+                        if(g.Grounded&&g.CanJump&&Math.Abs(foe.World-g.WorldX)<160){action="jump";click=null;}
+                        else if(g.CanHit&&!g.Flash){action=null;click="aim";x=foe.World-g.CameraX;y=foe.Foot-92*foe.Scale+g.CameraLift;}
+                    }
+                }
+                // On the cart, Fire is ram; aim uses the player's selected ranged attack.
+                if(cartRoute&&id=="11.06"&&g.OnRoad&&g.Mounted&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    var boss=g.Enemies.FirstOrDefault(e=>e.Health>0&&e.Kind==LastKind.Medusa);
+                    if(boss!=null){
+                        if(g.Grounded&&g.CanJump&&g.Hazards.Any(h=>h.kind==SliceGame.CartSkid&&h.x>=g.WorldX&&h.x-g.WorldX<180)){action="jump";click=null;}
+                        else if(g.MedusaInReach&&g.Ram<=0){action="fire";click=null;}
+                        else {action=null;click="aim";x=boss.World-g.CameraX;y=359+g.CameraLift;}
+                    }
+                }
+                // In the timed 10.02 encounter, walking into the end gate cannot exit while the timer is active.
+                // Exercise a different ordinary movement path, without changing game mechanics or using the shop.
+                if(gateRoute&&id=="10.02"&&g.OnRoad&&g.RushActive&&!g.Lost&&!g.PanelOpen&&action!="quickWater"&&action!="stats"&&action!="store"){
+                    if(g.WorldX>=g.Goal-180)retreat=true;
+                    if(g.WorldX<=g.Goal-1500)retreat=false;
+                    axis=retreat?-1:1;
+                    if(g.Grounded&&g.CanJump&&g.Nearest!=null&&Math.Abs(g.Nearest.World-g.WorldX)<110){action="jump";click=null;}
+                }
                 float life=g.Life;
                 int water=g.Drinks,coins=g.Coins;
+                if(traceMedusa&&id=="11.06")TraceMedusa("before",ticks,action,click);
                 if(travel){
                     // Pause on the road, leave the slot and restore the actual host save once per boundary.
                     var snapshot=session.TakeSave();
@@ -455,6 +518,7 @@ namespace Kommunisty.Games1
                     if(g.OnRoad&&!g.Training&&local%fps<fps/12&&g.Chapter!=11)axis=-1;
                     session.Frame(1f/fps,axis,action,click,x,y,click=="aim",0,0,0,0,0);
                 }else session.Advance(1f/fps,axis,action,click,x,y,click=="aim");
+                if(traceMedusa&&id=="11.06")TraceMedusa("after",ticks,action,click);
                 if(g.Life>life&&g.OnRoad&&action!="retry")row.gains++;
                 if(field)row.road++;else row.dialogue++;
                 row.low=Math.Min(row.low,g.Life);
@@ -479,9 +543,9 @@ namespace Kommunisty.Games1
             Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));
             if(!archive.SetEquals(new[]{"02.03/g1_archive_question","04.01/g1_archive_comrades",
                     "04.07/g1_archive_victory","05.01/g1_archive_rail"}) ||
-               !scores.IsSupersetOf(new[]{"g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_rock","g1_fight12"}))
+               !scores.IsSupersetOf(new[]{"g1_metal_furnace","g1_metal_fault","g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_rock","g1_fight12"}))
                 throw new Exception("Incomplete soundtrack: "+string.Join(",",archive)+" / "+string.Join(",",scores));
-            Console.WriteLine("PASS soundtrack: four archive scenes, four metal tracks, cameo and finale");
+            Console.WriteLine("PASS soundtrack: four archive scenes, six metal tracks, cameo and finale");
             if(!session.AtEnding||visited.Count!=102||!g.Flow.Campaign.Blackout)throw new Exception($"incomplete {g.Id} {visited.Count}");
             if(travel){
                 var end=new GameSession(data,session.TakeSave());

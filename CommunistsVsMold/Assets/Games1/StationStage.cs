@@ -356,7 +356,7 @@ namespace Kommunisty.Games1
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
             // The live prompt supplies the current keyboard or controller binding.
             else if(g.Shield&&!g.Mushroom&&g.Charge<1)
-                Box(435,81,472,32,Black,"Перепрыгивайте вал до зарядки турбо",17,Gold);
+                Box(435,81,472,32,Black,"Перепрыгивайте вал до зарядки Гриба",17,Gold);
         }
     }
 }

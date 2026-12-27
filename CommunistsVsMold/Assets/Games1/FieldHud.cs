@@ -16,7 +16,7 @@ namespace Kommunisty.Games1
 
         // Resolve keyboard digits here so the introduction and the scripted shop keep their choices.
         private string NumberAction(int digit) => Id=="03.05" ? (digit==1?"drink":"ammo")
-            : OnRoad||Arena ? (digit==1?"quickWater":"unused") : (digit==1?"wake":"sleep");
+            : OnRoad||Arena ? (digit==1?"quickWater":"quickMoon") : (digit==1?"wake":"sleep");
     }
 
     public sealed partial class SliceStage
@@ -25,7 +25,7 @@ namespace Kommunisty.Games1
 
         void FieldHud(SliceGame g)
         {
-            bool field=g.OnRoad||g.Arena, tutorial=g.Id=="03.10", primed=tutorial||g.Id=="03.11";
+            bool field=g.OnRoad||g.Arena, tutorial=g.Id=="03.10", primed=tutorial;
             bool mold=g.Mushroom||g.Chapter==12, learned=g.Flow.Campaign.Skills.Contains("turbo");
             bool sick=mold||g.Infection>=.66f;
             string accent=sick?Lime:g.Capital?"FFE197":Gold;
@@ -42,13 +42,19 @@ namespace Kommunisty.Games1
             Box(0,625,1280,2,"443020");
             Box(0,717,1280,3,sick?Leaf:g.Capital?Gold:SupplyRed);
             // The portrait sits slightly above the rail, with a second keyline at the print edge.
-            Box(9,598,120,120,Soot,key:"panel");
+            bool level=(g.Points>0||g.Unclaimed>0)&&g.CanInspect;
+            if(level){
+                float pulse=2.5f+2f*(float)Math.Sin(g.Time*5);
+                Box(9-pulse,598-pulse,120+2*pulse,120+2*pulse,"FFD46E77");
+            }
+            Box(9,598,120,120,level?Gold:Soot,key:level?"stats":"panel");
             Box(11,600,116,116,pain?"E76A49":accent);
             Box(13,602,112,112,Black);
             int face=(mold||g.Infection>=.83f||g.LockedFace||g.Flicker||g.AutoMold||(impact&&!pain))?887:0;
             Art(impact?"hudimpact":"hudfaces",69,711,106,face+3,3,face+884,884);
             if(!impact)InfectedPlate(g);
             if(g.Lost)Box(16,605,106,106,"471A1AB5");
+            if(level)Box(85,603,39,26,Gold,"+"+Math.Max(g.Points,g.Unclaimed),17,Black,"stats");
             RankBar(g,accent);
             if(!g.FieldAction&&g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
                 Box(862,20,216,44,Gold,"C   /   Улучшить   +"+g.Points,18,Black,"stats");
@@ -58,11 +64,14 @@ namespace Kommunisty.Games1
                 g.Id=="07.03"?(g.AutoMold?"Крокодил   "+Math.Ceiling(g.Croc)+" с":g.CanSnap?"T    /    Крокодил":g.Mastered?"Второе дыхание  ·  +1 к удару":"Достоинство"):g.Baggage?"Без багажа":g.WhiteMarch?"Газомёт    /    E":"Смена    /    Q",Leaf);
             else if(g.Chapter==5)Gauge(685,g.BounceKnown?1-g.BounceDelay/2.5f:0,!g.BounceKnown?"Подскок    /    скоро":g.BounceDelay>0?"Подскок    "+g.BounceDelay.ToString("0.0")+" с":"Т    /    Подскок",Leaf);
             else if(g.Arena&&!g.Shield)Gauge(685,0,"Таран    /    финал боя","236356");
-            else if(g.CanRam)Gauge(685,1,"T    /    Грибной таран",Leaf);
+            else if(g.Id=="03.13"&&!g.OnRoad)Gauge(685,1,"Гриб   /   T",Leaf);
+            else if(g.CanRam||g.CanTransform)Gauge(685,1,"T    /    Гриб готов",Leaf);
+            else if(g.Id=="03.11"&&!mold)Gauge(685,1,"Превращение…",Leaf);
+            else if(!mold&&learned&&g.Charge>=1)Gauge(685,1,"Гриб  /  занято",DarkBrass);
             else Gauge(685,primed?1:mold?g.TurboTime/duration:g.Charge,
-                primed?"Турбо    /    готово":
-                mold?"Турбо    "+g.TurboTime.ToString("0.0")+" с":
-                learned?"Турбо    "+(int)(100*g.Charge)+" %":"Турбо    /    закрыто",mold?Leaf:"236356");
+                primed?"Гриб    /    готово":
+                g.Id=="03.11"?"Гриб":mold?"Гриб    "+Math.Max(g.TurboTime,g.Mutation).ToString("0.0")+" с":
+                learned?"Гриб    "+(int)(100*g.Charge)+" %":"Гриб    /    закрыто",mold?Leaf:"236356");
 
             Divider(387);
             bool needWater=g.BagAvailable&&!g.Lost&&g.Life<=g.MaxLife*.46f;
@@ -72,6 +81,7 @@ namespace Kommunisty.Games1
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
+            if(g.HasFungus)Slot(479,5,"2","quickMoon",heal&&g.Medkits>0,count:g.Medkits);
             Slot(555,6,"I","bag",g.BagAvailable);
             Slot(631,7,"B","store",g.StoreAvailable);
 
@@ -79,20 +89,23 @@ namespace Kommunisty.Games1
             Divider(710);
             if(g.StrikeUnlocked){
                 Box(725,625,303,26,g.CanPounce?Leaf:DarkBrass,
-                    "X  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
+                    (g.EarlyControls?"F":"X")+"  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
                     16,g.CanPounce?Cream:Gold,"pounce");
             }else Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
-            Slot(725,0,"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
-            Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
+            Slot(725,0,g.EarlyControls?"W/Space":"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
+            if(g.EarlyControls&&g.StrikeUnlocked)
+                Box(801,650,65,64,g.CanPounce?Leaf:DarkBrass,"F\nНаскок",14,Cream,g.CanPounce?"pounce":"panel");
+            else if(g.EarlyControls)Slot(801,1,"Shift бег",null,false,g.SprintHeld);
+            else Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
             Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
-            Slot(953,3,"T","turbo",g.CanSnap||g.CanBounce||tutorial||g.CanRam||g.CanTransform,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
+            Slot(953,3,g.Id is "03.10" or "03.11" or "03.12"?"?":"T","turbo",g.CanSnap||g.CanBounce||g.CanFungus&&!g.SpecialContext,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
             Divider(1033);
 
             int capacity=g.MagazineCapacity;
             if(!field&&capacity==0){
                 Box(1046,627,220,24,null,tutorial?"НОВЫЙ НАВЫК":"ПРЕВРАЩЕНИЕ",16,accent);
-                Box(1047,653,219,59,tutorial?Leaf:Black,tutorial?"T    /    Турбо":g.Mushroom?"ПЛЕСЕНЬ":"ОБЫЧНАЯ ФОРМА",
+                Box(1047,653,219,59,tutorial?Leaf:Black,tutorial?"Нажать кнопку":g.Mushroom?"ГРИБ":"ОБЫЧНАЯ ФОРМА",
                     18,Cream,tutorial?"turbo":null);
                 return;
             }
@@ -102,13 +115,13 @@ namespace Kommunisty.Games1
                 int rounds=g.MagazineRounds;
                 Box(1046,627,g.Ammo>0?136:220,24,null,$"МАГАЗИН   {rounds} / {capacity}",16,rounds==0?"E76A49":Gold);
                 if(g.Ammo>0)Box(1182,627,84,24,null,"Бонус ×"+g.Ammo,14,accent);
-            }else Box(1046,627,220,24,null,g.ArmedMold?"ПЛЕСЕНЬ   /   ×3":mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
+            }else Box(1046,627,220,24,null,g.ArmedMold?(g.Chapter==12?"ПЛЕСЕНЬ   /   ×3":"ГРИБ   /   ×4"):mold?"ПРЕВРАЩЕНИЕ":"В РУКАХ",15,mold?accent:"D6BC93");
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";
             if(companion)Art("inspector",1068,683,29,430,0,767,310);
             Box(companion?1085:1055,655,companion?174:205,capacity>0?20:29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
-            string detail=g.Mounted?"ЛКМ Огонь / F Таран":g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / 3")
+            string detail=g.Mounted?"ЛКМ Огонь / F Таран":g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / "+SliceGame.RushPoints.Length)
                 :(g.Flow.Selected switch{
                     "maxim"=>"Держи ЛКМ / F","gas"=>"ЛКМ    /    Облако","conductor"=>"ЛКМ / F    Удар",
                     "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"ЛКМ    /    Навылет","pistol"=>"ЛКМ / Быстрый огонь",
@@ -159,7 +172,8 @@ namespace Kommunisty.Games1
             string border=active?(index==3?Lime:Gold):ready?"655340":"362E25";
             Box(x,650,65,64,border,key:ready?action:"panel");
             Box(x+1,651,63,62,"211D19");
-            HudIcon(index,x+32.5f,694,42);
+            if(index==5)MarketBottle(x+32,654,MoonGreen);
+            else HudIcon(index,x+32.5f,694,42);
             if(!ready&&!active)Box(x+1,651,63,44,"120F0BA8");
             Box(x+1,695,63,18,active?border:ready?"3D3125":"29241F",keycap,14,active?Black:ready?Cream:"AF9F8C");
             if(count>0)Box(x+44,650,21,21,Black,count.ToString(),16,Gold);

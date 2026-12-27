@@ -13,7 +13,24 @@ internal static class ProfileChecks
         foreach(char c in body)h=unchecked((h^c)*16777619u);
         return body+"|"+h.ToString("X8");
     }
+    static void ManualProfileArguments(){
+        const string flag="-games1-test-profile", id="0123456789ABCDEF0123456789ABCDEF";
+        bool Resolve(string[] args,out string suffix)=>ManualTestProfile.TryResolve(args,out suffix,out _);
+        Check(Resolve(new[]{"Games1.exe"},out var ordinary)&&ordinary==null,"ordinary profile unchanged");
+        Check(Resolve(new[]{"Games1.exe","-games1-check",id,"wagon152"},out var automated)&&automated==null,"automated profile unchanged");
+        Check(Resolve(new[]{"Games1.exe",flag,id,"-games1-art-profile"},out var manual)&&
+              manual==".manual.0123456789abcdef0123456789abcdef","manual profile isolated");
+        Check(Resolve(new[]{"Games1.exe",flag,"11111111111111111111111111111111"},out var other)&&other!=manual,"separate manual sessions");
+        foreach(var args in new[]{new[]{"Games1.exe",flag},new[]{"Games1.exe",flag,"bad"},
+            new[]{"Games1.exe",flag,"00000000000000000000000000000000"},new[]{"Games1.exe",flag," "+id},
+            new[]{"Games1.exe",flag,id,flag,id},new[]{"Games1.exe",flag+"="+id},
+            new[]{"Games1.exe","-GAMES1-TEST-PROFILE",id},new[]{"Games1.exe","-"+flag,id},
+            new[]{"Games1.exe",flag,id,"-games1-check",id,"wagon152"}}){
+            Check(!ManualTestProfile.TryResolve(args,out var rejected,out var message)&&rejected==null&&!string.IsNullOrEmpty(message),"manual profile fail closed");
+        }
+    }
     internal static void Run(CampaignData data){
+        ManualProfileArguments();
         var s=new GameSession(data);
         void K(string key)=>Key(s,key);
         K("chapter3");K("next");
@@ -53,7 +70,7 @@ internal static class ProfileChecks
         Check(g.Id=="03.01"&&g.OnRoad,"continue");
         float baseExposure=g.Infection;
         K("stats");K("gift0");K("gift3");Check(g.Commune&&!g.Capital&&g.Infection<baseExposure,"exclusive path");
-        K("close");K("mutation");Check(g.Mutant&&g.RunSpeed>370,"temporary");
+        K("close");K("mutation");Check(!g.Mutant&&!g.Mushroom,"fungus locked until bottle");
         K("retry");Check(!g.Mutant&&!g.Commune&&g.Talents==0,"restore policy");
         for(int i=0;i<60&&g.WorldX<420;i++)g.Tick(.02f,1);
         Check(g.NewsMask==4&&g.StreetHere!=null,"issue 3");
@@ -100,6 +117,8 @@ internal static class ProfileChecks
         var s=new GameSession(data,"G3|60|1|"+Pack(final.Checkpoint())+"|1|0,0,0,1,0");
         Key(s,"continue");Check(s.AtEnding&&s.Draw().Count==2,"ending");
         Key(s,"journal");Check(s.Screen=="epilogue"&&s.Draw().Any(m=>m.action=="plus"),"epilogue");
+        Check(s.Draw().Any(m=>m.text!=null&&m.text.Contains("Победы на маршруте")&&m.text.Contains("Уровень"))&&
+            s.Draw().Any(m=>m.text!=null&&m.text.Contains("Газеты")&&m.text.Contains("Тайники")),"run stats separate from records");
         Key(s,"plus");Check(s.Game.Plus&&s.Game.Level==final.Level&&s.Game.Upgrades==final.Upgrades&&s.Game.NewsMask==0&&s.Game.Id=="01.01","inheritance");
         s=new GameSession(data,s.TakeSave());Key(s,"continue");Check(s.Game.Plus&&s.Game.Level==final.Level,"NG reload");
     }

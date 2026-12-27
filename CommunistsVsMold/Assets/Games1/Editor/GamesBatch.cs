@@ -18,6 +18,7 @@ public static class GamesBatch
     static string Dir => SessionState.GetString("G1.CaptureDir","Captures/Games1/");
     static Keyboard keyboard;
     static SliceGame g;
+    static GameSession session;
     static int last=-1, seq, ticks;
     static double deadline;
     static IEnumerator<Key[]> route;
@@ -138,7 +139,7 @@ public static class GamesBatch
             if(!attached||route==null||!EditorApplication.isPlaying||last==Time.frameCount)return;
             last=Time.frameCount;
             // Chapters VI–XII alone allow 22000 ticks, after the first five and the sleep ending.
-            if(++ticks>36000)throw new Exception("frame limit");
+            if(++ticks>37000)throw new Exception("frame limit");
             if(!route.MoveNext()){Debug.Log("G1 DONE frames="+seq+" visited="+visited.Count);Stop(0);return;}
             var keys=route.Current??Array.Empty<Key>();
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys));
@@ -178,7 +179,9 @@ public static class GamesBatch
         File.WriteAllBytes(file,png?buffer.EncodeToPNG():buffer.EncodeToJPG(90));
     }
     static IEnumerable<Key[]> ClickAction(string action){
-        var target=SliceStage.Compose(g).Last(m=>m.action==action);
+        // The pause and home menus are owned by the session, outside the story scene.
+        var target=session.Draw().LastOrDefault(m=>m.action==action);
+        Require(target!=null,"visible action "+action+" on "+session.Screen);
         return Click((int)(target.x+target.w/2),(int)(target.y+target.h/2)+(height-720)/2);
     }
     static IEnumerable<Key[]> Click(int x,int y){
@@ -230,7 +233,7 @@ public static class GamesBatch
             yield return K(Key.W);
             for(int i=0;i<28;i++)yield return K(Key.D);
             Require(g.Flow.Pending=="dash"&&g.Height==0,"jump and land");
-            foreach(var k in Pulse(Key.LeftShift,9))yield return k;
+            for(int n=0;n<9;n++)yield return K(Key.D,Key.LeftShift);
             foreach(var k in Pulse(Key.S,13))yield return k;
             Require(g.Flow.Pending=="water","dash and slide");
         }
@@ -271,10 +274,23 @@ public static class GamesBatch
         record=false;
     }
 
+    static IEnumerable<Key[]> SpendPoints(){
+        foreach(var k in Pulse(Key.C))yield return k;
+        while(g.PanelOpen&&g.Points>0){
+            var menu=session.Draw();
+            var stat=new[]{"defense","vitality","speed"}.FirstOrDefault(key=>menu.Any(m=>m.action==key));
+            if(stat==null)break;
+            int before=g.Points;
+            foreach(var k in ClickAction(stat))yield return k;
+            Require(g.Points<before,"purchased "+stat);
+        }
+        if(g.PanelOpen)foreach(var k in Pulse(Key.Escape))yield return k;
+    }
+
     static IEnumerable<Key[]> Play(){
         for(int i=0;i<5;i++)yield return null;
         var p=UnityEngine.Object.FindAnyObjectByType<SlicePlayer>();
-        var session=(GameSession)typeof(SlicePlayer).GetField("session",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
+        session=(GameSession)typeof(SlicePlayer).GetField("session",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
         session.Advance(0,0,null,"new",0,0,false);
         if(session.Screen=="confirm")session.Advance(0,0,null,"fresh",0,0,false);
         yield return null;
@@ -293,8 +309,10 @@ public static class GamesBatch
         foreach(var k in Pulse(Key.Digit2))yield return k;
         Require(g.Id=="01.04"&&g.Flow.Done,"sleep");snap="sleep";yield return null;
         foreach(var k in Pulse(Key.Enter))yield return k;
-        Require(g.Id=="01.01","restart after sleep");
-        foreach(var k in Until("01.03"))yield return k;
+        Require(session.Screen=="home","chapter I sleep returns to actual menu");
+        foreach(var k in ClickAction("continue"))yield return k;
+        g=(SliceGame)typeof(SlicePlayer).GetField("game",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(p);
+        Require(g.Id=="01.03"&&session.Screen==null,"continue restores the pre-choice checkpoint");
         foreach(var k in ClickAction("wake"))yield return k;
         Require(g.Id=="01.05","wake");
         Time.captureFramerate=10;
@@ -343,7 +361,8 @@ public static class GamesBatch
         Require(g.Id=="02.09"&&g.WorldX>=13400,"long square");
         foreach(var k in Pulse(Key.E))yield return k;
         Require(g.Flow.FoundSecret,"Ibrahim");
-        yield return K(Key.F);yield return null;snap="pistol-shot";yield return null;
+        yield return K(Key.X);yield return null;snap="pistol-shot";yield return null;
+        Require(g.ShotLeft>0&&g.ShotItem=="pistol","pistol via X");
         for(int i=0;i<8;i++)yield return null;
         foreach(var k in Pulse(Key.Q,8))yield return k;
         Require(g.Flow.Selected=="obrez","switch back");
@@ -369,7 +388,7 @@ public static class GamesBatch
         snap="shop";yield return null;
         foreach(var k in Pulse(Key.Enter))yield return k;
         Require(g.Id=="03.05","shop choice");
-        foreach(var k in ClickAction("ammo"))yield return k;
+        foreach(var k in ClickAction("two"))yield return k;
         Require(g.Supply=="ammo"&&g.Id=="03.06","ammo click");
         snap="bottle";yield return null;
         foreach(var k in Until("03.07"))yield return k;
@@ -385,7 +404,7 @@ public static class GamesBatch
         foreach(var k in Pulse(Key.Enter))yield return k;
         float life=g.Life;
         foreach(var k in Travel())yield return k;
-        Require(g.Scattered==3&&(life>1?g.Life<life:g.Life==life)&&!g.Mushroom&&g.Height==0,"landing");
+        Require(g.Scattered==SliceGame.RushPoints.Length&&(life>1?g.Life<life:g.Life==life)&&!g.Mushroom&&g.Height==0,"landing");
         foreach(var k in Pulse(Key.Enter))yield return k;
         foreach(var k in Travel())yield return k;
         Require(g.Id=="03.14"&&g.WorldX>=14200,"long exhibition");
@@ -438,19 +457,41 @@ public static class GamesBatch
             yield return null;
         }
         Require(g.Id=="05.01","board moving train");
-        for(int i=0;i<2700&&g.Chapter==5&&!g.Lost;i++){
-            if(!g.OnRoad)yield return null;
-            else if(g.Id=="05.02"&&!g.Bounced)yield return K(Key.T);
-            else if(g.EngineAlive&&g.EngineWorld<g.WorldX)yield return null;
-            else if(i%3==0)yield return K(Key.D,Key.F);
-            else yield return K(Key.D);
+        Time.captureFramerate=20;
+        for(int i=0;i<3600&&g.Chapter==5&&!g.Lost;i++){
+            if(!g.OnRoad){yield return null;continue;}
+            if(g.Life<=g.MaxLife-20&&g.Drinks>0&&i%3==1){yield return K(Key.Digit1);continue;}
+            if(g.Points>0&&i%13==0&&!g.Mushroom){
+                foreach(var k in SpendPoints())yield return k;
+                continue;
+            }
+            if(g.Id=="05.02"&&!g.Bounced){yield return K(Key.T);continue;}
+            if(g.EngineAlive){
+                float x=g.EngineWorld-g.CameraX;
+                if(Math.Abs(g.EngineWorld-g.WorldX)<166&&g.Grounded){yield return K(Key.W);continue;}
+                if(!g.Flash&&x>0&&x<1280){
+                    foreach(var k in Click((int)x,542))yield return k;
+                }else yield return K(Key.D);
+                continue;
+            }
+            if(g.Grounded&&g.Nearest!=null&&Math.Abs(g.Nearest.World-g.WorldX)<145){
+                yield return K(Key.W,Key.D);continue;
+            }
+            if(g.CanHit&&!g.Flash&&!g.Reloading){
+                var foe=g.Nearest;
+                foreach(var k in Click((int)(foe.World-g.CameraX),(int)((foe.Top+foe.Foot)/2+g.CameraLift)))yield return k;
+            }else yield return K(Key.D);
         }
         record=false;
         Require(g.Id=="06.01"&&!g.Flow.Done,"enter carriage");
         for(int i=0;i<22000&&!g.Flow.Done&&!g.Lost;i++){
             if(!g.OnRoad){yield return null;continue;}
             if(g.Grounded&&g.Height<0){yield return K(Key.W,Key.D);continue;}
-            if(g.Life<54&&g.Drinks>0&&i%15==1){yield return K(Key.Digit1);continue;}
+            if(g.Life<=g.MaxLife-20&&g.Drinks>0&&i%6==1){yield return K(Key.Digit1);continue;}
+            if(g.Points>0&&i%29==0&&!g.Mushroom){
+                foreach(var k in SpendPoints())yield return k;
+                continue;
+            }
             if(g.Id=="09.02"||g.Id=="09.04"||g.Id=="10.08"||g.Id=="12.06"){
                 var keys=new List<Key>();
                 var (direction,jump,slide)=g.BatchDodge();
@@ -465,7 +506,7 @@ public static class GamesBatch
             bool cover=g.Id=="07.06"&&g.Cover&&!g.Stamp;
             if(cover){yield return null;continue;}
             if((g.Id=="08.02"||g.Id=="08.03")&&g.NeedFog!=(g.Flow.Selected=="gas")&&!g.Flash&&!g.Switching)yield return K(Key.D,Key.E);
-            else if(i%4==0&&g.WorldX<g.Goal-125)yield return K(Key.D,Key.F);
+            else if(g.Enemies.Any(e=>e.Health>0&&Math.Abs(e.World-g.WorldX)<790))yield return K(Key.D,Key.F);
             else yield return K(Key.D);
         }
         Require(g.Flow.Done&&g.Id=="12.08","end of chapter XII");
@@ -483,6 +524,10 @@ public static class GamesBatch
             foreach(var k in ClickAction("sleep"))yield return k;
             Require(g.Id=="01.04","mouse sleep "+h);
             foreach(var k in Pulse(Key.Enter))yield return k;
+            Require(session.Screen=="home","sleep menu "+h);
+            foreach(var k in ClickAction("continue"))yield return k;
+            g=session.Game;
+            Require(g.Id=="01.03"&&session.Screen==null,"continued choice "+h);
         }
         if(height!=720){height=720;yield return null;}
         foreach(var k in Pulse(Key.Digit4))yield return k;

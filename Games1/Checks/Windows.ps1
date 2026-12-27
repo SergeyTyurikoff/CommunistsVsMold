@@ -42,3 +42,6 @@ foreach ($name in 'menu', 'station', 'lessonStart', 'lessonJump', 'lessonDash', 
     if ((Get-Item -LiteralPath (Join-Path $folder "$name.png")).Length -eq 0) { throw "Empty image $name" }
 }
 Write-Output "PASS $count frames at 24 fps in $folder"
+# Keep the fresh sequence available for video editing. Collect older captures only.
+& python.exe -B (Join-Path $PSScriptRoot 'release_storage.py') --clean
+if ($LASTEXITCODE -ne 0) { throw 'Games1 storage check failed' }

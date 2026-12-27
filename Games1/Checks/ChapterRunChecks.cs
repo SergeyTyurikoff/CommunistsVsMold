@@ -9,7 +9,42 @@ internal static class ChapterRunChecks
         if(!ok)throw new InvalidOperationException("Chapter run: "+why);
     }
 
+    static void CheckCompetition(CampaignData data){
+        const string flag="-games1-competitive";
+        Check(CompetitiveMatch.TryLaunch(new[]{"Games1.exe"},false,out var ordinary)&&!ordinary,"competitive ordinary unchanged");
+        Check(CompetitiveMatch.TryLaunch(new[]{"Games1.exe",flag},false,out var launch)&&launch,"explicit competitive flag");
+        Check(!CompetitiveMatch.TryLaunch(new[]{"Games1.exe",flag},true,out _),"manual conflict rejected");
+        foreach(var args in new[]{new[]{"Games1.exe",flag,flag},new[]{"Games1.exe",flag,"-games1-check"},new[]{"Games1.exe",flag+"=true"},new[]{"Games1.exe","-"+flag}})
+            Check(!CompetitiveMatch.TryLaunch(args,false,out _),"invalid competition launch rejected");
+        var race=new CompetitiveMatch(data);var left=race.Left.Session;var right=race.Right.Session;
+        Check(!ReferenceEquals(left,right)&&!ReferenceEquals(left.Game,right.Game)&&left.InPractice&&right.InPractice&&
+            left.Game.Id=="06.01"&&right.Game.Id=="06.01"&&race.Leader==0,"two separate equal-start worlds");
+        float leftTime=left.Game.Time,rightTime=right.Game.Time;
+        race.Step(.2f,default,default);
+        Check(race.Elapsed>0&&left.Game.Time>leftTime&&right.Game.Time>rightTime,"both worlds tick in the same frame");
+        race.Paused=true;float paused=race.Elapsed;leftTime=left.Game.Time;rightTime=right.Game.Time;
+        race.Step(.2f,new CompetitiveInput{Key="next"},new CompetitiveInput{Key="next"});
+        Check(race.Elapsed==paused&&left.Game.Time==leftTime&&right.Game.Time==rightTime,"shared pause freezes both");
+        race.Paused=false;
+        // Jump only one test world to a chapter boundary, as in the other practice QA.
+        Check(left.Game.Flow.Campaign.JumpToScene("06.09"),"left final scene");
+        for(int i=0;i<60&&!race.Left.FinishedAt.HasValue;i++)race.Step(.12f,new CompetitiveInput{Key="next"},default);
+        Check(race.Left.FinishedAt.HasValue&&!race.Right.FinishedAt.HasValue&&!race.Ended&&race.Leader==-1&&race.Left.Points==1000,
+            "first finisher leads while opposing world still runs");
+        float finish=race.Left.FinishedAt.Value;leftTime=left.Game.Time;
+        Check(right.Game.Flow.Campaign.JumpToScene("06.09"),"right final scene independently");
+        for(int i=0;i<60&&!race.Ended;i++)race.Step(.12f,default,new CompetitiveInput{Key="next"});
+        Check(race.Ended&&race.Right.FinishedAt.HasValue&&race.Right.FinishedAt.Value>finish&&race.Leader==-1&&left.Game.Time==leftTime,
+            "winner, frozen first finisher and independent second report");
+        Check(left.TakeSave()==null&&right.TakeSave()==null&&!left.Saved&&!right.Saved,"competition never creates a campaign save");
+        var timeout=new CompetitiveMatch(data);
+        for(int i=0;i<1000&&!timeout.Ended;i++)timeout.Step(.25f,default,default);
+        Check(timeout.Ended&&timeout.Elapsed==CompetitiveMatch.Limit&&timeout.Leader==0,"time limit and equal result");
+        Console.WriteLine("PASS local competition: independent frames, shared pause, two finishes, score, timeout, no save");
+    }
+
     internal static void Run(CampaignData data){
+        CheckCompetition(data);
         var s=new GameSession(data);
         void Key(string key,float dt=.04f,int direction=0)=>s.Advance(dt,direction,key,null,0,0,false);
         void Click(string action){

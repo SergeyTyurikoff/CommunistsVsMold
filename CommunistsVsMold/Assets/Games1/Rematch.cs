@@ -141,7 +141,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceStage
     {
         static readonly string[] BoutAdvice={
-            "Когда появится щит, включите турбо\nи бегите вправо до столкновения.",
+            "Когда появится щит, включите Гриб\nи бегите вправо до столкновения.",
             "Следите за свистком. Перепрыгните поезд\nили используйте подскок на сближении.",
             "Перепрыгните волну от хвоста.\nСмотрите, куда падают обломки.",
             "Пропустите семечки над головой.\nДля этого вовремя уйдите в подкат.",
@@ -163,7 +163,7 @@ namespace Kommunisty.Games1
             Box(566,296,569,83,null,BoutAdvice[s.Bout-1],22,BillIvory);
             string Key(int i)=>s.FightKey(i);
             string tip=s.Bout switch{
-                1=>Key(8)+"   Турбо       "+Key(1)+"   Вправо",2=>Key(8)+"   Подскок       "+Key(2)+"   Прыжок",
+                1=>Key(8)+"   Гриб       "+Key(1)+"   Вправо",2=>Key(8)+"   Подскок       "+Key(2)+"   Прыжок",
                 3=>Key(2)+"   Прыжок",4=>Key(3)+"   Подкат",_=>Key(2)+"   Прыжок"};
             string controls=s.Bout==5?(Key(5)=="RB"?"RT":"ЛКМ")+"  Огонь     "+Key(7)+"  Смена     "+Key(5)+"  Таран     "+tip
                 :Key(5)+"   Атака      "+tip;
@@ -194,7 +194,7 @@ namespace Kommunisty.Games1
             const int jump=2, slide=3, attack=5;
             if(bout==1){
                 if(g.Mushroom)return ("Таран вправо",1,0);
-                if(g.CanTransform)return ("Щит! Включай турбо",8,0);
+                if(g.CanTransform)return ("Щит! Включай Гриб",8,0);
                 if(g.OilFlight>0&&g.Grounded&&
                    (Math.Abs(g.WarningX-g.X)<148||g.PairedOil&&Math.Abs(g.SecondOilX-g.X)<148))
                     return ("Нефть · прыжок",jump,g.OilFlight);
@@ -203,7 +203,7 @@ namespace Kommunisty.Games1
                     float gap=waveX-SliceGame.WaveHalfWidth-g.X;
                     float wave=g.WaveWarning+gap/960f;
                     if(gap>=0&&wave>0&&g.Grounded)return ("Волна · прыжок",jump,wave);
-                    return ("Жди заряда турбо",-1,0);
+                    return ("Жди заряда Гриба",-1,0);
                 }
             }
             if(bout==2&&g.EngineAlive&&g.Grounded){
@@ -265,7 +265,7 @@ namespace Kommunisty.Games1
             if(s.Bout==4&&key==3||s.Bout==1&&g.Shield){
                 string help=s.Bout==4?(waiting?"Красная метка — жми "+s.FightKey(3):"Сейчас! Подкат под залп"):
                     g.Mushroom?"Держи "+s.FightKey(1)+" до столкновения":
-                    g.CanTransform?"Турбо, затем держи "+s.FightKey(1):g.Charge>=1?"Отпусти огонь перед тараном":"Перепрыгивай нефтяной вал";
+                    g.CanTransform?"Гриб, затем держи "+s.FightKey(1):g.Charge>=1?"Отпусти огонь перед тараном":"Перепрыгивай нефтяной вал";
                 Box(28,206,284,30,BillInk,help,16,BillGold,literal:true);
             }
         }

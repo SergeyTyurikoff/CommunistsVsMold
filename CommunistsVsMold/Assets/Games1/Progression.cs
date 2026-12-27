@@ -5,7 +5,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal const int StatCap = 3, LevelCap = 1 + 3 * StatCap;
-        internal const int SpeedPercentPerPoint = 8;
+        internal const int LifePerPoint = 10, SpeedPercentPerPoint = 8;
         // The whole story has about 270 ordinary victories before route expansion.
         // Rank 2 is still part of the tutorial; the remaining steps follow the campaign.
         static readonly int[] rankXP={0,30,190,500,1080,1800,2250,2700,3100,3400};
@@ -21,7 +21,7 @@ namespace Kommunisty.Games1
         struct Growth
         {
             internal int xp, vitality, speed, defense;
-            internal int Health => 100 + 10 * vitality;
+            internal int Health => 100 + LifePerPoint * vitality;
             internal int Level => LevelFor(xp);
             internal int Free => Level - 1 - vitality - speed - defense;
         }
@@ -74,17 +74,23 @@ namespace Kommunisty.Games1
             if(Level>1&&run.seed==0)run.seed=1+(int)(CheckpointChecksum(Id+"."+CycleNumber+"."+savedRun.wins)%65535);
         }
 
+        internal bool CanRaiseStat(int rank) => StatsOpen && CanInspect && Points > 0 && rank < StatCap;
+
         bool Raise(string key)
         {
-            if (!StatsOpen || Points <= 0) return false;
             switch (key)
             {
-                case "vitality" when Vitality < StatCap:
+                case "vitality" when CanRaiseStat(Vitality):
                     growth.vitality++;
                     return true;
-                case "speed" when Speed < StatCap: growth.speed++; return true;
-                case "defense" when Defense < StatCap: growth.defense++; return true;
-                default: return false;
+                case "speed" when CanRaiseStat(Speed):
+                    growth.speed++;
+                    return true;
+                case "defense" when CanRaiseStat(Defense):
+                    growth.defense++;
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -128,35 +134,41 @@ namespace Kommunisty.Games1
 
         void StatsPanel(SliceGame g)
         {
-            Box(0,0,1280,720,"100D098A",key:"close");
-            if(g.DraftOpen){DecreePanel(g);return;}
-            Branches(g);
-            Box(10,374,1260,240,Brass,key:"panel");
-            Box(13,377,1254,234,Soot);
-            Box(13,377,1254,55,SupplyRed);
-            Box(26,385,250,39,null,"ХАРАКТЕРИСТИКИ",22);
-            Box(282,385,169,39,Black,"Уровень   "+g.Level,19,Gold);
-            Box(456,385,235,39,Black,g.XPNeeded==0?"МАКС. УРОВЕНЬ":"Опыт   "+g.LevelXP+" / "+g.XPNeeded,19);
-            Box(696,385,350,39,Black,"Очки характеристик   "+g.Points,19,g.Points>0?Gold:Cream);
-            Box(1055,385,198,39,Black,"Esc   /   Закрыть",18,Gold,"close");
-
-            void Stat(int x, string title, int rank, string effect, string action)
+            Box(0, 0, 1280, 720, "100D098A", key: "close");
+            if (g.DraftOpen)
             {
-                bool full = rank == SliceGame.StatCap;
-                bool available = !full && g.Points > 0;
-                Box(x,445,398,151,SupplyPaper);
-                Box(x,445,7,151,SupplyRed);
-                Box(x+12,454,242,35,null,title,23,Black);
-                for (int i=0;i<SliceGame.StatCap;i++)
-                    Box(x+266+35*i,465,29,12,i<rank?SupplyRed:"B9A681");
-                Box(x+12,490,374,37,null,effect,18,SupplyMuted);
-                Box(x+22,539,354,44,available?SupplyRed:"594B3C",
-                    full?"МАКСИМУМ":available?"Повысить · 1 очко":"Нет очков характеристик",18,available?Cream:Ivory,available?action:"panel");
+                DecreePanel(g);
+                return;
             }
-            Stat(29,"Здоровье",g.Vitality,g.Vitality==3?g.MaxLife+" ОЗ":g.MaxLife+"  →  "+(g.MaxLife+10)+" ОЗ", "vitality");
-            int speedPercent = 100 + g.Speed * SliceGame.SpeedPercentPerPoint;
-            Stat(441,"Скорость бега",g.Speed,g.Speed==SliceGame.StatCap?$"{speedPercent}%":$"{speedPercent}%  →  {speedPercent+SliceGame.SpeedPercentPerPoint}%", "speed");
-            Stat(853,"Защита",g.Defense,g.Defense==3?"Снижение урона   24%":"Снижение урона   "+(8*g.Defense)+"%  →  "+(8*g.Defense+8)+"%", "defense");
+            Branches(g);
+
+            Box(328, 374, 624, 245, Brass, key: "panel");
+            Box(331, 377, 618, 239, Soot);
+            Box(341, 385, 110, 40, SupplyRed, $"Уровень {g.Level}", 17);
+            Box(457, 385, 170, 40, Black);
+            float progress = g.XPNeeded == 0 ? 1f : (float)g.LevelXP / g.XPNeeded;
+            Box(457, 420, 170 * progress, 5, "498F6C");
+            Box(457, 385, 170, 35, null, g.XPNeeded == 0 ? "Макс. уровень" : $"Опыт {g.LevelXP} / {g.XPNeeded}", 16);
+            Box(633, 385, 172, 40, Black, $"Свободные очки  {g.Points}", 16, g.Points > 0 ? Gold : Cream);
+            Box(811, 385, 128, 40, Black, "Esc / Закрыть", 16, Gold, "close");
+
+            void Stat(int y, string title, int rank, string current, string benefit, string action)
+            {
+                bool available = g.CanRaiseStat(rank);
+                Box(341, y, 598, 50, "372D25");
+                Box(345, y, 160, 50, null, title, 20, Cream);
+                Box(508, y, 74, 50, null, $"{rank}/{SliceGame.StatCap}", 16, Gold);
+                Box(585, y, 99, 50, null, current, 18, Cream);
+                Box(688, y, 189, 50, null, rank == SliceGame.StatCap ? "Максимум" : benefit, 16, Gold);
+                Box(886, y + 4, 49, 42, available ? Gold : DarkBrass, "+", 29,
+                    available ? Black : Ivory, available ? action : "panel");
+            }
+
+            Stat(435, "Здоровье", g.Vitality, $"{g.MaxLife} ОЗ", $"+{SliceGame.LifePerPoint} макс. ОЗ", "vitality");
+            Stat(493, "Скорость бега", g.Speed, $"{100 + g.Speed * SliceGame.SpeedPercentPerPoint}%",
+                $"+{SliceGame.SpeedPercentPerPoint}% к базе", "speed");
+            const int defensePerPoint = 8; // Matches the defense term in Incoming.
+            Stat(551, "Защита", g.Defense, $"−{g.Defense * defensePerPoint}%", $"−{defensePerPoint}% урона", "defense");
         }
     }
 }

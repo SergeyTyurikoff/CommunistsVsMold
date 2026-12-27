@@ -18,6 +18,8 @@ namespace Kommunisty.Games1
             internal float TacticRise;
             internal float TacticFollowUpAt;
             internal bool TacticRetreated, TacticFlanked;
+            internal float EarlySkywayFallSpeed;
+            internal int EarlySkywayDropSide;
         }
 
         const float TacticImpactTime = .20f;
@@ -121,6 +123,79 @@ namespace Kommunisty.Games1
             float next = Math.Max(e.World - step, Math.Min(e.World + step, target));
             e.Travel += Math.Abs(next - e.World);
             e.World = next;
+        }
+
+        bool StepEarlySkywayFoe(Foe e, float player, float dt)
+        {
+            if (!EarlySkywayRoad || dt <= 0f || e.Health <= 0 || e.Kind != LastKind.Plain ||
+                e.Crew || e.Dormant || e.Ceiling || e.Walker)
+                return false;
+            if (e.Hop > 0f || e.PounceFlight || e.DeckFalling || (e.Rise <= 0f && e.EarlySkywayFallSpeed == 0f))
+            {
+                e.EarlySkywayFallSpeed = 0f;
+                e.EarlySkywayDropSide = 0;
+                return false;
+            }
+
+            var roofs = ActiveCanopies;
+            Canopy support = null;
+            foreach (var deck in roofs)
+            {
+                if (!deck.Solid || deck.StationBrokenAt >= 0f || deck.Height != e.Rise || !deck.Contains(e.World))
+                    continue;
+                support = deck;
+                break;
+            }
+
+            if (support != null)
+            {
+                e.EarlySkywayFallSpeed = 0f;
+                bool playerBelow = Height <= RoadSupport(player) || Height <= e.Rise - 24f;
+                if (!playerBelow || Math.Abs(player - e.World) > 825f || e.Stagger > 0f)
+                {
+                    e.EarlySkywayDropSide = 0;
+                    return false;
+                }
+
+                float left = origin, right = goal - 24f;
+                if (e.EarlySkywayDropSide == 0)
+                {
+                    // Prefer the player's side. Directly overhead, use the closer edge.
+                    e.EarlySkywayDropSide = Math.Abs(player - e.World) > 24f ? Math.Sign(player - e.World) :
+                        e.World - support.Left <= support.Right - e.World ? -1 : 1;
+                    if (support.Left <= left) e.EarlySkywayDropSide = 1;
+                    else if (support.Right >= right) e.EarlySkywayDropSide = -1;
+                    CancelEarlySkywayAttack(e);
+                }
+                e.Active = true;
+                float edge = e.EarlySkywayDropSide < 0 ? Math.Max(left, support.Left - 2f) :
+                    Math.Min(right, support.Right + 2f);
+                if (WalkChase(e, edge, dt)) return true;
+            }
+
+            // A broken perch or a hop onto a destroyed deck both enter the same fall.
+            if (e.EarlySkywayFallSpeed == 0f) CancelEarlySkywayAttack(e);
+            e.EarlySkywayDropSide = 0;
+            float next = RoadHeightAt(e.Rise, e.EarlySkywayFallSpeed, dt);
+            float landing = RoadSupport(e.World);
+            foreach (var deck in roofs)
+                if (deck.Solid && deck.StationBrokenAt < 0f && deck.Height < e.Rise &&
+                    deck.Height > landing && deck.Contains(e.World))
+                    landing = deck.Height;
+            e.Rise = Math.Max(landing, next);
+            e.EarlySkywayFallSpeed = e.Rise == landing ? 0f : e.EarlySkywayFallSpeed - RoadGravity * dt;
+            return true;
+        }
+
+        static void CancelEarlySkywayAttack(Foe e)
+        {
+            e.Tactic = TacticPhase.Pursue;
+            e.TacticTime = e.Windup = e.Sprint = e.Slam = 0f;
+            e.WindingWave = false;
+            e.CrossTierStrike = TierStrike.None;
+            e.ChaseHasHop = false;
+            e.ChaseRetry = 0f;
+            if (e.PounceEnabled) e.CancelPounce();
         }
 
         bool StepTactics(Foe e, float player, float dt)

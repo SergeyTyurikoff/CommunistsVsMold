@@ -51,6 +51,17 @@ namespace Kommunisty.Games1
             int shoulder=shoulders[frame];
             float offset=(256-shoulder)*.45f;
             // Keep the pivot on the shoulder seam even on the widest stride.
+            // The aiming sheet omits both arms. Restore the rear sleeve from the
+            // matching full print, under the torso and opposite the weapon hand.
+            if(g.Grounded&&!g.Running){
+                // An idle shooter needs the lowered sleeve. The bent running arm
+                // crosses the lapel and reads like a second gun hand while aiming up.
+                Art("poses",g.X+(flip?23:-23),532,96,125,110,239,317,flip);
+            }else{
+                float rear=g.X+(flip?1:-1)*(shoulder-185)*230f/512;
+                float align=(shoulderRows[frame]-shoulderRows[2])*230f/512;
+                Art("run",rear,617-266*230f/512+align,172*230f/512,1127,74,1291,246,flip);
+            }
             Art("torso",g.X+(flip?-offset:offset),617,230,u,v,u+512,v+512,flip);
             // The six torso cells have different shoulder heights. Follow the seam
             // through the run and jump rather than holding the sleeve at one screen Y.

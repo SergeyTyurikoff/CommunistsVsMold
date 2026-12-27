@@ -15,7 +15,7 @@ namespace Kommunisty.Games1
             new[] { .53f, 1f }              // Legs and lower hems
         };
 
-        private void PrintBurst(float elapsed, int direction, float floor, int seed, float force=1f)
+        private void PrintBurst(float elapsed, int direction, float floor, int seed, float force=1f, bool detachArm=false)
         {
             if (marks.Count == 0)
                 return;
@@ -67,6 +67,11 @@ namespace Kommunisty.Games1
                     int right = useZones
                         ? PrintZoneCut(sourceWidth, left, column + 1, columns, BurstColumns[row][column], ref grain)
                         : PrintCut(sourceWidth, left, column + 1, columns, ref grain);
+                    // Keep the outside sleeve and forearm together, with a higher arc.
+                    if(detachArm && row==1 && column==columns-2){
+                        right=sourceWidth;
+                        column++;
+                    }
                     int displayLeft = sprite.flip ? sourceWidth - right : left;
                     float width = (right - left) * scaleX;
                     float height = (bottom - top) * scaleY;
@@ -88,7 +93,8 @@ namespace Kommunisty.Games1
                         h = height
                     };
                     PrintBurstPiece(piece, sprite.x + localX, sprite.y + top * scaleY + height,
-                        side, level, mass, elapsed, travel, facing, floor, force, ref motion);
+                        side, level, mass, elapsed, travel, facing, floor,
+                        detachArm && row==1 && column==columns-1 ? 2.25f : force, ref motion);
                     left = right;
                 }
                 top = bottom;

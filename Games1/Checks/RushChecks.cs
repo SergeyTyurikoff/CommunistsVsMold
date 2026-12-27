@@ -60,6 +60,48 @@ internal static class RushChecks
         Console.WriteLine($"PASS {fps} fps ride, drop, dash and stun");
     }
 
+    internal static void ScreamChecks(CampaignData data){
+        foreach(int chapter in new[]{3,4,6}){
+            var session=new GameSession(data);
+            void Step(string key=null)=>session.Advance(.02f,0,key,null,0,0,false);
+            Step("chapters");Step("chapter"+chapter);
+            var game=session.Game;
+            for(int i=0;i<1800&&!game.OnRoad;i++)Step(i%30==0?"next":null);
+            Check(game.OnRoad,"scream scene "+chapter);
+            for(int n=0;n<2;n++){
+                int heard=0;
+                for(int i=0;i<140;i++){
+                    if(i==1||i==46||i==100){
+                        foreach(var p in game.Fixtures.Where(t=>t.Kind==SliceGame.MaterialPrint.Drum).Take(2).ToArray())
+                            game.SmashAt(p.World,555,20,1);
+                    }
+                    Step();
+                    if(session.Audio?.Contains("g1_fx_wilhelm")==true)heard++;
+                }
+                Check(game.Crashes>=(chapter==4?1:2)&&heard==0,"no Wilhelm on scenery "+game.Id);
+                var targets=game.Enemies.Where(e=>e.Health>0&&!e.NoReward).Take(2).ToArray();
+                Check(targets.Length==2,"two targets "+game.Id);
+                foreach(var target in targets){
+                    target.Health=2;
+                    game.TestHit188(target,1);
+                    Step();
+                    Check(session.Audio?.Contains("g1_fx_wilhelm")!=true,"no Wilhelm on wound");
+                    game.TestHit188(target,10);
+                    Step();
+                    if(session.Audio?.Contains("g1_fx_wilhelm")==true)heard++;
+                    Check(game.Defeated>0&&heard==(chapter==3?0:1),"first kill only "+game.Id+" count "+heard);
+                    for(int i=0;i<30;i++){
+                        Step();
+                        Check(session.Audio?.Contains("g1_fx_wilhelm")!=true,"repeat after kill");
+                    }
+                }
+                Check(game.Defeated==2,"two credited kills "+game.Id);
+                Console.WriteLine($"PASS 188 Wilhelm {game.Id} attempt {n+1}: scenery 0, wounds 0, two kills {heard}");
+                Step("retry");
+            }
+        }
+    }
+
     static void Demolition(CampaignData data){
         var s=new GameSession(data);
         void Key(string key=null)=>s.Advance(.02f,0,key,null,0,0,false);
@@ -80,14 +122,14 @@ internal static class RushChecks
             Key();
             if(s.Audio?.Contains("g1_fx_wilhelm")==true)cries++;
         }
-        Check(box.Spent&&g.Crashes==2&&g.Coins==cash&&cries==1,"one cry, no repeated explosion or money "+g.Crashes+"/"+cries);
+        Check(box.Spent&&g.Crashes==2&&g.Coins==cash&&cries==0,"no cry, no repeated explosion or money "+g.Crashes+"/"+cries);
         Key("retry");
-        Check(!g.Wilhelm&&g.Crashes==0&&g.Fixtures.All(p=>!p.Spent),"level reset");
+        Check(g.Defeated==0&&g.Crashes==0&&g.Fixtures.All(p=>!p.Spent),"level reset");
         var e=g.Enemies[0]=new SliceGame.Foe(901,SliceGame.Foe.Spitter){
             Health=3,OrbTime=.5f,OrbX=drum.World+17,OrbY=563,OrbSpeed=-430};
         Key();
         Check(g.Crashes==1&&e.OrbTime>0&&g.Coins==cash,"enemy spore breaks scenery without absorbing attack");
-        Console.WriteLine("PASS 43: directional impacts, fuse, spore, one Wilhelm, reset, no extra reward");
+        Console.WriteLine("PASS 43: directional impacts, fuse, spore, no scenery scream, reset, no extra reward");
     }
     public static void Run(CampaignData data){
         Demolition(data);
@@ -182,5 +224,13 @@ internal static class RushChecks
             if(i==3||i==4)Check(!session.RoundWon||defendedMs[i]<session.RoundMs,"dodging faster than standing still in bout "+i);
             Console.WriteLine($"Old inputs, bout {i}, ms {session.RoundMs}, won {session.RoundWon}, life {session.Game.Life:F0}");
         }
+    }
+}
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal void TestHit188(Foe foe,int damage)=>Damage(foe,damage,true);
     }
 }

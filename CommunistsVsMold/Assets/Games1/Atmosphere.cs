@@ -28,8 +28,7 @@ namespace Kommunisty.Games1
             MoldInPrint(g,vistaOffset);
             if (chapter != 2 && chapter != 4)
                 AtmosphereWalls(chapter, vistaOffset, g.Time);
-            if (chapter > 1 && g.OnRoad)
-                AtmosphereRoadSigns(chapter, g.CameraX);
+
         }
 
         private static string AtmosphereVista(int chapter, int tile)

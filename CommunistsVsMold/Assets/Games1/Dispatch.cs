@@ -81,6 +81,7 @@ namespace Kommunisty.Games1
             get {
                 var g=Game;
                 if(AudioPaused || g.Lost || g.Flow.Done || g.Flow.Campaign.Blackout)return null;
+                if(g.Id=="01.11"&&g.Beat==0)return null; // let the existing chapter cue enter with the title
                 if(g.FightMusic!=null)return g.FightMusic switch{
                     "g1_fight4" or "g1_fight10"=>"g1_metal_boss1",
                     "g1_fight5" or "g1_fight11"=>"g1_metal_boss2",
@@ -88,7 +89,9 @@ namespace Kommunisty.Games1
                 };
                 if(g.Id=="06.07"||g.Id=="06.08"||g.Id=="06.02"||g.Id=="05.05"||g.Id=="05.01"&&!g.OnRoad)return null;
                 if(g.OnRoad){
-                    if(g.Id=="02.03" || g.Chapter==4 || g.Chapter==7 || g.Chapter==10)return "g1_metal_run1";
+                    if(g.Id=="02.03")return "g1_metal_furnace";
+                    if(g.Id=="02.08")return "g1_metal_fault";
+                    if(g.Chapter==4 || g.Chapter==7 || g.Chapter==10)return "g1_metal_run1";
                     if(g.Chapter==3 || g.Chapter==5 || g.Chapter==6 || g.Chapter==8 || g.Chapter==11)return "g1_metal_run2";
                 }
                 return g.Chapter>=9?g.LastMusic:"g1_music"+g.Chapter;
@@ -197,7 +200,7 @@ namespace Kommunisty.Games1
         }
         public float EffectGain(string cue,bool speaking) => cue switch{
             "g1_fx_train" or "g1_fx_clock" => speaking ? .12f : .32f,
-            "g1_fx_wilhelm" => speaking ? .044f : .115f,
+            "g1_fx_wilhelm" => speaking ? .19f : .51f,
             "g1_fx_crash" => speaking ? .19f : Game.ArmedMold?.59f:.49f,
             "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .135f : SustainedFire ? .37f : .48f,
             "g1_pistol" => speaking ? .19f : SustainedFire ? .47f : .61f,
@@ -205,6 +208,8 @@ namespace Kommunisty.Games1
             "g1_reload_obrez" or "g1_reload_pistol" or "g1_reload_mosin" or "g1_reload_maxim" or "g1_reload_ready" => speaking ? .16f : .46f,
             "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
             "g1_fx_pile" => speaking ? .18f : .46f,
+            "g1_fx_fist" => speaking ? .39f : .84f,
+            "g1_fx_crush" => speaking ? .25f : .56f,
             "g1_fx_pulse" => speaking ? .44f : .89f,
             "g1_fx_grunt" or "g1_fx_hurt" or "g1_fx_yell" or "g1_fx_effort" => speaking ? .10f : .39f,
             "g1_fx_shatter" or "g1_fx_whistle" => speaking ? .18f : .46f,

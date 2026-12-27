@@ -462,7 +462,11 @@ namespace Kommunisty.Games1
             // A new pattern arrives sooner under pressure, with the full warning intact.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&e.LockedPhase==0&&
                e.Volley>0&&(e.Kind==LastKind.Chief||burstBudget<2)&&healthPhase>e.LastVolleyPhase)
-                e.Cooldown=Math.Min(e.Cooldown,e.Kind==LastKind.Chief?.83f:1.26f);
+                e.Cooldown=Math.Min(e.Cooldown,e.Kind==LastKind.Chief?LastBossWindup+.05f:1.26f);
+            // The cart announces its new pattern sooner, without replacing an attack
+            // whose trajectory is already telegraphed.
+            if(e.Kind==LastKind.Medusa&&e.LockedPhase==0&&e.Volley>0&&healthPhase>e.LastVolleyPhase)
+                e.Cooldown=Math.Min(e.Cooldown,MedusaPhaseHandoff);
             // Once telegraphed, the attack survives a phase change unchanged.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa)&&
                 e.Cooldown<=LastBossWindup&&e.LockedPhase==0){
@@ -542,6 +546,7 @@ namespace Kommunisty.Games1
         }
 
         internal const float LastBossWindup=.74f;
+        internal const float MedusaPhaseHandoff=LastBossWindup+.22f;
         internal static int LastBossPhase(Foe e)=>e.LockedPhase!=0?e.LockedPhase:FightPhase(e.Health,e.MaxHealth);
         internal bool LastBossPreparing(Foe e)=>e.Health>0&&e.LockedPhase>0&&e.Cooldown>0&&!WaitingForLastLine(e);
         internal static int LastHazardHalfWidth(int kind)=>kind==3?77:49;

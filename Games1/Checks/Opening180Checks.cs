@@ -1,0 +1,249 @@
+#if LONG_LEVELS
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal static void Opening180Checks(CampaignData data){
+            void Expect(bool ok,string message){if(!ok)throw new InvalidOperationException("Opening 180: "+message);}
+            SliceGame Road(string scene,float start,string weapon){
+                var g=new SliceGame(data);
+                Expect(g.Flow.Campaign.JumpToScene(scene),"route "+scene);
+                g.Flow.RestoreSelection(weapon);g.WorldX=start;g.Life=100;g.StartRoad();return g;
+            }
+            foreach(var weapon in new[]{"pistol","obrez","mosin","body"}){
+                var test=Road("02.03",3750,weapon=="body"?"mosin":weapon);
+                Foe Target(int distance)=>new Foe(3750+distance,0){Health=10,MaxHealth=10,Active=true,Scale=test.FigureScale};
+                var first=Target(135);var second=Target(195);var far=Target(415);
+                test.Enemies=new[]{second,far,first};
+                Expect(test.AimFire(first.World-test.CameraX,weapon=="mosin"?first.Top+10:first.Top+48),weapon+" aimed");
+                Expect(first.Health<10&&(first.Health<=0)==(weapon=="mosin"),weapon+" head / body");
+                if(weapon=="obrez")Expect(second.Health<10&&far.Health==10,"close fan hits two");
+                if(weapon=="pistol")Expect(second.Health==10&&far.Health==10,"pistol stops on first");
+            }
+            var near=Road("04.02",7360,"mosin");
+            var pointBlank=new Foe(7330,Foe.Spitter){Health=8,MaxHealth=8,Active=true,Scale=near.FigureScale,Rise=-37};
+            near.Enemies=new[]{pointBlank};
+            Expect(near.AimFire(pointBlank.World-near.CameraX,pointBlank.Foot-99*pointBlank.Scale)&&pointBlank.Health==6,"close body aim");
+            var sweep=Road("02.03",3750,"pistol");
+            var close=new Foe(3790,0){Health=6,Active=true,Scale=sweep.FigureScale};
+            sweep.Enemies=new[]{close};
+            Expect(sweep.Input("slide"),"slide input");
+            for(int i=0;i<5;i++)sweep.Tick(1f/60,1);
+            Expect(close.Stagger>0,"slide staggers target");
+            var fungus=Road("04.01",220,"pistol");
+            fungus.Charge=1;
+            Expect(fungus.Input("mutation")&&fungus.Mushroom&&fungus.Mutant&&!fungus.Input("turbo"),"V and T share one activation");
+            Console.WriteLine("PASS 189 rifle head/body, pistol, close fan, sweep and shared fungus");
+            var after=Road("03.13",12500,"mosin");
+            after.Charge=1;after.StartRoad(); // 03.12 exit grants a full charge before saving.
+            var reload=new SliceGame(data);
+            Expect(reload.RestoreCheckpoint(after.Checkpoint())&&reload.OnRoad&&reload.Id=="03.13"&&
+                reload.HasFungus&&reload.CanRam&&!reload.Mushroom,"checkpoint after tutorial");
+            Expect(reload.Input("turbo")&&reload.Mushroom&&!reload.Input("mutation"),"reloaded T and V share charge");
+            var stairs=Road("02.03",3750,"obrez");
+            var tower=stairs.ActiveCanopies.First(r=>r.Home==8050&&r.Height>=260);
+            foreach(bool broken in new[]{false,true}){
+                if(broken)for(int hit=0;hit<3;hit++){
+                    stairs.Time+=.5f;
+                    stairs.SmashAt(tower.Center,612-tower.Height,10,1);
+                }
+                Expect(tower.Solid!=broken,"guard support state");
+                var guard=new Foe((int)tower.Center,0){Active=true,Rise=tower.Height};
+                for(int i=0;i<60*6&&guard.Rise>0;i++)
+                    stairs.StepEarlySkywayFoe(guard,tower.Center-430,1f/60);
+                Expect(guard.Rise==0,"guard descends to street, broken="+broken);
+            }
+            var facade=Road("02.03",3750,"obrez");
+            facade.HitSkyline(4140,1);
+            StageMark Scar()=>SliceStage.Compose(facade).First(m=>m.art=="ruinprint");
+            var scar=Scar();
+            facade.CameraLift=380;
+            var highScar=Scar();
+            Expect(Math.Abs(highScar.y-scar.y-380*.115f)<.01f,"ruin and facade share the same lift");
+            facade.CameraLift=0;
+            facade.WorldX+=160;
+            Expect(Math.Abs(Scar().x-scar.x+160*.675f)<.01f,"scar follows printed building");
+            facade.WorldX-=160;
+            Expect(Math.Abs(Scar().x-scar.x)<.01f,"scar returns with panorama");
+            foreach(var item in new[]{("01.05",220),("01.06",2820),("02.02",220),("02.03",3750),("02.08",9900)}){
+                var supports=Road(item.Item1,item.Item2,"pistol");
+                foreach(var platform in supports.ActiveCanopies){
+                    for(int i=0;i<3;i++){
+                        supports.Time+=.5f;
+                        supports.SmashAt(platform.Center,612-platform.Height,6,1);
+                    }
+                    Expect(!platform.Solid&&!platform.Contains(platform.Center),"hostile hit removes support "+item.Item1);
+                }
+            }
+            Console.WriteLine("PASS 187 facade lift and backtrack, hostile breakage I-II");
+            foreach(string weapon in new[]{"pistol","obrez","mosin"})
+            foreach(int side in new[]{-1,1}){
+                var pose=Road("02.03",3750,weapon);
+                pose.Point(true,pose.X+side*300,410);
+                for(int beat=0;beat<=8;beat++){
+                    pose.Running=beat>0;
+                    pose.Stride=Math.Max(0,beat-1)*40;
+                    var layers=SliceStage.Compose(pose);
+                    Expect(layers.Any(m=>m.art=="torso"&&m.flip==(side<0))
+                        &&layers.Count(m=>(m.art=="run"&&m.l==1127||m.art=="poses"&&m.l==125)&&m.flip==(side<0))==1
+                        &&layers.Any(m=>beat==0?m.art=="poses"&&m.l==125:m.art=="run"&&m.l==1127)
+                        &&layers.Any(m=>m.art=="arms"&&m.flip==(side<0)),weapon+" shoulder, stride "+beat+" direction "+side);
+                }
+            }
+            Console.WriteLine("PASS 188 armed poses: 3 weapons, 2 directions, idle and 8 strides");
+            var leap=Road("02.03",3750,"obrez");
+            var bindings=new GameSession(data);
+            var victim=new Foe(3950,Foe.Courier){Active=true};
+            leap.Enemies=new[]{victim};
+            int hp=victim.Health;
+            Expect(leap.Input(bindings.Physical('F'))&&leap.Pouncing,"F pounce");
+            for(int i=0;i<60&&leap.Pouncing;i++)leap.Tick(1f/60,0);
+            Expect(victim.Health<hp&&leap.StrikeCount>0,"F hit");
+            Expect(leap.Input(bindings.Physical('X'))&&leap.ShotNumber>0,"X shot");
+            var aim=Road("02.02",100,"obrez");
+            Expect(aim.Input("fire")&&!aim.LessonHit,"distant shot misses lesson target");
+            aim=Road("02.02",LessonTargetX-220,"obrez");
+            Expect(aim.Input("fire")&&aim.LessonHit,"near shot hits lesson target");
+            var input=new GameSession(data);
+            Expect(input.Physical('F')=="pounce"&&input.Physical('X')=="fire"&&input.Physical('!')==null&&input.FireKey=='X',"first chapters separate F, X, Shift");
+            Expect(input.Game.Input("chapter6"),"later chapter");
+            Expect(input.Physical('F')=="fire"&&input.Physical('X')=="pounce"&&input.Physical('!')=="dash"&&input.FireKey=='F',"late bindings unchanged");
+            var g=Road("01.05",220,"");
+            Expect(g.EarlyInstruction&&SliceStage.Compose(g).Any(m=>m.action=="closeControls"),"instruction has actual close action");
+            Expect(g.Input("closeControls")&&!g.EarlyInstruction,"close instruction");
+            float x=g.WorldX;g.SprintHeld=false;g.Tick(.1f,1);float walk=g.WorldX-x;
+            x=g.WorldX;g.SprintHeld=true;g.Tick(.1f,1);float run=g.WorldX-x;
+            x=g.WorldX;g.SprintHeld=false;g.Tick(.1f,1);float walkAgain=g.WorldX-x;
+            Expect(run>walk*1.35f&&Math.Abs(walkAgain-walk)<1,"held run and release, no dash");
+            Expect(g.Input("jump"),"ordinary jump");g.Tick(.1f,-1);
+            Expect(g.Height>0&&g.Facing<0&&SliceStage.Compose(g).Any(m=>m.art=="run"&&m.l==1024&&m.t==0&&m.flip),"complete unarmed left pose");
+            g.Tick(.10f,1);
+            var unarmed=SliceStage.Compose(g);
+            Expect(g.Height>0&&unarmed.Any(m=>m.art=="run"&&m.l==1024&&m.t==0&&!m.flip)
+                &&!unarmed.Any(m=>m.art=="torso"||m.art=="arms"),"complete right pose, no premature weapon");
+
+            g=Road("02.03",3750,"obrez");
+            float reach=g.RoadReach;Expect(reach==380,"short obrez range");
+            g.Flow.RestoreSelection("pistol");Expect(g.RoadReach==880&&g.ShotHold>=.20f,"pistol cadence and range");
+            g.Flow.RestoreSelection("obrez");
+            Expect(g.Input("jump"),"armed jump");g.Tick(.1f,-1);
+            var airborne=SliceStage.Compose(g);
+            Expect(airborne.Any(m=>m.art=="run"&&m.l==1127&&m.flip)&&airborne.Any(m=>m.art=="torso"&&m.flip)&&airborne.Any(m=>m.art=="arms"&&m.flip),"armed left airborne body and weapon separate");
+
+            void ShotSupport(SliceGame game,Canopy deck,bool soil=false){
+                var visited=new HashSet<Canopy>();bool pit=false;
+                float px=soil?(game.PitLeft+game.PitRight)*.5f:deck.Center;
+                float py=soil?612:612-deck.Height;
+                // Eight overlapping samples, representing one accepted shot,
+                // must never be treated as eight distinct impacts.
+                for(int i=0;i<8;i++)game.DamageEarlySupports(px,py,9,1,game.EarlyShotDamage,visited,ref pit);
+            }
+            foreach(string weapon in new[]{"obrez","pistol"}){
+                g=Road("02.03",3750,weapon);
+                var deck=g.ActiveCanopies.First(d=>d.StationBreakable);
+                int hits=weapon=="obrez"?3:4;
+                for(int i=1;i<hits;i++){
+                    ShotSupport(g,deck);
+                    Expect(deck.Solid&&deck.EarlySupportDamage==i*g.EarlyShotDamage,weapon+" one hit despite eight samples");
+                }
+                ShotSupport(g,deck);
+                Expect(!deck.Solid&&deck.EarlySupportDamage==EarlyDeckLimit,weapon+" exact platform threshold");
+                for(int i=1;i<hits*2;i++){
+                    ShotSupport(g,deck,true);
+                    Expect(!g.StationPitOpen&&g.EarlyPitDamage==i*g.EarlyShotDamage,weapon+" stronger soil");
+                }
+                ShotSupport(g,deck,true);
+                Expect(g.StationPitOpen&&g.EarlyPitDamage==EarlyPitLimit,"soil opens at larger threshold");
+                float px=(g.PitLeft+g.PitRight)*.5f;g.Height=StationPitBottom;int before=g.Coins;
+                g.StepFixtures(px,.01f);g.StepFixtures(px,.01f);
+                Expect(g.EarlyPitCollected&&g.Coins==before+8,"one accessible cache reward");
+            }
+            // Exercise the real accepted click-to-fire route, including the
+            // actual magazine/reload state and ray sampling, not just the helper.
+            foreach(string weapon in new[]{"obrez","pistol"}){
+                g=Road("02.03",3750,weapon);g.Enemies=Array.Empty<Foe>();g.rushStart=0;g.RushLeft=0;
+                var deck=g.ActiveCanopies.First(d=>d.StationBreakable);
+                g.WorldX=deck.Center-180;
+                int hits=weapon=="obrez"?3:4;
+                for(int shot=1;shot<=hits;shot++){
+                    int before=g.ShotNumber;
+                    int magazine=g.MagazineRounds;
+                    Expect(g.AimFire(deck.Center-g.CameraX,612-deck.Height+g.CameraLift),"actual aimed platform shot "+weapon);
+                    Expect(g.MagazineRounds==magazine-1,"one round per deck shot "+weapon);
+                    Expect(g.ShotNumber==before+1&&deck.EarlySupportDamage==shot*g.EarlyShotDamage&&deck.Solid==(shot<hits),"actual platform shot count "+weapon);
+                    for(int i=0;i<120&&(g.Flash||g.Reloading||g.Switching);i++)g.Tick(.05f,0);
+                }
+                g=Road("02.03",3750,weapon);g.Enemies=Array.Empty<Foe>();
+                // This is a geometry fixture, not a rush encounter. Otherwise
+                // the active reinforcement scheduler repopulates Enemies during
+                // reload and a legitimate foe interception masks the soil hit.
+                g.rushStart=0;g.RushLeft=0;
+                g.WorldX=g.PitLeft-120;
+                for(int shot=1;shot<=hits*2;shot++){
+                    int before=g.ShotNumber;
+                    Expect(g.AimFire((g.PitLeft+g.PitRight)*.5f-g.CameraX,612+g.CameraLift),"actual aimed soil shot "+weapon);
+                    Expect(g.ShotNumber==before+1&&g.EarlyPitDamage==shot*g.EarlyShotDamage&&g.StationPitOpen==(shot==hits*2),$"actual soil shot count {weapon} shot={shot} damage={g.EarlyPitDamage} open={g.StationPitOpen} shotnum={g.ShotNumber}/{before} impact={g.ImpactX+g.CameraX},{g.ImpactY} launch={g.LaunchY} x={g.WorldX} y={g.Height} pit={g.PitLeft}/{g.PitRight}");
+                    for(int i=0;i<120&&(g.Flash||g.Reloading||g.Switching);i++)g.Tick(.05f,0);
+                }
+            }
+
+            g=Road("02.03",3750,"obrez");
+            var enemyDeck=g.ActiveCanopies.First(d=>d.StationBreakable);
+            for(int i=0;i<3;i++){
+                g.Time=i*.5f;
+                g.SmashAt(enemyDeck.Center,612-enemyDeck.Height,10,1);
+                g.SmashAt(enemyDeck.Center,612-enemyDeck.Height,10,1);
+                Expect(enemyDeck.EarlySupportDamage==(i+1)*4,"generic enemy/world impact not every sample");
+            }
+            Expect(!enemyDeck.Solid,"enemy/world destruction shared path");
+
+            foreach(int side in new[]{-1,1}){
+                g=Road("02.03",3750,"pistol");g.Enemies=Array.Empty<Foe>();g.rushStart=0;g.RushLeft=0;
+                g.WorldX=(g.PitLeft+g.PitRight)*.5f;g.StationPitOpen=true;g.Height=StationPitBottom;
+                Expect(g.Input("jump"),"pit jump");
+                for(int n=0;n<65;n++)g.Tick(1f/60,side);
+                Expect(g.Height>=0&&!g.WithinStationPit(g.WorldX)&&(side<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight),"pit exit "+side);
+            }
+
+            g=Road("02.03",3750,"obrez");g.WorldX=g.StoreWorld;g.Coins=100;g.drinks=1;
+            Expect(g.Input("secret")&&g.StoreOpen,"open E");
+            Expect(g.Input("sellWater")&&g.Drinks==0&&g.Coins==104&&!g.Input("sellWater"),"one actual water sale");
+            Expect(g.Input("buyRareHerbs"),"buy rare");int balance=g.Coins;
+            Expect(g.Input("sellRareHerbs")&&!g.HasRare(RareHerbs)&&g.Coins==balance+14&&!g.Input("sellRareHerbs"),"one owned rare sale");
+            g.Coins=CoinLimit;g.drinks=1;
+            Expect(!g.Input("sellWater")&&g.Drinks==1&&g.Coins==CoinLimit,"coin cap prevents item loss");
+            Expect(g.Input("secret")&&!g.StoreOpen,"E closes store");
+
+            g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("01.06"),"car scene");
+            g.Time=1f;float high=SliceStage.Compose(g).First(m=>m.art=="opening181"&&m.l==412).x;
+            g.Time=.15f;float entering=SliceStage.Compose(g).First(m=>m.art=="opening181"&&m.l==412).x;
+            Expect(entering>high,"car enters diagonally");g.Time=1f;
+            Expect(SliceStage.Compose(g).Any(m=>m.spokenText=="Ага, попался! Держи пулю!"),"Doc line");
+            Expect(!g.Input("next"),"car beat cannot skip needed cue");
+            g.Time=3.2f;Expect(g.Input("next"),"explosion beat");
+            g.Time=1.7f;Expect(SliceStage.Compose(g).Any(m=>m.spokenText=="Чиво??"||m.text=="Чиво??"),"reaction");
+            g.Time=2.3f;Expect(g.Input("next"),"pickup beat");
+            Expect(!g.Input("next"),"pickup before proceeding");
+            g.Time=2f;Expect(SliceStage.Compose(g).Any(m=>m.art=="poses"&&m.l==1059),"held after pickup");
+
+            g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("01.09"),"morph");
+            g.Time=.5f;Expect(SliceStage.Compose(g).Any(m=>m.art=="officer"&&m.l==767),"normal before morph");
+            g.Time=1.5f;Expect(SliceStage.Compose(g).Any(m=>m.art=="officer"&&m.l==1518),"mold after morph");
+            g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("01.11"),"title scene");g.Beat=1;g.Time=4.9f;
+            Expect(g.BeatDuration==5&&!g.Input("next")&&SliceStage.Compose(g).Any(m=>m.text=="КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ"&&m.ink=="F5BA30"),"five seconds yellow title");
+            g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("02.01"),"chapter 2 goals");
+            Expect(SliceStage.Compose(g).Any(m=>m.spokenText!=null&&m.spokenText.Contains("похмелье")),"hangover first");
+            g.Beat=3;
+            foreach(var pair in new[]{(.1f,1),(1.2f,2),(2.2f,3)}){
+                g.Time=pair.Item1;
+                Expect(SliceStage.Compose(g).Count(m=>m.text!=null&&new[]{"1. ","2. ","3. "}.Any(p=>m.text.StartsWith(p)))==pair.Item2,"gradual separate goals");
+            }
+            Console.WriteLine("PASS opening 180: controls, separate art, one shot per support, exact 3/4, soil/cache, sale, staged car, title, goals");
+        }
+    }
+}
+#endif

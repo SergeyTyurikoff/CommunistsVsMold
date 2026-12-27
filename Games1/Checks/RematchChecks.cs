@@ -110,7 +110,7 @@ internal static class RematchChecks
             for(int i=0;i<1300&&!g.Shield&&s.Screen==null;i++)
                 s.Advance(.02f,1,g.Grounded&&g.OilFlight>0&&g.OilFlight<.31f?"jump":"fire",null,0,0,false);
             for(int i=0;i<40&&!g.CanTransform;i++)K(null);
-            Check(g.CanTransform&&s.Draw().Any(m=>m.text=="Щит! Включай турбо"),$"station first cue practice={practice} screen={s.Screen} scene={g.Id} boss={g.Boss} charge={g.Charge} can={g.CanTransform}");
+            Check(g.CanTransform&&s.Draw().Any(m=>m.text=="Щит! Включай Гриб"),$"station first cue practice={practice} screen={s.Screen} scene={g.Id} boss={g.Boss} charge={g.Charge} can={g.CanTransform}");
             s.Frame(.02f,0,null,null,0,0,false,1<<6,0,0,0,0);
             Check(g.Mushroom&&s.Draw().Any(m=>m.text=="Таран вправо"&&m.action==null),"pad turbo leads into ram");
             for(int i=0;i<150&&s.Screen==null;i++)

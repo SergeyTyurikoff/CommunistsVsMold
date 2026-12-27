@@ -74,8 +74,9 @@ namespace Kommunisty.Games1
 
         internal float Mutation {get;private set;}
         internal float Rest {get;private set;}
-        internal bool Mutant=>Mutation>0;
-        internal bool CanMutate=>OnRoad&&BagAvailable&&!Mushroom&&!Training&&Chapter>=3&&Rest<=0&&!Mutant;
+        internal bool Mutant=>Mutation>0||RoadRam||Arena&&Mushroom;
+        internal bool CanMutate=>OnRoad&&Chapter>=5&&Chapter<=10&&HasFungus&&BagAvailable&&!Training&&!PanelOpen&&
+            !Mushroom&&!AutoMold&&!Mounted&&!Sliding&&!Dashing&&!Switching&&!Flying&&!InVault&&StunLeft<=0&&Rest<=0;
         bool dealTaken;
         float contractTime;
         internal bool Tempted=>!Exhibition&&OnRoad&&Life>3&&Coins<=CoinLimit-6&&Chapter>=6&&Chapter<=10&&Infection>=.5f&&
@@ -95,7 +96,6 @@ namespace Kommunisty.Games1
                 Coins-=MasterPrice;run.masters|=MasterBit;return true;
             }
             if(PanelOpen||Lost||Flow.Done)return false;
-            if(key=="mutation"&&CanMutate){Mutation=6;Rest=18;return true;}
             if(key=="deal"&&Tempted&&Life>3&&Coins<=CoinLimit-6){
                 Reward(6);Life-=3;dealTaken=true;contractTime=2;
                 run.deals=Math.Min(12,run.deals+1);return true;
@@ -146,14 +146,14 @@ namespace Kommunisty.Games1
                 Box(x+8,y+59,377,20,own?"744A33":can?"E8CF99":"2B2621",status,13,can?Black:Ivory);
             }
             Box(26,310,880,43,null,g.Talents==0?"Выберите один путь на всё прохождение. На уровнях 3 и 6 откроются следующие таланты.":
-                "V   /   Мутация с III главы на 6 с     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),16,Gold);
+                "Гриб   /   после самогонки     •     "+(g.Capital?"двойной доход за победы, медленнее бег":"бег быстрее, получаете больше урона"),16,Gold);
             Box(913,309,332,45,g.Unclaimed>0?Gold:DarkBrass,"ВЫБОРЫ ПОСТАНОВЛЕНИЙ   "+g.Unclaimed+"   →",15,g.Unclaimed>0?Black:Cream,"decrees");
         }
         void MandateHud(SliceGame g){
             if(!g.OnRoad||g.TwinScene||g.Lost||g.PanelOpen)return;
-            if(g.Chapter>=3&&g.BagAvailable&&!g.Mushroom){
-                string text=g.Mutant?(g.Capital?"×2 доход  /  −20% бег":"Бег +20%  /  урон +25%")+"   "+Math.Ceiling(g.Mutation):
-                    g.Rest>0?"Мутация    "+Math.Ceiling(g.Rest)+" с":g.Stains>=2?"V    /    Личная выгода":"V    /    Мутация";
+            if(g.Chapter>=5&&g.Chapter<=10&&g.HasFungus&&g.BagAvailable&&!g.Mounted){
+                string text=g.Mutant?"Гриб   "+Math.Ceiling(g.Mutation)+" с":
+                    g.Rest>0?"Гриб через "+Math.Ceiling(g.Rest)+" с":(g.SpecialContext?"V":"T")+"    /    Гриб";
                 Box(92,85,224,38,g.Mutant?Leaf:Black,text,15,g.CanMutate?Lime:Cream,g.CanMutate?"mutation":"panel");
             }
             if(g.Contract!=null){

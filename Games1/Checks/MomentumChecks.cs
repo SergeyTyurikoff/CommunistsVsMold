@@ -217,7 +217,8 @@ namespace Kommunisty.Games1
 
             x.Enemies=new[]{new Foe((int)x.WorldX-180,0)};
             x.Facing=1;
-            expect(!x.Input("pounce"),"player pounce does not turn toward a rear target");
+            expect(x.Input("pounce")&&x.Facing==1&&x.strikeTarget==null,"free pounce ignores a rear target");
+            x.freeStrikeLeft=x.StrikeCooldown=x.velocity=0;
             x.Facing=-1;
             expect(x.Input("pounce")&&x.Pouncing,"player pounce uses facing");
             x.HurtPlayer(16,false);

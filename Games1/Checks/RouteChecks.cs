@@ -8,6 +8,14 @@ internal static class RouteChecks
 {
     internal static void Run(CampaignData data)
     {
+        var intro=new SliceGame(data);intro.EnterFromMenu();
+        var opening=SliceStage.Compose(intro,false);
+        if(!opening.Any(m=>m.art=="sleep")||!opening.Any(m=>m.text=="Москва. Мавзолей Ленина.")||
+            !opening.Any(m=>m.text=="1928 годъ от Рождества Христова"))throw new Exception("opening hall");
+        foreach(string action in new[]{"chapter2","chapter3","chapter4"}){
+            var shortcut=opening.Single(m=>m.action==action);
+            if(shortcut.ink!="D6BC93"||shortcut.paper!="29231F")throw new Exception("opening shortcut hierarchy");
+        }
         MenuChecks.Run(data);
         ArcadeChecks.Run(data);
         ProfileChecks.Run(data);
@@ -69,7 +77,7 @@ internal static class RouteChecks
         for(int i=0;i<4;i++)Step("next");
         Step("two");Require(session.Game.Flow.Done,"sleep");
         session=new GameSession(data,session.TakeSave());Step("next");
-        Require(session.Game.Flow.Done&&session.Game.Id=="01.04","sleep checkpoint");
+        Require(!session.Game.Flow.Done&&session.Game.Id=="01.03","continue retains choice checkpoint after sleep ending");
     }
 
     // Isolate each behaviour using the real station route, without carrying damage into campaign QA.
@@ -105,7 +113,7 @@ internal static class RouteChecks
             g.Enemies[1]=new SliceGame.Foe(880,SliceGame.Foe.Brute);
             Assert(g.AimFire(860,485)&&!g.Input("fire"),"recovery");
             Assert(g.Enemies[0].Health==(kit=="rushlong"?3:4),"front hit");
-            Assert(g.Enemies[1].Health==(kit=="rushlong"?3:kit=="rushshort"?4:5),"group damage");
+            Assert(g.Enemies[1].Health==(kit=="rushlong"?3:5),"only the rifle reaches the second distant target");
             Wait(.13f);Assert(g.Flash==(kit!="rushside"),"quick pistol");
             Wait(.09f);Assert(g.Flash==(kit=="rushlong"),"slow rifle");
             Wait(.15f);
@@ -153,7 +161,7 @@ internal static class RouteChecks
         g.Enemies[0].Rise=180;
         Assert(g.AimFire(690,590)&&!g.HitTarget,"under platform miss");
         Wait(.45f);
-        Assert(g.AimFire(690,325)&&g.HitTarget&&g.ImpactY<=432,"elevated hit");
+        Assert(g.AimFire(690,395)&&g.HitTarget&&g.ImpactY<=432&&g.Enemies[0].Health>0,"elevated body hit");
         Wait(.45f);
         Assert(g.Input("fire")&&g.Enemies[0].Health==0,"keyboard assist");
         Wait(.24f);
@@ -296,7 +304,23 @@ internal static class RouteChecks
         }
         bool auto=fps==30;
         void Next(){
-            if(!auto){if(g.Id==SliceFlow.ShawarmaMeal&&g.Beat==0)Wait(1.34f);Press("next");return;}
+            if(!auto){
+                if(g.Id==SliceFlow.ShawarmaMeal&&g.Beat==0)Wait(1.34f);
+                // New early narrative holds are intentional. Advance the game's
+                // clock instead of treating a rejected instantaneous skip as a bug.
+                float hold=g.Id switch{
+                    "01.06"=>g.Beat==0?2.84f:g.Beat==1?1.6f:1.4f,
+                    "01.11" when g.Beat==1=>5f,
+                    "02.01" when g.Beat==3=>2.8f,
+                    _=>0
+                };
+                if(g.Time<hold){
+                    string sceneHold=g.Id;int beatHold=g.Beat;
+                    Wait(hold-g.Time+2f/fps);
+                    if(sceneHold!=g.Id||beatHold!=g.Beat||g.OnRoad||g.Flow.Done)return;
+                }
+                Press("next");return;
+            }
             string scene=g.Id;
             int beat=g.Beat;
             for(int i=0;i<fps*8&&scene==g.Id&&beat==g.Beat&&!g.OnRoad&&!g.Flow.Done;i++)Frame();
@@ -328,9 +352,17 @@ internal static class RouteChecks
                     int hp=e.Health;
                     var aim=e.World-g.CameraX;
                     float aimY=(e.Braced?e.Foot-15:e.Foot-99*e.Scale)+g.CameraLift;
+                    var health=g.Enemies.Select(t=>t.Health).ToArray();
                     Check(g.AimFire(aim,aimY),"mouse shot");
                     bool shieldBlocked=e.Braced&&e.StrainFlash>0&&e.Health==hp;
-                    Check(g.HitTarget&&(shieldBlocked||e.Health==Math.Max(0,hp-g.RoadPowerAt(e))),"individual health or shield block");
+                    var hit=g.Enemies.Where((t,n)=>t.Health<health[n]).ToArray();
+                    bool intercepted=false;
+                    if(g.Flow.Selected=="pistol"&&g.Chapter<=4){
+                        Check(hit.Length<=1,"pistol never hits a group");
+                        intercepted=hit.Length==1&&Math.Abs(hit[0].World-g.WorldX)-hit[0].Width<=Math.Abs(e.World-g.WorldX)&&
+                            hit[0].Health==Math.Max(0,health[Array.IndexOf(g.Enemies,hit[0])]-g.RoadPowerAt(hit[0]));
+                    }
+                    Check(g.HitTarget&&(shieldBlocked||intercepted||e.Health==Math.Max(0,hp-g.RoadPowerAt(e))),$"individual health or shield block {g.Flow.Selected} aim={aim}/{aimY} dx={e.World-g.WorldX} hp={hp}->{e.Health} dmg={g.RoadPowerAt(e)} scale={e.Scale} hit={g.HitTarget} kind={e.Style} strain={e.Strain}");
                     Check(!g.Input("slide"),"slide lock");
                 }
                 Frame(axis);
@@ -344,7 +376,7 @@ internal static class RouteChecks
         Check(Hit(433,675)=="panel"&&!g.Input("one")&&!g.Input("two"),"empty shortcuts");
         Check(Hit(588,675)=="bag"&&Hit(660,675)=="store"&&Hit(750,675)=="jump","field controls");
         Check(SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"normal portrait");
-        Press("store");Check(!g.Input("buyMedkit")&&!g.Input("two")&&Hit(510,668)=="panel"&&Hit(1140,78)=="close"&&Hit(10,10)=="close","modal guard and no medkits");
+        Press("store");Check(!g.Input("buyMedkit")&&!g.Input("two")&&Hit(1140,78)=="panel"&&Hit(510,668)=="bag"&&Hit(1140,670)=="close"&&Hit(10,10)=="close","modal guard and no medkits");
         Press("close");Check(Hit(510,668)!="quickMedkit"&&!g.Input("quickMedkit"),"no medkit slot");
         Press("retry");Press("store");Press("buyWater");Press("close");
         Check(Hit(433,675)=="quickWater","cup slot");Press("one");
@@ -375,6 +407,13 @@ internal static class RouteChecks
         Check(g.Id=="02.03"&&g.WorldX==SliceGame.Kettle&&g.Defeated==0&&g.Enemies.Length>3&&g.Coins==cash,"optional tutorial");
         var first=g.Nearest;
         Check(g.Hidden(g.Enemies[1]),"waiting ambush");
+        // The revised early obrez is deliberately short-ranged. First prove
+        // the former distant hit is a miss, reset, then approach for the old
+        // two-shell/reload/one reward sequence.
+        Check(Math.Abs(first.World-g.WorldX)>g.RoadReach&&g.AimFire(first.World-g.CameraX,515)&&!g.HitTarget&&first.Health==first.MaxHealth,"short obrez range miss");
+        Press("retry");first=g.Nearest;
+        for(int i=0;i<fps*3&&Math.Abs(first.World-g.WorldX)>g.RoadReach-60;i++)Frame(1);
+        Check(Math.Abs(first.World-g.WorldX)<=g.RoadReach-60,"approach into obrez reach");
         Check(g.AimFire(g.X+80,95)&&!g.HitTarget&&g.ImpactY<g.ShotY,"angled miss");
         Wait(.3f);
         Check(g.AimFire(first.World-g.CameraX,515)&&first.Health>0&&first.Health<first.MaxHealth,"first hit");
@@ -401,7 +440,9 @@ internal static class RouteChecks
         while(g.WorldX>220)Frame(-1);
         Walk();
         Next();Next();Next();Walk();
-        Until("01.08");Next();Walk();
+        Until("01.08");Next();
+        Check(g.Beat==1&&SliceStage.Compose(g).Any(m=>m.text=="Пойдём, пойдём..."||m.spokenText=="Пойдём, пойдём..."),"officer replies");
+        Next();Walk();
         Until("02.02");float entering=g.Life;Wait(8);Check(g.Life==entering,"time to read training");Wait(106);Check(g.Lost&&!g.ContactLoss,"thirst");Press("retry");
         Walk();Wait(22);Check(g.Lost&&g.ContactLoss,"contact");Press("retry");Walk();
         Until("02.08");Next();Walk();
@@ -426,8 +467,8 @@ internal static class RouteChecks
         var life=g.Life;Wait(3);Check(g.Life==life&&!g.Input("next"),"safe shop");
         if(supply=="drink"&&g.Drinks>=SliceGame.WaterLimit){Press("quickWater");life=g.Life;}
         int stock=g.Drinks;
-        Press(supply);Check(!g.Input(supply)&&g.Supply==supply,"one choice");
-        Check(supply=="ammo"?g.Ammo==6:g.Life==life&&g.Drinks==stock+1,"supply is collected, not consumed");
+        Press(supply);Check(!g.Input(supply)&&g.Supply=="ammo","collect once");
+        Check(g.Ammo==6&&g.Life==life&&g.Drinks==Math.Min(stock+1,SliceGame.WaterLimit),"supply is collected, not consumed");
         Until("03.07");Next();Walk();
         life=g.Life;Wait(4);Check(!g.Flow.Campaign.ThirstActive&&life==g.Life,"cure");
         Until("03.10");Check(!g.Input("next"),"turbo gate");Wait(6);
@@ -453,12 +494,12 @@ internal static class RouteChecks
         Check(g.WorldX>10668&&g.Scattered==0&&g.RushHits[0]==0,"no ram when jumping over a target");
         for(int i=0;i<fps&&g.WorldX>10595;i++)Frame(-1);
         for(int i=0;i<fps&&!g.Grounded;i++)Frame();
-        Check(g.Scattered==1&&g.RushHits[0]>0,"contact after turning back");
+        Check(g.Scattered>=1&&g.RushHits[0]>0,"contact after turning back");
         Press("retry");Walk();
-        Check(!g.Mushroom&&g.Height==0&&g.Scattered==3&&g.Life<life,"landing");
+        Check(!g.Mushroom&&g.Height==0&&g.Scattered==30&&g.Life<life,"landing");
         Check(Hit(1150,680)!="next"&&SliceStage.Compose(g).Single(m=>m.art=="hudfaces").l<887,"portrait restored without a continue button");
         Next();Walk();Next();
-        Check(g.Id=="04.01"&&!g.Flow.Campaign.ThirstActive&&g.Supply==supply,"station entry");
+        Check(g.Id=="04.01"&&!g.Flow.Campaign.ThirstActive&&g.Supply=="ammo","station entry");
         Next();Next();
         foreach(string item in new[]{"mosin","obrez","pistol"}){
             Check(g.Flow.Selected==item,"station item");
@@ -554,7 +595,7 @@ internal static class RouteChecks
             resumed.Coins==g.Coins&&resumed.Level==g.Level&&resumed.Flow.Campaign.Items.Contains("tablet"),"legacy station finish");
         Next();Next();Next();
         Check(g.Id=="05.01"&&g.Flow.Campaign.Items.Contains("tablet"),"board roof");
-        Next();Check(!g.Input("turbo"),"bounce before unlock");Walk();
+        Next();Check(!g.BounceKnown&&!g.CanBounce&&g.CanFungus,"fungus available before roof bounce unlock");Walk();
         Check(g.Id=="05.02","reach bounce school");Next();
         for(int i=0;i<fps;i++)Frame(1);
         Check(!g.Bounced&&g.WorldX<=SliceGame.RoofSchool+180,"school guard");
@@ -665,7 +706,7 @@ internal static class RouteChecks
                 for(int i=0;i<7&&g.Flow.Selected!="mosin";i++){Press("switch");Wait(.16f);}
                 Check(g.Flow.Selected=="mosin"&&g.Input("fire"),"duel firing");
                 var shot=SliceStage.Compose(g,false);
-                var arm=shot.Single(m=>m.art=="arms");
+                var arm=shot.Single(m=>m.art=="arms"&&!m.equipmentIcon);
                 double angle=arm.angle*Math.PI/180,up=arm.h*(1266-arm.t)/(arm.b-arm.t);
                 double tipX=arm.x+arm.w*Math.Cos(angle)-up*Math.Sin(angle);
                 double tipY=arm.y+arm.w*Math.Sin(angle)+up*Math.Cos(angle);

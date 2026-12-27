@@ -9,13 +9,23 @@ namespace Kommunisty.Games1
         SliceGame.Foe pinnedBoss;
 
         void BeginField(SliceGame g){
+            int facadeStart=marks.Count;
             if(!Skyline(g))DistantFires(g);
+            int facadeEnd=marks.Count;
+            if(g.Chapter>=2 && g.Chapter-2<AtmospherePosterSites.Length && g.OnRoad)AtmosphereRoadSigns(g.Chapter,g.CameraX);
             if(!g.FieldAction)return;
             // Shift the print much less than the playable foreground. Its top stays behind the ticket.
-            foreach(var m in marks){
-                if(m.art!=null && m.h>=640)m.y+=Math.Min(61,g.CameraLift*.115f);
+            // The print, its broken windows and their flames share one vertical plane.
+            // Debris already has an independent age-based trajectory within that plane.
+            for(int i=0;i<marks.Count;i++){
+                var m=marks[i];
+                if(i>=facadeStart&&i<facadeEnd || m.art!=null && m.h>=640)m.y+=Math.Min(61,g.CameraLift*.115f);
                 else m.y+=g.CameraLift*.29f;
             }
+            // The dark window frames and bright seats compete with the actors in 06.01.
+            // A warm print veil reduces the contrast of the distant wagon only, before
+            // pollen, platforms, characters and attack signals are drawn.
+            if(g.Id=="06.01")Box(0,0,1280,720,"87602F66");
             // Two depth planes of paper scraps and drifting pollen in front of the distant print.
             for(int i=0;i<24;i++){
                 bool near=i%3==0;

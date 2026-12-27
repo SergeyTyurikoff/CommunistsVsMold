@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
         // Earlier entries take priority when a frame has more than three cues.
         private enum Cue
         {
-            Victory, PlayerDown, Pulse, Hiss, Howl, Wilhelm, Crash, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
+            Victory, PlayerDown, Fist, Collapse, Pulse, Hiss, Howl, Wilhelm, Crash, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
             ReloadObrez, ReloadPistol, ReloadMosin, ReloadMaxim, ReloadReady,
             Jump, Slide, Dash, FoeDown, Brute, Courier, Spore,
             Growl, Oil, Snarl, Morph, Splat,
@@ -18,8 +18,9 @@ namespace Kommunisty.Games1
         private static readonly (string Name, float Interval)[] Sounds =
         {
             ("g1_boss_victory", .5f), ("g1_player_down", .5f),
+            ("g1_fx_fist", .24f), ("g1_fx_crush", .35f),
             ("g1_fx_pulse", 4.5f), ("g1_fx_hiss", .6f), ("g1_fx_howl", 1f),
-            ("g1_fx_wilhelm", 10f), ("g1_fx_crash", .138f),
+            ("g1_fx_wilhelm", 0f), ("g1_fx_crash", .138f),
             ("g1_fx_roll0", .032f), ("g1_fx_pile", .78f), ("g1_fx_swarmL", 3.8f),
             ("g1_pistol", .034f), ("g1_mosin", .124f), ("g1_obrez", .082f),
             ("g1_player_hit", .2f),
@@ -40,11 +41,11 @@ namespace Kommunisty.Games1
         private readonly HashSet<SliceGame.Foe> windingUp = new HashSet<SliceGame.Foe>();
         private SliceGame game;
         private string scene;
+        int slams,collapses;
         private SliceGame.Foe[] enemies;
         private float time, clock, x, height, stepDistance, hurt, water, oil;
         private float airKick;
         private int crashes;
-        private bool wilhelm;
         private int coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
         private bool rush, critical;
@@ -92,6 +93,9 @@ namespace Kommunisty.Games1
                 && !(lost && !g.Lost);
             // Victory can advance the scene and reset its timers in the same tick.
             ulong cues = sameGame && arena && boss > 0 && g.Boss == 0 ? Bit(Cue.Victory) : 0;
+            if(sameGame && g.Slams>slams)cues |= Bit(Cue.Fist);
+            if(sameGame && g.Collapses>collapses)cues |= Bit(Cue.Collapse);
+            slams=g.Slams;collapses=g.Collapses;
             // Hysteresis prevents repeated alarms from small heals near the threshold.
             if (!sameGame || lost || attempt != g.Attempt || g.Life >= .42f * g.MaxLife) critical = false;
             if (liveFrame && inField && !critical && g.Life <= .32f * g.MaxLife)
@@ -264,12 +268,13 @@ namespace Kommunisty.Games1
             airKick = g.AirKick;
             if(onRoad&&liveFrame){
                 if(g.Crashes>crashes)cues |= Bit(Cue.Crash);
-                if(g.Wilhelm&&!wilhelm)cues |= Bit(Cue.Wilhelm);
             }
             crashes=g.Crashes;
-            wilhelm=g.Wilhelm;
             bool foeDown = sameRoad && g.Defeated > defeated;
-            if (foeDown && (cues & Bit(Cue.Splat)) == 0)
+            // Only the first credited enemy death per encounter. The whole volley counts once.
+            if(foeDown && defeated==0 && onRoad && (id=="04.01" || id=="06.01"))
+                cues |= Bit(Cue.Wilhelm);
+            else if (foeDown && (cues & Bit(Cue.Splat)) == 0)
                 cues |= Bit(Cue.FoeDown);
             if (liveFrame && sameRoad && onRoad)
             {
@@ -337,7 +342,12 @@ namespace Kommunisty.Games1
 
         private string SelectCues(ulong cues)
         {
+            // The kill counter already gates this cue. Reserve a channel even in a busy blast.
             string first = null, second = null;
+            if((cues & Bit(Cue.Wilhelm))!=0){
+                first=Sounds[(int)Cue.Wilhelm].Name;
+                cues &= ~Bit(Cue.Wilhelm);
+            }
             for (int i = 0; i < Sounds.Length; i++)
             {
                 if ((cues & (1UL << i)) == 0 || clock < readyAt[i])

@@ -14,29 +14,37 @@ namespace Kommunisty.Games1
             internal MaterialPrint Kind;
             internal FreightDetail Detail;
             internal float Age=-1, Delay, ExpiresAt=-1;
-            internal float FireAge=-1, FireCamera;
+            internal float FireAge=-1, FirePanoramaX;
+            internal float FireScreenX(SliceGame game)=>FirePanoramaX-game.SkylineOffset;
             internal int Direction;
             internal bool Spent=>Age>=0;
         }
 
         internal readonly List<Fixture> Fixtures=new List<Fixture>(24);
         internal int Crashes {get; private set;}
-        internal bool Wilhelm {get; private set;}
-        bool screamDue;
-        float screamDelay;
         internal const int LandmarkStep=1260, LandmarkOrigin=420;
         internal const float DistantFireLife=6f;
+        internal const float DeckBlastLife=.66f;
+        internal readonly (float World,float Y,float At,int Direction)[] DeckBlasts=
+            new (float,float,float,int)[3];
+        int nextDeckBlast;
 
         internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
         internal float PitLeft=>Id switch{
-            "02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
+            "01.06"=>4100f,"02.03"=>6400f,"02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
             "04.03"=>8410f,"06.01"=>3720f,"07.03"=>3420f,"08.03"=>13140f,"09.03"=>origin+2180f,_=>-1f
         };
         internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:210f);
-        internal bool HasStationPit=>OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
+        internal bool HasStationPit=>!InVault&&OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
         internal bool StationPitOpen {get;private set;}
         internal float StationPitAge=>Time-stationPitBrokenAt;
         float stationPitBrokenAt;
+        int earlyPitDamage;
+        float earlyPitImpactAt=-10;
+        internal bool EarlyPitCollected {get;private set;}
+        internal int EarlyPitDamage=>earlyPitDamage;
+        internal const int EarlyDeckLimit=12,EarlyPitLimit=24;
+        internal int EarlyShotDamage=>Flow.Selected=="obrez"?4:Flow.Selected=="pistol"?3:4;
         internal bool WithinStationPit(float x)=>x>=PitLeft&&x<=PitRight;
         internal float RoadSupport(float x)=>StationPitOpen&&HasStationPit&&WithinStationPit(x)?StationPitBottom:0f;
 
@@ -53,23 +61,44 @@ namespace Kommunisty.Games1
             return height+t*(rise+t*curve)<0f?edge:to;
         }
 
-        void SmashStationSupports(float world,float y,float radius,int direction){
-            if(!OnRoad||Arena)return;
-            if(HasStationPit&&!StationPitOpen&&world+radius>=PitLeft&&world-radius<=PitRight&&Math.Abs(y-612f)<=radius){
-                StationPitOpen=true;
-                stationPitBrokenAt=Time;
+        // The shot path supplies an identity set so ray samples count only once.
+        // Enemy and collision effects share a modest impact cooldown per support.
+        internal void DamageEarlySupports(float world,float y,float radius,int direction,int amount,HashSet<Canopy> shotDecks,ref bool shotPit){
+            if((!OnRoad&&!Arena)||amount<=0)return;
+            bool shot=shotDecks!=null;
+            if(HasStationPit&&!StationPitOpen&&world+radius>=PitLeft&&world-radius<=PitRight&&Math.Abs(y-612f)<=radius&&
+                (shot?!shotPit:Time-earlyPitImpactAt>=.45f)){
+                shotPit=true;if(!shot)earlyPitImpactAt=Time;
+                earlyPitDamage=Math.Min(EarlyPitLimit,earlyPitDamage+amount);
+                if(earlyPitDamage>=EarlyPitLimit){StationPitOpen=true;stationPitBrokenAt=Time;Collapses++;}
             }
             foreach(var deck in ActiveCanopies){
-                if(!deck.StationBreakable||!deck.Solid||world+radius<deck.Left||world-radius>deck.Right)continue;
+                if(!deck.Solid||world+radius<deck.Left||world-radius>deck.Right)continue;
                 float top=612f-deck.Height;
                 if(y+radius<top||y-radius>top+18f)continue;
+                if(shot?!shotDecks.Add(deck):Time-deck.EarlyImpactAt<.45f)continue;
+                if(!shot)deck.EarlyImpactAt=Time;
+                deck.EarlySupportDamage=Math.Min(EarlyDeckLimit,deck.EarlySupportDamage+amount);
+                if(deck.EarlySupportDamage<EarlyDeckLimit)continue;
                 deck.StationBrokenAt=Time;
                 deck.StationBreakDirection=direction<0?-1:1;
+                Collapses++;
+                if(EarlySkywayRoad){
+                    DeckBlasts[nextDeckBlast]=(Math.Max(deck.Left,Math.Min(deck.Right,world)),
+                        Math.Max(top,Math.Min(top+18f,y)),Time,deck.StationBreakDirection);
+                    nextDeckBlast=(nextDeckBlast+1)%DeckBlasts.Length;
+                }
             }
+        }
+        void SmashStationSupports(float world,float y,float radius,int direction){
+            bool pit=false;
+            DamageEarlySupports(world,y,radius,direction,EarlyControls||Arena?4:EarlyPitLimit,null,ref pit);
         }
 
         void PrepareFixtures(){
-            Fixtures.Clear();Ruins.Clear();Crashes=0;Wilhelm=screamDue=false;screamDelay=0;
+            Fixtures.Clear();Ruins.Clear();Crashes=0;
+            Array.Clear(DeckBlasts,0,DeckBlasts.Length);
+            nextDeckBlast=0;
             if(!OnRoad||Baggage||Duel)return;
             // Keep the silhouettes and exact ground positions of the existing panorama.
             if(Chapter<=3){
@@ -84,6 +113,7 @@ namespace Kommunisty.Games1
             if(Training||Id=="03.12")return;
             AddSkywayTiers();
             AddHighCrossings();
+            PrepareEarlySkyway();
             // Clusters occupy gaps in the street. Rewards and route markers stay independent.
             int step=Chapter<=3?2240:Chapter==4?1960:1560;
             int freightIndex=0;
@@ -136,13 +166,11 @@ namespace Kommunisty.Games1
             if(p.Kind==MaterialPrint.Poster)return;
             if(p.Kind<=MaterialPrint.Drum){
                 p.FireAge=0;
-                p.FireCamera=CameraX;
+                // Anchor the entire effect to the same print that owns the damage.
+                p.FirePanoramaX=p.World-CameraX+SkylineOffset;
                 HitSkyline(p.World,p.Direction);
             }
             Crashes++;
-            if(!Wilhelm&&!screamDue&&(Id=="04.01"||Id=="06.01")&&Crashes>=2){
-                screamDue=true;screamDelay=.23f;
-            }
             foreach(var q in Fixtures){
                 float distance=Math.Abs(q.World-p.World);
                 if(q.Spent||q.Delay>0||distance>232)continue;
@@ -161,8 +189,8 @@ namespace Kommunisty.Games1
             return false;
         }
         // World space, so camera motion and parallax never move the collision volumes.
-        internal void SmashAt(float world,float y,float radius,int direction,bool includeStreet=true){
-            SmashStationSupports(world,y,radius,direction);
+        internal void SmashAt(float world,float y,float radius,int direction,bool includeStreet=true,bool includeSupports=true){
+            if(includeSupports)SmashStationSupports(world,y,radius,direction);
             foreach(var p in Fixtures){
                 if(p.Spent||p.Delay>0||Math.Abs(world-p.World)>radius+p.Width*.5f||
                     y<p.Floor-p.Height-radius||y>p.Floor+radius)continue;
@@ -176,20 +204,25 @@ namespace Kommunisty.Games1
             }
         }
         void SmashAlongShot(){
-            if(!OnRoad)return;
+            if(!OnRoad&&!Arena)return;
             // Stop at the visible impact. A shot above a crate must miss it.
             float from=WorldX,to=ImpactX+CameraX;
             float dx=to-from,dy=ImpactY-LaunchY;
+            if(EarlyControls&&Math.Abs(dx)>RoadReach){float k=RoadReach/Math.Abs(dx);dx*=k;dy*=k;}
+            var hitDecks=new HashSet<Canopy>();bool hitPit=false;
             int samples=Math.Max(1,(int)Math.Ceiling(Math.Max(Math.Abs(dx),Math.Abs(dy))/25));
             for(int i=0;i<=samples;i++){
                 float t=(float)i/samples;
                 float x=from+t*dx;
                 if(x<CameraX||x>CameraX+1280)break;
-                SmashAt(x,LaunchY+t*dy,6,Facing);
+                DamageEarlySupports(x,LaunchY+t*dy,EarlyControls||Arena?9:6,Facing,EarlyControls||Arena?EarlyShotDamage:EarlyPitLimit,hitDecks,ref hitPit);
+                if(!Arena&&!InVault)SmashAt(x,LaunchY+t*dy,6,Facing,includeSupports:false);
             }
         }
         void StepFixtures(float next,float dt){
-            if(screamDue&&(screamDelay-=dt)<=0){Wilhelm=true;screamDue=false;}
+            if(EarlyControls&&!EarlyPitCollected&&StationPitOpen&&WithinStationPit(next)&&Height<=StationPitBottom+.5f){
+                EarlyPitCollected=true;Reward(8);TryAddWater();MarkMove("ТАЙНИК  +8 мон.",1.2f);
+            }
             foreach(var p in Fixtures){
                 if(p.Spent){
                     if(p.Age<.86f)p.Age+=dt;
@@ -443,6 +476,48 @@ namespace Kommunisty.Games1
                     Box(x-1,559,3,6,Black);Box(x-1,567,3,2,Black);
                 }
             }
+            if(!holding)DrawDeckBlasts(g);
+        }
+
+        void DrawDeckBlasts(SliceGame g){
+            foreach(var blast in g.DeckBlasts){
+                float age=g.Time-blast.At;
+                float x=blast.World-g.CameraX, y=blast.Y;
+                if(blast.Direction==0||age<0f||age>=SliceGame.DeckBlastLife||x< -220f||x>1500f||
+                    y+g.CameraLift< -175f||y+g.CameraLift>840f)continue;
+
+                float flash=Unit(1f-age/.14f);
+                if(flash>0f){
+                    float w=50f+48f*(1f-flash), h=30f+37f*(1f-flash);
+                    Cutout(x-w/2f,y-h/2f,w,h,"F06B2A",0,h*.53f,w*.27f,h*.38f,w*.39f,0,
+                        w*.62f,h*.33f,w,h*.37f,w*.77f,h*.66f,w*.68f,h,w*.41f,h*.71f);
+                    Cutout(x-w*.29f,y-h*.29f,w*.58f,h*.58f,"FFE8A4",
+                        0,h*.33f,w*.21f,0,w*.58f,h*.22f,w*.37f,h*.58f);
+                }
+                float heat=Unit(1f-age/.46f);
+                if(heat>0f){
+                    InkEffect(2,x+blast.Direction*age*42f,y+14f,44f+25f*heat,57f+42f*heat,heat,blast.Direction<0);
+                    InkEffect(2,x-blast.Direction*17f,y+8f,37f,46f,heat*.72f,blast.Direction>0);
+                }
+
+                float sparks=Unit(1f-age/.32f);
+                float fade=Unit((SliceGame.DeckBlastLife-age)/.19f);
+                for(int i=0;i<5;i++){
+                    float spread=(i-2)*72f;
+                    if(sparks>0f){
+                        float vx=spread*1.7f+blast.Direction*96f, vy=-238f+i*31f;
+                        float px=x+vx*age, py=y+age*(vy+365f*age);
+                        Stroke(px-vx*.042f*sparks,py-(vy+730f*age)*.042f*sparks,
+                            px,py,1f+2f*sparks,i%2==0?"FFF0A3":"FF9E46");
+                    }
+                    float chipX=x+(spread+blast.Direction*55f)*age;
+                    float chipY=y+age*(480f*age-155f-i*19f);
+                    float angle=age*(i%2==0?8f:-10f)+i;
+                    float length=(8f+i*1.8f)*fade;
+                    Stroke(chipX,chipY,chipX+length*(float)Math.Cos(angle),chipY+length*(float)Math.Sin(angle),
+                        4f*fade,i%2==0?"54372C":"BD8457");
+                }
+            }
         }
 
         void DrawFreightDetail(SliceGame.Fixture p,float x){
@@ -508,7 +583,7 @@ namespace Kommunisty.Games1
                 float age=p.FireAge;
                 if(age<0||age>=SliceGame.DistantFireLife)continue;
                 uint seed=(uint)p.World^0x7F4A7C15u;
-                float x=p.World-p.FireCamera-(g.CameraX-p.FireCamera)*.52f;
+                float x=p.FireScreenX(g);
                 x+=(PrintRandom(ref seed)-.5f)*64;
                 float drift=p.Direction*SmokeDrift(age);
                 if(Math.Max(x,x+drift)< -80||Math.Min(x,x+drift)>1360)continue;

@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceStage
     {
-        static string LinePlace(SliceGame g)=>g.Chapter==6?"БРОНЕПОЕЗД   /   ВАГОН "+(1+(int)g.WorldX/1200)
+        static string LinePlace(SliceGame g)=>g.Chapter==6?"БРОНЕПОЕЗД / ВАГОН "+(1+(int)g.WorldX/1200)
             :g.Chapter==7?(g.Baggage?"ВЫДАЧА БАГАЖА":"ПЛОЩАДЬ ВОССТАНИЯ"):"НОВАЯ ГОЛЛАНДИЯ";
 
         void LineView(SliceGame g){
@@ -147,20 +147,40 @@ namespace Kommunisty.Games1
             }
         }
 
+        // Locate the leading fist in each unarmed cell, in source pixels.
+        static readonly (int x,int y)[] carryGrip={
+            (427,181),(411,195),(420,158),(419,205),(412,166),(440,181)
+        };
         bool LinePose(SliceGame g){
             int d=g.Facing;
             float x=g.X,bob=g.Running?Math.Abs((float)Math.Sin(g.Time*11))*7:0;
-            if(g.Chapter==7){Mosaic(g,x,612-bob,true);return true;}
-            switch(g.Flow.Selected){
-                case "special":Pose(x,0,d<0);break;
-                case "maxim":Porter(x-d*(g.Flash?9:0),612-bob,-1,d);Tip(.966f,.284f);break;
-                case "conductor":
-                    Pose(x,0,d<0);
-                    ClubPrint(g,x+d*43,521);break;
-                case "gas":
-                    Pose(x,0,d<0);Art("bellows",x+68*d,552-bob,110,flip:d<0,width:118);break;
-                default:return false;
+            if(g.Chapter==7&&g.Flow.Selected is "" or "special"){Mosaic(g,x,612-bob,true);return true;}
+            string item=g.Flow.Selected;
+            if(item=="maxim"){
+                if(!g.Running&&g.Grounded){Porter(x-d*(g.Flash?9:0),612,-1,d);Tip(.966f,.284f);return true;}
+                int beat=g.Grounded?(int)(g.Stride/40)%8:2;
+                if(g.MovingBackwards)beat=7-beat;
+                int u=beat%4*443,v=beat/4*444;
+                int sole=bootLine[2][beat];
+                float foot=612-strideLift[beat];
+                Art("rushlong",x-d*8,foot,(sole-244)*.521f,u,v+244,u+443,v+sole,d<0);
+                // Keep both hands on the handles and the muzzle at its original anchor.
+                Art("maxim",x-d*(g.Flash?9:0),foot-72,152,0,0,1536,695,d<0,336);
+                Tip(.966f,.419f);
+                return true;
             }
+            if(item!="special"&&item!="conductor"&&item!="gas")return false;
+            float handX=x+43*d,handY=521;
+            if(g.Running||!g.Grounded){
+                int beat=g.Grounded?(int)(g.Stride*6/320)%6:2;
+                if(g.MovingBackwards)beat=5-beat;
+                int u=beat%3*512,v=beat/3*512;
+                Art("run",x,612,236,u,v,u+512,v+512,d<0);
+                handX=x+d*(carryGrip[beat].x-256)*236f/512;
+                handY=376+carryGrip[beat].y*236f/512;
+            }else Pose(x,0,d<0);
+            if(item=="conductor")ClubPrint(g,handX,handY);
+            if(item=="gas")Art("bellows",handX+23*d,handY+42,108,flip:d<0,width:116);
             return true;
         }
 

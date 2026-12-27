@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Kommunisty.Games1
 {
@@ -7,9 +8,9 @@ namespace Kommunisty.Games1
         private enum SupplyPanel { Closed, Bag, Store, Stats }
 
         private const int StartingCoins = 14, CoinLimit = 999;
-        internal const int WaterLimit = 3, WaterHealing = 18;
-        // Legacy checkpoint limit. Keep the saved stock readable without exposing medkits in play.
-        internal const int MedkitLimit = 2;
+        internal const int WaterLimit = 6, WaterHealing = 18;
+        // The legacy medkits field now holds bottles of moonshine.
+        internal const int MedkitLimit = 2, MoonshineHealing = 36;
 
         private SupplyPanel supplyPanel;
         private int drinks, medkits;
@@ -21,13 +22,17 @@ namespace Kommunisty.Games1
 
         internal int Medkits => medkits;
         internal bool CanAddWater => !Flow.Campaign.ItemsConfiscated && drinks < WaterLimit;
+        internal bool MoonshineUnlocked => Flow.Campaign.Skills.Contains("turbo");
+        internal int MoonshinePrice => 2 * WaterPrice;
         internal bool BagAvailable => !Exhibition&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12"
             && (OnRoad || Arena || Id == "03.05" || Id == "02.09" && !CellarOpen);
-        // The last stop before Shawarma also has a kiosk. Both shops are at fixed world positions.
+        // Keep the first kiosk, stops before major fights, and the two kiosks on the Shawarma approach.
         internal float StoreWorld => Id=="09.03"&&WorldX>(origin+goal)*.5f
             ? goal-360f : origin + Math.Min(100f, Math.Max(0, goal-origin)*.15f);
         internal bool StorePresent => OnRoad && !Arena && !Mounted && !Exhibition && !TwinScene && !ShawarmaFight &&
-            Chapter>=2 && !Flow.Campaign.ItemsConfiscated;
+            !Flow.Campaign.ItemsConfiscated &&
+            Id is "02.02" or "02.03" or "03.01" or "03.07" or "03.13" or "04.01" or "05.01" or
+                "06.01" or "07.06" or "08.01" or "09.03" or "10.02" or "12.05";
         internal bool StoreAvailable => BagAvailable && StorePresent && Math.Abs(WorldX-StoreWorld)<=160f;
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
         private bool BagOpen => supplyPanel == SupplyPanel.Bag && BagAvailable;
@@ -101,13 +106,19 @@ namespace Kommunisty.Games1
                 case "buyDash":return BuyPrint(LongDash);
                 case "buyGuard":return BuyPrint(GuardPrint);
                 case "buyWater" when StoreOpen:
-                    if (Coins < WaterPrice || !TryAddWater())
-                        return false;
-                    Coins -= WaterPrice;
-                    return true;
-                case "useWater" when BagOpen:
+                    return BuyDose(ref drinks, WaterLimit, WaterPrice);
+                case "sellWater" when StoreOpen:
+                    return SellDose(ref drinks, WaterPrice / 2);
+                case "buyMoon" when StoreOpen && MoonshineUnlocked:
+                    return BuyDose(ref medkits, MedkitLimit, MoonshinePrice);
+                case "sellMoon" when StoreOpen && MoonshineUnlocked:
+                    return SellDose(ref medkits, MoonshinePrice / 2);
+                case "useWater" when BagOpen || StoreOpen:
                 case "quickWater" when BagAvailable && !PanelOpen:
-                    return UseWater();
+                    return UseDose(ref drinks, WaterHealing + HealBonus);
+                case "useMoon" when MoonshineUnlocked && (BagOpen || StoreOpen):
+                case "quickMoon" when MoonshineUnlocked && BagAvailable && !PanelOpen:
+                    return UseDose(ref medkits, MoonshineHealing);
                 default:
                     return false;
             }
@@ -122,13 +133,42 @@ namespace Kommunisty.Games1
             return true;
         }
 
-        private bool UseWater()
+        // Call from the one-time story award after learning turbo.
+        internal void GrantMoonshine()
         {
-            if (drinks <= 0 || Life >= MaxLife)
+            if (MoonshineUnlocked && !Flow.Campaign.ItemsConfiscated && medkits == 0)
+                medkits = 1;
+        }
+
+        private bool BuyDose(ref int count, int limit, int price)
+        {
+            if (count >= limit || Coins < price)
                 return false;
 
-            drinks--;
-            Life = Math.Min(MaxLife, Life + WaterHealing + HealBonus);
+            Coins -= price;
+            count++;
+            return true;
+        }
+
+        internal bool CanReceiveSale(int refund) => Coins <= CoinLimit - refund;
+
+        private bool SellDose(ref int count, int refund)
+        {
+            if (count <= 0 || !CanReceiveSale(refund))
+                return false;
+
+            count--;
+            Coins += refund;
+            return true;
+        }
+
+        private bool UseDose(ref int count, int healing)
+        {
+            if (count <= 0 || Life >= MaxLife)
+                return false;
+
+            count--;
+            Life = Math.Min(MaxLife, Life + healing);
             // Close after a dose so a repeated click cannot spend the next item.
             supplyPanel = SupplyPanel.Closed;
             return true;

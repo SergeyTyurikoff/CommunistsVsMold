@@ -15,13 +15,13 @@ internal static class ArcadeChecks
                 session.Frame(1f/60,0,key,null,x,273,true,0,0,0,0,0,run,fire&&!mouse,fire&&mouse);
             Tick("chapters");Tick("chapter"+chapter);
             var hero=session.Game;
-            for(int i=0;i<12&&!hero.OnRoad;i++)Tick("next");
+            for(int i=0;i<(chapter==2?240:12)&&!hero.OnRoad;i++)Tick("next"); // chapter II waits for the goals
             Check(hero.OnRoad,"control entry "+chapter+" "+hero.Id+" "+session.Screen);
             if(chapter==2){
                 for(int i=0;i<170&&hero.Id!="02.02";i++)Tick(run:true);
                 foreach(int x in new[]{844,42}){
                     Tick(x:x);
-                    var arm=SliceStage.Compose(hero,false).Single(m=>m.art=="arms");
+                    var arm=SliceStage.Compose(hero,false).Single(m=>m.art=="arms"&&!m.equipmentIcon);
                     float scale=arm.w/(arm.r-arm.l);
                     float px=(arm.flip?arm.r-132:132-arm.l)*scale,py=104*scale;
                     double a=arm.angle*Math.PI/180;
