@@ -80,11 +80,22 @@ namespace Kommunisty.Games1
             if(packOwner!=null){packOwner.PackHover=packOwner.PackDrag=packOwner.PackTarget=-1;}
             picked=-1;
         }
+        void BindPack(){
+            if(game==packOwner)return;
+            CancelPackDrag();packOwner=game;
+            int reserve=game.Pack.Reserve,partner=game.Pack.Partner;
+            if(packLayout.Length>0)game.Pack.Restore(packLayout);
+            // A resumed chapter owns its pair, even if another run used the grid.
+            if(reserve>=0)game.Pack.SetPair(reserve,partner);
+        }
+        void StorePack(){
+            packLayout=game.Pack.Save();
+            if(isolatedCheck)return;
+            try{PlayerPrefs.SetString(saveKey+".pack",packLayout);PlayerPrefs.Save();}
+            catch(PlayerPrefsException){Debug.LogWarning("Games1: раскладка сохранена только до выхода.");}
+        }
         void PackPointer(Vector2 pos,bool down,bool held,bool pin,string key,ref string action){
-            if(game!=packOwner){
-                CancelPackDrag();packOwner=game;
-                if(packLayout.Length>0)game.Pack.Restore(packLayout);
-            }
+            BindPack();
             if(session.Screen!=null||!game.InventoryOpen||key=="close"||key=="pause"||key=="bag"||key=="store"){
                 if(picked>=0)action=null;
                 CancelPackDrag();return;
@@ -114,13 +125,9 @@ namespace Kommunisty.Games1
                 if(hover==picked)action="pack:"+picked;
             }else if(picked<7&&pos.x>=692&&pos.x<806&&pos.y>=107&&pos.y<192){
                 action="pack:"+picked;
-            }else if(game.Pack.Move(picked,game.PackTarget)){
-                packLayout=game.Pack.Save();
-                if(!isolatedCheck){
-                    try{PlayerPrefs.SetString(saveKey+".pack",packLayout);PlayerPrefs.Save();}
-                    catch(PlayerPrefsException){Debug.LogWarning("Games1: раскладка сохранена только до выхода.");}
-                }
-            }
+            }else if(SliceGame.ReserveSlot(pos.x,pos.y)){
+                game.TryAssignReserve(picked);
+            }else if(game.Pack.Move(picked,game.PackTarget))StorePack();
             CancelPackDrag();
         }
 
@@ -549,7 +556,9 @@ namespace Kommunisty.Games1
 #endif
 #if ENABLE_INPUT_SYSTEM || ENABLE_LEGACY_INPUT_MANAGER
             {
-                if(key==null && KeyboardSpace())key="jump";
+                // Resolve the bound jump before F and the rest of the alphabet.
+                // Holding fire must not consume the only jump edge at a broken lip.
+                if(key==null&&(KeyboardSpace()||session.CanAim&&!session.Binding&&PressLetter(session.Bindings[2])))key="jump";
                 for(int i=0;i<27&&key==null;i++){
                     char c=i==26?'!':(char)('A'+i);
                     // The ram is sampled separately below. It must not swallow W or Q.
@@ -581,6 +590,8 @@ namespace Kommunisty.Games1
             mouseHeld=Input.GetMouseButton(0);
             point=Input.mousePosition;click=Input.GetMouseButtonDown(0);fire=!session.Binding&&PressLetter(session.FireKey);
 #endif
+            BindPack();
+            int oldReserve=game.Pack.Reserve, oldPartner=game.Pack.Partner;
             bool touchInput=false;
 #if UNITY_ANDROID && !UNITY_EDITOR
             touchInput=SampleAndroidTouch(ref axis,ref key,ref runHeld,ref fireHeld,click||fire,
@@ -638,6 +649,7 @@ namespace Kommunisty.Games1
             if(moved)session.MouseMoved();
             session.Frame(Time.deltaTime,axis,key,action,local.x,local.y,pointer,
                 mask,left.x,-left.y,right.x,-right.y,runHeld,fireHeld,aimHeld);
+            if(game==session.Game&&(oldReserve!=game.Pack.Reserve||oldPartner!=game.Pack.Partner))StorePack();
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(touchWasGameplay!=session.CanAim||touchScreen!=session.Screen||game!=session.Game||
                 touchScene!=session.Game.Id||touchAttempt!=session.Game.Attempt||touchWasRoad!=session.Game.OnRoad||
@@ -796,7 +808,11 @@ namespace Kommunisty.Games1
         int touchOption=-1;
         float touchFeedbackUntil;
 
+        int? packFinger;
+        float packPressedAt;
         void ResetAndroidControls(bool waitForRelease){
+            if(packFinger.HasValue)CancelPackDrag();
+            packFinger=null;
             moveStick=aimStick=default;
             runFinger=fireFinger=null;
             jumpLatched=runTouchActive=fireTouchActive=false;
@@ -824,7 +840,7 @@ namespace Kommunisty.Games1
                 bool began=touch.press.wasPressedThisFrame;
                 bool held=phase!=UnityEngine.InputSystem.TouchPhase.Ended;
                 if(phase==UnityEngine.InputSystem.TouchPhase.None||phase==UnityEngine.InputSystem.TouchPhase.Canceled||
-                    !held&&!began){
+                    !held&&!began&&(!touch.press.wasReleasedThisFrame||packFinger!=touch.touchId.ReadValue())){
                     // Cancellation can arrive without a press-release edge. It still
                     // belongs to the touch lane, never to the emulated mouse lane.
                     touched|=phase==UnityEngine.InputSystem.TouchPhase.Canceled||touch.press.wasReleasedThisFrame;
@@ -844,13 +860,14 @@ namespace Kommunisty.Games1
             for(int i=0;i<Input.touchCount;i++){
                 var touch=Input.GetTouch(i);
                 touched=true;
-                if(touch.phase==UnityEngine.TouchPhase.Ended||touch.phase==UnityEngine.TouchPhase.Canceled)continue;
-                down=true;
+                bool held=touch.phase!=UnityEngine.TouchPhase.Ended;
+                if(touch.phase==UnityEngine.TouchPhase.Canceled||!held&&packFinger!=touch.fingerId)continue;
+                down|=held;
                 bool began=touch.phase==UnityEngine.TouchPhase.Began;
                 pressed|=began;
                 Vector2 local=Local(touch.position);
                 androidContacts.Add(new AndroidContact{
-                    Id=touch.fingerId,Began=began,Down=true,Position=local,Start=local
+                    Id=touch.fingerId,Began=began,Down=held,Position=local,Start=local
                 });
             }
 #endif
@@ -907,11 +924,35 @@ namespace Kommunisty.Games1
                 // the old contact, including the first frame after a focus change.
                 return true;
             }
+            if(packFinger.HasValue){
+                foreach(var finger in androidContacts){
+                    if(finger.Id!=packFinger||finger.Began)continue;
+                    if(!game.InventoryOpen||session.Screen!=null)break;
+                    Vector2 at=finger.Position;
+                    if((at-pressPoint).sqrMagnitude<144&&game.PackDrag<0)at=pressPoint;
+                    if(picked>=0&&game.PackDrag<0&&at==pressPoint&&Time.unscaledTime-packPressedAt>=.42f){
+                        int pinned=picked;
+                        CancelPackDrag();game.PackPin=pinned;
+                        packFinger=null;
+                        return true;
+                    }
+                    PackPointer(at,false,finger.Down,false,key,ref action);
+                    if(!finger.Down||picked<0)packFinger=null;
+                    return true;
+                }
+                // Cancellation or focus loss must never turn into a drop or sale.
+                CancelPackDrag();packFinger=null;return true;
+            }
             if(!session.CanAim){
                 foreach(var contact in androidContacts){
                     if(!contact.Began||!OnCanvas(contact.Start))continue;
                     if(TouchSettings&&ChangeLayout(contact.Start))break;
                     action=Hit(contact.Start);
+                    if(session.Screen==null&&game.InventoryOpen&&SliceGame.GridCell(contact.Start.x,contact.Start.y)>=0){
+                        PackPointer(contact.Start,true,contact.Down,false,key,ref action);
+                        if(picked>=0){packFinger=contact.Id;packPressedAt=Time.unscaledTime;}
+                        return true;
+                    }
                     if(action!=null)break;
                 }
                 return touched;

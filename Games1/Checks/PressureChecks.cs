@@ -915,7 +915,168 @@ namespace Kommunisty.Games1
                 }
             }
         }
+        static void CampaignMechanicChecks(CampaignData data,int fps){
+            void Expect(bool ok,string part){if(!ok)throw new Exception($"196/197/204 at {fps} fps: {part}");}
+            void Wait(SliceGame game,float seconds,int axis=0){
+                for(int i=0;i<Math.Ceiling(seconds*fps);i++)game.Tick(1f/fps,axis);
+            }
+            SliceGame Station(float x){
+                var game=new SliceGame(data);
+                Expect(game.Flow.RestoreCheckpoint("04.06","obrez",false,false),"valve entry");
+                game.ResetStage();game.BeginBattle(false);
+                game.WorldX=game.CameraX+x;
+                return game;
+            }
+            bool Valve(SliceGame game)=>game.AimFire(StationValveX,StationValveY);
+            var g=Station(SteamCenter-SteamRadius);
+            Wait(g,.7f);
+            Expect(g.ValveBaited&&SliceStage.Compose(g).Any(m=>m.text=="ВЫСТРЕЛИТЕ В ВЕНТИЛЬ"),"ground mark on steam boundary");
+            int hp=g.Boss;
+            Expect(Valve(g)&&g.StationSteam>0&&g.Boss==hp,"aimed valve hit");
+            float life=g.Life;
+            Wait(g,1.05f);
+            Expect(g.SteamIntercepted&&g.SlickTime.All(t=>t==0)&&g.Life==life,"steam intercepts the baited salvo");
+            float cooldown=g.ValveCooldown;
+            Expect(Valve(g)&&g.ValveCooldown==cooldown,"valve cannot be reopened while charging");
+            Expect(g.Input("retry")&&g.StationSteam==0&&g.ValveCooldown==0&&!g.SteamIntercepted,"valve retry reset");
+
+            g=Station(SteamCenter-SteamRadius-1);
+            Wait(g,.7f);
+            Expect(!g.ValveBaited&&Valve(g),"lob just outside the corridor");
+            life=g.Life;
+            Wait(g,1.05f);
+            Expect(!g.SteamIntercepted&&g.SlickTime.Any(t=>t>0)&&g.Life<life,"outside lob still hits");
+
+            g=Station(SteamCenter);
+            Wait(g,1.7f);
+            Expect(g.SlickTime.Any(t=>t>0)&&Valve(g)&&g.SlickTime.All(t=>t==0),"steam clears an existing slick");
+
+            SliceGame ShieldStation(){
+                var game=Station(SteamCenter);
+                game.BoostForCheck();
+                for(int i=0;i<fps*25&&!game.Shield&&!game.Lost;i++){
+                    if(DuelChecks.Oil(game))game.Input("jump");
+                    game.Tick(1f/fps,0,true,false);
+                }
+                Expect(game.Shield&&!game.Lost,"regular shots reach shield");
+                for(int i=0;i<fps*4;i++){
+                    if(!game.Flash&&game.attackWait<=0&&game.RoundReady&&game.Grounded&&game.WaveWarning>.25f)return game;
+                    game.Tick(1f/fps,0);
+                }
+                throw new Exception("shield cue");
+            }
+            g=ShieldStation();
+            var normal=ShieldStation();
+            Expect(Valve(g)&&g.Shield,"valve does not bypass shield");
+            life=g.Life;
+            for(int i=0;i<fps*2&&!g.SteamIntercepted;i++){
+                g.Tick(1f/fps,0);normal.Tick(1f/fps,0);
+            }
+            Expect(g.SteamIntercepted&&g.WaveX==0&&g.Life==life,"steam catches the shield wave");
+            Expect(g.Input("turbo")&&normal.Input("turbo"),"both routes still need transformation");
+            for(int i=0;i<fps*.75f&&g.Arena;i++){
+                g.Tick(1f/fps,1);normal.Tick(1f/fps,1);
+            }
+            Expect(g.Id=="04.07"&&g.Relic(0)&&g.StationSteam==0&&normal.Arena,"steam makes the ram faster");
+            Wait(normal,.75f,1);
+            Expect(normal.Id=="04.07"&&normal.Relic(0),"old ram still exits with the tablet");
+
+            SliceGame Roof(float x,float height){
+                var game=new SliceGame(data);
+                Expect(game.Flow.RestoreCheckpoint("05.03","obrez",false,false),"roof entry");
+                game.ResetStage();game.WorldX=RoofPatrol;game.BoostForCheck();game.StartRoad();
+                // Isolate the live gun crew for the cover comparison.
+                game.Enemies=new[]{game.Enemies.Single(e=>e.Crew)};
+                game.WorldX=x;game.Height=height;
+                return game;
+            }
+            g=Roof(5530,0);
+            Expect(SliceStage.Compose(g).Any(m=>m.text=="НИЗ →  ЗАПРЫГНИТЕ НА НАСТИЛ С УКРЫТИЕМ"),"roof fork cue");
+            Expect(g.Input("jump"),"jump onto lower walkway");
+            for(int i=0;i<fps*2&&(!g.Grounded||g.Height!=RoofCoverHeight);i++)g.Tick(1f/fps,1);
+            Expect(g.Grounded&&g.Height==RoofCoverHeight,"landed on lower cover");
+            var exposed=Roof(g.WorldX,0);
+            life=g.Life;
+            Wait(g,2.4f);Wait(exposed,2.4f);
+            Expect(g.Life==life&&exposed.Life<life&&!g.RoofPrizeTaken,"live burst hits the exposed lane only");
+            for(int i=0;i<fps*4&&!g.EngineAlive;i++)g.Tick(1f/fps,1);
+            Expect(g.EngineAlive,"lower branch reaches train");
+
+            g=Roof(6060,RoofHighHeight);
+            int coins=g.Coins;
+            Wait(g,.95f);
+            Expect(!g.RoofHighEntry.Solid&&g.Height<RoofHighHeight&&!g.RoofPrizeTaken,"waiting collapses the brittle panel");
+            Expect(g.Input("retry")&&g.RoofHighEntry.Solid&&g.Coins==coins&&!g.RoofPrizeTaken,"fragile roof resets");
+
+            g=Roof(5725,RoofCoverHeight);
+            Expect(g.Input("turbo"),"use the learned bounce from the lower walkway");
+            for(int i=0;i<fps*2&&!g.Grounded;i++)g.Tick(1f/fps,g.WorldX<5780?1:0);
+            Expect(g.Height==270&&g.Input("jump"),"climb from the upper step");
+            for(int i=0;i<fps*2&&!g.Grounded;i++)g.Tick(1f/fps,1);
+            Expect(g.Height==RoofHighHeight&&g.RoofHighEntry.Contains(g.WorldX),"land on the first brittle panel");
+            int beforePrize=g.Coins;
+            for(int i=0;i<fps&&g.WorldX<6110;i++)g.Tick(1f/fps,1);
+            Expect(g.RoofHighEntry.WarningLeft>0&&g.Input("jump"),"take off from the warned panel");
+            for(int i=0;i<fps*2&&!g.Grounded;i++)g.Tick(1f/fps,g.WorldX<6355?1:0);
+            Expect(g.Height==RoofHighHeight&&g.WorldX>RoofCrewX&&g.Input("jump"),"jump over the second seam");
+            for(int i=0;i<fps*2&&g.WorldX<g.RoofHighExit.Left+24;i++)g.Tick(1f/fps,1);
+            Wait(g,.8f);
+            Expect(g.RoofPrizeTaken&&g.Coins==beforePrize+RoofRiskPrize,
+                $"upper landing x={g.WorldX:F0} height={g.Height:F0} prize={g.RoofPrizeTaken} coins={g.Coins-beforePrize}");
+            Wait(g,.25f);
+            Expect(g.Coins==beforePrize+RoofRiskPrize,"roof prize only once");
+            for(int i=0;i<fps*4&&!g.EngineAlive;i++)g.Tick(1f/fps,1);
+            Expect(g.EngineAlive,"upper branch reaches train");
+            for(int i=0;i<fps*30&&g.Id=="05.03"&&!g.Lost;i++){
+                if(g.EngineJumpCue)g.Input("jump");
+                if(g.EngineAlive)g.AimFire(g.EngineWorld-g.CameraX,542);
+                g.Tick(1f/fps,1);
+            }
+            Expect(g.Id=="05.04"&&g.Relic(1),"train victory at the shared exit");
+
+            var source=new SliceGame(data);
+            Expect(source.RecordWeaponUse("mosin")&&source.RecordWeaponUse("mosin")&&source.RecordWeaponUse("gas")&&
+                !source.RecordWeaponUse("tablet"),"only supported weapons count");
+            int[] counts=source.ExportWeaponUsage();
+            counts[1]=int.MaxValue;
+            Expect(source.ExportWeaponUsage()[1]==0&&!source.ImportWeaponUsage(new[]{-1})&&
+                !source.ImportWeaponUsage(new[]{0,0,0,0,0,0,-1}),"validate and copy the exported counts");
+            g=new SliceGame(data);
+            Expect(g.ImportWeaponUsage(source.ExportWeaponUsage()),"transfer usage to the restored run");
+            Expect(g.Flow.RestoreCheckpoint("12.06","maxim",false,false),"adaptive duel entry");
+            g.ResetStage();g.WorldX=LastStart("12.06");g.StartRoad();g.BoostForCheck();g.Streaming=true;
+            Expect(!g.RecordWeaponUse("maxim"),"duel cannot change the run favorites");
+            var foe=g.Enemies.Single();
+            int seen=0;
+            bool preciseCounter=false, favoriteOpening=false;
+            var order=new[]{MirrorWeapon.Special,MirrorWeapon.Obrez,MirrorWeapon.Pistol,MirrorWeapon.Maxim,
+                MirrorWeapon.Conductor,MirrorWeapon.Mosin,MirrorWeapon.Gas};
+            for(int i=0;i<fps*40&&!g.Lost&&foe.Health>0;i++){
+                if(g.MirrorThreat){
+                    int move=g.MirrorStrikes<MirrorLessons?g.MirrorStrikes:MirrorLessons+(g.MirrorStrikes-MirrorLessons)%2;
+                    Expect(g.MirrorItem==order[move],"personalized warning sequence");
+                    seen|=1<<(int)g.MirrorItem;
+                    if(g.MirrorLead<.24f&&g.Grounded&&!g.Sliding)g.Input(g.MirrorPattern==1?"slide":"jump");
+                }
+                bool favorite=g.MirrorStrikes>=MirrorLessons;
+                if(g.MirrorPreciseCounter){
+                    favoriteOpening=true;
+                    g.AimFire(foe.World-g.CameraX,foe.Foot-82);
+                }
+                g.Tick(1f/fps,1,!favorite||!g.MirrorThreat&&!g.MirrorPreciseCounter,false);
+                preciseCounter|=g.mirrorPreciseLanded;
+                if(g.mirrorPreciseLanded)Expect(!g.MirrorPreciseCounter,"one precise hit per opening");
+                if(g.MirrorStrikes<order.Length)Expect(foe.Health>0,"all seven demonstrations are mandatory");
+            }
+            Expect(!g.Lost&&foe.Health==0&&seen==127&&favoriteOpening&&preciseCounter&&g.MirrorStrikes<9,
+                $"favorite counters lost={g.Lost} foe={foe.Health} arsenal={seen} opening={favoriteOpening} precise={preciseCounter} strikes={g.MirrorStrikes}");
+            Wait(g,3f,1);
+            Expect(g.Id=="12.07","duel still exits to the authored ending");
+            Console.WriteLine($"PASS 196/197/204 at {fps} fps: valve and shield ram, both roof branches, seven weapons and favorite counters");
+        }
+
         internal static void PressureChecks(CampaignData data){
+            foreach(int fps in new[]{15,30,60})CampaignMechanicChecks(data,fps);
             MixChecks(data);CartChecks(data);MedusaPhaseHandoffChecks(data);CartArsenal(data);MoldReverseGripChecks(data);StationWarnings(data);NewFoeAndEconomyChecks(data);CharacterAndArsenalChecks(data);
             foreach(int fps in new[]{15,30,60})LineAssaultChecks(data,fps);
             BetaRouteChecks(data);

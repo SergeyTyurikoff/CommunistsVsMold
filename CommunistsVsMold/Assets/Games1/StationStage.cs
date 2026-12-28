@@ -310,12 +310,57 @@ namespace Kommunisty.Games1
             }
         }
 
+        void StationValve(SliceGame g)
+        {
+            const float x=SliceGame.StationValveX,y=SliceGame.StationValveY;
+            const float nozzle=SliceGame.SteamCenter,left=nozzle-SliceGame.SteamRadius;
+            string brass=g.ValveCooldown<=0?Sun:"A89773";
+            Stroke(x,604,x,y,19,Ink);
+            Stroke(x,604,x,y,10,"9A7047");
+            Stroke(x,y+47,nozzle,y+47,15,Ink);
+            Stroke(x,y+47,nozzle,y+47,7,"9A7047");
+            Box(nozzle-20,y+48,40,12,Ink);
+            Box(nozzle-16,y+56,32,8,brass);
+            Blot(x,y,25,Ink);Blot(x,y,21,brass);Blot(x,y,15,Ink);
+            float turn=g.StationSteam>0?.68f:0;
+            for(int i=0;i<4;i++){
+                float a=i*1.57f+turn;
+                Stroke(x,y,x+18*(float)Math.Cos(a),y+18*(float)Math.Sin(a),4,brass);
+            }
+            Blot(x,y,6,brass);
+            bool venting=g.StationSteam>0;
+            for(int i=0;i<11;i++)
+                Box(left+i*25,615,17,3,venting?"BEEAE5":g.ValveBaited?Sun:"AF8958");
+            if(!venting)return;
+            float fade=Unit(g.StationSteam*3);
+            for(int i=0;i<9;i++){
+                float p=(g.Time*3+i/9f)%1;
+                float sx=nozzle+(i-4)*9+(i-4)*22*p,sy=y+63+70*p;
+                InkEffect(3,sx,sy,(25+36*p)*fade,16+18*p,.65f*(1-p)*fade,i%2==0);
+                Stroke(nozzle+(i-4)*3,y+63,sx,sy,1+2*fade,"DBFFEF87");
+            }
+        }
+
+        void StationValveHint(SliceGame g)
+        {
+            string hint=g.StationSteam>0?
+                g.Shield?"ПАР ОТКРЫЛ ПУТЬ ДЛЯ ТАРАНА":
+                g.SteamIntercepted?"ПАР РАССЕЯЛ НЕФТЬ":"ПАР СМЫВАЕТ НЕФТЬ ПОД ТРУБОЙ":
+                g.ValveCooldown>0?"ВЕНТИЛЬ НАБИРАЕТ ДАВЛЕНИЕ":
+                g.Shield||g.ValveBaited?"ВЫСТРЕЛИТЕ В ВЕНТИЛЬ":"ПОДСТАВЬТЕ ТРУБУ ПОД ЗАЛП";
+            Box(36,119,380,54,Ink);
+            Box(36,119,4,54,g.ValveBaited?Sun:"BEEAE5");
+            Box(42,121,370,23,null,hint,15,Cream);
+            Box(42,145,370,22,null,g.Shield?"ПАР ПЕРЕХВАТИТ ВАЛ":"СТРЕЛЯЙТЕ В КОЛЕСО, УХОДИТЕ ИЗ-ПОД ЗАЛПА",13,Sun);
+        }
+
         void Battle(SliceGame g)
         {
             RailArena(g);
             foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
             worldEnd=marks.Count;
             Carriage(1065);
+            StationValve(g);
             for(int i=0;i<g.SlickTime.Length;i++){
                 if(g.SlickTime[i]<=0)continue;
                 float x=g.SlickX[i],floor=614-g.SlickHeight[i],span=g.SlickRadius[i];
@@ -354,8 +399,9 @@ namespace Kommunisty.Games1
             }
             PhaseTicks(423,64,496,9);
             if(g.Lost)Talk("ПЕРРОН ЗАЛИТ НЕФТЬЮ","R    /    Повторить бой");
+            else StationValveHint(g);
             // The live prompt supplies the current keyboard or controller binding.
-            else if(g.Shield&&!g.Mushroom&&g.Charge<1)
+            if(!g.Lost&&g.Shield&&!g.Mushroom&&g.Charge<1)
                 Box(435,81,472,32,Black,"Перепрыгивайте вал до зарядки Гриба",17,Gold);
         }
     }

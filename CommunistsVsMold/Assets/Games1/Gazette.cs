@@ -196,7 +196,7 @@ namespace Kommunisty.Games1
                     JournalFolios(page, reached, news, false);
                     break;
                 case 2:
-                    JournalNewspaper(chapter, page, news);
+                    JournalNewspaper(chapter, page, news, g.SquareRoute);
                     JournalFolios(page, reached, news, true);
                     break;
                 default:
@@ -367,7 +367,7 @@ namespace Kommunisty.Games1
             }
         }
 
-        void JournalNewspaper(JournalChapter chapter, int page, int news)
+        void JournalNewspaper(JournalChapter chapter, int page, int news, int route)
         {
             bool collected = JournalHasIssue(news, page);
             Box(52, 169, 1176, 433, JournalRule);
@@ -388,6 +388,15 @@ namespace Kommunisty.Games1
             Box(76, 491, 350, 50, null, chapter.Place, 18, JournalMuted);
             Box(450, 271, 2, 289, JournalRule);
             Box(476, 266, 712, 35, JournalClosed, "Выпуск " + JournalNumbers[page - 1] + "   /   1928", 19, JournalInk);
+            if(page==2&&route>0){
+                bool metro=route>=2;
+                Box(476, 308, 712, 70, null, metro?"На площади открыта вторая линия метро":"Под землёй происшествий не было",29,JournalRed);
+                Box(492, 382, 680, 2, JournalRule);
+                Box(476, 396, 712, 65, null,route==3?"Ленточку перерезать не успели.\nПервый пассажир провалился с настилом.":
+                    metro?"Первый поезд пока не назначен.\nПассажиры добираются двойным прыжком.":"Начальник коллектора доложил, что по его\nданным герой всё ещё идёт по площади.",23,JournalInk);
+                Box(476, 476, 712, 65, null,metro?"На насосной можно перейти в водосброс.\nЗа паром на верхнем ярусе — запас здоровья.":"У киоска есть люк. Из обеих шахт\nможно выбраться двойным прыжком.",21,JournalMuted);
+                return;
+            }
             Box(476, 312, 712, 62, null, chapter.Headline, 36, JournalRed);
             Box(492, 382, 680, 2, JournalRule);
             Box(476, 396, 712, 65, null, chapter.Lead, 23, JournalInk);

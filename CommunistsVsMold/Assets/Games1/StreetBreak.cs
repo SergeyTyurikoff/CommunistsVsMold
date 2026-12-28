@@ -115,6 +115,18 @@ namespace Kommunisty.Games1
 
         void DrawBreakables(SliceGame g)
         {
+            if (g is { Id: "02.08", HasStationPit: true, StationPitOpen: false } &&
+                g.Giant is { Hp: > 0 } titan)
+            {
+                float x=(g.PitLeft+g.PitRight)*.5f-g.CameraX;
+                if (x>=0f && x<=1280f)
+                {
+                    bool strike=g.TitanAimsAtGrate && titan.Wind>0f;
+                    Box(Math.Max(0,Math.Min(1008,x-136)),356,272,27,Black,
+                        strike?"УЙДИТЕ ИЗ-ПОД УДАРА":"ЗАМАНИТЕ ГРОМИЛУ",15,strike?Cream:Gold);
+                    if(strike)Box(g.PitLeft-g.CameraX,593,g.PitRight-g.PitLeft,4,Red);
+                }
+            }
             foreach (var item in g.StreetScenery)
             {
                 float x = item.World - g.CameraX;

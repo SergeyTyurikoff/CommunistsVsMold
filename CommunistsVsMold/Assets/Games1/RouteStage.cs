@@ -115,6 +115,8 @@ namespace Kommunisty.Games1
             ribbonObjective=objective;
             ribbonHint=g.Training||g.Nearest!=null&&g.Nearest.World<g.WorldX?hint:
                 g.DoubleEnabled?(g.RushResult>0?"":g.Id=="02.03"?"W × 2   Двойной прыжок     S   Спуститься":""):null;
+            if(g.Id=="03.13"&&!g.RoadRam&&g.WorldX<13540)
+                ribbonHint=g.Charge>=1?"T   Пробить строй или сберечь Гриб для засады":"F   Стреляйте, пока Гриб заряжается";
             if(g.AtHatch)ribbonHint="E   Спуститься в коллектор";
             else if(g.Id=="02.08"&&g.StationPitOpen&&g.WorldX<g.PitLeft&&g.WorldX>g.PitLeft-550)
                 ribbonHint="W   Перепрыгнуть пролом или спуститься вниз";
@@ -274,7 +276,11 @@ namespace Kommunisty.Games1
             }
             if(sporeWarnings!=null)StationSporeWarnings(sporeWarnings);
             if(g.Nearest!=null||g.MustClear){
-                if(g.Nearest!=null&&g.Nearest.World<g.WorldX)hint="Враг позади    /    ЛКМ    Стрелять";
+                if(g.Nearest!=null&&g.Nearest.World<g.WorldX)hint=g.Flow.Selected switch{
+                    "conductor" or "special"=>"Враг позади    /    ЛКМ   Удар",
+                    "gas"=>"Враг позади    /    ЛКМ   Облако",
+                    _=>"Враг позади    /    ЛКМ   Стрелять"
+                };
                 if(g.Id=="02.03"&&g.Nearest!=null&&g.Defeated<3&&!g.RushActive&&g.Time<2&&!g.Lost)
                     Talk("ЗАРАЖЁННЫЙ",g.Defeated==0?"Владимир Ильич, кипяточку не дадите?":g.Defeated==1?"Лысая башка, дай пирожка!":"Поворачивайся задом.");
             }

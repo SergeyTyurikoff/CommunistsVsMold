@@ -28,7 +28,11 @@ def expected_names(root):
         "coda", "fanfare", "reply", "roof_knock", "roof_whistle", "roof_wind",
         "fight9", "fight12",
     ))
-    return {name + (".ogg" if name.startswith("g1_metal_") else ".mp3" if name == "g1_rock" else ".wav") for name in names}
+    # The two impact cues use Vorbis too. Keep expected formats independent of
+    # what happens to be present so a missing clip still fails the preflight.
+    formats = {"g1_fx_crush": ".ogg", "g1_fx_fist": ".ogg", "g1_rock": ".mp3"}
+    return {name + (".ogg" if name.startswith("g1_metal_") else formats.get(name, ".wav"))
+            for name in names}
 
 
 def check_wav(data):
@@ -130,6 +134,8 @@ def main():
         except (OSError, ValueError, EOFError, wave.Error) as error:
             print(f"{name}: {error}", file=sys.stderr)
             failed = True
+    if not failed:
+        print(f"PASS audio: {len(unity)} resources checked, {len(required)} required cues present")
     return int(failed)
 
 

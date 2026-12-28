@@ -8,17 +8,19 @@ namespace Kommunisty.Games1
         struct RunLog
         {
             internal int talents, rare, masters, papers, caches, talks, broken, cycle, wins, deals, orders;
-            internal int cards, forge, relics, spent, seed, branch;
-            internal bool Extended=>(cards|forge|relics|spent|seed|branch)!=0;
+            internal int cards, forge, relics, spent, seed, branch, weaponKits;
+            internal bool Extended=>(cards|forge|relics|spent|seed|branch|weaponKits)!=0;
             internal bool Empty => !Extended && (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
             internal string Pack() => string.Join(",",talents,rare,masters,papers,caches,talks,broken,cycle,wins,deals)
-                +(Extended?","+string.Join(",",orders,cards,forge,relics,spent,seed,branch):orders==0?"":","+orders);
+                +(Extended?","+string.Join(",",orders,cards,forge,relics,spent,seed,branch):orders==0?"":","+orders)
+                +(weaponKits==0?"":","+weaponKits);
             internal static bool Read(string text,int level,bool hasOrders,bool extended,out RunLog run)
             {
                 run=default;
                 var a=text.Split(',');
-                int[] limits={63,15,127,4095,4095,4095,4095,99,999999,12,4095,4095,65535,31,1,65535,3};
-                if(a.Length!=(extended?17:hasOrders?11:10))return false;
+                int[] limits={63,15,127,4095,4095,4095,4095,99,999999,12,4095,4095,65535,31,1,65535,3,15};
+                bool hasKits=extended&&a.Length==18;
+                if(!hasKits&&a.Length!=(extended?17:hasOrders?11:10))return false;
                 int[] v=new int[a.Length];
                 for(int i=0;i<a.Length;i++)if(!TryCheckpointInt(a[i],limits[i],out v[i]))return false;
                 int t=v[0];
@@ -28,6 +30,10 @@ namespace Kommunisty.Games1
                     if(CountBits(v[11])>=level||!ValidForge(v[12],v[1])||
                        (v[14]!=0&&(v[11]&(1<<Reserve))==0)||!ValidPath(v[16],level,t))return false;
                     run.cards=v[11];run.forge=v[12];run.relics=v[13];run.spent=v[14];run.seed=v[15];run.branch=v[16];
+                    if(hasKits){
+                        if(v[17]==0||!ValidWeaponKits(v[17],run.masters))return false;
+                        run.weaponKits=v[17];
+                    }
                     if(!run.Extended)return false;
                 }
                 return true;
@@ -57,7 +63,8 @@ namespace Kommunisty.Games1
         internal void Inherit(SliceGame prior)
         {
             growth=prior.growth; Upgrades=prior.Upgrades;
-            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents,forge=prior.run.forge,cards=prior.Cards,branch=prior.run.branch,seed=prior.run.seed};
+            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents,forge=prior.run.forge,cards=prior.Cards,branch=prior.run.branch,seed=prior.run.seed,weaponKits=prior.run.weaponKits};
+            Pack.Restore(prior.Pack.Save());
             Life=MaxLife;
             SaveBag();
         }
@@ -68,9 +75,14 @@ namespace Kommunisty.Games1
         int MasterIndex=>Array.IndexOf(MasterIds,Flow.Selected);
         internal int MasterBit=>MasterIndex<0||Chapter==11?0:1<<MasterIndex;
         internal bool Mastered=>(MasterMask&MasterBit)!=0;
+        internal bool HasMastery(string item){
+            int index=Array.IndexOf(MasterIds,item);
+            return index>=0&&Chapter!=11&&(MasterMask&(1<<index))!=0;
+        }
         internal string MasterName=>MasterBit==0?"Нет предмета":Names[MasterIndex];
         internal string MasterEffect=>MasterBit==0?"":Effects[MasterIndex];
-        internal int MasterPrice=>24+3*Math.Max(0,MasterIndex)-(Gift(4)?4:0);
+        internal int MasterPriceFor(string item)=>24+3*Math.Max(0,Array.IndexOf(MasterIds,item))-(Gift(4)?4:0);
+        internal int MasterPrice=>MasterPriceFor(Flow.Selected);
 
         internal float Mutation {get;private set;}
         internal float Rest {get;private set;}
@@ -92,9 +104,7 @@ namespace Kommunisty.Games1
                 if(!CanLearn(i))return false;
                 run.talents|=1<<i;return true;
             }
-            if(key=="master"&&StoreOpen&&MasterBit!=0&&!Mastered&&Coins>=MasterPrice){
-                Coins-=MasterPrice;run.masters|=MasterBit;return true;
-            }
+            if(key=="master")return BuyWeaponMastery(Flow.Selected);
             if(PanelOpen||Lost||Flow.Done)return false;
             if(key=="deal"&&Tempted&&Life>3&&Coins<=CoinLimit-6){
                 Reward(6);Life-=3;dealTaken=true;contractTime=2;
@@ -153,7 +163,7 @@ namespace Kommunisty.Games1
             if(!g.OnRoad||g.TwinScene||g.Lost||g.PanelOpen)return;
             if(g.Chapter>=5&&g.Chapter<=10&&g.HasFungus&&g.BagAvailable&&!g.Mounted){
                 string text=g.Mutant?"Гриб   "+Math.Ceiling(g.Mutation)+" с":
-                    g.Rest>0?"Гриб через "+Math.Ceiling(g.Rest)+" с":(g.SpecialContext?"V":"T")+"    /    Гриб";
+                    g.Rest>0?"Гриб через "+Math.Ceiling(g.Rest)+" с":!g.CanMutate?"Гриб  /  "+g.FungusBlock:(g.SpecialContext?"V":"T")+"    /    Гриб";
                 Box(92,85,224,38,g.Mutant?Leaf:Black,text,15,g.CanMutate?Lime:Cream,g.CanMutate?"mutation":"panel");
             }
             if(g.Contract!=null){

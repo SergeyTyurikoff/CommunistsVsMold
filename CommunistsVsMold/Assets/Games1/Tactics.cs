@@ -20,6 +20,8 @@ namespace Kommunisty.Games1
             internal bool TacticRetreated, TacticFlanked;
             internal float EarlySkywayFallSpeed;
             internal int EarlySkywayDropSide;
+            internal bool SkywayGuard, SkywayStrike;
+            internal float SkywayTell, SkywayEdge, SkywayLanding;
         }
 
         const float TacticImpactTime = .20f;
@@ -27,6 +29,7 @@ namespace Kommunisty.Games1
         const float TacticGroupRange = 275f;
         const float TacticSupportGap = 126f;
         const float TacticSupportSpacing = 56f;
+        internal const float SkywayDropLead = .58f, SkywayDropReach = 72f;
 
         void PrepareTactics()
         {
@@ -134,6 +137,8 @@ namespace Kommunisty.Games1
             {
                 e.EarlySkywayFallSpeed = 0f;
                 e.EarlySkywayDropSide = 0;
+                e.SkywayTell = 0f;
+                e.SkywayStrike = false;
                 return false;
             }
 
@@ -147,15 +152,21 @@ namespace Kommunisty.Games1
                 break;
             }
 
+            bool walkingOff = false;
             if (support != null)
             {
                 e.EarlySkywayFallSpeed = 0f;
                 bool playerBelow = Height <= RoadSupport(player) || Height <= e.Rise - 24f;
-                if (!playerBelow || Math.Abs(player - e.World) > 825f || e.Stagger > 0f)
+                if (e.Strain == FoeStrain.Sniper) return false;
+                bool committed = e.SkywayGuard && e.EarlySkywayDropSide != 0;
+                float distance = Math.Abs(player - e.World);
+                if (e.Stagger > 0f || (!committed && (!playerBelow || distance > 825f)))
                 {
                     e.EarlySkywayDropSide = 0;
+                    e.SkywayTell = 0f;
                     return false;
                 }
+                if (e.SkywayGuard && !committed && distance > 175f) return true;
 
                 float left = origin, right = goal - 24f;
                 if (e.EarlySkywayDropSide == 0)
@@ -166,25 +177,57 @@ namespace Kommunisty.Games1
                     if (support.Left <= left) e.EarlySkywayDropSide = 1;
                     else if (support.Right >= right) e.EarlySkywayDropSide = -1;
                     CancelEarlySkywayAttack(e);
+                    if (e.SkywayGuard) e.SkywayTell = SkywayDropLead * WarningScale;
                 }
                 e.Active = true;
                 float edge = e.EarlySkywayDropSide < 0 ? Math.Max(left, support.Left - 2f) :
                     Math.Min(right, support.Right + 2f);
-                if (WalkChase(e, edge, dt)) return true;
+                if (e.SkywayGuard)
+                {
+                    e.SkywayEdge = edge;
+                    e.SkywayLanding = SkywayLandingAt(roofs, edge, e.Rise);
+                    if (e.SkywayTell > 0f)
+                    {
+                        e.SkywayTell = Math.Max(0f, e.SkywayTell - dt);
+                        return true;
+                    }
+                }
+                if (WalkChase(e, edge, dt) &&
+                    (!e.SkywayGuard || e.World != edge && support.Contains(e.World))) return true;
+                e.World = edge;
+                walkingOff = true;
             }
 
             // A broken perch or a hop onto a destroyed deck both enter the same fall.
-            if (e.EarlySkywayFallSpeed == 0f) CancelEarlySkywayAttack(e);
+            if (e.EarlySkywayFallSpeed == 0f)
+            {
+                CancelEarlySkywayAttack(e);
+                e.SkywayStrike = e.SkywayGuard && walkingOff;
+                e.SkywayTell = 0f;
+            }
             e.EarlySkywayDropSide = 0;
             float next = RoadHeightAt(e.Rise, e.EarlySkywayFallSpeed, dt);
-            float landing = RoadSupport(e.World);
-            foreach (var deck in roofs)
-                if (deck.Solid && deck.StationBrokenAt < 0f && deck.Height < e.Rise &&
-                    deck.Height > landing && deck.Contains(e.World))
-                    landing = deck.Height;
+            float landing = SkywayLandingAt(roofs, e.World, e.Rise);
             e.Rise = Math.Max(landing, next);
             e.EarlySkywayFallSpeed = e.Rise == landing ? 0f : e.EarlySkywayFallSpeed - RoadGravity * dt;
+            if (e.Rise == landing && e.SkywayStrike)
+            {
+                e.SkywayStrike = false;
+                e.Slam = .22f;
+                e.Cooldown = 1.1f;
+                if (Math.Abs(player - e.World) <= SkywayDropReach && Math.Abs(Height - landing) < 52f)
+                    HurtPlayer(e, 9, true);
+            }
             return true;
+        }
+
+        float SkywayLandingAt(Canopy[] roofs, float world, float rise)
+        {
+            float landing = RoadSupport(world);
+            foreach (var deck in roofs)
+                if (deck.Solid && deck.Height < rise && deck.Height > landing && deck.Contains(world))
+                    landing = deck.Height;
+            return landing;
         }
 
         static void CancelEarlySkywayAttack(Foe e)

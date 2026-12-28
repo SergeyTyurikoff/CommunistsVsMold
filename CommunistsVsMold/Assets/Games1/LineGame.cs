@@ -5,6 +5,46 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        // Save order follows MirrorWeapon. Keep this order when transferring a run.
+        readonly int[] weaponUsage=new int[7], savedUsage=new int[7];
+        int squareRoute,savedSquareRoute;
+        internal int SquareRoute=>squareRoute;
+        internal bool EchoingPlayer=>mirrorOrder!=null&&MirrorStrikes>MirrorLessons;
+
+        // Call once after an accepted player attack, including misses. A burst is one action.
+        public bool RecordWeaponUse(string item)
+        {
+            int index=item switch {
+                "special"=>0,"obrez"=>1,"pistol"=>2,"mosin"=>3,"maxim"=>4,"conductor"=>5,"gas"=>6,_=>-1
+            };
+            if(index<0||TwinScene||Exhibition||Flow.Done)return false;
+            if(weaponUsage[index]<int.MaxValue)weaponUsage[index]++;
+            return true;
+        }
+
+        public int[] ExportWeaponUsage()=>(int[])weaponUsage.Clone();
+
+        // Null represents a new run or a save written before weapon usage was tracked.
+        public bool ImportWeaponUsage(int[] counts)
+        {
+            if(counts==null){
+                Array.Clear(weaponUsage,0,weaponUsage.Length);
+                return true;
+            }
+            if(counts.Length!=weaponUsage.Length||Array.Exists(counts,count=>count<0))return false;
+            Array.Copy(counts,weaponUsage,weaponUsage.Length);
+            return true;
+        }
+
+        int[] FavoriteMirrorOrder()
+        {
+            if(!Array.Exists(weaponUsage,count=>count>0))return null;
+            var weapons=Enumerable.Range(0,weaponUsage.Length);
+            int[] favorites=weapons.OrderByDescending(index=>weaponUsage[index]).Take(2).ToArray();
+            // Demonstrate the other weapons first, then alternate the two favorites.
+            return weapons.Where(index=>index!=favorites[0]&&index!=favorites[1]).Concat(favorites).ToArray();
+        }
+
         const int WagonExtensionStart=10360, SquareExtensionStart=7880, HollandExtensionStart=9920;
         internal const int Beta152WagonExit=14460, Beta152HollandExit=12820;
         internal const int WagonExit=Beta152WagonExit+1200, SquareBags=SquareExtensionStart+3100,

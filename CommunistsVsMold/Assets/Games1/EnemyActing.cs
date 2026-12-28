@@ -6,6 +6,8 @@ namespace Kommunisty.Games1
     {
         void EnemyActing(SliceGame g, SliceGame.Foe e, int start, float x, bool flip)
         {
+            if (e.Health <= 0 && e.Strain == SliceGame.FoeStrain.Explosive)
+                DrawBlast(e, x, SliceGame.BlastFuse);
             if (e.Health <= 0 || e.Crew || e.Ceiling || e.Walker || e.Kind != LastKind.Plain || marks.Count <= start)
                 return;
 
@@ -81,6 +83,26 @@ namespace Kommunisty.Games1
             body.x = footX - cosine * body.w * .5f + sine * body.h;
             body.y = footY - sine * body.w * .5f - cosine * body.h;
             body.angle = angle;
+
+            if (e.SkywayTell > 0f || e.SkywayStrike || e.SkywayGuard && e.EarlySkywayDropSide != 0)
+            {
+                float edge=e.SkywayEdge-g.CameraX,y=612f-e.SkywayLanding;
+                float reach=SliceGame.SkywayDropReach;
+                Box(edge-reach,y-6,reach*2,6,Red);
+                Box(edge-reach,y-4,reach*2*Unit(1-e.SkywayTell/(SliceGame.SkywayDropLead*g.WarningScale)),2,Gold);
+                Stroke(edge,y-12,edge,y-29,3,Gold);
+            }
+            if (e.Strain == SliceGame.FoeStrain.Commander)
+            {
+                Stroke(x-26,e.Foot-18,x,e.Foot-31,5,Gold);
+                Stroke(x,e.Foot-31,x+26,e.Foot-18,5,Gold);
+            }
+            else if (g.CommanderFor(e)!=null)
+            {
+                Box(x-17,e.Foot-12,34,4,Gold);
+            }
+            if(e.Strain==SliceGame.FoeStrain.Absorber)
+                Blot(x,e.Top+55,e.StrainTime>0f?11:17,e.StrainTime>0f?Cream:Lime);
 
             if(e.Slam>0f||e.Sprint>0f){
                 // A short expanding fan of dust follows the planted boot, on either tier.

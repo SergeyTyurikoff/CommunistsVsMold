@@ -118,7 +118,7 @@ namespace Kommunisty.Games1
                 "03.03"=>new[]{4040,4430,4910,5490},
                 "03.04"=>new[]{6480,6790,7570},
                 "03.07"=>new[]{8870,9130},
-                "03.13"=>new[]{13090,13370,13950},
+                "03.13"=>new[]{13090,13370,13950,12950,13195,14095,14250},
                 "04.01"=>new[]{1530,1820,2100,2470,2830},
                 "04.02"=>new[]{4130,4590,5100,5500,6670,6950},
                 "04.03"=>new[]{8200,8710,9100,9820,10600,11060},
@@ -150,7 +150,8 @@ namespace Kommunisty.Games1
                     ("02.03",5100 or 7700)=>Foe.Spitter,
                     ("02.03",5540 or 6090 or 7140 or 8170 or 9320)=>Foe.Courier,
                     ("02.03",6430)=>Foe.Brute,
-                    ("02.08",10410 or 11900) or ("03.01",1690) or ("03.03",4910)=>Foe.Spitter,
+                    ("02.08",10410) or ("03.01",1690) or ("03.03",4910)=>Foe.Spitter,
+                    ("02.08",11900)=>1,
                     ("02.08",11500 or 12450) or ("03.01",1150) or ("03.03",5490)=>Foe.Courier,
                     ("02.08",13100) or ("03.01",2230) or ("03.03",4040)=>Foe.Brute,
                     ("03.04",6790) or ("03.13",13950)=>Foe.Brute,
@@ -158,7 +159,7 @@ namespace Kommunisty.Games1
                     ("04.01",1530) or ("04.02",5100) or ("04.03",9100)=>Foe.Spitter,
                     ("04.01",1820) or ("04.02",5500 or 6670) or ("04.03",8710 or 9820)=>Foe.Courier,
                     ("04.01",2100) or ("04.02",6950) or ("04.03",10600)=>Foe.Brute,
-                    ("03.03",4430) or ("03.04",6480) or ("03.07",8870) or ("03.13",13090)=>Foe.Courier,
+                    ("03.03",4430) or ("03.04",6480) or ("03.07",8870) or ("03.13",13090 or 12950 or 14095)=>Foe.Courier,
                     _=>Chapter==4?2:i%2
                 };
                 var enemy=Enemies[i]=new Foe(x,style);
@@ -321,7 +322,8 @@ namespace Kommunisty.Games1
             }
         }
 
-        void HurtPlayer(Foe e,int amount,bool canSlide) => HurtPlayer(amount,canSlide,e.AttackBonus,e.World);
+        void HurtPlayer(Foe e,int amount,bool canSlide) =>
+            HurtPlayer(amount,canSlide,e.AttackBonus+(CommanderFor(e)!=null?2:0),e.World);
         void HurtPlayer(int amount,bool canSlide) => HurtPlayer(amount,canSlide,0);
 
         void HurtPlayer(int amount,bool canSlide,int attackBonus,float source=float.NaN)
@@ -623,6 +625,7 @@ namespace Kommunisty.Games1
             if(StepEarlySkywayFoe(e,player,dt))return;
             if(StepStationPitFoe(e,player,dt))return;
             if(e.Health==0){
+                if(e.Strain==FoeStrain.Explosive)e.StrainFlash=Math.Max(0,e.StrainFlash-dt);
                 if(e.PounceEnabled)e.CancelPounce();
                 return;
             }
@@ -638,6 +641,10 @@ namespace Kommunisty.Games1
                 return;
             }
             if(e.Stagger>0)return;
+            if(e.Strain==FoeStrain.Sniper){
+                StepSniper(e,player,d,distance,dt);
+                return;
+            }
             if((DoubleEnabled||e.FieldFoe)&&ChaseTier(e,player,dt))return;
             if(e.Strain!=FoeStrain.None&&
                 (e.Strain!=FoeStrain.Sapper||e.StrainTime>0||!FieldAttackBusy(e,player))&&
@@ -791,7 +798,7 @@ namespace Kommunisty.Games1
                 ClipShotAxis(LaunchY,dy,top,bottom,ref near,ref far)?near:float.PositiveInfinity;
         }
 
-        bool HumanRoadCombat=>OnRoad&&(Chapter is >=2 and <=4)&&!Arena&&!ArmedMold&&!RivalActive&&!Exhibition;
+        bool HumanRoadCombat=>OnRoad&&(Chapter is >=2 and <=10)&&!ShawarmaFight&&!Arena&&!ArmedMold&&!RivalActive&&!Exhibition;
         bool OrdinaryRoadFoe(Foe e)=>e.Kind==LastKind.Plain&&e.Style!=Foe.Brute&&e.Strain==FoeStrain.None&&
             e.TacticRole<=TacticRank.Regular&&!e.PackLeader&&!e.Cloudpants&&!e.Crew&&!e.Ceiling&&!e.Walker&&
             !e.Dormant&&!Protected(e);
@@ -830,7 +837,7 @@ namespace Kommunisty.Games1
             "obrez" when HumanRoadCombat=>380,
             "obrez" when EarlyControls=>480,"obrez" when Chapter>=4=>760,"pistol"=>880,"mosin"=>1100,"maxim"=>980,_=>800
         };
-        internal int RoadPowerAt(Foe e)=>RoadPower+((Chapter>=4||HumanRoadCombat&&OrdinaryRoadFoe(e))&&
+        public int RoadPowerAt(Foe e)=>RoadPower+((Chapter>=4||HumanRoadCombat&&OrdinaryRoadFoe(e))&&
             !ArmedMold&&Flow.Selected=="obrez"&&
             !e.Walker&&!e.Crew&&(e.Kind is LastKind.Plain or LastKind.Hood or LastKind.Lizard or LastKind.Dumpling)&&
             Math.Abs(e.World-WorldX)<230?1:0);
@@ -977,6 +984,10 @@ namespace Kommunisty.Games1
         {
             if(WaitingForLastLine(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
+            if(e==vaultMimic && !VaultMimicExposed){
+                e.StrainFlash=.2f;
+                return;
+            }
             bool hull=weapon&&e.Kind==LastKind.Medusa;
             if(hull){
                 power=HullDamage(power==0?RoadPower:power);
@@ -1017,6 +1028,8 @@ namespace Kommunisty.Games1
                 };
             e.Sprint=e.Windup=0;
             ReleaseArm(e);
+            if(e==vaultMimic)PayoutVaultMimic();
+            if(e.Strain==FoeStrain.Explosive)ExplodeFoe(e);
             if(e.NoReward)return;
             if(shawarma)DefeatShawarma();
             else if(rival)EndShowdown();

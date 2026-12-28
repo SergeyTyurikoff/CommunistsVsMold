@@ -44,6 +44,18 @@ namespace Kommunisty.Games1
             Expect(reload.RestoreCheckpoint(after.Checkpoint())&&reload.OnRoad&&reload.Id=="03.13"&&
                 reload.HasFungus&&reload.CanRam&&!reload.Mushroom,"checkpoint after tutorial");
             Expect(reload.Input("turbo")&&reload.Mushroom&&!reload.Input("mutation"),"reloaded T and V share charge");
+            var style=Road("03.13",12500,"mosin");
+            style.squareRoute=3;style.RecordWeaponUse("obrez");style.RecordWeaponUse("mosin");
+            style.RecordWeaponUse("mosin");style.Pack.SetPair(1,2);style.StartRoad();
+            string frozen=style.Checkpoint();
+            Expect(style.Input("fire")&&style.Checkpoint()==frozen,"usage rolls back with current attempt");
+            var memory=new SliceGame(data);
+            Expect(memory.RestoreCheckpoint(frozen)&&memory.SquareRoute==3&&memory.Pack.Reserve==1&&
+                memory.ExportWeaponUsage().SequenceEqual(new[]{0,1,0,2,0,0,0})&&memory.Checkpoint()==frozen,"history, underground route and pair round trip");
+            Expect(reload.Enemies.Length>=7,"two formations behind tutorial");
+            for(int step=0;step<100&&reload.OnRoad;step++)reload.Tick(1f/60,1);
+            Expect(reload.Scattered>=3&&!reload.Lost,"break a formation with the tutorial charge");
+            Console.WriteLine("PASS 195/203/204 charge, two formations, checkpoint, weapon history and newspaper");
             var stairs=Road("02.03",3750,"obrez");
             var tower=stairs.ActiveCanopies.First(r=>r.Home==8050&&r.Height>=260);
             foreach(bool broken in new[]{false,true}){
@@ -100,16 +112,19 @@ namespace Kommunisty.Games1
             var victim=new Foe(3950,Foe.Courier){Active=true};
             leap.Enemies=new[]{victim};
             int hp=victim.Health;
-            Expect(leap.Input(bindings.Physical('F'))&&leap.Pouncing,"F pounce");
+            Expect(leap.Input(bindings.Physical('X'))&&leap.Pouncing,"X pounce");
             for(int i=0;i<60&&leap.Pouncing;i++)leap.Tick(1f/60,0);
-            Expect(victim.Health<hp&&leap.StrikeCount>0,"F hit");
-            Expect(leap.Input(bindings.Physical('X'))&&leap.ShotNumber>0,"X shot");
+            Expect(victim.Health<hp&&leap.StrikeCount>0,"X hit");
+            Expect(leap.Input(bindings.Physical('F'))&&leap.ShotNumber>0,"F shot");
             var aim=Road("02.02",100,"obrez");
             Expect(aim.Input("fire")&&!aim.LessonHit,"distant shot misses lesson target");
             aim=Road("02.02",LessonTargetX-220,"obrez");
             Expect(aim.Input("fire")&&aim.LessonHit,"near shot hits lesson target");
+            var legacyBindings=new GameSession(data,"G5|90|1|0|0||ADWS!XEQTRIBCMVH||||~");
+            Expect(legacyBindings.Bindings.StartsWith("ADWS!XEQTRIBCMVH")&&legacyBindings.Physical('X')=="fire"&&
+                legacyBindings.Physical(legacyBindings.StrikeKey)=="pounce"&&legacyBindings.StrikeKey!='X',"preserve custom 190 bindings");
             var input=new GameSession(data);
-            Expect(input.Physical('F')=="pounce"&&input.Physical('X')=="fire"&&input.Physical('!')==null&&input.FireKey=='X',"first chapters separate F, X, Shift");
+            Expect(input.Physical('F')=="fire"&&input.Physical('X')=="pounce"&&input.Physical('!')==null&&input.FireKey=='F',"first chapters separate F, X, Shift");
             Expect(input.Game.Input("chapter6"),"later chapter");
             Expect(input.Physical('F')=="fire"&&input.Physical('X')=="pounce"&&input.Physical('!')=="dash"&&input.FireKey=='F',"late bindings unchanged");
             var g=Road("01.05",220,"");

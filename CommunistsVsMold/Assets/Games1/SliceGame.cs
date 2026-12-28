@@ -66,6 +66,10 @@ namespace Kommunisty.Games1
         internal bool SpecialContext=>BounceKnown || (Chapter>=7&&Flow.Selected=="special"&&(Id=="07.03"||Chapter>=8)&&FirstHit);
         internal bool MoldRoad=>OnRoad&&(Id=="03.13"||Chapter==4)&&Flow.Campaign.Skills.Contains("turbo");
         internal bool RoadRam=>MoldRoad&&Mushroom;
+        internal string FungusBlock=>Lost?"поражение":PanelOpen?"закрой окно":
+            Flying?"в полёте":InVault?"под землёй":StunLeft>0?"оглушение":
+            Sliding?"подкат":Dashing?"рывок":Switching?"смена оружия":Mounted?"в пути":
+            Rest>0?"ещё "+Math.Ceiling(Rest)+" с":!OnRoad&&!Arena?"после сцены":"недоступен";
         internal bool CanRam=>MoldRoad&&Charge>=1&&!Mushroom&&!Sliding&&!Dashing&&!Switching&&!Lost&&!PanelOpen&&!Flying&&!InVault&&StunLeft<=0;
         internal readonly float[] RushHits=new float[RushPoints.Length];
         float entryCharge;
@@ -231,6 +235,7 @@ namespace Kommunisty.Games1
             float battleTime=ShawarmaBattleTime;
             if(!Training)HeldWorld=SliceStage.Hold(this);
             TurboTime=0;
+            if(Id=="02.08"&&squareRoute==0)squareRoute=1;
             FileReport();
             goal=0;
             if(Chapter>=6)ResetLine();
@@ -393,9 +398,11 @@ namespace Kommunisty.Games1
                 }
                 if(Arena){
                     if(!BattleShot())return false;
+                    RecordWeaponUse(Flow.Selected);
                     SmashAlongShot();
                     SpendRound();return true;
                 }
+                if(!Duel&&!Mounted&&!Training&&OnRoad)RecordWeaponUse(Flow.Selected);
                 if(Duel)Swing=.32f;
                 // LineAction fires the Maxim through RoadShot. Its other actions use no rounds.
                 if(Chapter>=6&&OnRoad&&LineAction())return true;
@@ -566,7 +573,12 @@ namespace Kommunisty.Games1
             StepBreakables(next,dt);StepFixtures(next,dt);
             if(Training&&(LessonMask&1)==0&&next>=origin+32)Learn("move");
             if(Training&&EarlyControls&&SprintHeld&&axis!=0&&Math.Abs(next-WorldX)>.01f)Learn("dash");
+            int beforeContact=Scattered;
             EncounterStep(dt,next);
+            if(Id=="03.13"&&RoadRam&&beforeContact<3&&Scattered>=3){
+                Reward(3);
+                MarkMove("СТРОЙ ПРОРВАН   /   +3 мон.",1.4f);
+            }
             if(Id=="03.12"&&Height<180){
                 for(int i=0;i<RushPoints.Length;i++){
                     if(RushHits[i]>0||Math.Abs(next-RushPoints[i])>68)continue;

@@ -8,6 +8,8 @@ namespace Kommunisty.Games1
         internal readonly GroundInk Blood = new GroundInk();
         // Runtime benchmark switch. Never stored in campaign data or player preferences.
         internal bool SuppressBlood {get;set;}
+        // Omit one draw pass only for comparative measurements in the release player.
+        internal string InkProbe {get;set;}
         internal const string LostArmLine = "мне нравилась эта рука!!";
         internal float ArmLineLeft, ArmWorld, ArmHeight;
         private Func<float,float,float> inkSupport;
@@ -65,16 +67,24 @@ namespace Kommunisty.Games1
     {
         void GroundBlood(SliceGame game,bool inHall=false)
         {
+            float cam=inHall?0:game.CameraX,lift=inHall?0:game.CameraLift;
             foreach(var d in game.Blood.Drops)
             {
-                float x=inHall?d.X:d.X-game.CameraX, y=612-d.Y;
-                if(x < -80||x>1360)continue;
+                float x=d.X-cam,y=612-d.Y;
+                if(x < -110||x>1390||y+lift>690)continue;
                 float r=d.Radius*Math.Min(1f,(d.Lifetime-d.Age)*2f);
                 if(r<.25f)continue;
                 if(d.Pool||d.Running){
                     r=Math.Min(19f,r*1.65f);
                     y-=Math.Min(6,r*.35f);
                     float w=r*(d.Running?5.5f:2.65f);
+                    if(game.InkProbe=="floor"||x+w<0||x-w>1280||y+lift-r>624)continue;
+                    // Settled pools keep their shape and lose the moving highlights.
+                    if(d.Pool&&d.Age>3f&&d.VX==0){
+                        Box(x-w,y-r*.29f,w*2,r*.58f,"740F17");
+                        if(r>=10)Box(x-w*.47f,y-r*.4f,w*.92f,r*.26f,"AB1820");
+                        continue;
+                    }
                     Cutout(x-w,y-r*.46f,2*w,r*.92f,"690E16",0,.45f*r,.5f*w,0,1.6f*w,.1f*r,2*w,.52f*r,1.12f*w,.92f*r,.18f*w,.75f*r);
                     Stroke(x-w*.58f,y-r*.1f,x+w*.68f,y,Math.Max(1.3f,r*.5f),"C30F17");
                     if(r>9)Stroke(x-w*.4f,y-2,x+w*.14f,y-3,1.8f,"FA5731");
@@ -83,7 +93,9 @@ namespace Kommunisty.Games1
                     if (wake <= 0f) continue;
 
                     float tailY = y + d.VY * wake;
-                    if (Math.Min(y, tailY) + (inHall ? 0f : game.CameraLift) < LensInk.HudHeight + 3f * r)
+                    float tip=x-d.VX*wake;
+                    if(game.InkProbe=="jets"||Math.Max(x,tip)+r*2<0||Math.Min(x,tip)-r*2>1280||
+                        Math.Min(y,tailY)+lift-r*2>624||Math.Min(y,tailY)+lift<LensInk.HudHeight+3f*r)
                         continue;
 
                     Stroke(x - d.VX * wake, tailY, x, y, (d.Jet ? 2.45f : 1.65f) * r, "9B111A");
@@ -324,7 +336,9 @@ namespace Kommunisty.Games1
                         continue;
 
                     float distance = other.X - pool.X;
-                    float reach = Math.Min(6f, (pool.Radius + other.Radius) * 0.65f);
+                    float reach = pool.Age>2.5f&&other.Age>2.5f&&pool.VX==0&&other.VX==0
+                        ? Math.Min(19f,(pool.Radius+other.Radius)*1.1f)
+                        : Math.Min(6f, (pool.Radius + other.Radius) * 0.65f);
                     if (Math.Abs(distance) > reach ||
                         SupportAt(floor, pool.X + distance * 0.5f, pool.Y) != pool.Y)
                         continue;

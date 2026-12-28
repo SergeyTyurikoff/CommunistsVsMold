@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     internal sealed class PackGrid
     {
-        internal const int Count = 11, Cols = 10, Rows = 4;
+        internal const int Count = 11, Cols = 10, Rows = 4, WeaponCount = 7;
 
         private const int CellCount = Cols * Rows;
         private const int AllItems = (1 << Count) - 1;
@@ -18,6 +18,30 @@ namespace Kommunisty.Games1
         private readonly int[] _cells = new int[Count];
         private int _ownedMask;
         private string _pendingRestore = String.Empty;
+        internal int Reserve { get; private set; } = -1;
+        internal int Partner { get; private set; } = -1;
+
+        internal void SetPair(int reserve, int partner)
+        {
+            Reserve = reserve;
+            Partner = partner;
+        }
+
+        internal string SavePair() => new string(new[] { PositionCodes[Reserve + 1], PositionCodes[Partner + 1] });
+
+        internal static bool ReadPair(string pair, out int reserve, out int partner)
+        {
+            reserve = partner = -1;
+            if (pair.Length != 2)
+                return false;
+            int first = PositionCodes.IndexOf(pair[0]), second = PositionCodes.IndexOf(pair[1]);
+            if (first < 0 || first > WeaponCount || second < 0 || second > WeaponCount ||
+                (first == 0 ? second != 0 : first == second))
+                return false;
+            reserve = first - 1;
+            partner = second - 1;
+            return true;
+        }
 
         internal PackGrid()
         {
@@ -149,15 +173,17 @@ namespace Kommunisty.Games1
 
         internal string Save()
         {
+            if (_pendingRestore.Length != 0)
+                return _pendingRestore + SavePair();
             var encoded = new char[Count];
             for (int id = 0; id < Count; id++)
                 encoded[id] = PositionCodes[_cells[id] + 1];
-            return new string(encoded);
+            return new string(encoded) + SavePair();
         }
 
         internal bool Restore(string encoded)
         {
-            if (encoded == null || encoded.Length != Count)
+            if (encoded == null || (encoded.Length != Count && encoded.Length != Count + 2))
                 return false;
 
             ulong occupied = 0;
@@ -173,8 +199,15 @@ namespace Kommunisty.Games1
                 occupied |= footprint;
             }
 
+            if (encoded.Length != Count)
+            {
+                if (!ReadPair(encoded.Substring(Count), out int reserve, out int partner))
+                    return false;
+                SetPair(reserve, partner);
+            }
+
             // Sync applies these positions only to items in the authoritative mask.
-            _pendingRestore = encoded;
+            _pendingRestore = encoded.Substring(0, Count);
             return true;
         }
 

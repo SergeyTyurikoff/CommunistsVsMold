@@ -36,16 +36,16 @@ namespace Kommunisty.Games1
         internal readonly string[] Labels=new string[3];
         internal int Slot {get;private set;}
         internal bool Finished=>SavedScene=="12.08";
-        internal const string Defaults="ADWS!FEQTRIBCMVH";
+        internal const string Defaults="ADWS!FEQTRIBCMVHX";
         public string Bindings {get;private set;}=Defaults;
         public bool Binding=>Screen=="keys"&&binding>=0;
         internal int binding=-1,tab,folio=1;
         string returnTo;
-        internal static readonly string[] Commands={"left","right","jump","slide","dash","fire","secret","switch","turbo","retry","bag","store","stats","journal","mutation","deal"};
-        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок / бег","Атака","Действие","Смена предмета","Гриб / навык","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Гриб (дубль)","Взять премию"};
+        internal static readonly string[] Commands={"left","right","jump","slide","dash","fire","secret","switch","turbo","retry","bag","store","stats","journal","mutation","deal","pounce"};
+        internal static readonly string[] LabelsKey={"Влево","Вправо","Прыжок","Подкат / спуск","Рывок / бег","Атака","Действие","Смена предмета","Гриб / навык","Повтор участка","Рюкзак","Лавка","Развитие","Журнал","Гриб (дубль)","Взять премию","Наскок"};
         static readonly string[] SlotKeys={"slot1","slot2","slot3","close"};
         static readonly string[] EndKeys={"plus","home","close"};
-        static readonly string[] KeyChoices=Buttons("bind",16,"defaults","close");
+        static readonly string[] KeyChoices=Buttons("bind",17,"defaults","close");
         static readonly string[] Pages=Buttons("folio",12,"journalMap","journalFoes","journalNews","journalOrders","closeJournal");
         static string[] Buttons(string prefix,int n,params string[] extra){
             var v=new string[n+extra.Length];
@@ -54,29 +54,20 @@ namespace Kommunisty.Games1
             return v;
         }
         internal static string KeyName(char c)=>c=='!'?"Shift":c.ToString();
-        // The revised early chapters use the requested physical defaults without
-        // rewriting save bindings or changing the proven late routes.
-        internal bool EarlyKeyboard=>Game!=null&&Game.EarlyControls&&Bindings==Defaults;
-        internal char FireKey=>EarlyKeyboard?'X':Bindings[5];
-        // Reserve the first unused key without changing the saved sixteen bindings.
-        public char StrikeKey {
-            get {
-                if(EarlyKeyboard)return 'F';
-                foreach(char c in "XZGJLUKOPYNABCDEFGHIJKLMNOPQRSTUVWXYZ")
-                    if(Bindings.IndexOf(c)<0)return c;
-                return 'X';
-            }
-        }
+        internal char FireKey=>Bindings[5];
+        public char StrikeKey=>Bindings[16];
         public string Physical(char c){
             if(Binding)return "raw"+c;
-            if(EarlyKeyboard){
-                if(c=='F')return "pounce";
-                if(c=='X')return "fire";
-                if(c=='!')return null; // hold-to-run, no key-down dash
-            }
-            if(c==StrikeKey)return "pounce";
             int k=Bindings.IndexOf(c);
+            if(k==4&&Game!=null&&Game.EarlyControls)return null; // hold to run
             return k<2?null:Commands[k];
+        }
+        // Keep every existing assignment and recover the same spare key as version 190.
+        static string UpgradeKeys(string keys){
+            if(keys!=null&&keys.Length==16)
+                foreach(char c in "XZGJLUKOPYNABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                    if(keys.IndexOf(c)<0)return keys+c;
+            return keys;
         }
         static bool ValidKeys(string keys){
             if(keys==null||keys.Length!=Defaults.Length)return false;
@@ -116,7 +107,8 @@ namespace Kommunisty.Games1
                 return;
             }
 
-            if(ValidKeys(Field(6)))Bindings=p[6];
+            var keys=UpgradeKeys(Field(6));
+            if(ValidKeys(keys))Bindings=keys;
             if(splitSlot)RestoreSplitSlots(p,extra);
             else{
                 for(int i=0;i<slots.Length;i++)RestoreSlot(i,Field(FirstSlotField+i));
@@ -236,20 +228,19 @@ namespace Kommunisty.Games1
         }
 
         List<StageMark> Hints(List<StageMark> list){
-            if(Screen!=null||(!padActive&&Bindings==Defaults&&!EarlyKeyboard))return list;
+            if(Screen!=null||(!padActive&&Bindings==Defaults))return list;
             foreach(var m in list){
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
-                if(Game.EarlyControls&&!EarlyKeyboard&&!padActive&&m.text.StartsWith("A / D  —")){
+                if(Game.EarlyControls&&!padActive&&m.text.StartsWith("A / D  —")){
                     m.text=KeyName(Bindings[0])+" / "+KeyName(Bindings[1])+"  —  влево / вправо\n"+
                         KeyName(Bindings[4])+" (держать)  —  бег\nПробел / "+KeyName(Bindings[2])+"  —  прыжок\n"+
                         StrikeKey+"  —  наскок\nЛКМ / "+FireKey+"  —  атака    ·    "+KeyName(Bindings[6])+" — действие";
                     continue;
                 }
-                if(m.action=="pounce"){
-                    m.text=m.text.Replace("X  /",padActive?(Game.Tempted?"Клик":"↑  /"):StrikeKey+"  /");
+                if(m.action=="pounce"&&padActive){
+                    m.text=m.text.Replace("X  /",Game.Tempted?"Клик":"↑  /").Replace("X\n","↑\n");
                     continue;
                 }
-                if(EarlyKeyboard&&!padActive&&m.action=="fire")m.text=m.text.Replace("F    /", "X    /");
                 if(padActive){
                     if(Game.Mounted){
                         if(m.text.StartsWith("R "))m.text="СНАЧАЛА";
@@ -270,7 +261,7 @@ namespace Kommunisty.Games1
                     };
                     continue;
                 }
-                var words=m.text.Split(' ');
+                var words=m.text.Replace("\n"," \n ").Split(' ');
                 bool changed=false;
                 for(int i=0;i<words.Length;i++){
                     var w=words[i];
@@ -278,7 +269,7 @@ namespace Kommunisty.Games1
                     if(ix<0||w=="!"||Defaults[ix]==Bindings[ix])continue;
                     words[i]=KeyName(Bindings[ix]);changed=true;
                 }
-                if(changed)m.text=string.Join(" ",words);
+                if(changed)m.text=string.Join(" ",words).Replace(" \n ","\n");
             }
             return list;
         }
@@ -305,11 +296,11 @@ namespace Kommunisty.Games1
                 Box(x,y,w,h,hot?Gold:"3D3126",text,19,hot?Black:Ivory,key);
             }
             if(keys){
-                Box(134,126,1012,54,null,s.Binding?"Нажмите букву или Shift    /    Esc отменяет назначение":s.EarlyKeyboard?"Главы I–II (по умолчанию): F — наскок, X — атака, Shift — бег. Ниже общие привязки.":"A–Z и Shift   •   Занятые клавиши меняются местами. Стрелки, пробел и Esc остаются.",18,Gold);
+                Box(134,126,1012,54,null,s.Binding?"Нажмите букву или Shift    /    Esc отменяет назначение":"A–Z и Shift   •   Занятые клавиши меняются местами. Стрелки, пробел и Esc остаются.",18,Gold);
                 for(int i=0;i<GameSession.Commands.Length;i++){
-                    int x=150+500*(i/8),y=183+i%8*50;
-                    Box(x,y,338,44,"27201A",GameSession.LabelsKey[i],19);
-                    B(x+342,y,135,44,s.binding==i?"…":GameSession.KeyName(s.Bindings[i]),"bind"+(i+1));
+                    int x=150+500*(i/9),y=181+i%9*45;
+                    Box(x,y,338,41,"27201A",GameSession.LabelsKey[i],19);
+                    B(x+342,y,135,41,s.binding==i?"…":GameSession.KeyName(s.Bindings[i]),"bind"+(i+1));
                 }
                 B(150,600,477,51,"Сбросить назначения","defaults");
                 B(650,600,477,51,"Назад","close");
@@ -328,7 +319,7 @@ namespace Kommunisty.Games1
                 string[] lines={"Победы на маршруте    "+g.Wins+"     •     Уровень    "+g.Level,
                     "Газеты    "+SliceGame.CountBits(g.NewsMask)+" / 12      •      Тайники    "+SliceGame.CountBits(g.CacheMask)+" / 12",
                     "Разговоры    "+SliceGame.CountBits(g.TalkMask)+"     •     Премии    "+g.Deals+"     •     Задания    "+SliceGame.CountBits(g.OrderMask)+" / 12",
-                    "В графе «подпись» два одинаковых росчерка."};
+                    g.Deals>0?"Приказ № 0   /   На руки "+6*g.Deals+" мон.    •    Удержано "+54*g.Deals+"    •    −"+3*g.Deals+" ОЗ":"В графе «подпись» два одинаковых росчерка."};
                 for(int i=0;i<4;i++)Box(144,245+i*57,992,51,null,lines[i],i==3?24:21,i==3?Gold:Ivory);
                 Box(144,491,992,46,null,"Новая игра + сохранит уровень, таланты и улучшения. Враги станут сильнее.",18,Lime);
                 B(161,563,307,64,"Новая игра +","plus");B(482,563,307,64,"В меню","home");B(803,563,307,64,"Вернуться","close");

@@ -7,6 +7,57 @@ namespace Kommunisty.Games1
     {
         private const float VaultBayWidth = 592f;
 
+        void DrawVaultCrack(SliceGame g)
+        {
+            float x=SliceGame.VaultCrack-g.CameraX;
+            if(x< -100f||x>1380f)return;
+            Box(x-54,552,108,60,"432C2E");
+            Box(x-39,569,78,43,Black);
+            Stroke(x-46,570,x-28,555,4,Cream);
+            Stroke(x+31,556,x+46,570,4,Gold);
+            if(Math.Abs(g.WorldX-SliceGame.VaultCrack)<205f&&g.Height<94f)
+                Box(x-81,516,162,28,Black,"S   /   ЩЕЛЬ",16,Gold);
+        }
+
+        void VaultAlcoveView(SliceGame g)
+        {
+            float exit=SliceGame.VaultAlcoveExit-g.CameraX;
+            Box(exit-72,486,144,126,"170F16");
+            Box(Math.Max(0,exit-88),453,176,28,Black,"←   В ВОДОСБРОС",16,Gold);
+            Box(0,612,1280,45,"35292C");
+            Box(0,612,1280,4,"C49063");
+            var e=g.VaultMimic;
+            float x=e.World-g.CameraX;
+            if(e.Health==0){
+                Box(x-61,579,122,33,Black);
+                Stroke(x-52,583,x+37,561,9,"A26C54");
+                return;
+            }
+
+            bool open=g.VaultMimicExposed, warning=g.MimicWind>0f;
+            if(warning){
+                float left=x+(e.Direction<0?-SliceGame.MimicReach:-22f);
+                float width=SliceGame.MimicReach+22f;
+                Box(left,604,width,8,Red);
+                Box(left,606,width*Unit(1-g.MimicWind/(SliceGame.MimicLead*g.WarningScale)),4,Gold);
+            }
+            Box(x-58,474,116,138,Black);
+            Box(x-51,480,102,128,"593C34");
+            Box(x-44,489,88,64,open?Red:Soot);
+            Box(x-58,open?391:464,116,open?60:34,Black);
+            Box(x-51,open?396:468,102,open?50:27,"A26C54");
+            for(int i=-2;i<=2;i++)
+                Stroke(x+i*18,490,x+i*18,open?511:478,4,open?Cream:Black);
+            if(open)Spore(x,520,26);
+            if(e.HitPulse>0f||e.StrainFlash>0f)Burst(x,open?520:482,28);
+
+            float label=Math.Max(0,Math.Min(1068,x-106));
+            Box(label,351,212,29,warning?Red:Black,
+                open?"ПАСТЬ ОТКРЫТА":warning?"ПРЫЖОК / ОТХОД":"МИМИК",16,open?Gold:Cream);
+            Box(label+8,380,196,5,Black);
+            Box(label+8,380,196f*e.Health/e.MaxHealth,5,Gold);
+        }
+
         // Reuse the Cutout point arrays across frames.
         private static readonly float[] VaultOuterArch =
         {

@@ -37,6 +37,12 @@ namespace Kommunisty.Games1
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
         private bool BagOpen => supplyPanel == SupplyPanel.Bag && BagAvailable;
 
+        private void SetSupplyPanel(SupplyPanel panel)
+        {
+            supplyPanel = panel;
+            PickingReserve = WorkshopOpen = false;
+        }
+
         private void ResetBag()
         {
             run=default;growth=default;ArchiveOpen=false;ClearReport();
@@ -49,17 +55,19 @@ namespace Kommunisty.Games1
         private void SaveBag()
         {
             savedRun=run;savedGrowth=growth;
+            Array.Copy(weaponUsage,savedUsage,7);savedSquareRoute=squareRoute;
             savedPrints=Upgrades;
             bagCheckpoint = (Coins, drinks, medkits);
-            supplyPanel = SupplyPanel.Closed;
+            SetSupplyPanel(SupplyPanel.Closed);
         }
 
         private void RestoreBag()
         {
             run=savedRun;growth=savedGrowth;
+            ImportWeaponUsage(savedUsage);squareRoute=savedSquareRoute;
             Upgrades=savedPrints;
             (Coins, drinks, medkits) = bagCheckpoint;
-            supplyPanel = SupplyPanel.Closed;
+            SetSupplyPanel(SupplyPanel.Closed);
         }
 
         private void Reward(int coins)
@@ -89,18 +97,18 @@ namespace Kommunisty.Games1
             {
                 case "stats" when CanInspect:
                     ArchiveOpen=false;
-                    supplyPanel = StatsOpen ? SupplyPanel.Closed : SupplyPanel.Stats;
+                    SetSupplyPanel(StatsOpen ? SupplyPanel.Closed : SupplyPanel.Stats);
                     return true;
                 case "vitality": case "speed": case "defense": return Raise(key);
                 case "bag" when BagAvailable:
-                    supplyPanel = BagOpen ? SupplyPanel.Closed : SupplyPanel.Bag;
+                    SetSupplyPanel(BagOpen ? SupplyPanel.Closed : SupplyPanel.Bag);
                     return true;
                 case "store" when StoreAvailable:
                     Guest=0;
-                    supplyPanel = StoreOpen ? SupplyPanel.Closed : SupplyPanel.Store;
+                    SetSupplyPanel(StoreOpen ? SupplyPanel.Closed : SupplyPanel.Store);
                     return true;
                 case "close" when PanelOpen:
-                    supplyPanel = SupplyPanel.Closed;
+                    SetSupplyPanel(SupplyPanel.Closed);
                     return true;
                 case "buyPower":return BuyPrint(PowerPrint);
                 case "buyDash":return BuyPrint(LongDash);
@@ -170,7 +178,7 @@ namespace Kommunisty.Games1
             count--;
             Life = Math.Min(MaxLife, Life + healing);
             // Close after a dose so a repeated click cannot spend the next item.
-            supplyPanel = SupplyPanel.Closed;
+            SetSupplyPanel(SupplyPanel.Closed);
             return true;
         }
     }

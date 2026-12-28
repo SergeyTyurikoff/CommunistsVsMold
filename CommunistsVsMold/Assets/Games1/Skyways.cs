@@ -8,6 +8,8 @@ namespace Kommunisty.Games1
         Canopy[] fieldCover = Array.Empty<Canopy>();
         private const int WagonBreakDeck=14890, HollandBreakDeck=13290;
 
+        bool SquareSkyway => EarlySkywayRoad && Id is ("02.03" or "02.08");
+
         bool EarlySkywayRoad => OnRoad && !Arena && !RivalActive && !Duel && !Training && !Baggage &&
             Id is ("02.03" or "02.08" or "03.01" or "03.03" or "03.04" or "03.07" or "03.13" or
                 "04.01" or "04.02" or "04.03");
@@ -24,7 +26,7 @@ namespace Kommunisty.Games1
                         (8050,142,240), (8270,156,335), (8490,148,243), (8655,148,144), (8830,145,54));
                     break;
                 case "02.08":
-                    AddEarlySkyway(11045, 11070, (10230,144,74), (10425,144,165), (10620,140,251),
+                    AddEarlySkyway(11045, 10410, (10230,144,74), (10425,144,165), (10620,140,251),
                         (10835,122,355), (11045,136,258), (11260,154,350), (11275,146,279),
                         (11275,146,177), (11305,150,88));
                     break;
@@ -68,7 +70,8 @@ namespace Kommunisty.Games1
         void AddEarlySkyway(float crest, float sentry, params (float Center, float Width, float Height)[] stairs)
         {
             var bridge = Array.Find(roadCanopies, deck => deck.Home == crest && deck.Height >= 260f &&
-                FixedSkywayDeck(deck));
+                deck.Solid && (SquareSkyway || !deck.StationBreakable && !deck.Fragile) &&
+                deck.Sweep == 0f && deck.LiftRange == 0f);
             if (bridge == null) return;
 
             // Lay out the whole bypass before changing the bridge or any existing deck.
@@ -99,15 +102,14 @@ namespace Kommunisty.Games1
 
             // Keep the original encounter and tactic assignment, with one foe guarding the span.
             if (sentry < 0) return; // Keep the moving trolley lesson clear.
-            var guard = Array.Find(Enemies, e => e.World == sentry && e.Rise == 0f && e.Kind == LastKind.Plain &&
-                e.Strain == FoeStrain.None && !e.Crew && !e.Dormant);
+            var guard = Array.Find(Enemies, e => e.World == sentry && e.Kind == LastKind.Plain && !e.Crew &&
+                !e.Dormant && (e.Strain == FoeStrain.Sniper || e.Rise == 0f && e.Strain == FoeStrain.None));
             if (guard == null) return;
-            guard.World = Math.Max(bridge.Left + 18f, Math.Min(bridge.Right - 18f, guard.World));
+            guard.World = guard.Strain == FoeStrain.Sniper ? bridge.Home :
+                Math.Max(bridge.Left + 18f, Math.Min(bridge.Right - 18f, guard.World));
             guard.Rise = bridge.Height;
+            guard.SkywayGuard = SquareSkyway;
         }
-
-        static bool FixedSkywayDeck(Canopy deck) => deck.Solid && !deck.StationBreakable && !deck.Fragile &&
-            deck.Sweep == 0f && deck.LiftRange == 0f;
 
         Canopy[] AddFieldCover(Canopy[] existing)
         {

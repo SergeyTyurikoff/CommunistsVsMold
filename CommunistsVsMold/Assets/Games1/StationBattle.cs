@@ -9,6 +9,14 @@ namespace Kommunisty.Games1
         internal const float SingleOilWindup=.95f, PairedOilWindup=1.08f;
         internal const float SingleOilRadius=91, PairedOilRadius=64;
         internal const float WaveWindup=1.15f, WaveStart=905, WaveEnd=56, WaveHalfWidth=38, WaveHeight=42;
+        internal const float StationValveX=472, StationValveY=478, ValveRadius=24;
+        internal const float SteamCenter=741, SteamRadius=137, SteamDuration=1.85f, ValveCycle=3.25f;
+        internal float StationSteam {get;private set;}
+        internal float ValveCooldown {get;private set;}
+        internal bool SteamIntercepted {get;private set;}
+        internal bool ValveBaited=>OilFlight>0&&
+            (UnderSteam(WarningX,WarningHeight)||PairedOil&&UnderSteam(SecondOilX,0));
+        static bool UnderSteam(float x,float height)=>height<32&&Math.Abs(x-SteamCenter)<=SteamRadius;
         public bool Arena => Id=="04.06";
         public int Boss { get; private set; }
         public bool Shield => Arena&&Boss==StationCapacity/3;
@@ -73,6 +81,7 @@ namespace Kommunisty.Games1
         {
             StationBossX=BossX;Boss=StationCapacity;
             attackWait=TrainOffset=0;
+            StationSteam=ValveCooldown=0;SteamIntercepted=false;
             ClearOil();
             openingOil=true;
             nextOil=.65f;
@@ -118,9 +127,14 @@ namespace Kommunisty.Games1
         bool BattleShot()
         {
             if(attackWait>0)return false;
-            bool hit=!Shield&&(InLine(StationBossX,119,276)||(Flow.Selected=="obrez"&&
+            bool valve=aimed&&Math.Abs(aimX-StationValveX)<=ValveRadius&&Math.Abs(aimY-StationValveY)<=ValveRadius;
+            bool hit=!valve&&!Shield&&(InLine(StationBossX,119,276)||(Flow.Selected=="obrez"&&
                 (InLine(StationBossX,119,276,Spread)||InLine(StationBossX,119,276,-Spread))));
-            Emit(X,Facing>0?StationBossX:X-1200,hit);
+            Emit(X,valve?StationValveX:Facing>0?StationBossX:X-1200,valve||hit);
+            if(valve){
+                ImpactX=StationValveX;ImpactY=StationValveY;
+                if(ValveCooldown<=0)OpenStationValve();
+            }
             if(hit){
                 int power=Flow.Selected=="pistol"?1:2;
                 power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
@@ -137,6 +151,25 @@ namespace Kommunisty.Games1
             return true;
         }
 
+        void OpenStationValve()
+        {
+            StationSteam=SteamDuration;
+            ValveCooldown=ValveCycle;
+            SteamIntercepted=false;
+            for(int i=0;i<SlickTime.Length;i++){
+                if(SlickTime[i]<=0||!UnderSteam(SlickX[i],SlickHeight[i]))continue;
+                SlickTime[i]=0;
+                CatchOilWithSteam();
+            }
+        }
+
+        void CatchOilWithSteam()
+        {
+            if(SteamIntercepted)return;
+            SteamIntercepted=true;
+            DodgeReply();
+        }
+
         bool Transform()
         {
             if(!CanTransform)return false;
@@ -149,6 +182,8 @@ namespace Kommunisty.Games1
         void BattleStep(float dt,int axis)
         {
             attackWait-=dt;
+            StationSteam=Math.Max(0,StationSteam-dt);
+            ValveCooldown=Math.Max(0,ValveCooldown-dt);
             if(TurboTime>0){
                 Life=Math.Max(Math.Min(1,Life),Life-4*Math.Min(TurboTime,dt));
                 if(Lost){Running=false;return;}
@@ -160,7 +195,8 @@ namespace Kommunisty.Games1
                 if(Tracking)Facing=CursorX<X?-1:1;
                 else if(axis!=0)Facing=axis;
             }
-            float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?660:RunSpeed*RunFactor);
+            bool steamRam=Mushroom&&StationSteam>0&&UnderSteam(X,Height);
+            float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?(steamRam?900:660):RunSpeed*RunFactor);
             float desired=Shield?BossX:Math.Min(BossX,Math.Max(768,X+163));
             StationBossX+=Math.Max(-145*dt,Math.Min(368*dt,desired-StationBossX));
             float edge=Math.Min(Shield&&!Mushroom?778:905,StationBossX-(Mushroom?106:143));
@@ -175,6 +211,7 @@ namespace Kommunisty.Games1
                 AwardRelic(0);FileReport();
                 Boss=0;
                 ClearOil();
+                StationSteam=ValveCooldown=0;SteamIntercepted=false;
                 TurboTime=0;
                 Flow.Signal("battle");
                 int replies=CounterHits, taken=wounds;
@@ -224,6 +261,10 @@ namespace Kommunisty.Games1
 
         void SpillOil(float x,float height)
         {
+            if(StationSteam>0&&UnderSteam(x,height)){
+                CatchOilWithSteam();
+                return;
+            }
             SmashStationSupports(CameraX+x,612-height,67,1);
             SlickX[spill]=x;
             SlickHeight[spill]=height;
@@ -247,6 +288,12 @@ namespace Kommunisty.Games1
             if(WaveX<=0)return;
             float previous=WaveX;
             WaveX=Math.Max(WaveEnd,WaveX-960*dt);
+            if(StationSteam>0&&previous+WaveHalfWidth>=SteamCenter-SteamRadius&&
+                WaveX-WaveHalfWidth<=SteamCenter+SteamRadius){
+                WaveX=0;
+                CatchOilWithSteam();
+                return;
+            }
             if(Height<WaveHeight&&pos>=WaveX-WaveHalfWidth&&pos<=previous+WaveHalfWidth)
                 OilHit(8);
             if(WaveX==WaveEnd)WaveX=0;

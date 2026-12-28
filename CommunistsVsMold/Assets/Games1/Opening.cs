@@ -8,7 +8,7 @@ namespace Kommunisty.Games1
             Box(348,216,584,269,Black);Box(354,222,572,257,Cream);
             Box(368,236,498,40,Red,"УПРАВЛЕНИЕ",25,Cream);
             Box(874,236,36,40,Black,"×",27,Cream,"closeControls");
-            Box(370,284,540,164,null,"A / D  —  влево / вправо\nShift (держать)  —  бег\nПробел / W  —  прыжок\nF  —  наскок\nЛКМ / X  —  атака    ·    E — действие",22,Black);
+            Box(370,284,540,164,null,"A / D  —  влево / вправо\nShift (держать)  —  бег\nПробел / W  —  прыжок\nX  —  наскок\nЛКМ / F  —  атака    ·    E — действие",22,Black);
             Box(370,451,540,22,null,"Нажмите × или начните движение",15,Red);
         }
         void SandwichChoice()

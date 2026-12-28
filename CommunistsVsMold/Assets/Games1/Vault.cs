@@ -15,15 +15,26 @@ namespace Kommunisty.Games1
         internal bool DrainPrize {get;private set;}
         internal const float PumpX=2040;
         internal bool AtPump=>InVault&&!Flying&&Grounded&&Math.Abs(WorldX-PumpX)<=105;
+        internal const float VaultCrack=3060f, VaultAlcoveExit=245f, MimicReach=205f, MimicLead=.76f;
+        internal bool InVaultAlcove {get;private set;}
+        internal bool VaultSeal {get;private set;}
+        internal Foe VaultMimic=>vaultMimic;
+        internal bool VaultMimicExposed=>InVaultAlcove&&mimicOpen>0f;
+        internal float MimicWind=>mimicWind;
         Canopy[] vaultDecks,upperDecks,drainDecks;
-        Foe[] surfaceEnemies;
+        Foe[] surfaceEnemies,alcoveEnemies;
+        Foe vaultMimic;
         float returnX,flightLeft,launchX,launchY;
+        float mimicWind,mimicOpen;
         bool vertical;
 
         void ResetVault(){
             InVault=vertical=VaultPrize=false;
             InDrain=DrainPrize=false;
+            InVaultAlcove=VaultSeal=false;
             surfaceEnemies=null;vaultDecks=upperDecks=drainDecks=null;
+            vaultMimic=null;alcoveEnemies=null;
+            mimicWind=mimicOpen=0f;
             flightLeft=0;
         }
 
@@ -37,6 +48,7 @@ namespace Kommunisty.Games1
         }
 
         void EnterVault(bool drain=false){
+            squareRoute=Math.Max(squareRoute,drain?3:2);
             returnX=Height<0?PitLeft-95:Hatch;
             InVault=true;streetNoticeLeft=0;
             surfaceEnemies=Enemies;
@@ -72,6 +84,7 @@ namespace Kommunisty.Games1
         }
 
         void VaultStep(float dt,int axis){
+            if(InVaultAlcove&&Lost)return;
             InkStep(dt);
             Splatter=Math.Max(0,Splatter-dt);
             if(!Sliding&&!Flash){
@@ -79,11 +92,26 @@ namespace Kommunisty.Games1
                 else if(axis!=0)Facing=axis;
             }
             float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*RunSpeed*RunFactor;
-            float next=Math.Max(150,Math.Min(VaultEnd,WorldX+dx*dt));
+            float previous=WorldX;
+            float next=Math.Max(150,Math.Min(InVaultAlcove?1140f:VaultEnd,WorldX+dx*dt));
             float old=velocity;
             WorldX=PlatformStep(next,dt);
             FollowHeight(dt,old,WorldX);
+            if(InVaultAlcove){
+                if(WorldX<=VaultAlcoveExit){
+                    InVaultAlcove=false;
+                    Enemies=Array.Empty<Foe>();
+                    ChooseTunnel(true);
+                    ChangeLevel(VaultCrack-124f,0f);
+                }else StepVaultMimic(dt);
+                return;
+            }
             if(InDrain){
+                if(Sliding&&Height==0f&&Math.Min(previous,WorldX)<=VaultCrack+36f&&
+                    Math.Max(previous,WorldX)>=VaultCrack-36f){
+                    EnterVaultAlcove();
+                    return;
+                }
                 if(!DrainPrize&&Math.Abs(WorldX-1120)<106&&Height>=199){
                     DrainPrize=true;Reward(18);TryAddWater();MarkMove("ЗАПАС НАСОСНОЙ  +18 мон.",1.5f);
                 }
@@ -104,6 +132,49 @@ namespace Kommunisty.Games1
                 return;
             }
             TickTitan(dt);
+        }
+
+        void EnterVaultAlcove(){
+            if(vaultMimic==null){
+                vaultMimic=new Foe(875,2){Health=5,MaxHealth=5,Active=true,NoReward=true};
+                alcoveEnemies=new[]{vaultMimic};
+            }
+            InVaultAlcove=true;
+            vaultDecks=Array.Empty<Canopy>();
+            Enemies=alcoveEnemies;
+            mimicWind=mimicOpen=0f;
+            ChangeLevel(455f,0f);
+        }
+
+        void StepVaultMimic(float dt){
+            var e=vaultMimic;
+            e.StrainFlash=Math.Max(0,e.StrainFlash-dt);
+            e.HitPulse=Math.Max(0,e.HitPulse-dt);
+            if(e.Health==0)return;
+            if(mimicOpen>0f){
+                mimicOpen=Math.Max(0,mimicOpen-dt);
+                return;
+            }
+            float delta=WorldX-e.World;
+            if(mimicWind==0f){
+                if(Math.Abs(delta)>275f)return;
+                e.Direction=delta<0f?-1:1;
+                mimicWind=MimicLead*WarningScale;
+                return;
+            }
+            mimicWind=Math.Max(0,mimicWind-dt);
+            if(mimicWind>0f)return;
+            mimicOpen=1.65f;
+            float forward=delta*e.Direction;
+            if(forward>=-22f&&forward<=MimicReach&&Height<83f)HurtPlayer(9,false);
+        }
+
+        void PayoutVaultMimic(){
+            if(VaultSeal)return;
+            VaultSeal=true;
+            Reward(24);
+            if(Life<MaxLife)Life=Math.Min(MaxLife,Life+24);
+            MarkMove("ПЛОМБА   +24 мон.",2.4f);
         }
 
         internal static float SteamX(int i)=>i==0?900:i==1?1610:2690;
@@ -190,17 +261,39 @@ namespace Kommunisty.Games1
         }
 
         void VaultView(SliceGame g){
-            VaultBackdrop(g.CameraX,g.Time);
-            if(g.InDrain)Box(0,0,1280,720,"003D46A8");
+            if(g.InDrain){
+                VaultBackdrop(g.CameraX,g.Time);
+                Box(0,0,1280,720,"003D46A8");
+            }else{
+                // Alternate the plate at the seam, keeping pipes continuous while travelling.
+                Box(0,0,1280,720,"110F13");
+                float scroll=g.CameraX*.48f;
+                for(int bay=(int)(scroll/990);bay*990-scroll<1280;bay++)
+                    Art("g1shaft",bay*990-scroll+495,612,612,0,112,1024,752,(bay&1)!=0,991);
+                Box(0,0,1280,612,"1E101947");
+                for(float x=422-(g.CameraX*.8f)%810;x<1350;x+=810)VaultLamp(x,g.Time+x*.003f);
+                Box(0,608,1280,6,"BA8861");
+                Box(0,614,1280,8,"533438");
+            }
             roadStart=marks.Count;
+            if(g.InVaultAlcove){
+                VaultAlcoveView(g);
+                GroundBlood(g);Player(g);
+                if(g.Lost)Talk("ПОРАЖЕНИЕ","Повторите с начала участка.");
+                return;
+            }
             if(g.CameraLift>0){
-                Box(0,-1536,1280,1536,"170F16");
-                for(int i=1;i<=16;i++){
-                    float y= -96*i;
+                Art("g1shaft",640,0,1536,0,0,1024,1536,false,1280);
+                for(int i=1;i<=6;i++){
+                    float y=-240*i;
                     if(y+g.CameraLift< -100||y+g.CameraLift>720)continue;
-                    Box(0,y,1280,8,"652C26");
-                    for(int j=0;j<5;j++)Box(280*j+44*(i%2),y,12,96,"542721");
-                    if(i%3==0)Box(610,y+22,158,43,Black,"− "+(i*96)+"  −",22,Gold);
+                    float edge=i%2==0?75:1035;
+                    Box(edge-2,y-2,158,43,Gold);
+                    Box(edge,y,154,39,Black,"ЯРУС    "+(i+1),20,Gold);
+                    for(int j=0;j<4;j++){
+                        float x=edge+60+j*119+(float)Math.Sin(g.Time+j)*16;
+                        Box(x,y+47+(g.Time*29+j*45)%180,4,5,"F7C587B0");
+                    }
                 }
             }
             void Exit(float x,string label){
@@ -216,6 +309,7 @@ namespace Kommunisty.Games1
             foreach(var d in g.ActiveCanopies)
                 if(d.Right>g.CameraX&&d.Left<g.CameraX+1280)DrawCanopy(g,d);
             PumpGallery(g);
+            if(g.InDrain)DrawVaultCrack(g);
             if(!g.InDrain&&!g.VaultPrize){
                 float x=2520-g.CameraX;
                 if(x>0&&x<1280){

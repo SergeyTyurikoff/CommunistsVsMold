@@ -67,17 +67,18 @@ namespace Kommunisty.Games1
             else if(g.Id=="03.13"&&!g.OnRoad)Gauge(685,1,"Гриб   /   T",Leaf);
             else if(g.CanRam||g.CanTransform)Gauge(685,1,"T    /    Гриб готов",Leaf);
             else if(g.Id=="03.11"&&!mold)Gauge(685,1,"Превращение…",Leaf);
-            else if(!mold&&learned&&g.Charge>=1)Gauge(685,1,"Гриб  /  занято",DarkBrass);
+            else if(!mold&&learned&&g.Charge>=1)Gauge(685,1,"Гриб  /  "+g.FungusBlock,DarkBrass);
             else Gauge(685,primed?1:mold?g.TurboTime/duration:g.Charge,
                 primed?"Гриб    /    готово":
                 g.Id=="03.11"?"Гриб":mold?"Гриб    "+Math.Max(g.TurboTime,g.Mutation).ToString("0.0")+" с":
-                learned?"Гриб    "+(int)(100*g.Charge)+" %":"Гриб    /    закрыто",mold?Leaf:"236356");
+                learned?"Гриб    "+(int)(100*g.Charge)+" %  ·  "+Math.Ceiling((1-g.Charge)*7)+" с":"Гриб    /    закрыто",mold?Leaf:"236356");
 
             Divider(387);
             bool needWater=g.BagAvailable&&!g.Lost&&g.Life<=g.MaxLife*.46f;
-            string supplies=needWater?(g.Drinks>0?"1  /  КИПЯТОК":"НАЙДИТЕ КИПЯТОК"):"ЗАПАСЫ";
+            bool useMoon=g.Drinks==0&&g.MoonshineUnlocked&&g.Medkits>0;
+            string supplies=needWater?(g.Drinks>0?"1  /  КИПЯТОК":useMoon?"2  /  САМОГОНКА":"НАЙДИТЕ КИПЯТОК"):"ЗАПАСЫ";
             Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
-                needWater&&g.Drinks>0?"quickWater":null);
+                needWater?(g.Drinks>0?"quickWater":useMoon?"quickMoon":null):null);
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
@@ -89,19 +90,21 @@ namespace Kommunisty.Games1
             Divider(710);
             if(g.StrikeUnlocked){
                 Box(725,625,303,26,g.CanPounce?Leaf:DarkBrass,
-                    (g.EarlyControls?"F":"X")+"  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
+                    "X  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
                     16,g.CanPounce?Cream:Gold,"pounce");
             }else Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
             Slot(725,0,g.EarlyControls?"W/Space":"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
-            if(g.EarlyControls&&g.StrikeUnlocked)
-                Box(801,650,65,64,g.CanPounce?Leaf:DarkBrass,"F\nНаскок",14,Cream,g.CanPounce?"pounce":"panel");
-            else if(g.EarlyControls)Slot(801,1,"Shift бег",null,false,g.SprintHeld);
+            if(g.EarlyControls)Slot(801,1,"Shift",null,false,g.SprintHeld);
             else Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
             Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
             Slot(953,3,g.Id is "03.10" or "03.11" or "03.12"?"?":"T","turbo",g.CanSnap||g.CanBounce||g.CanFungus&&!g.SpecialContext,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
             Divider(1033);
 
+            if(g.QuickRackVisible){
+                if(field&&!g.FieldAction)Box(1100,20,180,44,Black,"R    /    Снова",17,Gold,"retry");
+                return;
+            }
             int capacity=g.MagazineCapacity;
             if(!field&&capacity==0){
                 Box(1046,627,220,24,null,tutorial?"НОВЫЙ НАВЫК":"ПРЕВРАЩЕНИЕ",16,accent);

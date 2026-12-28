@@ -6,6 +6,12 @@ namespace Kommunisty.Games1
     {
         public const int RoofSchool=2100, RoofPatrol=4750, RoofEnd=8350;
         internal const int TrackStart=6900;
+        internal const int RoofCoverStart=5680, RoofCoverEnd=6780, RoofCoverHeight=93;
+        internal const int RoofCrewX=6220, RoofHighHeight=350, RoofRiskPrize=6;
+        internal Canopy RoofCover, RoofHighEntry, RoofHighExit;
+        internal bool RoofPrizeTaken {get;private set;}
+        internal float RoofPrizeFlash {get;private set;}
+        bool roofOnHighRoute, roofPastCrew;
         static int RoofStart(string scene)=>scene switch {
             "05.01"=>220,"05.02"=>RoofSchool,"05.03"=>RoofPatrol,
             "05.04" or "05.05"=>RoofEnd,_=>-1
@@ -78,6 +84,43 @@ namespace Kommunisty.Games1
             Echo=Pulse=BounceDelay=EngineTime=EngineFlash=engineCycleTime=0;
             EngineHP=EngineCapacity;EngineWorld=EngineDock;
             ResetEnginePass();
+            RoofCover=RoofHighEntry=RoofHighExit=null;
+            RoofPrizeTaken=roofOnHighRoute=roofPastCrew=false;
+            RoofPrizeFlash=0;
+            if(Id=="05.03"&&OnRoad)PrepareRoofBypass();
+        }
+
+        void PrepareRoofBypass()
+        {
+            RoofCover=new Canopy((RoofCoverStart+RoofCoverEnd)/2,RoofCoverEnd-RoofCoverStart,RoofCoverHeight){CoinTaken=true};
+            RoofHighEntry=new Canopy(6060,270,RoofHighHeight){Fragile=true,CoinTaken=true};
+            var middle=new Canopy(6355,270,RoofHighHeight){Fragile=true,CoinTaken=true};
+            RoofHighExit=new Canopy(6600,164,RoofHighHeight){CoinTaken=true};
+            // Replace the old landing over the crew with the two breakable spans.
+            roadCanopies=Array.FindAll(roadCanopies,deck=>deck.Home!=5975);
+            int count=roadCanopies.Length;
+            Array.Resize(ref roadCanopies,count+4);
+            roadCanopies[count]=RoofCover;
+            roadCanopies[count+1]=RoofHighEntry;
+            roadCanopies[count+2]=middle;
+            roadCanopies[count+3]=RoofHighExit;
+        }
+
+        void StepRoofBypass(float next,float dt)
+        {
+            RoofPrizeFlash=Math.Max(0,RoofPrizeFlash-dt);
+            if(RoofPrizeTaken||RoofHighEntry==null)return;
+            if(Height<RoofHighHeight-15){
+                roofOnHighRoute=roofPastCrew=false;
+                return;
+            }
+            if(Grounded&&Height==RoofHighHeight&&RoofHighEntry.Contains(WorldX))roofOnHighRoute=true;
+            if(!roofOnHighRoute)return;
+            if(WorldX<RoofCrewX&&next>=RoofCrewX)roofPastCrew=true;
+            if(!roofPastCrew||!Grounded||Height<RoofHighHeight||!RoofHighExit.Contains(WorldX))return;
+            RoofPrizeTaken=true;
+            RoofPrizeFlash=1.6f;
+            Reward(RoofRiskPrize);
         }
 
         void ResetEnginePass(){
@@ -124,7 +167,9 @@ namespace Kommunisty.Games1
                         next=Math.Max(origin,next+(next>=counterX?1:-1)*220*dt);
                 }
             }
-            if(Id!="05.03"||EngineHP==0||next<TrackStart&&EngineTime==0)return next;
+            if(Id!="05.03")return next;
+            StepRoofBypass(next,dt);
+            if(EngineHP==0||next<TrackStart&&EngineTime==0)return next;
             EngineTime+=dt;
             // Health selects the pace of the next pass. An attack already in motion keeps its timing.
             engineCycleTime+=dt*EngineRate;

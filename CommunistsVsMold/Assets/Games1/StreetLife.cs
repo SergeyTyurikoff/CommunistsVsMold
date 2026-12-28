@@ -48,7 +48,7 @@ namespace Kommunisty.Games1
             new StreetBlock("01.05", 425, 1515, StreetProp.Lamp, 1940, 2290, true, "КОМНАТА ПРОПУСКОВ",
                 "Тишина перевыполнила план", "За шёпот полагается доплата. Выдаётся шёпотом.", "Вахтёр",
                 "Мне пропуск нужен?", "Уже пропустил. Даже обидно.", "А на выходе?", "На выходе отдадите вход."),
-            new StreetBlock("02.08", 10645, 11270, StreetProp.Crate, 12295, 13520, false, "КОРОБКА ПОД ПЛИТОЙ",
+            new StreetBlock("02.08", 10290, 11270, StreetProp.Crate, 12295, 13520, false, "КОРОБКА ПОД ПЛИТОЙ",
                 "Голуби захватили площадь", "Городской совет предлагает временно переименовать её в Крошкину.", "Дворник",
                 "Чисто у вас.", "Это я мусор по алфавиту разложил.", "А где буква «М»?", "Мусор на букву «М» засекречен."),
             new StreetBlock("03.01", 445, 950, StreetProp.Poster, 1985, 1265, true, "КОМНАТА ЗАПАСНЫХ СМЕТ",
@@ -393,7 +393,7 @@ namespace Kommunisty.Games1
             ContactShadow(x, 58);
             Box(x - 26, y - 57, 52, 57, Black);
             Box(x - 22, y - 52, 44, 47, StreetMetal);
-            Box(x - 23, y - 42, 46, 22, Black, "ПЕЧАТЬ", 12, StreetPaper);
+            Box(x - 32, y - 43, 64, 22, Black, "ПЕЧАТЬ", 12, StreetPaper);
             Cutout(x - 25, y - 77, 50, 27, read ? "C6AE80" : StreetPaper,
                 0, 5, 39, 0, 50, 8, 50, 21, 5, 27);
             Box(x - 16, y - 70, 30, 4, Red);
@@ -483,7 +483,7 @@ namespace Kommunisty.Games1
                 return;
             }
 
-            var spot = g.StreetNearby(block);
+            var spot = g.AtHatch||g.AtPump||g.Flying ? SliceGame.StreetSpot.None : g.StreetNearby(block);
             string hint = spot switch
             {
                 SliceGame.StreetSpot.Prop => "E   /   Разбить",

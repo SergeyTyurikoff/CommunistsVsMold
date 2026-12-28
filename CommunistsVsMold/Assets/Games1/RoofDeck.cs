@@ -1,3 +1,5 @@
+using System;
+
 namespace Kommunisty.Games1
 {
     public sealed partial class SliceStage
@@ -116,6 +118,22 @@ namespace Kommunisty.Games1
             Stroke(x + 13f, 554f, x + 63f, 554f, 1f, "9DB1A1");
             Box(x - 17f, 584f, 3f, 2f, "DBC99A");
             Box(x - 24f, 600f, 3f, 2f, "A9A08A");
+        }
+
+        void RoofCoverDeck(SliceGame g)
+        {
+            float start=g.RoofCover.Left-g.CameraX,end=g.RoofCover.Right-g.CameraX;
+            float left=Math.Max(0,start),right=Math.Min(1280,end);
+            if(right<=left)return;
+            const float top=612-SliceGame.RoofCoverHeight;
+            Box(left,top,right-left,23,"253940");
+            Box(left,top,right-left,3,"C4D8A5");
+            Box(left,top+7,right-left,3,"719169");
+            for(float x=start+12;x<end-16;x+=45){
+                if(x< -18||x>1280)continue;
+                Stroke(x,top+5,x+15,top+20,3,"A7BC8D");
+                Box(x+20,top+15,4,3,"91A88A");
+            }
         }
     }
 }

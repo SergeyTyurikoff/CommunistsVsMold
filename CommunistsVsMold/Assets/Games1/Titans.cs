@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Kommunisty.Games1
 {
@@ -9,6 +10,7 @@ namespace Kommunisty.Games1
             internal readonly bool Upper;
             internal readonly float Home;
             internal float At, Wind, Recovery, Wound;
+            internal bool Luring;
             internal int Hp=8;
             internal Titan(float x,bool upper){Home=At=x;Upper=upper;}
             internal float Reach=>Upper?212:278;
@@ -18,6 +20,8 @@ namespace Kommunisty.Games1
         internal bool InVault {get;private set;}
         internal Titan Giant=>OnRoad&&!InDrain&&Id=="02.08"?(InVault?miner:bruiser):null;
         internal int Slams,Collapses;
+        internal bool TitanAimsAtGrate => Giant is { Upper: false, Hp: > 0 } t &&
+            HasStationPit && !StationPitOpen && t.At - t.Reach <= PitRight && t.At >= PitRight;
 
         void ResetTitans(){
             ResetVault();
@@ -60,7 +64,14 @@ namespace Kommunisty.Games1
             float gap=t.At-WorldX;
             if(t.Recovery>0){t.Recovery=Math.Max(0,t.Recovery-dt);return;}
             if(t.Wind==0){
-                if(gap>t.Reach&&gap<650&&t.At>t.Home-88)t.At-=dt*48;
+                bool grateRoute=!t.Upper&&HasStationPit&&!StationPitOpen;
+                if(grateRoute&&gap>t.Reach&&gap<650&&Height<162)t.Luring=true;
+                if(gap>t.Reach){
+                    float stop=grateRoute&&t.Luring?PitRight+148:t.Home-88;
+                    if(gap<(t.Luring?880:650)&&t.At>stop)
+                        t.At=Math.Max(stop,t.At-dt*(grateRoute&&t.Luring?265:48));
+                    gap=t.At-WorldX;
+                }
                 if(gap>t.Reach||gap<0)return;
             }
             t.Wind+=dt/.82f;
@@ -69,7 +80,10 @@ namespace Kommunisty.Games1
             Slams++;
             float center=t.At-t.Reach/2;
             bool pit=false;
-            DamageEarlySupports(center,498,t.Reach/2,-1,EarlyDeckLimit,null,ref pit);
+            bool grate=TitanAimsAtGrate;
+            DamageEarlySupports(center,498,t.Reach/2,-1,grate?EarlyPitLimit:EarlyDeckLimit,
+                grate?new HashSet<Canopy>():null,ref pit);
+            if(!t.Upper)HitEnemyLane(t.At-t.Reach,t.At,-72f,162f,4);
             if(gap<0||gap>t.Reach||Height>(t.Upper?202:162)||(!t.Upper&&Sliding)||dash>0)return;
             // Another enemy may have just spent the damage window. Preserve that
             // immunity without letting a stray spore cancel the giant's impulse.

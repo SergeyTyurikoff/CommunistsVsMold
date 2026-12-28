@@ -10,6 +10,69 @@ namespace Kommunisty.Games1
         private const int HealingPerForge = 3, IncomePerForge = 1, SpeedPerForge = 2, GuardPerForge = 3;
         internal const int HerbalistChapter = 3, WatchmakerChapter = 6, WatchmakerWins = 8, BazaarDiscount = 3;
         internal const int HerbalSynergyHeal = 2, TravelSynergySpeed = 1;
+        internal const int GunCount = 4;
+        private static readonly int[] KitRounds = { 1, 2, 2, 6 };
+
+        internal bool WorkshopOpen { get; private set; }
+        internal bool OwnsMagazineKit(int id)=>id>=0&&id<GunCount&&(run.weaponKits&(1<<id))!=0;
+        internal int MagazineKitBonus(int id)=>OwnsMagazineKit(id)?KitRounds[id]:0;
+        internal int WorkshopPrice(int id)=>MasterPriceFor(Equipment[id])+6;
+        internal string WorkshopKitLabel(int id){
+            int capacity=BaseWeaponClip(Equipment[id]);
+            return (id==2?"«Семёрка» · магазин":"Магазин")+$" {capacity} → {capacity+KitRounds[id]}";
+        }
+        internal string WorkshopMasteryLabel(int id)=>id switch{
+            0=>"Оглушение · 0,15 → 0,33 с",
+            1=>EarlyControls?"Пауза · 0,28 → 0,21 с":"Пауза · 0,125 → 0,09 с",
+            2=>"+1 к урону каждого попадания",
+            _=>"Очередь · 3 → 4 выстрела"
+        };
+
+        internal string SetStatus(bool travel){
+            bool active=travel?TravelSynergy:HerbalSynergy;
+            string bonus=travel?$"+{TravelSynergySpeed}% бег":$"+{HerbalSynergyHeal} ОЗ от кипятка";
+            string pieces=travel?"бирка и стельки":"сбор и оберег";
+            return active?$"Комплект: {pieces} · {bonus}":$"{pieces} · оба ур. 2 → {bonus}";
+        }
+
+        // The first four mastery bits follow the same firearm order.
+        internal static bool ValidWeaponKits(int kits,int masters)=>
+            kits>=0&&kits<(1<<GunCount)&&(kits&masters)==0;
+
+        internal bool CanTuneWeapon(string item){
+            int id=Array.IndexOf(Equipment,item);
+            return InventoryOpen&&StoreOpen&&Chapter!=11&&OwnsGear(id)&&!HasMastery(item)&&!OwnsMagazineKit(id);
+        }
+
+        private bool BuyWeaponMastery(string item){
+            if(!CanTuneWeapon(item))return false;
+            int price=MasterPriceFor(item);
+            if(Coins<price)return false;
+            Coins-=price;
+            run.masters|=1<<Array.IndexOf(MasterIds,item);
+            return true;
+        }
+
+        private bool WorkshopInput(string key){
+            if(key=="workshop"){
+                WorkshopOpen=!WorkshopOpen;
+                return true;
+            }
+            if(!WorkshopOpen)return false;
+            for(int id=0;id<GunCount;id++){
+                string item=Equipment[id];
+                if(key=="tune:"+item)return BuyWeaponMastery(item);
+                if(key!="kit:"+item)continue;
+                int price=WorkshopPrice(id);
+                if(!CanTuneWeapon(item)||Coins<price)return false;
+                int rounds=RoundsFor(item);
+                Coins-=price;
+                run.weaponKits|=1<<id;
+                magazineRounds[item]=rounds;
+                return true;
+            }
+            return false;
+        }
 
         internal static bool ValidForge(int forge, int rare)
         {

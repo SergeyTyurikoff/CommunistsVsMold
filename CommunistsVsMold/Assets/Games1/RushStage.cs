@@ -106,7 +106,15 @@ namespace Kommunisty.Games1
         void FlightInk(SliceGame g){
             if(!g.HasAirJump)return;
             float foot=612-g.Height;
-            if(g.AirKick>0||g.Touchdown>0){
+            if(g.Flying){
+                for(int i=-3;i<=3;i++){
+                    if(i==0)continue;
+                    float t=(g.Time*4+Math.Abs(i)*.27f)%1;
+                    float x=g.X+(g.UpperFlight?i*45:90+170*t);
+                    float y=foot-(g.UpperFlight?124-190*t:113+i*31);
+                    Stroke(x,y,x+(g.UpperFlight?0:85),y+(g.UpperFlight?90:-8),2,"FFD698B0");
+                }
+            }else if(g.AirKick>0||g.Touchdown>0){
                 bool air=g.AirKick>0;
                 float t=1-(air?g.AirKick/.32f:g.Touchdown/.16f);
                 for(int sign=-1;sign<=1;sign+=2)for(int j=0;j<3;j++){

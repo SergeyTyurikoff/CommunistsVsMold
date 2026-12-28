@@ -11,7 +11,7 @@ CURSOR=(SRC/'MenuCursor.cs').read_text()
 
 class SharedRaceSourceChecks(unittest.TestCase):
     def test_one_session_and_roster(self):
-        self.assertIn('SharedRace=new SharedRaceWorld();',WORLD)
+        self.assertIn('SharedRace=new SharedRaceWorld(square);',WORLD)
         self.assertNotIn('new SliceGame(data)', WORLD)
         self.assertNotIn('new CompetitiveMatch', WORLD)
         self.assertEqual(WORLD.count('new List<Enemy>()'),1)
@@ -19,7 +19,7 @@ class SharedRaceSourceChecks(unittest.TestCase):
         self.assertIn('Body=new SliceGame.Foe(x,style)',WORLD)
         self.assertIn('if(SharedRace!=null){Resize();UpdateSharedRace();return;}',PLAYER)
         self.assertIn('foreach(var mark in SliceStage.SharedRaceFrame(SharedRace))Draw(mark,stage)',PLAYER)
-        self.assertIn('SharedRace.Step(Time.unscaledDeltaTime,SharedInput(false,competitionPad1),SharedInput(true,competitionPad2))',INPUT)
+        self.assertIn('w.Step(Time.unscaledDeltaTime,SharedInput(false,competitionPad1),SharedInput(true,competitionPad2))',INPUT)
     def test_damage_and_difficulty(self):
         self.assertIn('Body.Health=Body.MaxHealth=BaseHp+(BaseHp+1)/2+1;',WORLD)
         self.assertIn('Contact=BaseContact+BaseContact/2;',WORLD)
@@ -44,7 +44,8 @@ class SharedRaceSourceChecks(unittest.TestCase):
             self.assertTrue(all(start+45<=x<=end-45 for x in points))
             counts+=len(points);start=end
         self.assertEqual(counts,21)
-        self.assertIn('Math.Abs(delta)<=Leash',WORLD)
+        self.assertIn('float limit=Square?Math.Max(Leash,Math.Abs(oldL-oldR)):Leash;',WORLD)
+        self.assertIn('Math.Abs(delta)<=limit',WORLD)
         self.assertIn('Length+FinishMargin-1280',WORLD)
         self.assertIn('Enemies.TrueForAll(e=>e.Wave!=wave||e.Body.Health<=0)',WORLD)
         # Camera is the midpoint with clamped bounds; verify it keeps both
@@ -62,8 +63,10 @@ class SharedRaceSourceChecks(unittest.TestCase):
         self.assertNotIn('ConfigureWindowsCheck',branch)
         self.assertIn('session=GameSession.StartSharedRace(data)',branch)
         self.assertIn('if(SharedRace!=null)return;\n            if(competition!=null)return;',PLAYER)
-        self.assertIn('session!=null&&game!=null',CURSOR)
-        self.assertIn('if(SharedRace!=null){unfocused=!focus;if(!focus)SharedRace.Paused=true;return;}',PLAYER)
+        self.assertIn('Application.isFocused && !isolatedCheck',CURSOR)
+        self.assertNotIn('session.',CURSOR)
+        self.assertNotIn('game.',CURSOR)
+        self.assertIn('if(SharedRace!=null){unfocused=!focus;if(!focus){SharedRace.Paused=true;if(music)music.Pause();}return;}',PLAYER)
         self.assertIn('if(manual||split)return false;',WORLD)
         self.assertNotIn('PlayerPrefs',WORLD)
     def test_native_test_registered(self):

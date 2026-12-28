@@ -142,6 +142,8 @@ namespace Kommunisty.Games1
         internal int MirrorPulse=>mirrorPulse+1;
         internal int MirrorPulses=>CurrentMirrorAttack.Pulses;
         int mirrorMove;
+        int[] mirrorOrder;
+        bool mirrorPreciseLanded;
         MirrorAttack CurrentMirrorAttack=>MirrorArsenal[mirrorMove];
         internal MirrorWeapon MirrorItem=>(MirrorWeapon)mirrorMove;
         internal int MirrorPattern=>CurrentMirrorAttack.High?1:0;
@@ -153,19 +155,34 @@ namespace Kommunisty.Games1
         float guardReset;
         internal bool MirrorParried;
         internal bool MirrorCounter=>MirrorRecovery>0&&!MirrorParried;
+        internal const int MirrorLessons=5;
+        internal const float MirrorPreciseWindow=.36f;
+        internal bool MirrorPreciseCounter=>mirrorOrder!=null&&MirrorStrikes>MirrorLessons&&MirrorCounter&&
+            !mirrorPreciseLanded&&MirrorRecovery>=MirrorRecoverySpan-MirrorPreciseWindow;
+
+        int NextMirrorMove()
+        {
+            if(mirrorOrder==null)return MirrorStrikes%MirrorArsenal.Length;
+            int index=MirrorStrikes<MirrorLessons?MirrorStrikes:MirrorLessons+(MirrorStrikes-MirrorLessons)%2;
+            return mirrorOrder[index];
+        }
+
         internal int MirrorPower(int raw){
             if(MirrorParried&&MirrorRecovery>0||guardReset>Time)return 0;
             var foe=Enemies[0];
             // The slow two-shot gun earns a heavier counter when the player closes the distance.
             if(MirrorCounter&&Flow.Selected=="obrez"&&Math.Abs(foe.World-WorldX)<420)raw+=3;
-            // Both phase changes and the complete arsenal rotation must play. Two
-            // renewed attacks give the final phase time to breathe even with a fully upgraded gun.
+            // Both phase changes and the complete arsenal play, including both favorites.
             int floor=MirrorStrikes<2?2*foe.MaxHealth/3+1:MirrorStrikes<5?foe.MaxHealth/3+1:
-                18*Math.Max(0,MirrorArsenal.Length+2-MirrorStrikes);
+                mirrorOrder==null?18*Math.Max(0,MirrorArsenal.Length+2-MirrorStrikes):
+                MirrorStrikes<MirrorLessons+2?28:0;
+            bool precise=MirrorPreciseCounter;
             int power=MirrorThreat?(AutoMold?3:1):MirrorCounter?Math.Min(17,raw+(AutoMold?6:3)):
                 Math.Min(8,(raw+1)/2+(AutoMold?3:1));
+            if(precise)power+=18;
             int hit=Math.Min(power,Math.Max(0,foe.Health-floor));
             if(hit==0)return 0;
+            if(precise)mirrorPreciseLanded=true;
             guardReset=Time+(MirrorCounter?(AutoMold?.12f:.145f):.18f);
             return hit;
         }
@@ -174,6 +191,7 @@ namespace Kommunisty.Games1
 
             hullReserve=4;hullTime=0;
             MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorRecoverySpan=MirrorFlash=0;
+            mirrorOrder=null;mirrorPreciseLanded=false;
             mirrorTarget=mirrorStart=mirrorSource=0;
             mirrorRearm=.68f;mirrorMove=mirrorPulse=mirrorAttackPhase=MirrorStrikes=0;MirrorImpactZone=default;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=hoodShotDelay=0;
@@ -186,6 +204,7 @@ namespace Kommunisty.Games1
         }
         void BeginLast(){
             ResetLast();
+            if(Duel)mirrorOrder=FavoriteMirrorOrder();
             var pack=new List<Foe>();
             void Add(LastKind kind,int distance,int life){
                 var e=new Foe((int)origin+distance,0){Kind=kind,MaxHealth=life,Health=life,Cooldown=.95f+pack.Count*.09f};
@@ -320,7 +339,7 @@ namespace Kommunisty.Games1
                 MoveMirror(e,Math.Max(player+BossGap(e),Math.Min(goal-45,mirrorSource+CurrentMirrorAttack.Retreat)),330*dt,dt);
                 return;
             }
-            int move=MirrorStrikes%MirrorArsenal.Length;
+            int move=NextMirrorMove();
             var next=MirrorArsenal[move];
             if(!MirrorThreat){
                 float distance=e.World-player;
@@ -336,6 +355,7 @@ namespace Kommunisty.Games1
                 mirrorStart=e.World;
                 mirrorSource=player+next.Standoff;
                 MirrorParried=false;
+                mirrorPreciseLanded=false;
                 float warning=Math.Max(.56f,(next.Warning+.09f)*WarningScale-.045f*(phase-1));
                 if(next.High){
                     // Finish any shot already committed before the slide window opens.

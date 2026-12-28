@@ -76,7 +76,7 @@ namespace Kommunisty.Games1
             stage.FrameCast(game);
             if(motion&&!game.TwinScene)stage.KickCamera(game);
             if(motion&&!game.SuppressBlood&&!game.Lost&&!game.PanelOpen){
-                if(game.Blood.Lens.Count>0&&(game.OnRoad||game.Id=="01.11"))stage.LensBlood(game.Blood.Lens);
+                if(game.InkProbe!="lens"&&game.Blood.Lens.Count>0&&(game.OnRoad||game.Id=="01.11"))stage.LensBlood(game.Blood.Lens);
                 if(game.OnRoad&&game.SprayLeft>0)
                     stage.BloodPrint(SliceGame.SprayDuration-game.SprayLeft,game.SprayX,game.SprayY,game.SpraySeed);
                 else if(game.Id=="01.11"&&game.Beat==0&&game.Time>=OfficerBurstStart&&game.Time<1.23f)
@@ -102,7 +102,7 @@ namespace Kommunisty.Games1
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
             if((game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f){
-                string aid=!game.BagAvailable?"":game.Drinks>0?"    1 · Кипяток":game.Medkits>0?"    2 · Самогонка":"    Найдите кипяток";
+                string aid=!game.BagAvailable?"":game.Drinks>0?"    1 · Кипяток":game.MoonshineUnlocked&&game.Medkits>0?"    2 · Самогонка":"    Найдите кипяток";
                 stage.Box(349,79,582,33,"931D19","У Ленина заканчивается жизнь!"+aid,18,"FFF3C9");
             }
             if(game.OnRoad||game.Arena)stage.ChainBadge(game);
@@ -441,6 +441,10 @@ namespace Kommunisty.Games1
             }
         }
         void Player(SliceGame g){
+            if(g.UpperFlight){
+                Blot(g.X,547-g.Height,77,"E9A64C28");
+                Blot(g.X,547-g.Height,55,"FFD78E33");
+            }
             int start=marks.Count;
             playerGroup=true;PlayerPose(g);playerGroup=false;
             float shift=LockedX(g.X)-g.X;
@@ -453,9 +457,15 @@ namespace Kommunisty.Games1
             // The rear sleeve is drawn before the body, but is not the head anchor.
             var body=marks[start];
             if(start+1<marks.Count&&(marks[start+1].art=="torso"||marks[start+1].art=="maxim"))body=marks[start+1];
-            Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
+            Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Flying?612-256*g.FigureScale-g.Height:g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
         }
         void PlayerPose(SliceGame g){
+            if(g.Flying){
+                // Keep the complete print together during the throw.
+                Art("run",g.X,612,236,1024,0,1536,512,g.Facing<0);
+                Anchor(.5f,.5f,g.X,494,g.UpperFlight?-17:-39);
+                return;
+            }
             if(g.Chapter>=6&&LinePose(g))return;
             float x=g.X;bool f=g.Facing<0;
             if(!g.Grounded&&!g.Sliding){

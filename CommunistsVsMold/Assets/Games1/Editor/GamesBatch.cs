@@ -248,10 +248,10 @@ public static class GamesBatch
             if(g.CanHit&&g.Reloading){yield return null;continue;}
             if(g.CanHit&&!g.Flash&&!g.Sliding&&!g.Switching){
                 var foe=g.Nearest;
-                int hp=foe.Health;
+                int hp=foe.Health,damage=g.RoadPowerAt(foe);
                 int x=(int)(foe.World-g.CameraX), y=(int)((foe.Top+foe.Foot)/2+g.CameraLift);
                 foreach(var k in Click(x,y))yield return k;
-                Require(g.HitTarget&&foe.Health==Math.Max(0,hp-g.RoadPower),
+                Require(g.HitTarget&&foe.Health==Math.Max(0,hp-damage),
                     $"aim and damage at {x},{y} hp={hp}->{foe.Health} hit={g.HitTarget} flash={g.Flash}");
                 if(g.Defeated==0)snap="battle";
                 // A pistol shot may already have ended during the four-frame mouse click.
@@ -361,8 +361,8 @@ public static class GamesBatch
         Require(g.Id=="02.09"&&g.WorldX>=13400,"long square");
         foreach(var k in Pulse(Key.E))yield return k;
         Require(g.Flow.FoundSecret,"Ibrahim");
-        yield return K(Key.X);yield return null;snap="pistol-shot";yield return null;
-        Require(g.ShotLeft>0&&g.ShotItem=="pistol","pistol via X");
+        yield return K(Key.F);yield return null;snap="pistol-shot";yield return null;
+        Require(g.ShotLeft>0&&g.ShotItem=="pistol","pistol via F");
         for(int i=0;i<8;i++)yield return null;
         foreach(var k in Pulse(Key.Q,8))yield return k;
         Require(g.Flow.Selected=="obrez","switch back");

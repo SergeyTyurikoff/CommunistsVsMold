@@ -27,13 +27,17 @@ namespace Kommunisty.Games1
                 $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
             var extra=activeSegment?savedRun:run;
             if(!extra.Empty)body+="|"+extra.Pack();
+            int[] uses=activeSegment?savedUsage:weaponUsage;
+            int route=activeSegment?savedSquareRoute:squareRoute;
+            if(route!=0||Array.Exists(uses,n=>n>0))body+="|m:"+route+","+string.Join(",",uses);
+            if(Pack.Reserve>=0)body+="|r:"+Pack.SavePair();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
 
         // Restore into a fresh game. Validate the entire record before changing game state.
         internal bool RestoreCheckpoint(string payload)
         {
-            if (string.IsNullOrEmpty(payload) || payload.Length > 256)
+            if (string.IsNullOrEmpty(payload) || payload.Length > 352)
                 return false;
             int end = payload.LastIndexOf('|');
             if (end < 0 || payload.Length - end != 9)
@@ -47,14 +51,33 @@ namespace Kommunisty.Games1
             if(fields.Length<12)return false;
             string extra=null;
             bool newCurve=fields[0]==CheckpointVersion;
+            int reserve=-1,partner=-1;
+            if(newCurve&&fields[fields.Length-1].StartsWith("r:",StringComparison.Ordinal)){
+                if(!PackGrid.ReadPair(fields[fields.Length-1].Substring(2),out reserve,out partner)||reserve<0)
+                    return false;
+                Array.Resize(ref fields,fields.Length-1);
+            }
+            int[] uses=null;
+            int route=0;
+            if(newCurve&&fields[fields.Length-1].StartsWith("m:",StringComparison.Ordinal)){
+                string[] memory=fields[fields.Length-1].Substring(2).Split(',');
+                if(memory.Length!=8||!TryCheckpointInt(memory[0],3,out route))return false;
+                uses=new int[7];
+                for(int i=0;i<uses.Length;i++)
+                    if(!TryCheckpointInt(memory[i+1],int.MaxValue,out uses[i]))return false;
+                Array.Resize(ref fields,fields.Length-1);
+            }
             bool extended=fields[0]=="6",hasOrders=extended||fields[0]=="5";
             if(fields.Length==18&&(newCurve||fields[0]=="4"||hasOrders)){
                 extra=fields[17];Array.Resize(ref fields,17);
                 if(newCurve){
                     int count=extra.Split(',').Length;
-                    extended=count==17;hasOrders=extended||count==11;
+                    extended=count==17||count==18;hasOrders=extended||count==11;
                     if(count!=10&&!hasOrders)return false;
-                }else fields[0]="3";
+                }else{
+                    if(extra.Split(',').Length==18)return false;
+                    fields[0]="3";
+                }
             }
             RunLog restored=default;
             bool legacy=fields.Length==12 && fields[0]=="1";
@@ -106,6 +129,8 @@ namespace Kommunisty.Games1
                 return false;
 
             ResetStage();
+            Pack.SetPair(reserve,partner);
+            ImportWeaponUsage(uses);squareRoute=route;
             TeaTaken=tea;
             run=restored;growth=stats;
             Upgrades=prints;

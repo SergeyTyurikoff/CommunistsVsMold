@@ -62,6 +62,21 @@ namespace Kommunisty.Games1
                 float r=3+i%5;
                 Box(18+i*19%77,701-(i*7%23),r,r,i%3==0?"95B548E3":"51642AD1");
             }
+            if(g.Infection>=.38f){
+                // Mycelium spreads from the edge towards the face in three stages.
+                int branches=g.Infection>=.78f?3:g.Infection>=.58f?2:1;
+                for(int i=0;i<branches;i++){
+                    int side=i==1?-1:1;
+                    float x=side<0?120:18,y=688-24*i;
+                    for(int j=0;j<4;j++){
+                        float end=x+side*(5+j*2),top=y-(j%2==0?8:3);
+                        Stroke(x,y,end,top,2.4f,"92C845DD");
+                        if(j%2==1)Stroke(x,y,x+side*2,y-9,1.7f,"D7E771E0");
+                        x=end;y=top;
+                    }
+                    Blot(x,y,3.8f,"BBCD4D");
+                }
+            }
             if(g.Flicker){
                 for(int i=0;i<5;i++)Box(15,622+i*17,106,2,"D5ED8970");
             }
@@ -874,6 +889,7 @@ namespace Kommunisty.Games1
             string color=now?Red:Gold;
             string weapon=TwinWeaponLabel(g.MirrorItem);
             if(g.MirrorPulses>1)weapon+=$"   {g.MirrorPulse}/{g.MirrorPulses}";
+            if(g.EchoingPlayer)Box(523,66,234,22,Red,"ВАШ ПРИЁМ",14,Cream);
             Box(523,88,234,25,Black,weapon,15,Gold);
             Box(523,113,234,33,Black,high?"S   /   ПОДКАТ":"W   /   ПРЫЖОК",19,now?Cream:Gold);
             Box(523,146,234,4,DarkBrass);
@@ -1000,7 +1016,7 @@ namespace Kommunisty.Games1
             if(g.MirrorThreat)TwinWarning(g);
             else if(g.MirrorRecovery>0){
                 string color=g.MirrorCounter?Gold:Cream;
-                Box(523,88,234,30,Black,g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
+                Box(523,88,234,30,g.MirrorPreciseCounter?Leaf:Black,g.MirrorPreciseCounter?"ТОЧНЫЙ КОНТРУДАР":g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
                 Box(523,118,234*Unit(g.MirrorRecovery/g.MirrorRecoverySpan),4,color);
                 if(g.MirrorParried){
                     Stroke(other-67,423,other-86,544,7,Gold);

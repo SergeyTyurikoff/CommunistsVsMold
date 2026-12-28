@@ -17,7 +17,7 @@ namespace Kommunisty.Games1
             BeginField(g);
             RoofDeck(g);
             foreach(var roof in g.ActiveCanopies)
-                if(roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
+                if(roof!=g.RoofCover&&roof.Right>g.CameraX-60&&roof.Left<g.CameraX+1340)DrawCanopy(g,roof);
         }
 
         // Rotate about the printed figure's centre. Both renderers pivot at the upper left.
@@ -103,6 +103,10 @@ namespace Kommunisty.Games1
                 else Shock(g.CounterX,1-g.Echo/.3f);
             }
             if(g.Id!="05.03")return;
+            if(g.RoofCover!=null){
+                RoofCoverDeck(g);
+                RoofBypassSigns(g);
+            }
             if(g.EngineHP==0){
                 Art("minitrain",SliceGame.RoofEnd-g.CameraX+100,612,94,width:220);return;
             }
@@ -162,6 +166,26 @@ namespace Kommunisty.Games1
             Box(451,109,378*health,11,g.EnginePhase==3?HazardGold:Gold);
             PhaseTicks(451,109,378,11);
             for(int i=warningStart;i<marks.Count;i++)marks[i].y-=g.CameraLift;
+        }
+        void RoofBypassSigns(SliceGame g)
+        {
+            if(!g.RoofPrizeTaken){
+                float prizeX=g.RoofHighExit.Center-g.CameraX,prizeY=612-g.RoofHighExit.Height-19;
+                if(prizeX>=0&&prizeX<1280){
+                    Cutout(prizeX-13,prizeY-13,26,26,Ink,0,13,13,0,26,13,13,26);
+                    Cutout(prizeX-9,prizeY-9,18,18,Sun,0,9,9,0,18,9,9,18);
+                }
+            }
+            if(g.Lost||g.PanelOpen)return;
+            float y=122-g.CameraLift;
+            if(g.RoofPrizeFlash>0){
+                Box(36,y,346,32,Black,$"ХРУПКАЯ КРЫША   +{SliceGame.RoofRiskPrize} МОНЕТ",16,Sun);
+                return;
+            }
+            if(g.RoofPrizeTaken||g.WorldX<5350||g.WorldX>=SliceGame.RoofCoverEnd)return;
+            Box(36,y,365,31,Black,g.Height<270?$"ВЕРХ ↑  ПОДСКОК  ·  +{SliceGame.RoofRiskPrize} МОНЕТ":
+                "ВЕРХ ↑  ХРУПКАЯ КРЫША  ·  ПРЫГАЙТЕ",15,Sun);
+            Box(36,y+33,365,31,Black,"НИЗ →  ЗАПРЫГНИТЕ НА НАСТИЛ С УКРЫТИЕМ",14,"DBEBC1");
         }
         void Breach(float x,float w){
             Cutout(x-w/2,541,w,81,Ink,0,45,w*.22f,6,w*.79f,0,w,38,w*.83f,80,w*.14f,80);
