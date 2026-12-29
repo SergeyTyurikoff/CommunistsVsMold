@@ -181,10 +181,13 @@ namespace Kommunisty.Games1
                     pose.Running=beat>0;
                     pose.Stride=Math.Max(0,beat-1)*40;
                     var layers=SliceStage.Compose(pose);
-                    Expect(layers.Any(m=>m.art=="torso"&&m.flip==(side<0))
-                        &&layers.Count(m=>(m.art=="run"&&m.l==1127||m.art=="poses"&&m.l==125)&&m.flip==(side<0))==1
-                        &&layers.Any(m=>beat==0?m.art=="poses"&&m.l==125:m.art=="run"&&m.l==1127)
-                        &&layers.Any(m=>m.art=="arms"&&m.flip==(side<0)),weapon+" shoulder, stride "+beat+" direction "+side);
+                    var support=layers.Single(m=>m.art=="run"&&m.l==1336&&m.artTint=="B4A39A");
+                    var torso=layers.Single(m=>m.art=="torso");
+                    var firingArm=layers.Single(m=>m.art=="arms"&&!m.equipmentIcon);
+                    Expect(support.flip==(side<0)&&torso.flip==support.flip&&firingArm.flip==support.flip
+                        &&Math.Abs(support.angle-firingArm.angle)>5
+                        &&layers.IndexOf(support)<layers.IndexOf(torso)&&layers.IndexOf(torso)<layers.IndexOf(firingArm),
+                        weapon+" separate shoulders, stride "+beat+" direction "+side);
                 }
             }
             Console.WriteLine("PASS 188 armed poses: 3 weapons, 2 directions, idle and 8 strides");
@@ -228,7 +231,7 @@ namespace Kommunisty.Games1
             g.Flow.RestoreSelection("obrez");
             Expect(g.Input("jump"),"armed jump");g.Tick(.1f,-1);
             var airborne=SliceStage.Compose(g);
-            Expect(airborne.Any(m=>m.art=="run"&&m.l==1127&&m.flip)&&airborne.Any(m=>m.art=="torso"&&m.flip)&&airborne.Any(m=>m.art=="arms"&&m.flip),"armed left airborne body and weapon separate");
+            Expect(airborne.Any(m=>m.art=="run"&&m.l==1336&&m.artTint=="B4A39A"&&m.flip)&&airborne.Any(m=>m.art=="torso"&&m.flip)&&airborne.Any(m=>m.art=="arms"&&m.flip),"armed left airborne body and weapon separate");
 
             void ShotSupport(SliceGame game,Canopy deck,bool soil=false){
                 var visited=new HashSet<Canopy>();bool pit=false;
