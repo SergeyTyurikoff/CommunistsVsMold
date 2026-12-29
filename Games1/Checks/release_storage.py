@@ -158,7 +158,14 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--publish', type=Path)
     cli.add_argument('--clean', action='store_true')
+    cli.add_argument('--verify', type=Path, metavar='BUILD', help='verify one Windows release without writing')
     args = cli.parse_args()
+    if args.verify:
+        if args.publish or args.clean:
+            cli.error('--verify is read-only and cannot accompany --publish or --clean')
+        build = args.verify.absolute()
+        print(build.name, len(verify(build, archive(build))), 'files OK')
+        return
     if not args.publish and not args.clean:
         for build in CAP.glob('Release*/Win*'):
             if BUILD.fullmatch(build.name) and archive(build).is_file():
