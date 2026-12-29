@@ -70,6 +70,7 @@ namespace Kommunisty.Games1
         // Ease in at the square. Permanent capacity never drops under an active formation.
         int CrowdTier=>Chapter<=2?0:!HasFungus?1:Chapter<=4?2:Chapter<=7?3:4;
         internal int RushCap=>5+Difficulty+CrowdTier*2;
+        internal bool MoldHunt => Mutant && !Arena && HordeRoad && fungusPacks>0 && !Lost;
         int fungusPacks;
         float packDelay;
         bool fungusBurst;
@@ -204,7 +205,7 @@ namespace Kommunisty.Games1
         void MushroomPack(float next,float dt){
             packDelay=Math.Max(0,packDelay-dt);
             if(!Mutant){fungusBurst=false;return;}
-            if(!HordeRoad||InVault||Exhibition||Training||!HasFungus||RivalActive||fungusPacks>=2||
+            if(!HordeRoad||InVault||Exhibition||Training||!HasFungus||RivalActive||fungusPacks>=(Chapter>=8?3:2)||
                 (Id=="05.03"&&next>TrackStart-820)||WhiteMarch&&!UsedFog||packDelay>0)return;
             if(!fungusBurst){
                 fungusBurst=true;packDelay=.10f;
@@ -213,22 +214,25 @@ namespace Kommunisty.Games1
             int direction=Facing<0?-1:1;
             float limit=direction>0?goal-next:next-origin;
             if(limit<395||Height>160)return;
-            int count=Math.Min(Math.Min(5+CrowdTier,(int)((limit-215)/68)),RushCap-RushAlive);
+            int count=Math.Min(Math.Min(6+CrowdTier,(int)((limit-215)/68)),RushCap-RushAlive);
             if(count<2)return;
             var expanded=Enemies;
             int start=expanded.Length;
             Array.Resize(ref expanded,start+count);
             for(int i=0;i<count;i++){
-                float target=next+direction*(195+68*i);
+                bool rear=i%4==3 && (direction>0?next-origin:goal-next)>=545;
+                int approach=rear?-direction:direction;
+                float target=rear?next+approach*(325+28*i):next+direction*(195+68*i);
                 var e=AddFighter(target,i%3==1?Foe.Courier:0,true);
-                e.Active=true;e.Direction=-direction;e.Cooldown=.55f+.06f*i;
-                e.Hop=HopDuration;e.HopFromX=target+direction*95;
+                e.Active=true;e.Direction=-approach;e.Cooldown=.55f+.06f*i;
+                e.PounceEnabled=Chapter>=8&&e.Style==Foe.Courier;
+                e.Hop=HopDuration;e.HopFromX=target+approach*95;
                 e.HopFromY=150+35*(i%3);e.HopToX=target;e.HopToY=0;
                 e.World=e.HopFromX;e.Rise=e.HopFromY;
                 SetFoeLevel(e,Level);
                 expanded[start+i]=e;
             }
-            Enemies=expanded;fungusPacks++;packDelay=1.40f;
+            Enemies=expanded;fungusPacks++;packDelay=1.23f;
         }
 
         void CrowdStep(float next,float dt){

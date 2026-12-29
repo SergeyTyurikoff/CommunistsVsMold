@@ -46,7 +46,7 @@ namespace Kommunisty.Games1
         private float time, clock, x, height, stepDistance, hurt, water, oil;
         private float airKick;
         private int crashes;
-        private int coins, defeated, foeHealth, boss, attempt, scattered;
+        private int doses, bottles, coins, defeated, foeHealth, boss, attempt, scattered;
         private bool arena, road, field, lost, grounded, sliding, dashing, mushroom, stepping;
         private bool rush, critical;
         private bool reloading;
@@ -284,7 +284,8 @@ namespace Kommunisty.Games1
                 if (g.Defeated == defeated && g.Coins > coins)
                     cues |= Bit(Cue.Coin);
             }
-            if (g.WaterFlash > (sameGame ? water : 0))
+            if (g.WaterFlash > (sameGame ? water : 0) ||
+                liveFrame && (g.GreenDoses > doses || g.Medkits > bottles))
                 cues |= Bit(Cue.Water);
 
             game = g;
@@ -314,6 +315,8 @@ namespace Kommunisty.Games1
             defeated = g.Defeated;
             coins = g.Coins;
             water = g.WaterFlash;
+            doses = g.GreenDoses;
+            bottles = g.Medkits;
             arena = g.Arena;
             boss = g.Boss;
             oil = g.OilFlight;

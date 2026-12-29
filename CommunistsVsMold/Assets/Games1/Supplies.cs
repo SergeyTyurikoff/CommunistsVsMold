@@ -10,7 +10,7 @@ namespace Kommunisty.Games1
         private const int StartingCoins = 14, CoinLimit = 999;
         internal const int WaterLimit = 6, WaterHealing = 18;
         // The legacy medkits field now holds bottles of moonshine.
-        internal const int MedkitLimit = 2, MoonshineHealing = 36;
+        internal const int MedkitLimit = 2, MoonshineHealing = 42;
 
         private SupplyPanel supplyPanel;
         private int drinks, medkits;
@@ -23,7 +23,11 @@ namespace Kommunisty.Games1
         internal int Medkits => medkits;
         internal bool CanAddWater => !Flow.Campaign.ItemsConfiscated && drinks < WaterLimit;
         internal bool MoonshineUnlocked => Flow.Campaign.Skills.Contains("turbo");
-        internal int MoonshinePrice => 2 * WaterPrice;
+        internal int MoonshinePrice => WaterPrice + WaterPrice / 2;
+        internal bool CanAddMoonshine => MoonshineUnlocked && !Flow.Campaign.ItemsConfiscated && medkits < MedkitLimit;
+        internal bool CanDrinkMoon => BagAvailable && MoonshineUnlocked && medkits > 0 && Life < MaxLife;
+        internal int WaterRecovery => WaterHealing + HealBonus;
+        internal bool PreferMoon => CanDrinkMoon && (drinks == 0 || MaxLife - Life >= Math.Min(WaterRecovery + 12, MoonshineHealing));
         internal bool BagAvailable => !Exhibition&&!TwinScene&&!Flow.Campaign.ItemsConfiscated && !Lost && !Flow.Done && Id != "03.12"
             && (OnRoad || Arena || Id == "03.05" || Id == "02.09" && !CellarOpen);
         // Keep the first kiosk, stops before major fights, and the two kiosks on the Shawarma approach.
@@ -46,7 +50,7 @@ namespace Kommunisty.Games1
         private void ResetBag()
         {
             run=default;growth=default;ArchiveOpen=false;ClearReport();
-            Upgrades=0;CellarOpen=TeaTaken=false;
+            Upgrades=0;PounceHistory=0;CellarOpen=TeaTaken=false;
             Coins = StartingCoins;
             drinks = medkits = 0;
             SaveBag();
@@ -56,7 +60,7 @@ namespace Kommunisty.Games1
         {
             ResetKitTimers();
             savedRun=run;savedGrowth=growth;
-            Array.Copy(weaponUsage,savedUsage,7);savedSquareRoute=squareRoute;
+            Array.Copy(weaponUsage,savedUsage,7);savedSquareRoute=squareRoute;savedPounces=PounceHistory;
             savedPrints=Upgrades;
             bagCheckpoint = (Coins, drinks, medkits);
             SetSupplyPanel(SupplyPanel.Closed);
@@ -66,7 +70,7 @@ namespace Kommunisty.Games1
         {
             ResetKitTimers();
             run=savedRun;growth=savedGrowth;
-            ImportWeaponUsage(savedUsage);squareRoute=savedSquareRoute;
+            ImportWeaponUsage(savedUsage);squareRoute=savedSquareRoute;PounceHistory=savedPounces;
             Upgrades=savedPrints;
             (Coins, drinks, medkits) = bagCheckpoint;
             SetSupplyPanel(SupplyPanel.Closed);
@@ -128,7 +132,7 @@ namespace Kommunisty.Games1
                 case "quickWater" when BagAvailable && !PanelOpen:
                     return UseDose(ref drinks, WaterHealing + HealBonus);
                 case "useMoon" when MoonshineUnlocked && (BagOpen || StoreOpen):
-                case "quickMoon" when MoonshineUnlocked && BagAvailable && !PanelOpen:
+                case "quickMoon" when CanDrinkMoon && !PanelOpen:
                     if(!UseDose(ref medkits, MoonshineHealing))return false;
                     // Buying, selling, cancelling or drinking at full health must not infect.
                     run.doses=Math.Min(99,run.doses+1);
@@ -146,6 +150,14 @@ namespace Kommunisty.Games1
                 return false;
 
             drinks++;
+            return true;
+        }
+
+        bool TryAddMoonshine()
+        {
+            if (!CanAddMoonshine) return false;
+            medkits++;
+            MarkMove("САМОГОНКА В РЮКЗАКЕ   /   2",1.25f);
             return true;
         }
 

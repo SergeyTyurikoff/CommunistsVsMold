@@ -95,7 +95,7 @@ internal static class ArcadeChecks
         g.Enemies[1]=new SliceGame.Foe(625,1){Health=1};
         Check(g.Input("fire")&&g.Chain==2&&g.DropCount==2&&g.Coins==cash,"double kill");
         for(int i=0;i<180&&g.WorldX<620;i++)g.Tick(1f/60,1);
-        Check(g.DropCount==0&&g.Drinks==1&&g.Medkits==0,"collect kettle and coin, not medkit");
+        Check(g.DropCount==0&&g.Drinks==0&&g.Medkits==1&&g.GreenDoses==0,"collect bottle and coin without drinking");
         for(int i=0;i<250;i++)g.Tick(1f/60,0);
         Check(g.Chain==0&&g.Input("retry")&&g.Drinks==0&&g.Medkits==0,"chain expiry and rollback");
 

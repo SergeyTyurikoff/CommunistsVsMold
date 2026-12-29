@@ -16,9 +16,10 @@ namespace Kommunisty.Games1
             internal float Reach=>Upper?212:278;
             internal float Swing=>Math.Max(0,(Recovery-1.42f)/.28f);
         }
-        Titan bruiser,miner;
+        Titan bruiser,miner,murinoTitan;
         internal bool InVault {get;private set;}
-        internal Titan Giant=>OnRoad&&!InDrain&&Id=="02.08"?(InVault?miner:bruiser):null;
+        internal Titan Giant => !OnRoad || InDrain ? null :
+            Id=="02.08" ? (InVault?miner:bruiser) : Id=="10.03" && !InVault ? murinoTitan : null;
         internal int Slams,Collapses;
         internal bool TitanAimsAtGrate => Giant is { Upper: false, Hp: > 0 } t &&
             HasStationPit && !StationPitOpen && t.At - t.Reach <= PitRight && t.At >= PitRight;
@@ -27,6 +28,7 @@ namespace Kommunisty.Games1
             ResetVault();
             bruiser=new Titan(13060,false);
             miner=new Titan(1690,true);
+            murinoTitan=new Titan(MurinoEnd-445,true);
         }
 
         bool TitanShot(){

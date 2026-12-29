@@ -225,6 +225,7 @@ namespace Kommunisty.Games1
                 return;
             }
             strikeTarget=null;
+            if(!Exhibition&&!TwinScene)PounceHistory=Math.Min(99,PounceHistory+1);
             PounceHitX=target.World;PounceHitY=feet;StrikeCount=1;
             Damage(target,OrdinaryImpactFoe(target)?target.Health:2);
             ThrowFoe(target,strikeFacing,340);

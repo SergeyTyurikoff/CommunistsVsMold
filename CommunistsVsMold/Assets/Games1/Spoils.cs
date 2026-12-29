@@ -44,6 +44,7 @@ namespace Kommunisty.Games1
         private readonly HashSet<Foe> spoilsDefeated = new HashSet<Foe>();
         private float chainTime;
         private int kettleCandidates, coinCandidates, cashChain;
+        private bool bottledThisRoad;
 
         internal int Chain { get; private set; }
         private bool TutorialSpoils => Training || Id == "02.03";
@@ -65,6 +66,7 @@ namespace Kommunisty.Games1
             ComboPulse=0;
             spoilsDefeated.Clear();
             kettleCandidates=coinCandidates=0;
+            bottledThisRoad=false;
             roadCashVictories=0;
             BreakChain();
         }
@@ -84,6 +86,9 @@ namespace Kommunisty.Games1
                 return;
 
             // Reinforcements contribute to combat chains and wave rewards.
+            bool bottle = !Lost && !bottledThisRoad && OnRoad && Chapter >= 4 &&
+                BagAvailable && CanAddMoonshine && !e.Reinforcement && e.Kind == LastKind.Plain &&
+                (Drinks <= 1 || Life < MaxLife * .55f);
             if (!e.Reinforcement)
             {
                 bool water = e.Style is Foe.Courier or 0;
@@ -92,13 +97,14 @@ namespace Kommunisty.Games1
                 bool drops = water
                     ? (Chapter<=4 ? kettleCandidates++ % 2 == 0 : kettleCandidates++ == 0)
                     : TutorialSpoils || coinCandidates++ % 3 == 0;
-                if (drops)
+                if (drops || bottle)
                 {
                     Canopy deck = null;
                     foreach (var roof in ActiveCanopies)
                         if (roof.Height > (deck?.Height ?? 0) && roof.Height <= e.Rise && roof.Contains(e.World))
                             deck = roof;
-                    spoilsDrops.Add(new SpoilsDrop(e.World, water ? SpoilsKind.Water : SpoilsKind.Coin, deck));
+                    spoilsDrops.Add(new SpoilsDrop(e.World, bottle ? SpoilsKind.Medkit : water ? SpoilsKind.Water : SpoilsKind.Coin, deck));
+                    if (bottle) bottledThisRoad = true;
                 }
             }
 
@@ -150,7 +156,8 @@ namespace Kommunisty.Games1
                 var drop = spoilsDrops[i];
                 drop.FollowDeck(decks, dt);
                 if (Math.Abs(next - drop.World) > 48 || Math.Abs(Height - drop.Height) > 36 ||
-                    (drop.Kind == SpoilsKind.Water && !CanAddWater))
+                    (drop.Kind == SpoilsKind.Water && !CanAddWater) ||
+                    (drop.Kind == SpoilsKind.Medkit && !CanAddMoonshine))
                 {
                     spoilsDrops[i] = drop;
                     continue;
@@ -163,7 +170,7 @@ namespace Kommunisty.Games1
                         TryAddWater();
                         break;
                     case SpoilsKind.Medkit:
-                        Reward(1);
+                        TryAddMoonshine();
                         break;
                     case SpoilsKind.Coin:
                         Reward(1);

@@ -351,7 +351,7 @@ namespace Kommunisty.Games1
             int heal = moon ? SliceGame.MoonshineHealing : SliceGame.WaterHealing + g.HealBonus;
             bool unlocked = !moon || g.MoonshineUnlocked;
             int refund = price / 2;
-            string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "После первого превращения";
+            string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "Откроется в главе III";
             if(unlocked){
                 int gain=Math.Min(heal,Math.Max(0,(int)Math.Ceiling(g.MaxLife-g.Life)));
                 detail=moon?$"{count}/{limit}  +{gain} ОЗ  ·  плесень {Math.Round(g.Infection*100)} → {g.InfectionAfterDose}%":

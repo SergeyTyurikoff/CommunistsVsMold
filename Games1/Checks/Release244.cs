@@ -7,6 +7,67 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        public static void Release254(CampaignData data)
+        {
+            void Require(bool ok,string step){
+                if(!ok)throw new InvalidOperationException("254 "+step);
+            }
+            var road=Wave234Road(data,"10.03","mosin",MurinoEast);
+            Require(road.Goal==MurinoEnd&&road.Goal-road.WorldX==2600,"extended courtyard");
+            Require(road.ActiveCanopies.Any(deck=>deck.Height>=380)&&road.Giant!=null,"high route and giant");
+            Require(road.Enemies.Any(e=>e.Strain==FoeStrain.Sniper&&e.Rise>0)&&
+                road.Enemies.Any(e=>e.Strain==FoeStrain.Commander),"group roles");
+
+            road.medkits=0;
+            road.drinks=1;
+            road.Life=road.MaxLife-46;
+            var target=road.Enemies.First(e=>e.Kind==LastKind.Plain&&!e.Reinforcement);
+            road.WorldX=target.World;
+            target.Health=0;
+            road.DropSpoils(target);
+            int bottles=road.SpoilsDrops.Count(drop=>drop.Kind==SpoilsKind.Medkit);
+            Require(bottles==1,"scarcity bottle");
+            float life=road.Life;
+            road.SpoilsStep(road.WorldX,.02f);
+            Require(road.Medkits==1&&road.Life==life&&road.GreenDoses==0&&road.PreferMoon,"pick up without auto-use");
+            Require(road.Input("quickMoon")&&road.Life==life+MoonshineHealing&&road.Drinks==1&&
+                road.Medkits==0&&road.GreenDoses==1,"moonshine beside water");
+            Require(!road.Input("quickMoon")&&road.GreenDoses==1,"one bottle once");
+            var second=road.Enemies.First(e=>e!=target&&e.Kind==LastKind.Plain&&!e.Reinforcement);
+            second.Health=0;
+            road.DropSpoils(second);
+            Require(!road.SpoilsDrops.Any(drop=>drop.Kind==SpoilsKind.Medkit),"one bottle per road");
+
+            road.PounceHistory=11;
+            road.SaveBag();
+            string[] oldBoundary=road.Checkpoint().Split('|');
+            oldBoundary[3]="3830";
+            string body=string.Join("|",oldBoundary,0,oldBoundary.Length-1);
+            var restored=new SliceGame(data);
+            Require(restored.RestoreCheckpoint(body+"|"+CheckpointChecksum(body).ToString("X8"))&&
+                restored.WorldX==MurinoEast&&restored.PounceHistory==11,"244 Murino position migration and pounce history");
+            road.growth.xp=3380;
+            road.EarnVictory();road.EarnVictory();
+            Require(road.Level==9,"last rank reserved for approach");
+            var finale=Wave234Road(data,"11.01","mosin",220);
+            finale.growth.xp=3390;
+            finale.EarnVictory();
+            Require(finale.Level==10,"rank opens in XI");
+
+            var hunt=Wave234Road(data,"10.03","mosin",MurinoEast);
+            hunt.WorldX=MurinoEast+760;
+            Require(hunt.CanMutate&&hunt.Input("turbo"),"mold activation");
+            hunt.MushroomPack(hunt.WorldX,.2f);
+            hunt.MushroomPack(hunt.WorldX,.2f);
+            Require(hunt.MoldHunt&&hunt.Enemies.Any(e=>e.Wave&&e.HopFromY>120&&e.World<hunt.WorldX)&&
+                hunt.Enemies.Any(e=>e.Wave&&e.HopFromY>120&&e.World>hunt.WorldX),"hunt above and both sides");
+            float baseTime=hunt.Mutation;
+            var hunter=hunt.Enemies.First(e=>e.Wave&&e.Reinforcement);
+            for(int i=0;i<20;i++)hunt.ExtendMutation(hunter);
+            Require(Math.Abs(hunt.Mutation-baseTime-2.4f)<.002f,"bounded hunt extension");
+            Console.WriteLine("PASS 254: moonshine pickup and use, Murino layers and migration, late rank, bounded hunt");
+        }
+
         public static void Release244(CampaignData data)
         {
             void Require(bool ok,string step){

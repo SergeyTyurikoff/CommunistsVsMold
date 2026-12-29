@@ -62,6 +62,7 @@ namespace Kommunisty.Games1
                 Box(862,20,216,44,Gold,"C   /   Улучшить   +"+g.Points,18,Black,"stats");
             float duration=g.Arena?3:g.MoldRoad?SliceGame.RamDuration:6;
             if(g.Chapter==12)Gauge(685,1,"Плесень",Leaf);
+            else if(g.MoldHunt)Gauge(685,g.Mutation/9.3f,"ОХОТА    "+Math.Ceiling(g.Mutation)+" с",Leaf);
             else if(g.Chapter>=6)Gauge(685,g.AutoMold?g.Croc/5:g.Id=="07.03"?g.Charge:1,
                 g.Id=="07.03"?(g.AutoMold?"Крокодил   "+Math.Ceiling(g.Croc)+" с":g.CanSnap?"T    /    Крокодил":g.Mastered?"Второе дыхание  ·  +1 к удару":"Достоинство"):g.Baggage?"Без багажа":g.WhiteMarch?"Газомёт    /    E":"Смена    /    Q",Leaf);
             else if(g.Chapter==5)Gauge(685,g.BounceKnown?1-g.BounceDelay/2.5f:0,!g.BounceKnown?"Подскок    /    скоро":g.BounceDelay>0?"Подскок    "+g.BounceDelay.ToString("0.0")+" с":"Т    /    Подскок",Leaf);
@@ -72,19 +73,19 @@ namespace Kommunisty.Games1
             else if(!mold&&learned&&g.Charge>=1)Gauge(685,1,"Гриб  /  "+g.FungusBlock,DarkBrass);
             else Gauge(685,primed?1:mold?g.TurboTime/duration:g.Charge,
                 primed?"Гриб    /    готово":
-                g.Id=="03.11"?"Гриб":mold?"Гриб    "+Math.Max(g.TurboTime,g.Mutation).ToString("0.0")+" с":
+                g.Id=="03.11"?"Гриб":mold?(g.MoldHunt?"ОХОТА   ":"Гриб    ")+Math.Max(g.TurboTime,g.Mutation).ToString("0.0")+" с":
                 learned?"Гриб    "+(int)(100*g.Charge)+" %  ·  "+Math.Ceiling((1-g.Charge)*7)+" с":"Гриб    /    закрыто",mold?Leaf:"236356");
 
             Divider(387);
             bool needWater=g.BagAvailable&&!g.Lost&&g.Life<=g.MaxLife*.46f;
-            bool useMoon=g.Drinks==0&&g.MoonshineUnlocked&&g.Medkits>0;
-            string supplies=needWater?(g.Drinks>0?"1  /  КИПЯТОК":useMoon?"2  /  САМОГОНКА":"НАЙДИТЕ КИПЯТОК"):"ЗАПАСЫ";
+            bool useMoon=g.PreferMoon;
+            string supplies=needWater?(useMoon?"2  /  САМОГОНКА":g.Drinks>0?"1  /  КИПЯТОК":"НАЙДИТЕ ЛЕЧЕНИЕ"):"ЗАПАСЫ";
             Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
-                needWater?(g.Drinks>0?"quickWater":useMoon?"quickMoon":null):null);
+                needWater?(useMoon?"quickMoon":g.Drinks>0?"quickWater":null):null);
             Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
-            if(g.HasFungus)Slot(479,5,"2","quickMoon",heal&&g.Medkits>0,count:g.Medkits);
+            if(g.MoonshineUnlocked)Slot(479,5,"2","quickMoon",g.CanDrinkMoon,useMoon,count:g.Medkits);
             Slot(555,6,"I","bag",g.BagAvailable);
             Slot(631,7,"B","store",g.StoreAvailable);
 

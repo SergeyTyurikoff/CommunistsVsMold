@@ -68,7 +68,7 @@ namespace Kommunisty.Games1
             if(next==null)return;
             skipping=false;
             Game=next;Game.Difficulty=Difficulty;CutLeft=0;playingSeconds=0;
-            Screen=null;requested=null;lastCue=null;sounds=new Soundscape();
+            Screen=null;requested=null;lastCue=null;EndingSeconds=0;sounds=new Soundscape();
             next.EnterDialogue();
             sounds.Sample(next);
             if(action=="plus")Achievements|=512;
@@ -229,6 +229,7 @@ namespace Kommunisty.Games1
         double playingSeconds;
         internal string PlayingTime=>ClockText(Math.Max(1,(int)Math.Min(int.MaxValue,playingSeconds*1000)));
         bool skipping;
+        internal float EndingSeconds { get; private set; }
         internal float CutLeft {get;private set;}
         internal const float CutDuration=.48f;
         internal float InkTime { get; private set; }
@@ -261,11 +262,11 @@ namespace Kommunisty.Games1
             }
             if(InMatch&&(key=="retry"||click=="retry")){RestartBout();return;}
             if(AtEnding){
-                if(key=="journal"||key=="pause"||key=="close"||click=="journal"){Show("epilogue","home");return;}
-                if(key!="next"&&key!="restart")return;
-                key="restart";
-                click=null;
-                axis=0;
+                if(dt>0&&dt<1)EndingSeconds+=dt;
+                if(key=="journal"||key=="pause"||key=="close"||
+                    EndingSeconds>=3.5f&&(key=="next"||key=="restart"||click=="endReport"))
+                    Show("epilogue","home");
+                return;
             }
             if((key=="journal"||click=="journal"||key=="orders"||click=="orders")&&!InMatch&&!g.PanelOpen&&!g.Lost&&!g.Flow.Done&&!g.TwinScene){OpenBook(key=="orders"||click=="orders");return;}
             if(key=="pause"||click=="pause"||key=="close"&&!g.PanelOpen){Pause();return;}
@@ -424,7 +425,14 @@ namespace Kommunisty.Games1
         }
 
         internal static List<StageMark> SessionView(GameSession s){
-            if(s.AtEnding&&s.Screen==null)return Compose(s.Game,s.Camera);
+            if(s.AtEnding&&s.Screen==null){
+                var title=Compose(s.Game,s.Camera);
+                if(s.EndingSeconds<3.5f)return title;
+                var end=new SliceStage();
+                end.marks.AddRange(title);
+                end.Box(464,574,352,54,Black,"Итоги прохождения",23,Gold,"endReport");
+                return end.marks;
+            }
             var page=new SliceStage();
             if(s.Screen=="chapters"){page.RoutePrint(s);return page.marks;}
             if(s.Screen=="chapterPause"||s.Screen=="chapterResult"){page.RunPrint(s);return page.marks;}

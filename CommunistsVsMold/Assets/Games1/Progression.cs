@@ -68,9 +68,11 @@ namespace Kommunisty.Games1
         }
 
         void EarnVictory(){
-            // High-rank farming still pays, but a long campaign retains room for the last rank.
-            if(Chapter<11&&Level>=9&&run.wins%3!=0)return;
-            growth.xp = Math.Min(FloorXP(LevelCap), growth.xp + 10);
+            // Keep the last point for the approach to the quarry. Preserve older high-rank saves.
+            int ceiling = Chapter < 11 ? FloorXP(LevelCap) - 10 : FloorXP(LevelCap);
+            if (growth.xp >= ceiling) return;
+            if (Chapter < 10 && Level >= 9 && run.wins % 3 != 0) return;
+            growth.xp = Math.Min(ceiling, growth.xp + 10);
             if(Level>1&&run.seed==0)run.seed=1+(int)(CheckpointChecksum(Id+"."+CycleNumber+"."+savedRun.wins)%65535);
         }
 

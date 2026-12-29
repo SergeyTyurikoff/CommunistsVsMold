@@ -108,7 +108,7 @@ internal static class ProfileChecks
         Check(!d.Input("deal")&&d.Coins==money+6&&d.Life==before-3&&d.Deals==1&&d.Contract.Contains("выдано 6"),"pad false premium");
         Check(d.Input("retry")&&d.Deals==0&&d.Coins==money,"premium rollback");
         Check(d.Input("mutation"),"second mutation");
-        for(int i=0;i<65;i++)d.Tick(.1f,0);
+        for(int i=0;i<100;i++)d.Tick(.1f,0);
         Check(!d.Mutant&&d.Rest>0&&!d.Input("mutation"),"expiry");
         Console.WriteLine("G1-G4, slot isolation, remap, talents, mutations, masteries, street, journal and shop OK");
     }

@@ -359,7 +359,7 @@ namespace Kommunisty.Games1
                 string[] lines={"Победы на маршруте    "+g.Wins+"     •     Уровень    "+g.Level,
                     "Газеты    "+SliceGame.CountBits(g.NewsMask)+" / 12      •      Тайники    "+SliceGame.CountBits(g.CacheMask)+" / 12",
                     "Разговоры    "+SliceGame.CountBits(g.TalkMask)+"     •     Премии    "+g.Deals+"     •     Задания    "+SliceGame.CountBits(g.OrderMask)+" / 12",
-                    g.Deals>0?"Приказ № 0   /   На руки "+6*g.Deals+" мон.    •    Удержано "+54*g.Deals+"    •    −"+3*g.Deals+" ОЗ":"В графе «подпись» два одинаковых росчерка."};
+                    "Самогонка    "+g.GreenDoses+" доз    •    Наскоки    "+g.PounceHistory+"    •    Осталось    "+g.Coins+" мон."};
                 for(int i=0;i<4;i++)Box(144,245+i*57,992,51,null,lines[i],i==3?24:21,i==3?Gold:Ivory);
                 Box(144,491,992,46,null,"Новая игра + сохранит уровень, таланты и улучшения. Враги станут сильнее.",18,Lime);
                 B(161,563,307,64,"Новая игра +","plus");B(482,563,307,64,"В меню","home");B(803,563,307,64,"Вернуться","close");

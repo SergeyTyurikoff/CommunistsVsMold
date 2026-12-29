@@ -104,7 +104,7 @@ namespace Kommunisty.Games1
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
             if((game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f){
-                string aid=!game.BagAvailable?"":game.Drinks>0?"    1 · Кипяток":game.MoonshineUnlocked&&game.Medkits>0?"    2 · Самогонка":"    Найдите кипяток";
+                string aid=!game.BagAvailable?"":game.PreferMoon?"    2 · Самогонка":game.Drinks>0?"    1 · Кипяток":"    Найдите лечение";
                 stage.Box(349,79,582,33,"931D19","У Ленина заканчивается жизнь!"+aid,18,"FFF3C9");
             }
             if(game.OnRoad||game.Arena)stage.ChainBadge(game);

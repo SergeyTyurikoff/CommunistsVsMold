@@ -88,6 +88,7 @@ namespace Kommunisty.Games1
 
         internal float Mutation {get;private set;}
         internal float Rest {get;private set;}
+        float mutationExtension;
         internal bool Mutant=>Mutation>0||RoadRam||Arena&&Mushroom;
         internal bool CanMutate=>OnRoad&&Chapter>=5&&Chapter<=10&&HasFungus&&BagAvailable&&!Training&&!PanelOpen&&
             !Mushroom&&!AutoMold&&!Mounted&&!Sliding&&!Dashing&&!Switching&&!Flying&&!InVault&&StunLeft<=0&&Rest<=0;
@@ -96,7 +97,17 @@ namespace Kommunisty.Games1
         internal bool Tempted=>!Exhibition&&OnRoad&&Life>3&&Coins<=CoinLimit-6&&Chapter>=6&&Chapter<=10&&Infection>=.5f&&
             !WhiteMarch&&!ShawarmaFight&&!dealTaken&&Time>1.3f&&Time<6.5f;
         internal string Contract=>contractTime>0?"Из 60 выдано 6   /   −3 ОЗ":Tempted?"H   /   Приказ № 0   ·   Получить 60 монет":null;
-        void ResetPulse(){Mutation=Rest=contractTime=0;dealTaken=false;}
+        void ResetPulse(){Mutation=Rest=contractTime=mutationExtension=0;dealTaken=false;}
+
+        const float HuntTimeBonus = 2.4f;
+
+        void ExtendMutation(Foe foe)
+        {
+            if (Mutation <= 0 || !foe.Reinforcement || !foe.Wave || mutationExtension >= HuntTimeBonus) return;
+            float extension = Math.Min(Capital?.30f:.24f, HuntTimeBonus - mutationExtension);
+            mutationExtension += extension;
+            Mutation += extension;
+        }
         void PolicyTick(float dt){
             Rest=Math.Max(0,Rest-dt);Mutation=Math.Max(0,Mutation-dt);contractTime=Math.Max(0,contractTime-dt);
         }
@@ -127,11 +138,12 @@ namespace Kommunisty.Games1
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
+            ExtendMutation(e);
             if(!e.Reinforcement){
                 // Later roads count regular foes for cash. Restarting a road resets
                 // this cadence along with its treasury and enemies.
                 int paidVictories=Chapter<=3?run.wins:++roadCashVictories;
-                int basePay=Chapter<=2||paidVictories%(Chapter==3?2:4)==0||elite>0?1:0;
+                int basePay=Chapter<=2||paidVictories%(Chapter==3?2:Chapter>=8?5:4)==0||elite>0?1:0;
                 int commission=paidVictories%3==0?RareIncome+BonusCash+(Capital?1:0):0;
                 int dividend=HasCard(Dividend)&&paidVictories%4==0?4:0;
                 Reward((basePay+elite+commission+dividend)*(Mutant&&Capital?2:1));

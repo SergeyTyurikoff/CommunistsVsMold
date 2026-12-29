@@ -95,7 +95,7 @@ namespace Kommunisty.Games1
 
         internal Foe CommanderFor(Foe ally)
         {
-            if (Id is not ("02.08" or "06.01" or "07.03") || InVault || ally.Kind != LastKind.Plain || ally.Health <= 0 ||
+            if (Id is not ("02.08" or "06.01" or "07.03" or "10.02" or "10.03") || InVault || ally.Kind != LastKind.Plain || ally.Health <= 0 ||
                 ally.Strain == FoeStrain.Commander || ally.Dormant || Entering(ally)) return null;
             return Array.Find(Enemies, e => e.Strain == FoeStrain.Commander && e.Health > 0 &&
                 !e.Dormant && !Entering(e) && e.Stagger <= 0f &&

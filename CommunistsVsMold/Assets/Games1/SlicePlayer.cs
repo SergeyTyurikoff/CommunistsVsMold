@@ -769,7 +769,7 @@ namespace Kommunisty.Games1
             public bool StageTap;
         }
 
-        readonly List<AndroidButton> androidButtons=new List<AndroidButton>(12);
+        readonly List<AndroidButton> androidButtons=new List<AndroidButton>(13);
         void LayoutAndroidButtons(){
             androidButtons.Clear();
             void Add(bool right,int col,float y,string command,string label,bool ready=true,bool active=false){
@@ -788,6 +788,8 @@ namespace Kommunisty.Games1
             bool canSwitch=game.CanSwitch&&(game.Id!="02.06"||game.Beat>0)&&game.Id!="03.11"&&game.Id!="03.14";
             Add(true,0,UpperRow,"switch","СМЕНА",canSwitch,game.Switching);
             Add(true,1,UpperRow,"reload",game.Reloading?"ЗАРЯЖАЮ":"ЗАРЯДИТЬ",game.CanReload,game.Reloading);
+            if(game.MoonshineUnlocked)
+                Add(true,1,LowerRow,"quickMoon","САМОГОНКА",game.CanDrinkMoon,game.PreferMoon);
             Add(true,2,LowerRow,game.Tempted?"deal":"secret",game.Tempted?"ПРЕМИЯ":"ДЕЙСТВИЕ");
             Add(false,2,PrimaryRow,"bag","РЮКЗАК",game.BagAvailable);
             Add(false,2,LowerRow,"stats",game.Points>0?"НАВЫКИ +":"НАВЫКИ",game.CanInspect);

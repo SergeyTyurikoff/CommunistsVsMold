@@ -993,7 +993,7 @@ namespace Kommunisty.Games1
             : 0;
         internal int MagazineRounds => MagazineCapacity==0?0:
             magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
-        float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f);
+        float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f)*(Commune&&!ArmedMold?.93f:1f);
         public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
         internal float ReloadProgress => Reloading?1-reloadLeft/reloadDuration:0;
         internal bool CanReload => !Lost&&!Flow.Done&&!ShawarmaWon&&StunLeft<=0&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;

@@ -378,7 +378,8 @@ namespace Kommunisty.Games1
                 if(Arena)return Transform();
                 if(!fungusKey&&SpecialContext)return Chapter==5?Bounce():LineSkill();
                 if(!CanMutate)return false;
-                Mutation=6;Rest=18;
+                Mutation=6+Math.Min(2,GreenDoses)*.45f;
+                mutationExtension=0;Rest=18;
                 CancelReload();return true;
             }
             if(key=="reload"){

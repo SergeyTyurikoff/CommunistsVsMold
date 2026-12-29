@@ -31,7 +31,9 @@ namespace Kommunisty.Games1
             if(extra.doses>0)body+="|d:"+extra.doses.ToString(CultureInfo.InvariantCulture);
             int[] uses=activeSegment?savedUsage:weaponUsage;
             int route=activeSegment?savedSquareRoute:squareRoute;
-            if(route!=0||Array.Exists(uses,n=>n>0))body+="|m:"+route+","+string.Join(",",uses);
+            int pounces=activeSegment?savedPounces:PounceHistory;
+            if(route!=0||pounces!=0||Array.Exists(uses,n=>n>0))
+                body+="|m:"+route+","+string.Join(",",uses)+(pounces>0?","+pounces.ToString(CultureInfo.InvariantCulture):"");
             if(Pack.Reserve>=0)body+="|r:"+Pack.SavePair();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
@@ -60,10 +62,11 @@ namespace Kommunisty.Games1
                 Array.Resize(ref fields,fields.Length-1);
             }
             int[] uses=null;
-            int route=0;
+            int route=0, pounces=0;
             if(newCurve&&fields[fields.Length-1].StartsWith("m:",StringComparison.Ordinal)){
                 string[] memory=fields[fields.Length-1].Substring(2).Split(',');
-                if(memory.Length!=8||!TryCheckpointInt(memory[0],3,out route))return false;
+                if(memory.Length!=8&&memory.Length!=9||!TryCheckpointInt(memory[0],3,out route))return false;
+                if(memory.Length==9&&!TryCheckpointInt(memory[8],99,out pounces))return false;
                 uses=new int[7];
                 for(int i=0;i<uses.Length;i++)
                     if(!TryCheckpointInt(memory[i+1],int.MaxValue,out uses[i]))return false;
@@ -127,6 +130,7 @@ namespace Kommunisty.Games1
                    (boundary==HollandExit&&(position==6890||position==9920||position==Beta152HollandExit)))
                     position=boundary;
             }
+            if (chapter == 10 && position == LegacyMurinoStart(scene)) position = LastStart(scene);
             if ((tea&&!foundSecret) || chapter<1||chapter>12||
                 (chapter==5 && (position!=RoofStart(scene) || road && scene!="05.01" && scene!="05.02" && scene!="05.03" || done&&road)) ||
                 (chapter>=6&&chapter<=8 && (position!=LineStart(scene)||road&&done)) ||
@@ -143,7 +147,7 @@ namespace Kommunisty.Games1
 
             ResetStage();
             Pack.SetPair(reserve,partner);
-            ImportWeaponUsage(uses);squareRoute=route;
+            ImportWeaponUsage(uses);squareRoute=route;PounceHistory=pounces;
             TeaTaken=tea;
             run=restored;run.kit=kit;run.doses=doses;growth=stats;
             Upgrades=prints;

@@ -26,13 +26,14 @@ namespace Kommunisty.Games1
             internal int ChiefShots=>LockedPhase==1?7:LockedPhase==2?5:3;
             internal bool NoReward, LowBounce;
         }
+        internal const int MurinoEast = 4610, MurinoEnd = 7210, MineGate = 8810, MineExit = 10380;
         // Every pair is also the save point on entry and the exact boundary on exit.
         static int LastStart(string scene)=>scene switch {
             "09.01" or "10.01" or "11.01" or "12.01"=>220,
             "09.02"=>3200,"09.03"=>4660,SliceFlow.Shawarma or SliceFlow.ShawarmaMeal=>9060,
-            "10.02"=>2080,"10.03"=>3830,"10.04" or "10.05"=>5330,
-            "10.06" or "10.07" or "10.08"=>6930,
-            _ when scene.StartsWith("10.",StringComparison.Ordinal)=>8500,
+            "10.02"=>2080,"10.03"=>MurinoEast,"10.04" or "10.05"=>MurinoEnd,
+            "10.06" or "10.07" or "10.08"=>MineGate,
+            _ when scene.StartsWith("10.",StringComparison.Ordinal)=>MineExit,
             "11.02" or "11.03"=>2840,"11.04" or "11.05" or "11.06"=>5100,"11.07"=>7820,
             "12.02" or "12.03"=>2120,"12.04" or "12.05" or "12.06"=>3650,
             "12.07" or "12.08"=>4930,_=>-1
@@ -40,11 +41,11 @@ namespace Kommunisty.Games1
         static int LastDestination(string scene)=>scene switch{
             "09.01"=>3200,"09.02"=>4660,"09.03"=>9060,
             SliceFlow.Shawarma=>9980,
-            "10.01"=>2080,"10.02"=>3830,"10.03"=>5330,"10.05"=>6930,"10.08"=>8500,
+            "10.01"=>2080,"10.02"=>MurinoEast,"10.03"=>MurinoEnd,"10.05"=>MineGate,"10.08"=>MineExit,
             "11.01"=>2840,"11.03"=>5100,"11.06"=>7820,
             "12.01"=>2120,"12.03"=>3650,"12.06"=>4930,_=>0
         };
-        internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:9060):Chapter==10?8500:Chapter==11?7820:4930;
+        internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:9060):Chapter==10?MineExit:Chapter==11?7820:4930;
         internal bool Duel=>Id=="12.06"&&OnRoad;
         internal bool TwinScene=>Chapter==12&&string.CompareOrdinal(Id,"12.04")>=0;
         internal bool LockedFace=>Flow.Campaign.Form!=CampaignForm.Normal;
@@ -212,8 +213,8 @@ namespace Kommunisty.Games1
             ResetLast();
             if(Duel)mirrorOrder=FavoriteMirrorOrder();
             var pack=new List<Foe>();
-            void Add(LastKind kind,int distance,int life){
-                var e=new Foe((int)origin+distance,0){Kind=kind,MaxHealth=life,Health=life,Cooldown=.95f+pack.Count*.09f};
+            void Add(LastKind kind,int distance,int life,int style=0){
+                var e=new Foe((int)origin+distance,style){Kind=kind,MaxHealth=life,Health=life,Cooldown=.95f+pack.Count*.09f};
                 e.LowBounce=kind==LastKind.Dumpling&&life==2;
                 pack.Add(e);
             }
@@ -238,6 +239,21 @@ namespace Kommunisty.Games1
                         pack[i].HoodPose=i%3;
                         pack[i].Pursuer=pack[i].HoodPose==2;
                         pack[i].Cooldown=(i%3)*.17f;
+                    }
+                    if(Id is "10.02" or "10.03"){
+                        Add(LastKind.Plain,1540,4);
+                        pack[pack.Count-1].Strain=FoeStrain.Guarded;
+                        Add(LastKind.Plain,1850,3);
+                        pack[pack.Count-1].Strain=FoeStrain.Commander;
+                        Add(LastKind.Plain,2140,3,Foe.Spitter);
+                        var sniper=pack[pack.Count-1];
+                        sniper.Strain=FoeStrain.Sniper;
+                        sniper.Rise=238;
+                        if(Id=="10.03"){
+                            sniper.Rise=285;
+                            Add(LastKind.Plain,2370,2);
+                            pack[pack.Count-1].Strain=FoeStrain.Explosive;
+                        }
                     }
                     break;
                 case "10.08":
@@ -373,7 +389,10 @@ namespace Kommunisty.Games1
                 mirrorSource=player+next.Standoff;
                 MirrorParried=false;
                 mirrorPreciseLanded=false;
-                float warning=Math.Max(.56f,(next.Warning+.09f)*WarningScale-.045f*(phase-1));
+                bool readingPounce = EchoingPlayer && PounceHistory >= 8 &&
+                    move is (int)MirrorWeapon.Special or (int)MirrorWeapon.Conductor;
+                float warning=Math.Max(.56f,(next.Warning+.09f)*WarningScale-.045f*(phase-1)+(readingPounce?.12f:0));
+                if(readingPounce)mirrorSource-=38;
                 if(next.High){
                     // Finish any shot already committed before the slide window opens.
                     float committed=flash;
@@ -400,7 +419,7 @@ namespace Kommunisty.Games1
             bool caught=player>=zone.left&&player<=zone.right&&Height<attack.Clearance&&(!attack.High||!Sliding);
             if(caught){
                 MirrorParried=true;
-                HurtPlayer(attack.Damage+(mirrorAttackPhase-1)*3,attack.High);
+                HurtPlayer(attack.Damage+(mirrorAttackPhase-1)*3+Math.Min(3,GreenDoses/2),attack.High);
             }
             Tremor=.105f;
             if(++mirrorPulse<attack.Pulses){

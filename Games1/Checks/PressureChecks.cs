@@ -734,12 +734,13 @@ namespace Kommunisty.Games1
                 }
                 int defended=g.Incoming(damage);
 
-                int cash=g.Coins, waterDrops=0, coinDrops=0;
+                int cash=g.Coins, waterDrops=0, coinDrops=0, bottleDrops=0;
                 for(int i=0;i<12;i++){
                     var foe=new Foe(start+250,i%2==0?Foe.Courier:1);
                     g.Damage(foe,9);
                     waterDrops+=g.SpoilsDrops.Count(d=>d.Kind==SpoilsKind.Water);
                     coinDrops+=g.SpoilsDrops.Count(d=>d.Kind==SpoilsKind.Coin);
+                    bottleDrops+=g.SpoilsDrops.Count(d=>d.Kind==SpoilsKind.Medkit);
                     g.SpoilsStep(foe.World,0);
                     int paid=g.Coins;
                     g.Damage(foe,9);
@@ -748,7 +749,9 @@ namespace Kommunisty.Games1
                 int earned=g.Coins-cash;
                 bool first=id=="02.03";
                 int orderReward=g.OrderDone?OrderCoins(g.Chapter):0;
-                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:7)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
+                Expect(bottleDrops==(first?0:1)&&waterDrops+bottleDrops==(g.Chapter<=4?3:1)&&
+                    coinDrops==(first?6:2)&&earned==(first?24:g.Chapter>=8?6:7)+orderReward,
+                    $"twelve defeats and collected spoils: water={waterDrops}, bottles={bottleDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
                 if(first)Expect(new[]{3950,4680,5650,7120,8740,9660}.All(g.Water.Contains)&&g.Water.Length<=8,
                     "opening water points and limited supply");
                 else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=(g.Chapter>=9?1650:1450)),"spaced road water");

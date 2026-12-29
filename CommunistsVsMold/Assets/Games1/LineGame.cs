@@ -7,7 +7,15 @@ namespace Kommunisty.Games1
     {
         // Save order follows MirrorWeapon. Keep this order when transferring a run.
         readonly int[] weaponUsage=new int[7], savedUsage=new int[7];
-        int squareRoute,savedSquareRoute;
+        int squareRoute,savedSquareRoute,savedPounces;
+        internal int PounceHistory { get; private set; }
+
+        static int LegacyMurinoStart(string scene) => scene switch {
+            "10.03"=>3830,"10.04" or "10.05"=>5330,
+            "10.06" or "10.07" or "10.08"=>6930,
+            "10.09" or "10.10" or "10.11" or "10.12" or "10.13" or "10.14" or "10.15" or "10.16"=>8500,
+            _=>-1
+        };
         internal int SquareRoute=>squareRoute;
         internal bool EchoingPlayer=>mirrorOrder!=null&&MirrorStrikes>=MirrorIntro;
 

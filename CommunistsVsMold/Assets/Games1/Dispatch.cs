@@ -106,7 +106,7 @@ namespace Kommunisty.Games1
                 };
                 if(g.Id=="06.07"||g.Id=="06.08"||g.Id=="06.02"||g.Id=="05.05"||g.Id=="05.01"&&!g.OnRoad)return null;
                 if(g.OnRoad){
-                    if(g.Id is "03.12" or "03.13" or "07.03" or "08.03")return "g1_metal_pressure";
+                    if(g.MoldHunt||g.Id is "03.12" or "03.13" or "07.03" or "08.03")return "g1_metal_pressure";
                     if(g.Giant is { Hp: >0 } titan && titan.At-g.WorldX<1040)return "g1_metal_giant";
                     if(g.Id=="02.03")return "g1_metal_furnace";
                     if(g.Id=="02.08")return "g1_metal_fault";
@@ -212,7 +212,7 @@ namespace Kommunisty.Games1
         public float ScoreGain {
             get {
                 // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
-                float gain=Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive?.65f:.56f):.40f;
+                float gain=Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive||Game.MoldHunt?.65f:.56f):.40f;
                 if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
                 return gain*(SustainedFire?.82f:1f);
             }
@@ -222,8 +222,8 @@ namespace Kommunisty.Games1
             "g1_fx_wilhelm" => speaking ? .19f : .51f,
             "g1_fx_crash" => speaking ? .19f : Game.ArmedMold?.59f:.49f,
             "g1_fx_roll0" or "g1_fx_roll1" => speaking ? .135f : SustainedFire ? .37f : .48f,
-            "g1_pistol" => speaking ? .19f : SustainedFire ? .47f : .61f,
-            "g1_mosin" or "g1_obrez" => speaking ? .21f : SustainedFire ? .52f : .68f,
+            "g1_pistol" => speaking ? .19f : SustainedFire ? .42f : .61f,
+            "g1_mosin" or "g1_obrez" => speaking ? .21f : SustainedFire ? .48f : .68f,
             "g1_reload_obrez" or "g1_reload_pistol" or "g1_reload_mosin" or "g1_reload_maxim" or "g1_reload_ready" => speaking ? .16f : .46f,
             "g1_fx_swarmL" or "g1_fx_swarmR" => speaking ? .16f : .47f,
             "g1_fx_pile" => speaking ? .18f : .46f,
