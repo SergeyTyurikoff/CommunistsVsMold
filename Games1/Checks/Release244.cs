@@ -34,6 +34,16 @@ namespace Kommunisty.Games1
             Require(street.CanReload&&street.FieldLesson?.Contains("Tab")==true,"manual reload hint");
             street.StartReload();
             Require(street.FieldLesson.Contains("перезарядка"),"reload feedback");
+            var roof=Wave234Road(data,"05.01","mosin",425);
+            roof.StreetAnnounce("ГАЗЕТА В ПОДШИВКЕ");
+            roof.ArmLineLeft=1;
+            roof.ArmWorld=roof.CameraX+780;
+            roof.ArmHeight=150;
+            var frame=SliceStage.Compose(roof);
+            var cry=frame.Single(m=>m.spokenText==LostArmLine);
+            var newspaper=frame.Single(m=>m.text==roof.StreetNotice);
+            var prompt=frame.Single(m=>m.text?.Contains("Читать газету")==true);
+            Require(cry.y>newspaper.y+newspaper.h&&cry.y>prompt.y+prompt.h,"train banter leaves both newspaper lines visible");
             var session=new GameSession(data);
             session.Advance(0,0,"next",null,0,0,false);
             string p=session.TakeSave();

@@ -472,6 +472,7 @@ namespace Kommunisty.Games1
             Cutout(x - 9, y - 3, 7, 4, Red, 0, 0, 7, 0, 5, 4);
         }
 
+        float streetOverlayBottom;
         void StreetOverlay(SliceGame g)
         {
             var block = g.StreetHere;
@@ -492,6 +493,7 @@ namespace Kommunisty.Games1
                 SliceGame.StreetSpot.Cache => g.StreetCached ? "E  ·  Перечитать" : "E  ·  Читать",
                 _ => null
             };
+            if (hint != null) streetOverlayBottom = 190;
             if (spot == SliceGame.StreetSpot.Cache)
             {
                 Box(552, 152, 176, 34, Black);
@@ -506,6 +508,7 @@ namespace Kommunisty.Games1
             if (g.StreetNotice != null && (g.Chapter!=4 || hint==null&&!g.RushActive))
             {
                 int y = hint == null ? 152 : 196;
+                streetOverlayBottom = y + 34;
                 Box(440, y, 400, 34, Black, g.StreetNotice, 18, Gold);
             }
         }

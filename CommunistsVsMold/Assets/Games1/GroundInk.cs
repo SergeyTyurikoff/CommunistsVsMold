@@ -122,6 +122,12 @@ namespace Kommunisty.Games1
             // When the hero is at the ceiling leave space below the bar instead.
             if(health!=null)
                 tip=health.y>=204 ? Math.Min(tip,health.y-6) : Math.Max(tip,health.y+144);
+            // Single-line balloon: 60 px of paper, 32 of tail, 7 of anchor offset.
+            if(streetOverlayBottom>0&&tip<streetOverlayBottom+107){
+                tip=streetOverlayBottom+107;
+                if(health!=null&&tip>=health.y-6&&tip-99<=health.y+health.h)
+                    tip=health.y+144;
+            }
             Head(x,tip);
             Talk("ЗАРАЖЁННЫЙ",SliceGame.LostArmLine);
         }
