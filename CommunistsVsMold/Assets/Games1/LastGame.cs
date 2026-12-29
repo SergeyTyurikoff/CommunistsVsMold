@@ -246,7 +246,7 @@ namespace Kommunisty.Games1
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
-                    Add(LastKind.Double,760,248+40*arenaMode);pack[0].NoReward=true;
+                    Add(LastKind.Double,760,248+40*arenaMode);pack[0].NoReward=true;pack[0].Scale=StreetScale;
                     break;
             }
             Enemies=pack.ToArray();

@@ -1307,6 +1307,7 @@ namespace Kommunisty.Games1
                     var keys=new KeyboardState();
                     if(!wind&&Game.Giant.Wind>.28f){
                         wind=true;
+                        Check(player.music.clip&&player.music.clip.name=="g1_metal_giant"&&player.music.isPlaying,"titan score");
                         yield return Hold(.01f,"miner");
                     }
                     if(Game.UpperFlight){
@@ -1583,6 +1584,18 @@ namespace Kommunisty.Games1
                 yield return Hold(.8f,"morph");
                 yield return Press(Key.Enter);
                 Check(Game.Mushroom&&Game.Id=="03.12","first fungus");
+                // Briefly stand still so the first ranks have time to telegraph and strike.
+                for(int i=0;i<24&&Game.WorldX<10324;i++){
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
+                    yield return null;
+                }
+                for(int i=0;i<39&&!Game.RushFighters.Any(e=>e.Spent);i++){
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    yield return null;
+                }
+                Check(Game.RushFighters.Any(e=>e.Spent)&&Game.Id=="03.12","first assault");
+                Check(player.music.clip&&player.music.clip.name=="g1_metal_pressure"&&player.music.isPlaying,"assault score");
+                yield return Hold(.05f,"assault");
                 for(int i=0;i<150&&Game.Id=="03.12";i++){
                     InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
                     yield return null;

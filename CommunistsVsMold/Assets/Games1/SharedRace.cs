@@ -277,7 +277,7 @@ namespace Kommunisty.Games1
             foreach(var enemy in world.Enemies){
                 var foe=enemy.Body;float x=foe.World-camera;
                 if(x< -140||x>1420||enemy.Wave>world.Wave||foe.Health<=0)continue;
-                stage.EnemyFrame(foe,x,foe.Direction<0,foe.Style==SliceGame.Foe.Brute?198:158);
+                stage.EnemyFrame(foe,x,foe.Direction>0,foe.Style==SliceGame.Foe.Brute?198:158);
                 stage.Box(x-44,406,88,9,Black);
                 stage.Box(x-43,407,86f*foe.Health/foe.MaxHealth,7,Red);
                 if(foe.Windup>0)stage.Box(x-17,376,34,26,Gold,"!",18,Black);

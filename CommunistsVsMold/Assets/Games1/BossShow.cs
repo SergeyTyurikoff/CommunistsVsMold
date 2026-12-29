@@ -24,6 +24,7 @@ namespace Kommunisty.Games1
         internal float ShowHitY { get; private set; }
         internal float StationFinish { get; private set; }
         internal readonly float[] ShowBreakLeft=new float[3], ShowBreakX=new float[3];
+        internal const float StationIntro=3.12f;
         int showHealth;
         internal int VoicePhase {get;private set;}
         float voiceHold;
@@ -39,7 +40,7 @@ namespace Kommunisty.Games1
                 (ShowFight.King,1)=>2.7f,(ShowFight.King,2)=>2.62f,
                 (ShowFight.Medusa,1)=>2.98f,(ShowFight.Medusa,2)=>1.52f,
                 (ShowFight.Chief,1)=>2.04f,(ShowFight.Chief,2)=>1.01f,
-                (ShowFight.Station,1)=>2.7f,(ShowFight.Station,2)=>1.56f,
+                (ShowFight.Station,1)=>3.18f,(ShowFight.Station,2)=>1.56f,
                 _=>0
             };
         }
@@ -71,7 +72,7 @@ namespace Kommunisty.Games1
             if(ShowPhase==0){
                 ShowPhase=1;
                 showHealth=max;
-                if(!Talking&&fight!=ShowFight.Mirror)ShowIntro=OpeningTime;
+                if(!Talking&&fight!=ShowFight.Mirror)ShowIntro=station?StationIntro:OpeningTime;
             }
             ShowIntro=Math.Max(0,ShowIntro-dt);
             ShowCue=Math.Max(0,ShowCue-dt);
@@ -81,7 +82,7 @@ namespace Kommunisty.Games1
             if(life<showHealth){
                 ShowHit=life==0?.58f:.21f;
                 ShowHitX=station?CameraX+StationBossX:foe.World;
-                ShowHitY=station?395:fight==ShowFight.Medusa?408:foe.Foot-138;
+                ShowHitY=station?505:fight==ShowFight.Medusa?408:foe.Foot-138;
             }
             showHealth=life;
             int phase=FightPhase(life,max);
@@ -148,7 +149,7 @@ namespace Kommunisty.Games1
             }
 
             if(g.ShowIntro>0)
-                PrintEntrance(g,"РОТШИЛЬД","Перрон оплачен. Падение тоже.",color,1-g.ShowIntro/SliceGame.OpeningTime);
+                PrintEntrance(g,"РОТШИЛЬД","Ублюдок, мать твою, а ну иди сюда!",color,1-g.ShowIntro/SliceGame.StationIntro);
             else if(g.ShowCue>0&&phase>1){
                 string line=phase==2?"С обоих краёв залью.":"Мой перрон держит удар!";
                 if(phase<4)PrintBeat(g,phase,line,color,1-g.ShowCue/1.25f);

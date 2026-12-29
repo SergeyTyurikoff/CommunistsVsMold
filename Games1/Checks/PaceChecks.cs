@@ -545,9 +545,9 @@ namespace Kommunisty.Games1
             Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));
             if(!archive.SetEquals(new[]{"02.03/g1_archive_question","04.01/g1_archive_comrades",
                     "04.07/g1_archive_victory","05.01/g1_archive_rail"}) ||
-               !scores.IsSupersetOf(new[]{"g1_metal_furnace","g1_metal_fault","g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_rock","g1_fight12"}))
+               !scores.IsSupersetOf(new[]{"g1_metal_furnace","g1_metal_fault","g1_metal_run1","g1_metal_run2","g1_metal_boss1","g1_metal_boss2","g1_metal_pressure","g1_rock","g1_fight12"}))
                 throw new Exception("Incomplete soundtrack: "+string.Join(",",archive)+" / "+string.Join(",",scores));
-            Console.WriteLine("PASS soundtrack: four archive scenes, six metal tracks, cameo and finale");
+            Console.WriteLine("PASS soundtrack: four archive scenes, seven route metal tracks, cameo and finale");
             if(!session.AtEnding||visited.Count!=102||!g.Flow.Campaign.Blackout)throw new Exception($"incomplete {g.Id} {visited.Count}");
             if(travel){
                 var end=new GameSession(data,session.TakeSave());

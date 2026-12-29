@@ -19,6 +19,11 @@ class RealCampaign {
         if(CampaignFlowChecks.Main()!=0) return 1;
         var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
 #if LONG_LEVELS
+        if(args.Length==0||args.Length==1&&args[0]=="--224"){
+            SliceGame.Wallet215(data);
+            SliceGame.Assault216(data);
+            if(args.Length!=0)return 0;
+        }
         if(args.Length==0||args.Length==1&&args[0]=="--214"){
             SliceGame.Revision214(data);
             if(args.Length!=0)return 0;

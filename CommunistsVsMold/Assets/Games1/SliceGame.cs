@@ -226,7 +226,7 @@ namespace Kommunisty.Games1
             PrepareTactics();
             ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();SpaceRoadWater();ResetBreakables();PrepareFixtures();
             PrepareFoeLevels();
-            if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;}
+            if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;PrepareRush();}
         }
         void Arrive()
         {
@@ -583,15 +583,13 @@ namespace Kommunisty.Games1
                 Reward(3);
                 MarkMove("СТРОЙ ПРОРВАН   /   +3 мон.",1.4f);
             }
-            if(Id=="03.12"&&Height<180){
-                for(int i=0;i<RushPoints.Length;i++){
-                    if(RushHits[i]>0||Math.Abs(next-RushPoints[i])>68)continue;
-                    RushHits[i]=Time;Scattered++;
-                }
-            }
+            if(Id=="03.12")StepRush(next,prior,dt);
             if(Id=="11.06"&&next==CartLimit&&Enemies.Length==1&&Enemies[0].Health>0)
                 CartScroll+=Math.Max(0,dx*dt-(next-WorldX));
+            bool followRushImpact=Id=="03.12"&&ShotLeft>0&&HitTarget;
+            float shotCamera=followRushImpact?CameraX:0;
             WorldX=next;
+            if(followRushImpact)ImpactX+=shotCamera-CameraX;
             if(!Lost&&AtHatch&&Height<0){EnterVault(true);return;}
             TickTitan(dt);
             if(!Lost&&!knockedBack&&StunLeft<=0&&!ShawarmaFight&&!MustClear&&!RushActive&&WorldX>=goal&&Height<=0&&!Flash)Arrive();

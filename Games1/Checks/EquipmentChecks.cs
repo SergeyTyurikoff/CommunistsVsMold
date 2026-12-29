@@ -121,7 +121,7 @@ namespace Kommunisty.Games1
             var quick=marks.Where(m=>m.action!=null&&m.action.StartsWith("quick:",StringComparison.Ordinal)).ToArray();
             Expect(quick.Length==3&&quick.Any(m=>m.action=="quick:swap"&&m.text.Contains("Пистолет"))&&
                 quick.All(m=>m.x>=1046&&m.x+m.w<=1266&&m.y>=622&&m.y+m.h<=720),"rack actions inside weapon HUD");
-            Expect(marks.Any(m=>m.equipmentIcon&&m.polygon!=null)&&
+            Expect(marks.Any(m=>m.equipmentIcon&&m.art=="g1inventory"&&m.w>0&&m.h>0)&&
                 !marks.Any(m=>m.equipmentIcon&&m.art=="arms"),"icons use hand-free prints");
             Expect(pair.ItemDetail(0).Contains("3 луча")&&pair.ItemDetail(0).Contains("380")&&
                 pair.ItemDetail(2).Contains("Навылет")&&pair.ItemDetail(2).Contains("1100")&&

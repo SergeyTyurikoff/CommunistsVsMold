@@ -119,7 +119,7 @@ namespace Kommunisty.Games1
                         Box(left,600,270,11,Red);Box(left,600,270*(1-b.Windup/.72f),6,Gold);
                         Box(x-132,250,264,38,Red,"P"+e.Victim.Id+(e.Upper?"   ↑   АППЕРКОТ":"   ←   ЗАМАХ"),19);
                     }
-                }else EnemyFrame(b,x,b.Direction<0,155);
+                }else EnemyFrame(b,x,b.Direction>0,155);
                 float y=e.Giant?299:431;
                 Box(x-54,y,108,10,Black);
                 Box(x-52,y+2,104f*b.Health/b.MaxHealth,6,Red);

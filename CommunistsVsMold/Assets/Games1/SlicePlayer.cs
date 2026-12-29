@@ -225,7 +225,27 @@ namespace Kommunisty.Games1
             text="Прогресс не записан. Повторяем сохранение…"};
         float scale;
         Vector2 stageCenter;
-        AudioSource effects, music, voice;
+        AudioSource effects, music, voice, ambience;
+        string playingBed;
+        void SyncAmbience(string name,bool spokenNow){
+            if(name==null){
+                if(playingBed!=null)ambience.Stop();
+                playingBed=null;
+                return;
+            }
+            if(playingBed!=name){
+                if(playingBed!=null){
+                    ambience.volume=Mathf.MoveTowards(ambience.volume,0,Time.unscaledDeltaTime*1.1f);
+                    if(ambience.volume>.001f)return;
+                }
+                playingBed=name;
+                ambience.clip=Resources.Load<AudioClip>(name);
+                ambience.volume=0;
+                if(ambience.clip)ambience.Play();
+            }else if(!ambience.isPlaying)ambience.UnPause();
+            float target=session.Volume*.01f*(session.EffectsVolume*.01f)*(spokenNow?.07f:.21f);
+            ambience.volume=Mathf.MoveTowards(ambience.volume,target,Time.unscaledDeltaTime*.5f);
+        }
         string playingScore, spoken, playedReel;
         float duck=1, scoreMix=.4f, screamMixLeft;
         List<StageMark> renderFrame;
@@ -233,6 +253,7 @@ namespace Kommunisty.Games1
             if(session.AudioPaused || session.Volume==0){
                 voice.Pause();
                 music.Pause();
+                ambience.Pause();
                 effects.Stop();
                 return;
             }
@@ -267,6 +288,7 @@ namespace Kommunisty.Games1
                 if(!clips.TryGetValue(cue,out var clip))clips[cue]=clip=Resources.Load<AudioClip>(cue);
                 if(clip)effects.PlayOneShot(clip, session.EffectGain(cue,audible));
             }
+            SyncAmbience(session.AmbientBed,audible);
             string track=session.Music;
             music.volume=session.Volume*.01f*(session.MusicVolume*.01f)*scoreMix*duck;
             if(track==null){
@@ -371,7 +393,7 @@ namespace Kommunisty.Games1
 
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1inventory g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
             ReleaseMenuCursor();
@@ -460,6 +482,8 @@ namespace Kommunisty.Games1
             voice.playOnAwake=false;
             music=gameObject.AddComponent<AudioSource>();
             music.playOnAwake=false;music.loop=true;
+            ambience=gameObject.AddComponent<AudioSource>();
+            ambience.playOnAwake=false;ambience.loop=true;ambience.volume=0;
             sceneCamera = FindAnyObjectByType<Camera>();
             if (!sceneCamera) throw new InvalidOperationException("Не найдена камера Games1");
 #if UNITY_WEBGL && !UNITY_EDITOR

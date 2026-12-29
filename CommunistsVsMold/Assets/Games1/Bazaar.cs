@@ -115,7 +115,10 @@ namespace Kommunisty.Games1
         internal int ForgePrice(MarketRare rare, int nextLevel)
         {
             bool discount = (rare.Bit & (RareHerbs | RareCharm)) != 0 ? BazaarHerbalist : BazaarWatchmaker;
-            return rare.Cost + (nextLevel == MaxForgeLevel ? 12 : 0) - (discount ? BazaarDiscount : 0);
+            // Upgrading an owned rare should compete with buying a second rare
+            // once the later shops offer both sets of equipment.
+            int labor = Chapter >= WatchmakerChapter ? rare.Cost * 3 / 4 : rare.Cost;
+            return labor + (nextLevel == MaxForgeLevel ? 12 : 0) - (discount ? BazaarDiscount : 0);
         }
 
         internal int Guest {get; private set;}

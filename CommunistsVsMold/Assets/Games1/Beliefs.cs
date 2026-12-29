@@ -118,15 +118,22 @@ namespace Kommunisty.Games1
         internal float Exposure=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+GreenDoses*DosePercent*.01f+
             (Capital?.16f:Commune?-.12f:0)+Deals*.035f+Stains*.12f+(Capital?.04f*CountBits(run.branch):0)+(Mutant?.22f:0)));
         internal int HealBonus=>RareHealing+(Commune?5:0)+(Gift(1)?2+(Commune&&Major(0)?2:0):0)+ForgeHeal+(HasCard(Clinic)?6:0)+(HasCard(Reserve)?8:0)+(Relic(3)?5:0);
+        int roadCashVictories;
+
         void PayVictory(Foe e){
             int elite=EliteBonus(e);
             int cash=Coins;
             run.wins=Math.Min(999999,run.wins+1);
-            int basePay=e.Reinforcement?0:Chapter<=2||run.wins%(Chapter==3?2:4)==0||elite>0?1:0;
-            int commission=!e.Reinforcement&&run.wins%3==0?RareIncome+BonusCash+(Capital?1:0):0;
-            int dividend=!e.Reinforcement&&HasCard(Dividend)&&run.wins%4==0?4:0;
-            Reward((basePay+elite+commission+dividend)*(Mutant&&Capital?2:1));
-            if(RushGift>0&&Payday&&!e.Reinforcement)Reward(2);
+            if(!e.Reinforcement){
+                // Later roads count regular foes for cash. Restarting a road resets
+                // this cadence along with its treasury and enemies.
+                int paidVictories=Chapter<=3?run.wins:++roadCashVictories;
+                int basePay=Chapter<=2||paidVictories%(Chapter==3?2:4)==0||elite>0?1:0;
+                int commission=paidVictories%3==0?RareIncome+BonusCash+(Capital?1:0):0;
+                int dividend=HasCard(Dividend)&&paidVictories%4==0?4:0;
+                Reward((basePay+elite+commission+dividend)*(Mutant&&Capital?2:1));
+                if(RushGift>0&&Payday)Reward(2);
+            }
             e.Paid=Coins-cash;
             if(HasCard(FiveYears)&&Wins%3==0)EarnVictory();
             EarnVictory();

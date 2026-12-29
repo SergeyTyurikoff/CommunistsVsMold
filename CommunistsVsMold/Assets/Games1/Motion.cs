@@ -85,7 +85,7 @@ namespace Kommunisty.Games1
                 _=>(429,233,991,444,508,350,292)
             };
             // Only the hand and item are overprinted. The original pose supplies the sleeve.
-            float scale=socket.HasValue?(g.Flow.Selected=="pistol"?.182f:.203f):.155f;
+            float scale=socket.HasValue?(g.Flow.Selected=="pistol"?.222f:g.Flow.Selected=="mosin"?.276f:.248f):.155f;
             var (handX,handY)=socket??(g.X+dx*side,bottom-up);
             bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
             float tx=shooting?g.ImpactX:g.CursorX,ty=shooting?g.ImpactY:g.CursorY;

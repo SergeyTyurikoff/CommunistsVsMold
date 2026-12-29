@@ -90,18 +90,7 @@ namespace Kommunisty.Games1
             if(holding){worldEnd=marks.Count;return;}
             Spoils(g);
             if(g.Id=="03.04"&&target<1160)Shop(target+535);
-            if(g.Id=="03.12"){
-                for(int i=0;i<SliceGame.RushPoints.Length;i++){
-                    float x=SliceGame.RushPoints[i]-g.CameraX;
-                    if(x< -130||x>1370)continue;
-                    float hit=g.RushHits[i];
-                    if(hit>0&&g.Time-hit>=.82f)continue;
-                    float floor=610-(i%3)*9;
-                    if(hit<=0)Cell(i%4,(int)(g.Time*7+i)%4,x,floor,103+(i%4)*7,true);
-                    else if(i%3==0)PrintBurst(g.Time-hit,1,floor,SliceGame.RushPoints[i]);
-                    else if(g.Time-hit<.26f)ShowFragments(x,floor-60,(g.Time-hit)/.26f,Red,4);
-                }
-            }
+            if(g.Id=="03.12")DrawRush(g);
             if(g.Chapter>=9)LastEffects(g);
             if(g.Chapter>=6)LineFight(g);
             if(g.Chapter==5)RoofFight(g);
@@ -127,6 +116,40 @@ namespace Kommunisty.Games1
                 string reason=g.TimedOut?"ВРЕМЯ ВЫШЛО":g.ContactLoss?"ПОРАЖЕНИЕ":
                     g.Id=="03.12"?"СИЛЫ НА ИСХОДЕ":"ОБЕЗВОЖИВАНИЕ";
                 Talk(reason,"Повторите с начала участка.");
+            }
+        }
+
+        void DrawRush(SliceGame g){
+            for(int i=0;i<g.RushFighters.Length;i++){
+                var fighter=g.RushFighters[i];
+                float x=fighter.World-g.CameraX;
+                if(x< -130||x>1370)continue;
+                float hit=g.RushHits[i];
+                float age=Math.Max(0,g.Time-hit);
+                if(hit>0&&age>=.82f)continue;
+                if(hit>0&&i%3!=0){
+                    if(age<.26f)ShowFragments(x,(fighter.Top+fighter.Foot)*.5f,age/.26f,Red,4);
+                    continue;
+                }
+                int frame=fighter.Phase switch{
+                    SliceGame.RushPhase.Approach=>(int)(fighter.Travel/20)%4,
+                    SliceGame.RushPhase.Windup=>3,
+                    SliceGame.RushPhase.Lunge=>0,
+                    _=>1
+                };
+                int row=fighter.Row, top=row%2==0?0:441;
+                Art(sheets[row/2],x,fighter.Foot,fighter.Size,edges[row][frame],top,
+                    edges[row][frame+1],top+boots[row,frame],fighter.Direction>0,fighter.HalfWidth*2);
+                if(hit>0){
+                    PrintBurst(age,fighter.HitDirection,fighter.Foot,SliceGame.RushPoints[i]);
+                }else if(fighter.Phase==SliceGame.RushPhase.Windup){
+                    float y=fighter.Top-13, tip=x+fighter.Direction*18;
+                    Stroke(x,y-7,tip,y,3,Gold);
+                    Stroke(x,y+7,tip,y,3,Gold);
+                }else if(fighter.Phase==SliceGame.RushPhase.Lunge){
+                    float y=fighter.Foot-fighter.Size*.45f;
+                    Stroke(x-fighter.Direction*54,y+9,x+fighter.Direction*30,y,4,Red);
+                }
             }
         }
 
@@ -521,19 +544,11 @@ namespace Kommunisty.Games1
             Box(920,64,360f*g.Life/g.MaxLife,8,g.Flow.Campaign.ThirstActive?Red:Lime);
         }
         void MoonTable(){
-            // Cut paper table, glinting green glass and an oil-drop seal.
+            // The trading post and the player's belt display the very same bottle.
             int first=marks.Count;
-            Box(764,489,22,123,"44291D");Box(1042,489,22,123,"44291D");
-            Box(734,463,360,35,"341D15");Box(738,466,352,12,"C88A4A");
-            Box(745,483,338,6,"855330");Box(783,454,244,10,"291F19");
-            Box(893,311,42,44,"112913");Box(898,315,32,49,"669841");
-            Box(890,300,48,17,"492B13");Box(893,300,42,9,"DBA555");
-            Cutout(860,345,108,119,"10240F",0,28,34,0,74,0,108,28,108,114,97,119,10,119,0,114);
-            Cutout(865,350,98,108,"58A532",0,27,32,0,66,0,98,27,98,103,88,108,10,108,0,103);
-            Box(870,377,88,75,"386F1C");Box(873,369,8,76,"B8F574");
-            Box(866,388,96,44,"FFE5AA");
-            Cutout(902,391,24,36,Black,12,0,24,22,22,31,12,36,2,31,0,22);
-            Box(886,439,61,4,"97CF40");
+            ContactShadow(914,168);
+            Art("landmarks",914,612,164,590,147,945,477);
+            SupplyStamp(7,914,389,164,150);
             Box(692,229,444,53,"241A11","самогонка, но это не точно",24,"DFFF94");
             for(int i=first;i<marks.Count;i++)marks[i].fixedSize=true;
         }
@@ -583,7 +598,7 @@ namespace Kommunisty.Games1
         {
             float bottom=612-g.Height;
             int start=marks.Count;
-            if(g.RoadRam&&g.Running){
+            if((g.RoadRam||g.Id=="03.12")&&g.Running){
                 for(int i=0;i<4;i++){
                     float y=bottom-32-i*22;
                     Stroke(g.X-g.Facing*55,y,g.X-g.Facing*(130+(i%3)*21),y+2,4-i*.6f,i%2==0?Lime:Cream);
@@ -611,8 +626,9 @@ namespace Kommunisty.Games1
                         var (x,y)=hand;
                         var shot=g.ShotLeft>0&&g.ShotDir==direction&&g.ShotItem=="maxim";
                         float tx=shot?g.ImpactX:g.CursorX,ty=shot?g.ImpactY:g.CursorY;
-                        float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-y,Math.Max(1,(tx-x)*direction)):0;
-                        Art("maxim",0,0,94,450,162,1530,708,left,187);
+                        float sx=g.X+(x-g.X)*g.FigureScale,sy=bottom+(y-bottom)*g.FigureScale;
+                        float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-sy,Math.Max(1,(tx-sx)*direction)):0;
+                        Art("maxim",0,0,111,450,162,1530,708,left,220);
                         Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
                         Tip(.966f,.24f);
                         break;

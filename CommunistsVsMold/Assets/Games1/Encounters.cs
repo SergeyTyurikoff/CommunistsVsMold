@@ -84,13 +84,113 @@ namespace Kommunisty.Games1
             sprayAt=Defeated+4+Math.Abs(SpraySeed%4);
         }
         public float ImpactY { get; private set; }
+        const int RushPackSize=10;
         public static readonly int[] RushPoints=RushWave();
         static int[] RushWave(){
             // Three packs in staggered ranks. Leave the start and exit free.
-            var points=new int[30];
-            for(int i=0;i<points.Length;i++)points[i]=10600+690*(i/10)+47*(i%10);
+            var points=new int[3*RushPackSize];
+            for(int i=0;i<points.Length;i++)points[i]=10600+690*(i/RushPackSize)+47*(i%RushPackSize);
             return points;
         }
+        internal enum RushPhase { Waiting, Approach, Windup, Lunge, Recover }
+        internal sealed class RushFighter
+        {
+            internal float World, Travel, Until, LungeTarget;
+            internal int Direction=-1;
+            internal int HitDirection;
+            internal bool Spent;
+            internal RushPhase Phase;
+            internal readonly int Row;
+            internal readonly float Foot, Size;
+            internal float Top=>Foot-Size;
+            internal float HalfWidth=>Size*.40f;
+
+            internal RushFighter(int index){
+                World=RushPoints[index];
+                Row=index%4;
+                Foot=610-(index%3)*9;
+                Size=128+Row*7;
+            }
+
+            internal bool SpansHeight(float foot,float playerHeight)=>foot>=Top&&foot-playerHeight<=Foot;
+            internal bool Overlaps(float x,float foot,float playerHeight,float halfWidth)=>
+                Math.Abs(x-World)<=HalfWidth+halfWidth&&SpansHeight(foot,playerHeight);
+        }
+        internal RushFighter[] RushFighters {get;private set;}=Array.Empty<RushFighter>();
+        readonly float[] rushRelease=new float[RushPoints.Length/RushPackSize];
+
+        void PrepareRush(){
+            Array.Clear(rushRelease,0,rushRelease.Length);
+            RushFighters=new RushFighter[RushPoints.Length];
+            for(int i=0;i<RushFighters.Length;i++)RushFighters[i]=new RushFighter(i);
+        }
+
+        void ScatterRush(int i,int direction){
+            RushHits[i]=Math.Max(.0001f,Time);
+            RushFighters[i].HitDirection=direction;
+            Scattered++;
+        }
+
+        void StepRush(float next,float priorHeight,float dt){
+            // Descending onto a silhouette carries the same momentum as running into it.
+            bool ramming=Mushroom&&(Math.Abs(next-WorldX)>.001f||priorHeight-Height>.001f);
+            float foot=612-Height, playerHeight=205*FigureScale;
+            for(int i=0;i<RushFighters.Length;i++){
+                if(RushHits[i]>0)continue;
+                var fighter=RushFighters[i];
+                int pack=i/RushPackSize, rank=i%RushPackSize;
+                if(rushRelease[pack]==0&&next>=RushPoints[pack*RushPackSize]-760)
+                    rushRelease[pack]=Time;
+                if(fighter.Phase==RushPhase.Waiting&&rushRelease[pack]>0&&Time>=rushRelease[pack]+(rank/3)*.17f)
+                    fighter.Phase=RushPhase.Approach;
+                float delta=next-fighter.World;
+                switch(fighter.Phase){
+                    case RushPhase.Approach:
+                        fighter.Direction=delta<0?-1:1;
+                        if(Math.Abs(delta)<=106){
+                            if(!fighter.SpansHeight(foot,playerHeight))break;
+                            fighter.Phase=RushPhase.Windup;
+                            fighter.Until=Time+.32f;
+                            float reach=Math.Max(0,Math.Abs(delta)-10);
+                            fighter.LungeTarget=Math.Max(origin,Math.Min(goal,fighter.World+fighter.Direction*reach));
+                        }else{
+                            float speed=108+(rank%3)*52;
+                            MoveRush(fighter,next-fighter.Direction*106,speed*dt);
+                        }
+                        break;
+                    case RushPhase.Windup:
+                        if(Time>=fighter.Until){
+                            fighter.Phase=RushPhase.Lunge;
+                            fighter.Until=Time+.24f;
+                            fighter.Spent=false;
+                        }
+                        break;
+                    case RushPhase.Lunge:
+                        MoveRush(fighter,fighter.LungeTarget,420*dt);
+                        if(Time>=fighter.Until){
+                            fighter.Phase=RushPhase.Recover;
+                            fighter.Until=Time+.66f+(rank%3)*.12f;
+                        }
+                        break;
+                    case RushPhase.Recover:
+                        if(Time>=fighter.Until)fighter.Phase=RushPhase.Approach;
+                        break;
+                }
+                if(ramming&&fighter.Overlaps(next,foot,playerHeight,34)){
+                    ScatterRush(i,next==WorldX?Facing:Math.Sign(next-WorldX));
+                }else if(fighter.Phase==RushPhase.Lunge&&!fighter.Spent&&fighter.Overlaps(next,foot,playerHeight,22)){
+                    fighter.Spent=true;
+                    HurtPlayer(5,false,0,lifeFloor:Math.Min(1,Life));
+                }
+            }
+        }
+
+        static void MoveRush(RushFighter fighter,float target,float step){
+            float move=Math.Max(-step,Math.Min(step,target-fighter.World));
+            fighter.World+=move;
+            fighter.Travel+=Math.Abs(move);
+        }
+
         public bool MustClear => ShawarmaFight&&!ShawarmaWon || Id=="02.03" && Defeated<ClearGoal;
         bool aimed;
         float aimX,aimY;
@@ -327,13 +427,13 @@ namespace Kommunisty.Games1
             HurtPlayer(amount,canSlide,e.AttackBonus+(CommanderFor(e)!=null?2:0),e.World);
         void HurtPlayer(int amount,bool canSlide) => HurtPlayer(amount,canSlide,0);
 
-        void HurtPlayer(int amount,bool canSlide,int attackBonus,float source=float.NaN)
+        void HurtPlayer(int amount,bool canSlide,int attackBonus,float source=float.NaN,float lifeFloor=0)
         {
             if(hitDelay>0||Lost||RoadRam||Evaded(canSlide))return;
             DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
-            Life=Math.Max(0,Life-Incoming(amount+attackBonus));
+            Life=Math.Max(lifeFloor,Life-Incoming(amount+attackBonus));
             ContactLoss=Lost;
             hitDelay=1;
             if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&!Exhibition&&!Training&&Id!="03.12"&&
@@ -945,7 +1045,9 @@ namespace Kommunisty.Games1
                 float center=e.World-CameraX;
                 // In the race the rider sits above the wheels, the roadside bandits are smaller.
                 bool cart=e.Kind==LastKind.Medusa;
-                float top=cart?269:Mounted?444:aimedRifle?RifleTargetTop(e):e.Top, foot=cart?550:e.Foot, half=cart?75:e.Width;
+                float top=cart?269:Mounted?444:e.Kind==LastKind.King?e.Foot-450*e.Scale:
+                    e.Kind==LastKind.Chief?e.Foot-311*e.Scale:aimedRifle?RifleTargetTop(e):e.Top;
+                float foot=cart?550:e.Foot, half=cart?75:e.Width;
                 float distance=Math.Abs(e.World-WorldX);
                 if(closeFan||precisePistol||aimedRifle){
                     float entry=ShotEntry(dx,dy,center,half,top,foot);
@@ -968,22 +1070,27 @@ namespace Kommunisty.Games1
             if(primary!=null&&!fan&&!pierce)RoadHit(primary,aimedNearest);
             float target=X+Facing*(EarlyControls||closeFan?RoadReach:1300);
             if(primary!=null)target=precisePistol?X+dx*primaryDistance:primary.World-CameraX;
-            bool scattered=false;
+            float rushEntry=float.PositiveInfinity;
             if(Id=="03.12"){
-                // The three tutorial silhouettes used to react only to body contact.
-                for(int i=0;i<RushPoints.Length;i++){
-                    float cx=RushPoints[i]-CameraX;
-                    if(RushHits[i]>0||cx<0||cx>=1280||!InLine(cx,48,462))continue;
-                    RushHits[i]=Math.Max(.0001f,Time);Scattered++;scattered=true;
-                    if(Math.Abs(cx-X)<Math.Abs(target-X))target=cx;
+                float maxEntry=RoadReach/(float)Math.Sqrt(dx*dx+dy*dy);
+                for(int i=0;i<RushFighters.Length;i++){
+                    var fighter=RushFighters[i];
+                    float cx=fighter.World-CameraX;
+                    if(RushHits[i]>0||cx+fighter.HalfWidth<0||cx-fighter.HalfWidth>=1280)continue;
+                    float entry=ShotEntry(dx,dy,cx,fighter.HalfWidth,fighter.Top,fighter.Foot);
+                    if(entry>maxEntry)continue;
+                    ScatterRush(i,Facing);
+                    rushEntry=Math.Min(rushEntry,entry);
                 }
+                if(rushEntry<float.PositiveInfinity)target=X+dx*rushEntry;
             }
             // Optional painted target. It does not absorb pellets or gate the lesson.
             if(Training&&!LessonHit&&Math.Abs(LessonTargetX-WorldX)<=RoadReach
                 &&(aimed||Math.Abs(LaunchY-516)<=43)&&InLine(LessonTargetX-CameraX,38,473,0,559))
                 LessonHit=true;
-            Emit(X,target,primary!=null||scattered);
+            Emit(X,target,primary!=null||rushEntry<float.PositiveInfinity);
             SpendRound();
+            if(rushEntry<float.PositiveInfinity)ImpactY=LaunchY+dy*rushEntry;
             if(primary!=null){
                 // Keyboard fire assists vertically, mouse fire respects the actual silhouette.
                 if(precisePistol)ImpactY=LaunchY+dy*primaryDistance;

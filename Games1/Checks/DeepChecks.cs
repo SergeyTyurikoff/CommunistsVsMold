@@ -59,9 +59,10 @@ namespace Kommunisty.Games1
                         for(int i=0;i<fps;i++)duel.Tick(dt,0);
                     }
                     duel.WorldX=duel.Giant.At-430;
+                    Require(SliceStage.Compose(duel).Any(m=>m.art==(up?"g1miner":"g1bruiser")&&m.h>440),"224 titan wall silhouette");
                     int coins=duel.Coins;
                     for(int i=0;i<3;i++){
-                        Require(duel.AimFire(duel.Giant.At-duel.CameraX,366),"weak spot");
+                        Require(duel.AimFire(duel.Giant.At-duel.CameraX,i==0?184:366),"weak spot");
                         for(int j=0;j<fps/2;j++)duel.Tick(dt,0);
                     }
                     Require(duel.Giant.Hp==0&&duel.Coins==coins+6,"giant drops");

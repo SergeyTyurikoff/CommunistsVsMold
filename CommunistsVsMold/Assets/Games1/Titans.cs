@@ -33,8 +33,8 @@ namespace Kommunisty.Games1
             var t=Giant;
             if(t==null||t.Hp<=0||Math.Abs(t.At-WorldX)>RoadReach+65)return false;
             float x=t.At-CameraX;
-            if(x<0||x>1280||!InLine(x,75,322)||(!aimed&&LaunchY<322))return false;
-            bool weak=aimed?InLine(x,38,333,0,403):LaunchY>=333&&LaunchY<=403;
+            if(x<0||x>1280||!InLine(x,126,117)||(!aimed&&LaunchY<117))return false;
+            bool weak=aimed?(InLine(x,73,125,0,244)||InLine(x,43,333,0,403)):LaunchY>=333&&LaunchY<=403;
             Emit(X,x,true);
             if(!aimed)ImpactY=weak?365:487;
             SpendRound();flash=ShotHold;
@@ -98,21 +98,22 @@ namespace Kommunisty.Games1
             var t=g.Giant;
             if(t==null)return;
             float x=t.At-g.CameraX;
-            if(x< -180||x>1480)return;
+            if(x< -390||x>1670)return;
             if(t.Hp==0){
                 if(t.Wound>0)PrintBurst(.22f-t.Wound,-1,612,(int)t.At);
                 return;
             }
+            TitanPrint(x,612,true,t.Upper,t.Wind,t.Swing,g.Time,t.Wound/.22f);
             if(t.Wind>0){
                 Box(x-t.Reach,602,t.Reach,10,Red);
                 Box(x-t.Reach,602,t.Reach*t.Wind,6,Gold);
                 for(float dx=14;dx<t.Reach;dx+=32)Stroke(x-dx,602,x-dx+9,590,4,Gold);
-                Box(x-t.Reach-52,213,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
+                Box(Math.Max(14,x-t.Reach-172),213,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
             }
-            TitanPrint(x,612,true,t.Upper,t.Wind,t.Swing,g.Time,t.Wound/.22f);
-            Box(x-102,261,204,38,Black,t.Upper?"ПРОХОДЧИК":"ГРОМИЛА",17,Gold);
-            Box(x-98,291,196,5,Red);
-            Box(x-98,291,196*t.Hp/8f,5,Gold);
+            float label=Math.Max(112,Math.Min(1168,x));
+            Box(label-102,78,204,36,Black,t.Upper?"ПРОХОДЧИК":"ГРОМИЛА",17,Gold);
+            Box(label-98,107,196,5,Red);
+            Box(label-98,107,196*t.Hp/8f,5,Gold);
             if(t.Wound>0)Burst(x,376,25);
         }
     }

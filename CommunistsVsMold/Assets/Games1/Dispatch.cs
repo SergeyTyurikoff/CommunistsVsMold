@@ -77,6 +77,16 @@ namespace Kommunisty.Games1
             };
         }
 
+        public string AmbientBed {
+            get {
+                var g=Game;
+                if(AudioPaused||g.Lost||g.Flow.Done||g.Flow.Campaign.Blackout||!g.OnRoad||
+                    g.ShawarmaFight||g.FightMusic!=null||g.TwinScene||g.Talking)return null;
+                if(g.InDrain||g.InVault||g.Id is "03.07" or "03.12" or "03.13"||g.Chapter==10)
+                    return "g1_air_gallery";
+                return g.Chapter is 2 or 4 or 6 or 8 or 9?"g1_air_street":null;
+            }
+        }
         public string Music {
             get {
                 var g=Game;
@@ -89,6 +99,8 @@ namespace Kommunisty.Games1
                 };
                 if(g.Id=="06.07"||g.Id=="06.08"||g.Id=="06.02"||g.Id=="05.05"||g.Id=="05.01"&&!g.OnRoad)return null;
                 if(g.OnRoad){
+                    if(g.Id is "03.12" or "03.13" or "07.03" or "08.03")return "g1_metal_pressure";
+                    if(g.Giant is { Hp: >0 } titan && titan.At-g.WorldX<1040)return "g1_metal_giant";
                     if(g.Id=="02.03")return "g1_metal_furnace";
                     if(g.Id=="02.08")return "g1_metal_fault";
                     if(g.Chapter==4 || g.Chapter==7 || g.Chapter==10)return "g1_metal_run1";

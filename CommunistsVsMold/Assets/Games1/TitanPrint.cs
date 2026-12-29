@@ -10,6 +10,7 @@ namespace Kommunisty.Games1
             float dir=left?-1:1;
             float breathe=2.5f*(float)Math.Sin(time*3);
             float cx=x-dir*wind*12+dir*strike*8-dir*hurt*6;
+            int body=marks.Count;
             if(upper){
                 if(strike>0)Art("g1miner",cx+dir*18,foot,325,50,618,583,1254,!left);
                 else if(wind>.05f)Art("g1miner",cx,foot,266-7*wind,637,64,1187,612,left);
@@ -21,6 +22,7 @@ namespace Kommunisty.Games1
                 else if(hurt>.18f)Art("g1bruiser",cx,foot,282,748,642,1198,1249,!left);
                 else Art("g1bruiser",cx,foot,292+breathe,70,0,548,615,!left);
             }
+            ScaleArt(body,cx,foot,1.74f);
             if(strike<=0)return;
             for(int i=0;i<5;i++){
                 float sx=cx+dir*(upper?85+i*12:123+(1-strike)*57);

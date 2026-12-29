@@ -152,60 +152,21 @@ namespace Kommunisty.Games1
             else MarketRareSeal((int)cx,(int)cy,SliceGame.MarketRares[id-PackGrid.WeaponCount].Bit);
         }
 
-        void WeaponSeal(int id,float cx,float cy,float width,float height){
-            float scale=Math.Min(width/72,height/34);
-            float x=cx-36*scale,y=cy-17*scale;
-            int start=marks.Count;
-            void Ink(float left,float top,float w,float h,string color)=>
-                Box(x+left*scale,y+top*scale,w*scale,h*scale,color);
-            void Print(params float[] points){
-                for(int i=0;i<points.Length;i++)points[i]*=scale;
-                Cutout(x,y,72*scale,34*scale,MarketPaper,points);
-            }
-            switch(id){
-                case 0:
-                    Print(3,24,16,15,28,14,32,8,66,8,66,19,29,20,13,31,3,31);
-                    Ink(34,12,32,2,MarketInk);
-                    Ink(43,15,16,2,MarketInk);
-                    Ink(20,21,4,5,MarketGold);
-                    break;
-                case 1:
-                    Print(14,7,59,7,59,17,37,17,31,33,16,33,20,16,14,15);
-                    Ink(27,10,26,2,MarketInk);
-                    Ink(20,22,10,2,MarketInk);
-                    Ink(19,27,9,2,MarketInk);
-                    Ink(34,17,9,3,MarketGold);
-                    break;
-                case 2:
-                    Print(1,21,18,14,28,13,32,9,71,9,71,13,54,13,51,17,37,17,29,21,17,20,4,29);
-                    Ink(56,6,3,4,MarketGold);
-                    Ink(30,18,4,7,MarketGold);
-                    Ink(34,14,15,2,MarketInk);
-                    break;
-                case 3:
-                    Print(4,8,18,6,23,10,51,10,51,13,70,13,70,17,51,17,51,20,27,20,21,31,15,31,19,20,4,18);
-                    Ink(23,13,25,2,MarketInk);
-                    Ink(23,17,25,1,MarketInk);
-                    for(int i=0;i<4;i++)Ink(29+5*i,21+i,3,4,MarketGold);
-                    break;
-                case 4:
-                    Print(7,10,16,5,39,5,48,11,48,15,67,15,67,21,48,21,38,28,16,28,7,23);
-                    for(int i=0;i<4;i++)Ink(17+6*i,9,2,15,MarketInk);
-                    Ink(55,12,10,2,MarketGold);
-                    break;
-                case 5:
-                    Print(8,28,38,13,43,6,56,2,64,5,66,12,58,18,44,19,13,33);
-                    Ink(46,8,13,2,MarketInk);
-                    Ink(43,13,14,2,MarketInk);
-                    break;
-                case 6:
-                    Print(6,15,23,9,30,4,45,5,66,12,65,19,51,17,42,19,36,16,28,24,16,25,11,30,5,25);
-                    Ink(38,9,4,3,MarketInk);
-                    Ink(47,20,14,3,MarketGold);
-                    break;
-            }
-            for(int i=start;i<marks.Count;i++)marks[i].equipmentIcon=true;
+        // Ink bounds of the eight independent cuts. Keep the same images in the rack and bag.
+        static readonly (int l,int t,int r,int b)[] stampBounds={
+            (28,43,614,310),(745,28,1188,310),(3,399,622,561),(634,333,1253,630),
+            (10,637,622,921),(654,635,1253,948),(12,947,615,1253),(758,928,1102,1253)
+        };
+        void SupplyStamp(int id,float cx,float cy,float width,float height){
+            if((uint)id>=(uint)stampBounds.Length)return;
+            var (l,t,r,b)=stampBounds[id];
+            float scale=Math.Min(width/(r-l),height/(b-t));
+            float h=(b-t)*scale;
+            Art("g1inventory",cx,cy+h*.5f,h,l,t,r,b);
+            marks[marks.Count-1].equipmentIcon=true;
         }
+        void WeaponSeal(int id,float cx,float cy,float width,float height)=>
+            SupplyStamp(id,cx,cy,width,height);
 
         void QuickRack(SliceGame g){
             if(!g.QuickRackVisible)return;

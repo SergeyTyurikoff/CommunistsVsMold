@@ -25,7 +25,7 @@ namespace Kommunisty.Games1
         internal bool AirReady=>HasAirJump&&!airUsed;
         internal bool CanKick=>AirReady&&!Grounded&&!Sliding&&airTime>0;
         internal const float StreetScale=.51f;
-        internal float FigureScale=>FieldAction||Arena?StreetScale:1;
+        internal float FigureScale=>FieldAction||Arena||Duel?StreetScale:1;
         public float CameraLift {get;private set;}
         internal float AirKick, Touchdown;
         bool airUsed;
@@ -118,8 +118,8 @@ namespace Kommunisty.Games1
             if(!FieldAction||Exhibition)return;
             SetTrolleys();
             if(DoubleEnabled)ConnectSkyways();
-            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.King||e.Kind==LastKind.Shawarma||e.Crew?1:
-                e.Kind==LastKind.Chief?.77f:FigureScale;
+            foreach(var e in Enemies)e.Scale=e.Kind==LastKind.Shawarma||e.Crew?1:
+                e.Kind==LastKind.King?.57f:e.Kind==LastKind.Chief?.56f:FigureScale;
             if(!DoubleEnabled)return;
             if(Id=="09.01")
                 foreach(var e in Enemies)

@@ -61,10 +61,32 @@ namespace Kommunisty.Games1
                     }
                 }
             }else{
-                if(p<.45f)Burst(x,y,(fan?49:pierce?40:belt?34:34)*(g.ArmedMold?1.32f:1)*(1-.55f*p),g.ShotDir<0);
+                if(p<.45f){
+                    float heat=1-p/.45f;
+                    float length=(fan?46:pierce?58:belt?34:26)*(g.ArmedMold?1.18f:1)*heat;
+                    float width=(fan?16:pierce?6:belt?9:7)*heat;
+                    // Project the flare along the shot. Leave the gun hand visible.
+                    Burst(x+ux*length*.38f,y+uy*length*.38f,(fan?37:pierce?35:30)*(.85f+.15f*heat),g.ShotDir<0);
+                    Stroke(x,y,x+ux*length,y+uy*length,width,fan?"FF781CDE":"FFAD30CD");
+                    Stroke(x,y,x+ux*length*.77f,y+uy*length*.77f,Math.Max(1,width*.46f),Cream);
+                    for(int i=-1;i<=1;i+=2){
+                        float spread=fan?.52f:belt?.34f:.19f;
+                        Stroke(x,y,x+length*.58f*(ux+i*spread*uy),y+length*.58f*(uy-i*spread*ux),
+                            Math.Max(1,width*.3f),g.ArmedMold?Lime:Gold);
+                    }
+                }
+                if(pierce&&p<.72f){
+                    float fade=Unit(1-p/.72f);
+                    for(int i=1;i<=3;i++){
+                        float spark=Math.Min(distance,38+i*16+115*p);
+                        float side=(i%2==0?1:-1)*10*p;
+                        float xx=x+ux*spark-uy*side,yy=y+uy*spark+ux*side;
+                        Stroke(xx,yy,xx+9*ux*fade,yy+9*uy*fade,1.8f,"FFE4A9D0");
+                    }
+                }
                 if(g.HitTarget&&p>.16f&&p<.76f)Burst(g.ImpactX,g.ImpactY,(fan?41:26)*(1.3f-p),g.ShotDir>0);
             }
-            if(belt||g.ShotItem=="pistol"){
+            if(belt||g.ShotItem=="pistol"||pierce){
                 float bx=x-ux*49-g.ShotDir*p*67,by=y-uy*49-42*p+91*p*p;
                 Stroke(bx,by,bx+8*(float)Math.Cos(p*10),by+8*(float)Math.Sin(p*10),4,"F5BE53");
             }
@@ -209,7 +231,7 @@ namespace Kommunisty.Games1
             }
         }
 
-        static float OilArcY(float height,float p)=>368+(233-height)*p-540*p*(1-p);
+        static float OilArcY(float height,float p)=>471+(130-height)*p-590*p*(1-p);
 
         void OilArc(float source,float x,float height,float p,bool paired,bool flip=false)
         {
@@ -278,7 +300,7 @@ namespace Kommunisty.Games1
             float hit=g.HitTarget?shot:0;
             float spring=hit*hit*(float)Math.Cos((1-hit)*10);
             float foot=610-2*breath+4*brace;
-            Cell(4,g.BossPose,x+22*spring-9*throwWeight,foot,342-8*brace,false);
+            Cell(4,g.BossPose,x+22*spring-9*throwWeight,foot,189-6*brace,false);
             TiltPrint(5*spring-4*throwWeight+3*brace+.6f*breath,.5f,1);
             if(hit>0){
                 float p=1-hit;
@@ -289,7 +311,7 @@ namespace Kommunisty.Games1
                 }
             }
             if(!g.Shield)return;
-            float guard=x-108-8*brace,top=386+8*brace;
+            float guard=x-70-5*brace,top=415+6*brace;
             Cutout(guard,top,33,185,"251B21",
                 0,24, 21,0, 33,18, 30,152, 15,185, 0,151);
             Stroke(guard+3,top+26,guard+21,top+4,4,HazardGold);
@@ -373,7 +395,7 @@ namespace Kommunisty.Games1
             if(g.OilFlight>0){
                 float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;
                 float p=Unit(1-g.OilFlight/windup);
-                float source=g.StationBossX-128;
+                float source=g.StationBossX-66;
                 OilArc(source,g.WarningX,g.WarningHeight,p,g.PairedOil);
                 if(g.PairedOil)OilArc(source,g.SecondOilX,0,p,true,true);
             }

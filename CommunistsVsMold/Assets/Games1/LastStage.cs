@@ -979,13 +979,14 @@ namespace Kommunisty.Games1
             var e=g.Enemies[0];
             float other=e.World-g.CameraX;
             if(e.Health<=0){
-                Art("poses",other,613,124,44,15,432,499,true,182);
-                MoldAt(g.X,612,238);
+                Art("poses",other,613,124*g.FigureScale,44,15,432,499,true,182*g.FigureScale);
+                MoldAt(g.X,612,238*g.FigureScale);
                 TwinMeters(g,e);
                 TwinCue("ЗЕРКАЛО ДАЛО ТРЕЩИНУ");
                 return;
             }
             if(g.MirrorThreat)TwinWarningLane(g);
+            int mirrorStart=marks.Count;
             ContactShadow(other,124);
             float kick=Unit(g.MirrorFlash/.13f);
             bool attack=g.MirrorThreat||kick>0;
@@ -1010,8 +1011,25 @@ namespace Kommunisty.Games1
                 grip=Socket(marks[marks.Count-1],.67f,.385f);
             }
             var muzzlePoint=TwinWeapon(g.MirrorItem,grip.x,grip.y,load,kick);
+            ScaleArt(mirrorStart,other,612,g.FigureScale,true);
+            for(int i=mirrorStart;i<marks.Count;i++){
+                var poly=marks[i].polygon;
+                if(poly!=null)for(int j=0;j<poly.Length;j++)poly[j]*=g.FigureScale;
+            }
+            muzzlePoint=(other+(muzzlePoint.x-other)*g.FigureScale,612+(muzzlePoint.y-612)*g.FigureScale);
             Fungus(g);
             LineFight(g);
+            // The final form keeps the reach of the old full-size swing via its shock front.
+            if(g.Flow.Selected=="conductor"&&g.Gust>.27f){
+                float phase=Unit((.72f-g.Gust)/.45f);
+                float lead=g.X+g.Facing*(62+260*PrintFightEase(phase));
+                float core=544-g.Height;
+                for(int line=-2;line<=2;line++){
+                    float y=core+line*21;
+                    float x=lead-g.Facing*line*line*8;
+                    Stroke(x-g.Facing*46,y-line*3,x,y,4*(1-phase)+1,line==0?Cream:Lime);
+                }
+            }
             if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
             if(g.MirrorThreat)TwinWarning(g);
             else if(g.MirrorRecovery>0){

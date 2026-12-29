@@ -183,7 +183,7 @@ namespace Kommunisty.Games1
                     SmashAt(WorldX+Facing*117*FigureScale,528-Height,153*FigureScale,Facing);
                     foreach(var e in Enemies){
                         float d=(e.World-WorldX)*Facing;
-                        if(e.Health<=0||WaitingForLastLine(e)||e.Dormant||d< -30||d>272*FigureScale+50||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
+                        if(e.Health<=0||WaitingForLastLine(e)||e.Dormant||d< -30||d>(Duel?322:272*FigureScale+50)||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
                         ClubContact=UsedGust=true;
                         if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Medusa&&e.Kind!=LastKind.Double&&e.Kind!=LastKind.Shawarma)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
                         Damage(e,Id=="08.01"?9:2+PowerBonus,weapon:true);

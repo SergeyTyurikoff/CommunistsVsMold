@@ -39,15 +39,17 @@ namespace Kommunisty.Games1
         }
 
         private const float ChainWindow = 4f;
+        private const int ComboPulseInterval = 8;
         private readonly List<SpoilsDrop> spoilsDrops = new List<SpoilsDrop>();
         private readonly HashSet<Foe> spoilsDefeated = new HashSet<Foe>();
         private float chainTime;
-        private int kettleCandidates, coinCandidates;
+        private int kettleCandidates, coinCandidates, cashChain;
 
         internal int Chain { get; private set; }
         private bool TutorialSpoils => Training || Id == "02.03";
-        internal int ChainCoinInterval => TutorialSpoils ? 3 : Chapter<=3?6:10;
+        private int ChainCoinInterval => TutorialSpoils ? 3 : Chapter<=3?6:10;
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
+        internal bool ChainCoinPaid {get;private set;}
         internal int ChainPrize {get;private set;}
         internal float PrizeLeft {get;private set;}
         internal float ComboPulse {get;private set;}
@@ -63,14 +65,16 @@ namespace Kommunisty.Games1
             ComboPulse=0;
             spoilsDefeated.Clear();
             kettleCandidates=coinCandidates=0;
+            roadCashVictories=0;
             BreakChain();
         }
 
         void BreakChain()
         {
             ChainPrize=0;
+            ChainCoinPaid=false;
             PrizeLeft=ComboPulse=0;
-            Chain = 0;
+            Chain = cashChain = 0;
             chainTime = 0;
         }
 
@@ -79,7 +83,7 @@ namespace Kommunisty.Games1
             if (e.Health > 0 || !spoilsDefeated.Add(e))
                 return;
 
-            // Reinforcements contribute to chains and wave rewards.
+            // Reinforcements contribute to combat chains and wave rewards.
             if (!e.Reinforcement)
             {
                 bool water = e.Style is Foe.Courier or 0;
@@ -103,12 +107,21 @@ namespace Kommunisty.Games1
 
             chainTime = ChainWindow;
             Chain++;
-            if (Chain % ChainCoinInterval == 0) Reward(1);
-            if (!ComboBoost || Chain%8!=0) return;
-            // A milestone is paid once through the same deduplicated defeat path.
-            ChainPrize=Chapter<=3?Math.Min(4,2*(Chain/8)):Math.Min(2,Chain/8);
-            Reward(ChainPrize);
-            PrizeLeft=1.35f;
+            bool early=Chapter<=3;
+            bool cashKill=early||!e.Reinforcement;
+            if(cashKill)cashChain++;
+            // Later streaks keep their combat pulses, with one payment at each
+            // of the two coin milestones for the entire uninterrupted streak.
+            ChainCoinPaid=cashKill&&(early?cashChain%ChainCoinInterval==0:cashChain==ChainCoinInterval);
+            if (ChainCoinPaid) Reward(1);
+            bool pulse=ComboBoost&&Chain%ComboPulseInterval==0;
+            bool comboPaid=ComboBoost&&(early?pulse:cashKill&&cashChain==ComboPulseInterval);
+            if (comboPaid||!early&&ComboBoost&&ChainCoinPaid){
+                ChainPrize=early?Math.Min(4,2*(Chain/ComboPulseInterval)):1;
+                if(comboPaid)Reward(ChainPrize);
+                PrizeLeft=1.35f;
+            }
+            if (!pulse) return;
             ComboPulse=.34f; ComboX=WorldX; ComboY=Height;
             foreach(var other in Enemies){
                 if(!other.Reinforcement || other.PackLeader || other.Health<=0 ||
@@ -203,7 +216,7 @@ namespace Kommunisty.Games1
                 Box(426,142,206*g.ChainFraction,4,Gold);
                 return;
             }
-            bool paid = g.Chain % g.ChainCoinInterval == 0;
+            bool paid = g.ChainCoinPaid;
             int width = paid ? 108 : 58;
             Box(470, 113, width, 34, Black);
             Box(474, 140, width - 8, 4, DarkBrass);

@@ -128,8 +128,8 @@ namespace Kommunisty.Games1
         {
             if(attackWait>0)return false;
             bool valve=aimed&&Math.Abs(aimX-StationValveX)<=ValveRadius&&Math.Abs(aimY-StationValveY)<=ValveRadius;
-            bool hit=!valve&&!Shield&&(InLine(StationBossX,119,276)||(Flow.Selected=="obrez"&&
-                (InLine(StationBossX,119,276,Spread)||InLine(StationBossX,119,276,-Spread))));
+            bool hit=!valve&&!Shield&&(InLine(StationBossX,65,420)||(Flow.Selected=="obrez"&&
+                (InLine(StationBossX,65,420,Spread)||InLine(StationBossX,65,420,-Spread))));
             Emit(X,valve?StationValveX:Facing>0?StationBossX:X-1200,valve||hit);
             if(valve){
                 ImpactX=StationValveX;ImpactY=StationValveY;
@@ -139,7 +139,7 @@ namespace Kommunisty.Games1
                 int power=Flow.Selected=="pistol"?1:2;
                 power+=PowerBonus+(Mastered&&Flow.Selected=="mosin"?1:0)+(Ammo>0?1:0);
                 if(ArmedMold)power*=3;
-                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+StationBossX,395));
+                Boss=Math.Max(StationCapacity/3,Boss-ReplyDamage(power,Boss-StationCapacity/3,StationCapacity*2/3,CameraX+StationBossX,505));
                 if(Ammo>0)Ammo--;
                 if(Shield){
                     ClearOil();

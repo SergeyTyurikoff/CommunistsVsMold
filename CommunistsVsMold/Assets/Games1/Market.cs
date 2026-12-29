@@ -323,10 +323,12 @@ namespace Kommunisty.Games1
 
         private void MarketBottle(int cx, int y, string color)
         {
-            Box(cx - 5, y, 10, 5, MarketGold);
-            Box(cx - 4, y + 5, 8, 10, color);
-            Cutout(cx - 11, y + 13, 22, 24, color, 7, 0, 15, 0, 22, 7, 22, 24, 0, 24, 0, 7);
-            Box(cx - 8, y + 22, 16, 8, MarketPine);
+            SupplyStamp(7,cx,y+18,38,38);
+            if(color!=MoonGreen){
+                var empty=marks[marks.Count-1];
+                empty.artTint=color;
+                empty.transparency=.45f;
+            }
         }
 
         private void MarketSupply(SliceGame g, int x, int y, bool moon)
