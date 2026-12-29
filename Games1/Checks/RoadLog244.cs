@@ -21,7 +21,8 @@ namespace Kommunisty.Games1
             if(!roads.TryGetValue(g.Id,out var r)){
                 roads.Add(g.Id,r=new Road{Distance=Math.Max(0,g.Goal-g.WorldX),GapX=g.WorldX});
             }
-            bool danger=g.Arena||g.RivalActive||g.RushActive||g.Enemies.Any(e=>e.Health>0&&!e.Dormant&&
+            bool crowd=g.Id=="03.12"&&g.RushFighters.Any(e=>e.HitDirection==0&&Math.Abs(e.World-g.WorldX)<750);
+            bool danger=g.Arena||g.RivalActive||g.RushActive||crowd||g.Enemies.Any(e=>e.Health>0&&!e.Dormant&&
                 !g.Hidden(e)&&g.Visible(e)&&Math.Abs(g.WorldX-e.World)<750);
             if(r.First<0&&(danger||g.HallChoice||g.Baggage||g.StoreAvailable||g.Training||g.Water.Any(x=>x!=0&&Math.Abs(x-g.WorldX)<180)))
                 r.First=r.Frames;

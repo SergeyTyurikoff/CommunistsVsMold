@@ -79,7 +79,12 @@ namespace Kommunisty.Games1
                 Blot(x,516,42,Black);Blot(x,516,38,Cream);
                 Blot(x,516,28,Red);Blot(x,516,17,Cream);Blot(x,516,9,Red);
                 if(g.LessonHit){Blot(x,516,12,Black);Burst(x,516,22);}
-                Box(x-131,421,262,36,Black,g.LessonHit?"В ЯБЛОЧКО!":"ЛКМ / X   ·   ВЫСТРЕЛ",18,Gold);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                const string targetHint="НАЖМИ «ОГОНЬ»";
+#else
+                const string targetHint="ЛКМ / F   ·   ВЫСТРЕЛ";
+#endif
+                Box(x-131,421,262,36,Black,g.LessonHit?"В ЯБЛОЧКО!":targetHint,18,Gold);
             }
             Crates(g);
             if(g.StorePresent){
@@ -190,7 +195,7 @@ namespace Kommunisty.Games1
                     Box(x-76,505,152,22,Black,pickup,16,Lime);
                 }
             }
-            if(!holding&&g.FieldLesson is string lesson)Box(310,84,660,37,Black,lesson,18,Gold);
+            if(!holding&&g.Life>=g.MaxLife*.4f&&g.FieldLesson is string lesson)Box(310,84,660,37,Black,lesson,18,Gold);
             else if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){

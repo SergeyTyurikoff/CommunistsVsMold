@@ -189,7 +189,8 @@ namespace Kommunisty.Games1
                 }
             }
 
-            bool snapshotsOnly, requestedFrame;
+            bool snapshotsOnly, requestedFrame, lessonVideo;
+            int lessonFrames;
             IEnumerator Capture(bool withMix=false)
             {
                 // A hidden Windows window can have an empty back buffer. Read the actual
@@ -205,7 +206,15 @@ namespace Kommunisty.Games1
                     {
                         yield return new WaitForEndOfFrame();
                         mix?.Record();
-                        if(snapshotsOnly&&!requestedFrame)continue;
+                        bool recordingLesson=lessonVideo&&lessonFrames<24*16&&(lessonFrames>0||Game.OnRoad&&Game.Training);
+                        if(recordingLesson){
+                            if(lessonFrames==0){
+                                Directory.CreateDirectory(Path.Combine(folder,"lesson"));
+                                liveMix=new MixFile(Path.Combine(folder,"lesson"));
+                            }
+                            liveMix.Record();
+                        }
+                        if(snapshotsOnly&&!requestedFrame&&!recordingLesson)continue;
                         requestedFrame=false;
                         var previous = RenderTexture.active;
                         try
@@ -217,7 +226,10 @@ namespace Kommunisty.Games1
                             pixels.Apply(false);
                         }
                         finally { RenderTexture.active = previous; }
-                        File.WriteAllBytes(Path.Combine(folder, $"{frame++:D5}.jpg"), pixels.EncodeToJPG(94));
+                        if(recordingLesson){
+                            File.WriteAllBytes(Path.Combine(folder,"lesson",$"{lessonFrames++:D5}.jpg"),pixels.EncodeToJPG(94));
+                            if(lessonFrames==24*16){liveMix.Dispose();liveMix=null;}
+                        }else File.WriteAllBytes(Path.Combine(folder, $"{frame++:D5}.jpg"), pixels.EncodeToJPG(94));
                     }
                 }
                 finally
@@ -1892,6 +1904,7 @@ namespace Kommunisty.Games1
                 else if(phase=="drain187"){probeDrain=true;yield return Square(id,false,true);}
                 else if(phase=="journey214"){
                     profile244=Environment.GetCommandLineArgs().Contains("-games1-profile244");
+                    lessonVideo=!profile244&&Environment.GetCommandLineArgs().Contains("-games1-lesson244");
                     snapshotsOnly=Environment.GetCommandLineArgs().Contains("-games1-snapshots-only");
                     yield return Journey204(id);
                     yield return Journey214(id);

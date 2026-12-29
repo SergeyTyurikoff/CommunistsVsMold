@@ -31,7 +31,11 @@ class ManualProfileSourceTests(unittest.TestCase):
                       'suffix=".manual."+id.ToString("N")'):
             self.assertIn(guard,PARSER)
     def test_save_uses_selected_key(self):
-        self.assertIn('string saveKey="games1.story.v1";',PLAYER)
+        self.assertIn('const string LiveKey="games1.story.v1";',PLAYER)
+        self.assertIn('string saveKey=LiveKey;',PLAYER)
+        self.assertEqual(PLAYER.count('if(!isolatedCheck&&saveKey==LiveKey)'),2)
+        self.assertIn('GameSession.RecoverProfile(profile,BackupPath)',PLAYER)
+        self.assertIn('GameSession.MirrorProfile(BackupPath,unsaved)',PLAYER)
         # A failed save restores the previous value in the same slot.
         self.assertIn('string profile=PlayerPrefs.GetString(saveKey);', PLAYER)
         self.assertIn('WriteProfile(unsaved,PlayerPrefs.Save);', PLAYER)

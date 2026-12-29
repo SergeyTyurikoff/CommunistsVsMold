@@ -289,6 +289,8 @@ namespace Kommunisty.Games1
                     if(m.action=="skip")m.text="Пропустить   /   Y";
                     else if(m.action=="deal")m.text="↑   /   Приказ № 0   ·   Получить 60 монет";
                     else if(Game.Training)m.text=m.text switch {
+                        "ЛКМ / F   ·   ВЫСТРЕЛ"=>"RT   ·   ВЫСТРЕЛ",
+                        "Пробел / W — прыжок"=>"A  /  Прыжок",
                         "Держи D и иди"=>"Стик вправо",
                         "Жми W и прыгай"=>"A  /  Прыжок",
                         "Жми Shift и рвани"=>"RB  /  Рывок",

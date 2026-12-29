@@ -220,11 +220,14 @@ namespace Kommunisty.Games1
             }
             // Layer three translucent prints. They drift and expand together without
             // creating a separate polygon cloud for every particle.
-            float x=source+(center-source)*spread;
-            float foot=g.FogY+(586-g.FogY)*spread-age*32;
+            // The first puff starts beyond the barrel. Keep its tail off the shooter's face.
+            float x=source+(center-source)*spread+d*91*(1-spread);
+            float foot=g.FogY+(586-g.FogY)*spread-age*32+29*(1-spread);
             float span=240+760*spread;
             float height=72+120*spread;
-            InkEffect(1,x+d*45*spread,foot-24,span,height*1.12f,power*.66f,d<0);
+            InkEffect(1,x+d*45*spread,foot-16,span*1.02f,height*1.13f,power*.64f,d<0);
+            marks[marks.Count-1].artTint="183849";
+            InkEffect(1,x+d*45*spread,foot-24,span,height*1.12f,power*.81f,d<0);
             InkEffect(0,x-d*145*spread,foot,span*.68f,height,power*.58f,d<0);
             InkEffect(1,x+d*240*spread,foot-8,span*.53f,height*.73f,power*.75f,d<0);
         }
