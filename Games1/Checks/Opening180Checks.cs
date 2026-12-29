@@ -186,6 +186,7 @@ namespace Kommunisty.Games1
                     var firingArm=layers.Single(m=>m.art=="arms"&&!m.equipmentIcon);
                     Expect(support.flip==(side<0)&&torso.flip==support.flip&&firingArm.flip==support.flip
                         &&Math.Abs(support.angle-firingArm.angle)>5
+                        &&Math.Abs(support.h-49*pose.FigureScale)<.01f
                         &&layers.IndexOf(support)<layers.IndexOf(torso)&&layers.IndexOf(torso)<layers.IndexOf(firingArm),
                         weapon+" separate shoulders, stride "+beat+" direction "+side);
                 }

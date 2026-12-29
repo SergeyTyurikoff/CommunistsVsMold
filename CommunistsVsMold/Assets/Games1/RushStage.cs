@@ -97,7 +97,7 @@ namespace Kommunisty.Games1
             for(int i=start;i<marks.Count;i++){
                 var m=marks[i];
                 // Short arm overlays use the same local shoulder pivot as the torso.
-                if(!whole&&(m.art==null||(m.h<60&&m.art!="arms")))continue;
+                if(!whole&&(m.art==null||m.h<60&&m.art is not ("arms" or "run")))continue;
                 m.x=x+(m.x-x)*scale;m.y=foot+(m.y-foot)*scale;
                 m.w*=scale;m.h*=scale;
             }
