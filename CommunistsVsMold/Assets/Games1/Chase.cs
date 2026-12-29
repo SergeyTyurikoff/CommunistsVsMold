@@ -39,7 +39,7 @@ namespace Kommunisty.Games1
         // Send one courier to an existing stable shelf while the others land on the road.
         void ChooseWaveLanding(Foe e)
         {
-            if (!RoadWaveFoe(e) || !Mutant || e.Style != Foe.Courier || e.HopToY != 0 ||
+            if (!RoadWaveFoe(e) || !Mutant || e.Style != Foe.Courier || e.HopToY != 0 || e.HopFromY < 0 ||
                 Math.Abs(e.HopFromX - e.HopToX) > 120f) return;
             foreach (var other in Enemies)
                 if (other != e && other.Health > 0 && other.Wave && other.PounceEnabled &&
@@ -93,20 +93,66 @@ namespace Kommunisty.Games1
             if(!changed)return false;
 
             if(e.Rise!=floor){
+                if(e.StationFallSpeed==0f)CancelPitAttack(e);
                 e.Rise=Math.Max(floor,RoadHeightAt(e.Rise,e.StationFallSpeed,dt));
                 e.StationFallSpeed=e.Rise==floor?0f:e.StationFallSpeed-RoadGravity*dt;
-                e.ChaseHasHop=false;
-                e.ChaseRetry=0f;
-                e.Windup=e.Sprint=0f;
-                e.WindingWave=false;
-                if(e.PounceEnabled)e.CancelPounce();
                 return true;
             }
 
-            if(floor!=StationPitBottom||e.Health<=0||!e.Active||e.Stagger>0f||e.HopWait>0f||WithinStationPit(player))
+            e.StationFallSpeed=0f;
+            if(floor!=StationPitBottom||e.Health<=0||e.Stagger>0f||
+                (WithinStationPit(player)&&Height<0f))
                 return false;
-            float exit=player<PitLeft?PitLeft-64f:PitRight+64f;
-            return StartChaseHop(e,new ChaseHop(e.World,Math.Max(origin,Math.Min(goal,exit))));
+            e.Active|=Math.Abs(player-e.World)<825f;
+            if(!e.Active)return false;
+
+            float right=e.FieldFoe?FieldRight:goal;
+            int side=WithinStationPit(player)
+                ? (e.World-PitLeft<=PitRight-e.World?-1:1)
+                : (player<PitLeft?-1:1);
+            if(right<=PitRight)side=-1;
+            float edge=side<0?PitLeft:PitRight;
+
+            // Cross the wall in the middle of the arc, even when starting flush
+            // against it. The windup is replaced by visible steps on the floor.
+            CancelPitAttack(e);
+            float runUp=Math.Max(76f,Math.Min(100f,(edge-e.World)*side));
+            if(WalkChase(e,edge-side*runUp,dt))return true;
+            if(e.HopWait>0f){
+                if(!e.Walker)e.HopWait=Math.Max(0f,e.HopWait-dt);
+                return true;
+            }
+
+            float exit=PitLanding(e,player,edge,side,right);
+            e.Cooldown=Math.Max(e.Cooldown,.35f);
+            e.HopArc=ChaseArc;
+            return StartChaseHop(e,new ChaseHop(e.World,exit));
+        }
+
+        void CancelPitAttack(Foe e)
+        {
+            if(e.Windup>0f||e.Slam>0f||e.Sprint>0f||e.PounceWindup||e.PounceImpact>0f||
+                e.Tactic is TacticPhase.Windup or TacticPhase.Impact)EndFieldAttack(e);
+            CancelEarlySkywayAttack(e);
+        }
+
+        float PitLanding(Foe foe,float player,float edge,int side,float right)
+        {
+            float selected=edge, bestRoom=-1f;
+            for(int offset=64;offset<=136;offset+=36){
+                float landing=Math.Max(origin,Math.Min(right,edge+side*offset));
+                float room=Math.Min(60f,Math.Abs(player-landing));
+                foreach(var other in Enemies){
+                    if(other==foe||other.Health<=0||other.Dormant)continue;
+                    float occupied=other.Hop>0f&&other.HopToY==0f?other.HopToX:other.World;
+                    if(!WithinStationPit(occupied))room=Math.Min(room,Math.Abs(occupied-landing));
+                }
+                if(room<=bestRoom)continue;
+                selected=landing;
+                bestRoom=room;
+                if(room>=60f)break;
+            }
+            return selected;
         }
 
         static void StepDeckFoe(Foe e, Canopy[] roofs, Canopy lift, Canopy fragile, float dt)
@@ -244,7 +290,7 @@ namespace Kommunisty.Games1
         {
             float delta = target - e.World;
             if (delta == 0) return false;
-            float speed = e.Style == Foe.Courier ? 286f : e.Style == Foe.Spitter ? 158f : 192f;
+            float speed = e.Walker ? 132f : e.Style == Foe.Courier ? 286f : e.Style == Foe.Spitter ? 158f : 192f;
             e.Direction = Math.Sign(delta);
             float next = Math.Abs(delta) <= speed * dt ? target : e.World + e.Direction * speed * dt;
             e.Travel += Math.Abs(next - e.World);

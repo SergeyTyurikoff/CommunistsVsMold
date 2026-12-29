@@ -48,6 +48,7 @@ namespace Kommunisty.Games1
 
                     if (game.Id != previous)
                     {
+                        if(profile244&&game.Id=="12.06")player.StartCoroutine(Window244("12.06"));
                         Journey214Require(game.Chapter == chapter && game.Id == $"{chapter:00}.{line:00}",
                             $"scene order expected {chapter:00}.{line:00}, after {previous}");
                         if (Journey214NeedsClear(previous))

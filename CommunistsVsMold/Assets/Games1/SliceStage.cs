@@ -579,7 +579,7 @@ namespace Kommunisty.Games1
             }
             if(g.Flow.Done){
                 Talk("ПОБЕДА","Вы выиграли. Можете скачать другую игру.");
-                Button(465,350,id=="01.04"?"Вернуться в меню":"Вернуться в Мавзолей",id=="01.04"?"home":"restart");return;
+                Button(465,350,id=="01.04"?"Покинуть этот мир":"Вернуться в Мавзолей",id=="01.04"?"home":"restart");return;
             }
             if(id=="01.03"){castEnd=marks.Count;SandwichChoice();return;}
             if(id=="02.09"){

@@ -173,6 +173,11 @@ namespace Kommunisty.Games1
             if(g.Id=="12.04"){
                 float y=392+9*(float)Math.Sin(t*3);
                 Stroke(984,y+43,994,y+65,8,"7A271A");
+                // Echo the optional doses on the other man's side of the quarry.
+                for(int i=0;i<System.Math.Min(5,g.GreenDoses);i++){
+                    float a=Unit((t-.18f*i)/1.6f);
+                    if(a>0&&a<1)Blot(987-138*a,454-64*a+11*(float)Math.Sin(i+a*6),5*(1-a),Lime);
+                }
             }
             if(g.Id=="12.05"){
                 bool left=g.Beat%2==0;

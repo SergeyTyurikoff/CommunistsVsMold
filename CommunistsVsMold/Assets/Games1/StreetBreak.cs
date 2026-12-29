@@ -163,12 +163,31 @@ namespace Kommunisty.Games1
                     for (int i = 0; i < 4; i++) Stroke(x - 28 + i * 6, y - 46, x - 23 + i * 6, y - 54, 2, Black);
                 }
             }
+            if (!holding && g.HasStationPit && g.StationPitOpen &&
+                g.WithinStationPit(g.WorldX) && g.Height < 0f)
+            {
+                DrawPitLip(g.PitLeft - g.CameraX, -1);
+                DrawPitLip(g.PitRight - g.CameraX, 1);
+            }
+        }
+
+        void DrawPitLip(float edge, int side)
+        {
+            if (edge < -40f || edge > 1320f) return;
+            // Follow the jump arc up and away from the broken face.
+            float start = edge - side * 16f, tip = edge + side * 13f;
+            Stroke(start, 634f, tip, 600f, 7f, Black);
+            Stroke(tip, 600f, tip - side * 13f, 603f, 7f, Black);
+            Stroke(tip, 600f, tip - side * 1f, 613f, 7f, Black);
+            Stroke(start, 634f, tip, 600f, 3f, Gold);
+            Stroke(tip, 600f, tip - side * 13f, 603f, 3f, Gold);
+            Stroke(tip, 600f, tip - side * 1f, 613f, 3f, Gold);
         }
 
         void Rupture(float x, float floor, float elapsed, int seed, bool wet)
         {
             const float duration = .85f;
-            const float flashTime = .25f;
+            const float flashTime = .16f;
             const string outline = "161319";
             if (elapsed < 0f || elapsed >= duration) return;
 
@@ -230,26 +249,23 @@ namespace Kommunisty.Games1
             if (elapsed < flashTime)
             {
                 float t = elapsed / flashTime;
-                float radius = 49f + 72f * t * (2f - t);
-                float opacity = (1f - t) * (1f - t);
-                RuptureFlash(x, y, radius, RuptureInk(outline, opacity));
-                RuptureFlash(x, y, radius * .84f, RuptureInk("FF7527", opacity));
-                Cutout(x - radius, y - radius, 2f * radius, 2f * radius, RuptureInk("FFF1AD", opacity),
-                    .57f * radius, 1.03f * radius, .94f * radius, .65f * radius,
-                    1.49f * radius, .91f * radius, 1.06f * radius, 1.29f * radius);
+                float radius = 30f + 44f * t;
+                FlareStrokes(x, y, radius, radius * .65f, (1f - t) * (1f - t), wet ? -1 : 1);
             }
         }
 
         string RuptureInk(string ink, float opacity) => ink + ((int)(255f * Unit(opacity))).ToString("X2");
 
-        void RuptureFlash(float x, float y, float radius, string ink)
+        void FlareStrokes(float x, float y, float width, float height, float fade, int direction)
         {
-            float left = x - radius;
-            float top = y - radius;
-            float d = radius * 2f;
-            Cutout(left, top, d, d, ink, 0f, .61f * d, .46f * d, .39f * d, d, .38f * d, .55f * d, .62f * d);
-            Cutout(left, top, d, d, ink, .43f * d, 0f, .60f * d, .44f * d, .57f * d, .97f * d, .39f * d, .57f * d);
-            Cutout(left, top, d, d, ink, .13f * d, .14f * d, .58f * d, .41f * d, .90f * d, .84f * d, .42f * d, .59f * d);
+            string ink = RuptureInk("FFE8A4", .68f * fade);
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = .35f + i * (float)Math.PI / 3f;
+                float dx = direction * width * (float)Math.Cos(angle);
+                float dy = height * (float)Math.Sin(angle);
+                Stroke(x + dx * .46f, y + dy * .46f, x + dx, y + dy, 2.5f * fade, ink);
+            }
         }
 
         void DrawStreetBreak(float x, float floor, SliceGame.BreakableScenery item)

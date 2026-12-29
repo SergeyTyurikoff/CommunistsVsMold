@@ -77,14 +77,21 @@ namespace Kommunisty.Games1
             };
         }
 
+        internal static string LocationAir(int chapter,bool underground) => underground?"g1_air_gallery":chapter switch {
+            4=>"g1_air_station",5=>"g1_air_rails",8=>"g1_air_canal",10=>"g1_air_mine",12=>"g1_air_quarry",
+            2 or 6 or 9=>"g1_air_street",_=>null
+        };
+        internal float AirLevel(bool speaking){
+            if(speaking)return .05f;
+            if(Game.Life<=Game.MaxLife*.32f||Game.RushActive||Game.CrossWarning>0||Game.Reloading||Game.Splatter>0)return .08f;
+            return Game.Chapter switch{5=>.17f,8=>.23f,10=>.18f,12=>.14f,_=>.21f};
+        }
         public string AmbientBed {
             get {
                 var g=Game;
                 if(AudioPaused||g.Lost||g.Flow.Done||g.Flow.Campaign.Blackout||!g.OnRoad||
                     g.ShawarmaFight||g.FightMusic!=null||g.TwinScene||g.Talking)return null;
-                if(g.InDrain||g.InVault||g.Id is "03.07" or "03.12" or "03.13"||g.Chapter==10)
-                    return "g1_air_gallery";
-                return g.Chapter is 2 or 4 or 6 or 8 or 9?"g1_air_street":null;
+                return LocationAir(g.Chapter,g.InDrain||g.InVault||g.Id is "03.07" or "03.12" or "03.13");
             }
         }
         public string Music {

@@ -67,6 +67,11 @@ namespace Kommunisty.Games1
                     for(int i=-1;i<=1;i++)Cutout(center-11+48*i,342,22,14,Gold,0,0,22,0,11,14);
                 }
             }
+            if(g.HallChoice&&!holding){
+                float sx=g.HallSealX-g.CameraX,sy=420+4*(float)Math.Sin(g.Time*4);
+                Blot(sx,sy,26,Black);Blot(sx,sy,23,Gold);Blot(sx,sy,19,Red);
+                Box(sx-20,sy-19,40,38,null,"★",25,Cream);
+            }
             DrawTitan(g);
             if(g.Training&&g.WorldX<SliceGame.LessonTargetX+290){
                 float x=SliceGame.LessonTargetX-g.CameraX;
@@ -104,6 +109,9 @@ namespace Kommunisty.Games1
             ribbonObjective=objective;
             ribbonHint=g.Training||g.Nearest!=null&&g.Nearest.World<g.WorldX?hint:
                 g.DoubleEnabled?(g.RushResult>0?"":g.Id=="02.03"?"W × 2   Двойной прыжок     S   Спуститься":""):null;
+            if(g.HallChoice)ribbonHint="Прыгните за печатью или пройдите внизу";
+            if(g.Baggage&&!g.Stamp&&!g.Cover&&g.WorldX<SliceGame.Luggage)
+                ribbonHint="При проверке спрячьтесь за тележкой   ·   "+(int)Math.Ceiling((SliceGame.Luggage-g.WorldX)/100f)+" м";
             if(g.Id=="03.13"&&!g.RoadRam&&g.WorldX<13540)
                 ribbonHint=g.Charge>=1?"T   Пробить строй или сберечь Гриб для засады":"F   Стреляйте, пока Гриб заряжается";
             if(g.AtHatch)ribbonHint="E   Спуститься в коллектор";
@@ -182,9 +190,8 @@ namespace Kommunisty.Games1
                     Box(x-76,505,152,22,Black,pickup,16,Lime);
                 }
             }
-            if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
-            if(g.Training&&g.Flow.Campaign.ThirstActive&&g.Time<12)
-                Box(290,85,700,37,Black,"ЖАЖДА: здоровье убывает. Подбери кипяток и нажми 1.",18,Gold);
+            if(!holding&&g.FieldLesson is string lesson)Box(310,84,660,37,Black,lesson,18,Gold);
+            else if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){
                 if(holding&&(e.Health<=0||g.ArrivalWarning(e)))continue;

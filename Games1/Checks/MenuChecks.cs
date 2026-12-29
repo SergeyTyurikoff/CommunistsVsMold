@@ -33,7 +33,7 @@ namespace Kommunisty.Games1
             Check(s.Game.Id=="01.03","Chapter I reaches the choice");
             string saved=s.TakeSave();Check(s.SavedScene=="01.03","Choice checkpoint saved");
             Key(s,"sleep");Check(s.SleepEnding,"Sleep is a joke ending");
-            Check(s.Draw().Exists(m=>m.action=="home"&&m.text=="Вернуться в меню"),"Ending exposes the real menu action");
+            Check(s.Draw().Exists(m=>m.action=="home"&&m.text=="Покинуть этот мир"),"Ending exposes the real menu action");
             s.Advance(0,0,null,"home",0,0,true);
             Check(s.Screen=="home"&&s.SavedScene=="01.03","Return opens Home and preserves choice checkpoint");
             Check(string.IsNullOrEmpty(s.TakeSave()),"Joke ending does not overwrite the save");

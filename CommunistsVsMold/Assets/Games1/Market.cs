@@ -294,7 +294,7 @@ namespace Kommunisty.Games1
                 if(g.Pack.Reserve>=0)Box(1080,638,152,20,MarketBrick,"Снять запас",14,MarketIvory,"reserve:clear");
             }else{
 #if UNITY_ANDROID && !UNITY_EDITOR
-                Box(682,638,550,20,null,"Касание  ·  взять      Перетащите в запас или удерживайте для сравнения",14,MarketIvory);
+                Box(682,638,550,20,null,"Касание — взять   ·   Два пальца — сравнить   ·   Тяни в запас",14,MarketIvory);
 #else
                 Box(682,638,550,20,null,"ЛКМ  ·  взять или перетащить      ПКМ  ·  закрепить для сравнения",14,MarketIvory);
 #endif

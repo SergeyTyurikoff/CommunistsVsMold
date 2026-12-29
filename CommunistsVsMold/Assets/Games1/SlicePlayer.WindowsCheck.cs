@@ -1022,6 +1022,7 @@ namespace Kommunisty.Games1
                 }
                 for(int tick=0;tick<24*35&&!Game.Training;tick++)yield return null;
                 Check(Game.Training&&Game.OnRoad,"square lesson");
+                if(continuous!=null&&!profile244)yield return Hold(.08f,"lesson244");
                 for(int tick=0;tick<24*40&&Game.Id=="02.02"&&!Game.Lost;tick++){
                     var keys=new KeyboardState(Key.D);
                     if(tick%2==0){
@@ -1051,6 +1052,7 @@ namespace Kommunisty.Games1
                 var times=new System.Collections.Generic.List<float>();
                 int upgrades=0;
                 for(int tick=0;tick<(benchmark?36000:24*95)&&Game.Id=="02.03"&&!Game.Lost;tick++){
+                    if(profile244&&tick==10)player.StartCoroutine(Window244("02.03"));
                     if(benchmark&&!fixedRoute){
                         times.Add(Time.unscaledDeltaTime);
                         measuredFrames++;
@@ -1379,6 +1381,36 @@ namespace Kommunisty.Games1
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
 
+            bool profile244;
+            IEnumerator Window244(string scene){
+                // Read the normal player clock while the very same input loop is running.
+                int old=Time.captureFramerate;
+                Time.captureFramerate=0;
+                try{
+                    yield return null;
+                    var samples=new System.Collections.Generic.List<double>(256);
+                    for(int i=1;i<=3;i++){
+                        samples.Clear();
+                        long peak=0;
+                        double start=Time.realtimeSinceStartupAsDouble,last=start;
+                        while(last-start<.65){
+                            yield return null;
+                            if(Game.Id!=scene||Game.Lost||Session.Screen!=null){
+                                Debug.LogWarning("G1PERF interrupted "+scene);
+                                yield break;
+                            }
+                            var now=Time.realtimeSinceStartupAsDouble;
+                            samples.Add(1000*(now-last));
+                            peak=Math.Max(peak,UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong());
+                            last=now;
+                        }
+                        samples.Sort();
+                        int n=samples.Count;
+                        Debug.Log(FormattableString.Invariant($"G1PERF scene={scene} index={i} frames={n} seconds={last-start:F3} p95ms={samples[(int)Math.Ceiling(.95*n)-1]:F2} allocatedMiB={peak/1048576d:F1} clock={Time.captureFramerate}"));
+                    }
+                }finally{Time.captureFramerate=old;}
+            }
+
             IEnumerator Sample(string window,float seconds)
             {
                 var intervals=new System.Collections.Generic.List<double>(2048);
@@ -1606,10 +1638,11 @@ namespace Kommunisty.Games1
                 Check(Game.RushFighters.Any(e=>e.Spent)&&Game.Id=="03.12","first assault");
                 Check(player.music.clip&&player.music.clip.name=="g1_metal_pressure"&&player.music.isPlaying,"assault score");
                 yield return Hold(.05f,"assault");
-                for(int i=0;i<150&&Game.Id=="03.12";i++){
+                if(profile244)player.StartCoroutine(Window244("03.12"));
+                for(int i=0;i<(profile244?1200:150)&&Game.Id=="03.12";i++){
                     InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D));
                     yield return null;
-                    if(i==13)yield return Hold(.05f,"crowd");
+                    if(i==13&&!profile244)yield return Hold(.05f,"crowd");
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 yield return null;
@@ -1858,6 +1891,7 @@ namespace Kommunisty.Games1
                 else if(phase=="dry188"){dryRun=true;yield return Square(id,true);}
                 else if(phase=="drain187"){probeDrain=true;yield return Square(id,false,true);}
                 else if(phase=="journey214"){
+                    profile244=Environment.GetCommandLineArgs().Contains("-games1-profile244");
                     snapshotsOnly=Environment.GetCommandLineArgs().Contains("-games1-snapshots-only");
                     yield return Journey204(id);
                     yield return Journey214(id);

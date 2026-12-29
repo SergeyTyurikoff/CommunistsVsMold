@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.IO;
 using System.Collections.Generic;
 
 namespace Kommunisty.Games1
@@ -81,6 +82,43 @@ namespace Kommunisty.Games1
         // Settings and records are shared. Each slot contains its own checksummed checkpoint.
         static readonly Encoding ProfileUtf8=new UTF8Encoding(false,true);
         const int FirstSlotField=7;
+
+        // PlayerPrefs remains authoritative. Keep the last confirmed profile outside
+        // the preferences file so a torn write cannot take both copies with it.
+        static bool CompleteProfile(string payload){
+            if(string.IsNullOrEmpty(payload)||payload.Length>65536)return false;
+            var p=payload.Split('|');
+            if(p[0]!="G5"&&p[0]!="G6")return p.Length>=4&&p[0].StartsWith("G"); // legacy and future readers own their formats
+            if(p.Length!=(p[0]=="G6"?14:11)||!p[10].Contains("~"))return false;
+            bool Range(int index,int limit)=>int.TryParse(p[index],out int value)&&value>=0&&value<=limit;
+            return Range(1,100)&&Range(2,1)&&Range(3,2)&&Range(4,2)&&ValidKeys(UpgradeKeys(p[6]))&&
+                (p.Length==11||Range(11,100)&&Range(12,100)&&Range(13,100));
+        }
+        static string BackupStamp(string payload){
+            using var sha=System.Security.Cryptography.SHA256.Create();
+            return Convert.ToBase64String(sha.ComputeHash(ProfileUtf8.GetBytes(payload)));
+        }
+        internal static void MirrorProfile(string path,string payload){
+            if(!CompleteProfile(payload)||!(payload.StartsWith("G5|")||payload.StartsWith("G6|")))return;
+            string temp=path+".writing";
+            var bytes=ProfileUtf8.GetBytes(BackupStamp(payload)+"\n"+payload);
+            using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None)){
+                output.Write(bytes,0,bytes.Length);
+                output.Flush(true);
+            }
+            if(File.Exists(path))File.Replace(temp,path,null);
+            else File.Move(temp,path);
+        }
+        internal static string RecoverProfile(string primary,string path){
+            if(CompleteProfile(primary))return primary;
+            var file=new FileInfo(path);
+            if(!file.Exists||file.Length>131072)return primary;
+            var text=File.ReadAllText(path,Encoding.UTF8);
+            int separator=text.IndexOf('\n');
+            if(separator!=44)return primary;
+            var payload=text.Substring(separator+1);
+            return CompleteProfile(payload)&&text.Substring(0,separator)==BackupStamp(payload)?payload:primary;
+        }
 
         void RestoreProfile(string payload){
             var p=payload.Split('|');

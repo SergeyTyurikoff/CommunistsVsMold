@@ -27,6 +27,9 @@ namespace Kommunisty.Games1
                     break;
             }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+            cue=currentStep switch{0=>"Стик вправо",1=>"Кнопка «Прыжок»",2=>"Бег вправо",3=>g.OnDeck?"Спуск":"Подкат",_=>cue};
+#endif
             Box(332, 17, 250, 50, Cream);
             Box(334, 15, 246, 54, Cream);
             Box(336, 21, 4, 42, Red);

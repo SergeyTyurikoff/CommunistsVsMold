@@ -44,6 +44,31 @@ namespace Kommunisty.Games1
         internal bool SprintHeld;
         internal int TravelDirection;
         bool earlyControlsDismissed;
+        // A single optional high line in each hall. No reward farming or mandatory gates.
+        internal float HallSealX=>Id switch{"01.05"=>1380,"01.06"=>4040,"01.08"=>6540,_=>0};
+        internal bool HallSealTaken{get;private set;}
+        internal const int ThirstGrace=12;
+        internal bool ThirstDraining=>Flow.Campaign.ThirstActive&&(!Training||Time>ThirstGrace);
+        internal bool HallChoice=>OnRoad&&HallSealX>0&&!HallSealTaken&&HallSealX-WorldX is >=-56 and <820;
+        internal string FieldLesson {
+            get {
+                if(!OnRoad||Lost||PanelOpen||!Flow.Campaign.ThirstActive||Chapter!=2)return null;
+                if(!Training&&Id!="02.03")return null;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                const string cup="Коснись «Кипяток»", reload="Коснись «Зарядить»";
+#else
+                const string cup="Нажми 1", reload="Tab";
+#endif
+                if(Drinks>0&&Life<MaxLife&&(WaterFlash>0||Life<MaxLife*.66f||Training&&!Reloading))
+                    return "Жизнь убывает. "+cup+" — выпить кипяток";
+                if(Reloading)return "Идёт перезарядка. Можно двигаться и прыгать";
+                if(CanReload&&(Training||Time<6))return reload+" — зарядить. Пустое оружие зарядится само";
+                if(!Training&&Time>4&&WaterFlash<=0)return null;
+                if(Drinks>0)return "Кипяток в рюкзаке. "+cup+", когда потеряешь здоровье";
+                if(!ThirstDraining)return "Через "+(int)Math.Ceiling(ThirstGrace-Time)+" с жизнь начнёт убывать. Подбери кружку";
+                return "Жизнь убывает! Пройди через кружку и выпей кипяток";
+            }
+        }
         internal bool EarlyInstruction=>Id=="01.05"&&OnRoad&&!earlyControlsDismissed&&!PanelOpen&&!Lost&&WorldX<origin+180;
         internal bool EarlyControls=>Chapter<=2&&!RivalActive&&!Exhibition;
         internal float RunFactor=>SprintHeld?1.52f:1f;
@@ -209,7 +234,7 @@ namespace Kommunisty.Games1
                 WorldX=LastStart(Id);
                 if(string.IsNullOrEmpty(Flow.Selected))Flow.RestoreSelection("obrez");
             }
-            goal=Destination; origin=WorldX;
+            goal=Destination; origin=WorldX; HallSealTaken=false;
             entryCharge=Charge;
             TurboTime=0;
             if(MoldRoad)Scattered=0;
@@ -526,7 +551,7 @@ namespace Kommunisty.Games1
             if(PanelOpen)return;
             OrderFlash=Math.Max(0,OrderFlash-dt);
             if(LessonPulse>0)LessonPulse=Math.Max(0,LessonPulse-dt/.4f);
-            if(Flow.Campaign.ThirstActive&&(!Training||Time>12))Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
+            if(ThirstDraining)Life=Math.Max(0,Life-dt*LossScale*(Supply=="drink"?.45f:.85f));
             if(Id=="03.12"){
                 TurboTime=Math.Max(0,TurboTime-dt);
                 // This timed, inventory-locked sequence must remain retryable at low health.
@@ -579,6 +604,10 @@ namespace Kommunisty.Games1
             if(Training&&(LessonMask&1)==0&&next>=origin+32)Learn("move");
             if(Training&&EarlyControls&&SprintHeld&&axis!=0&&Math.Abs(next-WorldX)>.01f)Learn("dash");
             int beforeContact=Scattered;
+            if(HallSealX>0&&!HallSealTaken&&Math.Abs(next-HallSealX)<=56&&Height is >=78 and <=240){
+                HallSealTaken=true;
+                MarkMove(Id=="01.05"?"ПРОПУСК  ·  ЖИВ":Id=="01.06"?"ПРОПУСК  ·  ВООРУЖЁН":"ПРОПУСК  ·  ОСОБО ЖИВ",1.5f);
+            }
             EncounterStep(dt,next);
             if(Id=="03.13"&&RoadRam&&beforeContact<3&&Scattered>=3){
                 Reward(3);

@@ -58,7 +58,17 @@ namespace Kommunisty.Games1
             if(!TryStationPitExit(from,to,out float edge))return to;
             // The coefficients describe the height over the normalized movement step.
             float t=(edge-from)/(to-from);
-            return height+t*(rise+t*curve)<0f?edge:to;
+            float atWall=height+t*(rise+t*curve);
+            if(atWall>=0f)return to;
+            if(height+rise+curve<=0f)return edge;
+
+            // Hold at the wall until the ascending foot reaches road level, then
+            // spend only the rest of the step moving. Both lips use the same sweep.
+            float speedAtWall=rise+2f*t*curve;
+            float below=-atWall;
+            float clearance=2f*below/(speedAtWall+(float)Math.Sqrt(Math.Max(0f,
+                speedAtWall*speedAtWall+4f*curve*below)));
+            return edge+(to-from)*Math.Max(0f,1f-t-clearance);
         }
 
         // The shot path supplies an identity set so ray samples count only once.
@@ -489,15 +499,12 @@ namespace Kommunisty.Games1
                 float flash=Unit(1f-age/.14f);
                 if(flash>0f){
                     float w=50f+48f*(1f-flash), h=30f+37f*(1f-flash);
-                    Cutout(x-w/2f,y-h/2f,w,h,"F06B2A",0,h*.53f,w*.27f,h*.38f,w*.39f,0,
-                        w*.62f,h*.33f,w,h*.37f,w*.77f,h*.66f,w*.68f,h,w*.41f,h*.71f);
-                    Cutout(x-w*.29f,y-h*.29f,w*.58f,h*.58f,"FFE8A4",
-                        0,h*.33f,w*.21f,0,w*.58f,h*.22f,w*.37f,h*.58f);
+                    FlareStrokes(x,y,w*.5f,h*.5f,flash,blast.Direction);
                 }
                 float heat=Unit(1f-age/.46f);
                 if(heat>0f){
-                    InkEffect(2,x+blast.Direction*age*42f,y+14f,44f+25f*heat,57f+42f*heat,heat,blast.Direction<0);
-                    InkEffect(2,x-blast.Direction*17f,y+8f,37f,46f,heat*.72f,blast.Direction>0);
+                    InkEffect(2,x+blast.Direction*age*42f,y+14f,44f+25f*heat,57f+42f*heat,heat*.55f,blast.Direction<0);
+                    InkEffect(2,x-blast.Direction*17f,y+8f,37f,46f,heat*.40f,blast.Direction>0);
                 }
 
                 float sparks=Unit(1f-age/.32f);

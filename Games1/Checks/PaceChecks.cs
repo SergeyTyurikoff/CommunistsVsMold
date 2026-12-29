@@ -291,6 +291,8 @@ namespace Kommunisty.Games1
             const string traceSuffix="+trace-medusa";
             bool traceMedusa=stats.EndsWith(traceSuffix,StringComparison.Ordinal);
             if(traceMedusa)stats=stats.Substring(0,stats.Length-traceSuffix.Length);
+            RoadLog244 rhythm=null;
+            if(stats.EndsWith("+rhythm",StringComparison.Ordinal)){rhythm=new RoadLog244();stats=stats.Substring(0,stats.Length-7);}
             bool wallet=stats.EndsWith("+wallet",StringComparison.Ordinal);
             if(wallet)stats=stats.Substring(0,stats.Length-7);
             var visits=new HashSet<string>();
@@ -344,6 +346,7 @@ namespace Kommunisty.Games1
             while(!g.Flow.Done&&ticks<fps*1800){
                 string id=g.Id;
                 visited.Add(id);
+                rhythm?.Observe(g,fps);
                 string kiosk=wallet&&g.StoreAvailable?id+"/"+g.StoreWorld+"/"+g.Attempt:null;
                 if(kiosk!=null&&!g.PanelOpen&&visits.Add(kiosk))g.Wallet234(kiosk);
                 if(session.Archive!=null)archive.Add(id+"/"+session.Archive);
@@ -545,6 +548,7 @@ namespace Kommunisty.Games1
                 row.level=g.Level;row.coins=g.Coins;row.water=g.Drinks;row.wins=g.Wins;row.xp=g.LevelXP;
                 ticks++;local++;
             }
+            rhythm?.Print(fps);
             visited.Add(g.Id);
             foreach(string role in new[]{"station","king","chief","medusa"})
                 for(int phase=1;phase<=3;phase++)

@@ -63,7 +63,11 @@ namespace Kommunisty.Games1
 #if ENABLE_INPUT_SYSTEM
         Gamepad competitionPad1,competitionPad2;
 #endif
-        string saveKey="games1.story.v1";
+        const string LiveKey="games1.story.v1";
+        string saveKey=LiveKey;
+        string BackupPath=>System.IO.Path.Combine(Application.persistentDataPath,"games1.story.recovery");
+        static bool DiskError(Exception e)=>e is System.IO.IOException or UnauthorizedAccessException or
+            NotSupportedException or System.Security.Cryptography.CryptographicException;
         partial void ConfigureWindowsCheck();
         Vector2 cursor;
         bool tracking;
@@ -151,6 +155,7 @@ namespace Kommunisty.Games1
             if(effects)effects.Stop();
             if(music)music.Pause();
             if(voice)voice.Pause();
+            if(ambience)ambience.Pause();
             FlushSave(true);
         }
         void OnApplicationQuit(){
@@ -178,6 +183,10 @@ namespace Kommunisty.Games1
             if(unsaved==null||!force&&Time.unscaledTime<retryAt)return;
             try{
                 WriteProfile(unsaved,PlayerPrefs.Save);
+                if(!isolatedCheck&&saveKey==LiveKey){
+                    try{GameSession.MirrorProfile(BackupPath,unsaved);}
+                    catch(Exception e) when(DiskError(e)){Debug.LogWarning("Games1: резервная копия профиля не обновилась.");}
+                }
                 unsaved=null;retryAt=0;
             }catch(PlayerPrefsException){
                 if(retryAt==0)Debug.LogWarning("Games1: не удалось записать профиль.");
@@ -243,7 +252,7 @@ namespace Kommunisty.Games1
                 ambience.volume=0;
                 if(ambience.clip)ambience.Play();
             }else if(!ambience.isPlaying)ambience.UnPause();
-            float target=session.Volume*.01f*(session.EffectsVolume*.01f)*(spokenNow?.07f:.21f);
+            float target=session.Volume*.01f*(session.EffectsVolume*.01f)*session.AirLevel(spokenNow);
             ambience.volume=Mathf.MoveTowards(ambience.volume,target,Time.unscaledDeltaTime*.5f);
         }
         string playingScore, spoken, playedReel;
@@ -255,6 +264,13 @@ namespace Kommunisty.Games1
                 music.Pause();
                 ambience.Pause();
                 effects.Stop();
+                return;
+            }
+            if(game.Flow.Campaign.Blackout){
+                if(playingScore!=null||spoken!=null||playingBed!=null||effects.isPlaying){
+                    effects.Stop();voice.Stop();music.Stop();ambience.Stop();
+                    playingScore=spoken=playingBed=null;
+                }
                 return;
             }
             var line=session.VoiceFor(frame);
@@ -471,6 +487,15 @@ namespace Kommunisty.Games1
 #if UNITY_EDITOR
                 if(UnityEditor.SessionState.GetBool("G1.Batch",false)){profile=null;isolatedCheck=true;}
 #endif
+                if(!isolatedCheck&&saveKey==LiveKey){
+                    try{
+                        string recovered=GameSession.RecoverProfile(profile,BackupPath);
+                        if(recovered!=profile){
+                            profile=unsaved=recovered;
+                            Debug.Log("Games1: профиль восстановлен из последней полной записи.");
+                        }
+                    }catch(Exception e) when(DiskError(e)){Debug.LogWarning("Games1: резервная копия недоступна.");}
+                }
                 if(!isolatedCheck)packLayout=PlayerPrefs.GetString(saveKey+".pack","");
                 session=new GameSession(data,profile);
                 game=session.Game;
@@ -832,11 +857,12 @@ namespace Kommunisty.Games1
         int touchOption=-1;
         float touchFeedbackUntil;
 
+        bool compareGesture;
         int? packFinger;
         float packPressedAt;
         void ResetAndroidControls(bool waitForRelease){
             CancelPackDrag();
-            packFinger=null;
+            packFinger=null;compareGesture=false;
             moveStick=aimStick=default;
             runFinger=fireFinger=null;
             jumpLatched=runTouchActive=fireTouchActive=false;
@@ -947,6 +973,31 @@ namespace Kommunisty.Games1
                 // The neutralizing frame also consumes synthetic mouse events from
                 // the old contact, including the first frame after a focus change.
                 return true;
+            }
+            if(session.Screen==null&&game.InventoryOpen&&androidContacts.Count>1){
+                // The first finger fixes the left comparison card. The second previews,
+                // never buys, sells, drops or equips. Consume both releases as well.
+                if(!compareGesture){
+                    int first=picked;
+                    if(first<0)foreach(var touch in androidContacts){
+                        if(!touch.Began)continue;
+                        first=game.Pack.At(SliceGame.GridCell(touch.Start.x,touch.Start.y));
+                        if(first>=0)break;
+                    }
+                    CancelPackDrag();packFinger=null;compareGesture=true;
+                    if(first>=0)game.PackPin=first;
+                }
+                game.PackHover=-1;
+                foreach(var touch in androidContacts){
+                    if(!touch.Down)continue;
+                    int preview=game.Pack.At(SliceGame.GridCell(touch.Position.x,touch.Position.y));
+                    if(preview>=0&&preview!=game.PackPin){game.PackHover=preview;break;}
+                }
+                key=null;action=null;return true;
+            }
+            if(compareGesture){
+                if(!androidTouchDown){compareGesture=false;game.PackHover=-1;}
+                key=null;action=null;return true;
             }
             if(packFinger.HasValue){
                 foreach(var finger in androidContacts){
