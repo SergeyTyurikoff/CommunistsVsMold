@@ -23,6 +23,10 @@ namespace Kommunisty.Games1
             float life=lesson.Life;
             lesson.EncounterStep(.01f,780);
             Require(lesson.Life==life&&lesson.Drinks==1&&lesson.FieldLesson.Contains("выпить"),"pickup without healing");
+            lesson.Time=1;
+            Require(!lesson.ThirstDraining&&lesson.FieldLesson.Contains("выпить")&&!lesson.FieldLesson.Contains("убывает"),"cup during grace");
+            lesson.Time=14;
+            Require(lesson.FieldLesson.Contains("убывает"),"cup after grace");
             Require(lesson.Input("quickWater")&&lesson.Drinks==0&&lesson.Life>life,"use hot water");
             Require(!lesson.Input("quickWater"),"no double drink");
             var street=Wave234Road(data,"02.03","obrez",3750);

@@ -53,14 +53,14 @@ namespace Kommunisty.Games1
         internal string FieldLesson {
             get {
                 if(!OnRoad||Lost||PanelOpen||!Flow.Campaign.ThirstActive||Chapter!=2)return null;
-                if(!Training&&Id!="02.03")return null;
+                if(!Training&&(Id!="02.03"||Time>6&&WaterFlash<=0))return null;
 #if UNITY_ANDROID && !UNITY_EDITOR
                 const string cup="Коснись «Кипяток»", reload="Коснись «Зарядить»";
 #else
                 const string cup="Нажми 1", reload="Tab";
 #endif
                 if(Drinks>0&&Life<MaxLife&&(WaterFlash>0||Life<MaxLife*.66f||Training&&!Reloading))
-                    return "Жизнь убывает. "+cup+" — выпить кипяток";
+                    return (ThirstDraining?"Жизнь убывает. ":"Кружка подобрана. ")+cup+" — выпить кипяток";
                 if(Reloading)return "Идёт перезарядка. Можно двигаться и прыгать";
                 if(CanReload&&(Training||Time<6))return reload+" — зарядить. Пустое оружие зарядится само";
                 if(!Training&&Time>4&&WaterFlash<=0)return null;

@@ -195,7 +195,7 @@ namespace Kommunisty.Games1
                     Box(x-76,505,152,22,Black,pickup,16,Lime);
                 }
             }
-            if(!holding&&g.Life>=g.MaxLife*.4f&&g.FieldLesson is string lesson)Box(310,84,660,37,Black,lesson,18,Gold);
+            if(!holding&&g.Life>=g.MaxLife*.4f&&g.FieldLesson is string lesson)Box(326,80,600,24,Black,lesson,18,Gold);
             else if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){
