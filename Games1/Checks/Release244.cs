@@ -7,6 +7,27 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        public static void First255(CampaignData data)
+        {
+            void Require(bool ok,string step){
+                if(!ok)throw new InvalidOperationException("255 "+step);
+            }
+            Require(StrikeTouches(250,142,335,0,295,375,12,105),
+                "contact spans a whole foe in one falling step");
+            Require(!StrikeTouches(250,80,335,181,295,375,12,105),
+                "rising past an enemy isn't a landing");
+            Require(!StrikeTouches(250,142,270,0,300,375,12,105),
+                "sweep misses separated target");
+            foreach (int fps in new[]{15,30,60}){
+                var g=Wave234Road(data,"10.03","mosin",MurinoEast);
+                g.Enemies=new[]{new Foe((int)g.WorldX+155,0){Rise=161,Health=1,MaxHealth=1}};
+                Require(g.Input("pounce"),"pounce selects above ground");
+                for(int i=0;i<fps&&!g.Lost&&g.PounceHistory==0;i++)g.Tick(1f/fps,0);
+                Require(g.PounceHistory>0&&g.Enemies[0].Health==0,"pounce connects "+fps);
+            }
+            Console.WriteLine("PASS 255: swept pounce on upper targets and separation");
+        }
+
         public static void Release254(CampaignData data)
         {
             void Require(bool ok,string step){

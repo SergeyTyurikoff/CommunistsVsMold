@@ -62,7 +62,7 @@ namespace Kommunisty.Games1
             // Let the fragments finish, then carry the title into the existing poster beat.
             if(game.Id=="01.11"&&!game.PanelOpen&&!game.Lost&&
                 game.Beat==1){
-                stage.BloodTitle();
+                stage.OpeningTitle(game.Time);
                 return stage.marks;
             }
             stage.castAnchor=AnchorFor(game);
@@ -136,14 +136,23 @@ namespace Kommunisty.Games1
         }
         void GameTitle()=>Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");
 
-        void BloodTitle(){
-            Box(0,0,1280,720,"850A14");
-            Blot(108,124,104,"65070F");
-            Blot(228,185,26,"A30E1A");
-            Blot(1138,487,126,"65070F");
-            Blot(998,548,42,"A30E1A");
-            Blot(1177,638,27,"65070F");
-            GameTitle();
+        void OpeningTitle(float time)
+        {
+            Poster();
+            // The ink bands uncover the original lettering without shifting the art.
+            RevealRow(.06f,.61f,0,96,650,19,624,201,0,296);
+            RevealRow(.75f,.39f,0,296,624,201,572,252,11,330);
+            RevealRow(1.23f,.65f,11,330,572,252,539,448,0,539);
+
+            void RevealRow(float start,float length,float ax,float ay,float bx,float by,
+                float cx,float cy,float dx,float dy)
+            {
+                float reveal=Unit((time-start)/length);
+                if(reveal>=1)return;
+                float topX=ax+(bx-ax)*reveal,topY=ay+(by-ay)*reveal;
+                float lowX=dx+(cx-dx)*reveal,lowY=dy+(cy-dy)*reveal;
+                Cutout(0,0,1280,720,"190E0B",topX,topY,bx,by,cx,cy,lowX,lowY);
+            }
         }
 
         void Box(float x,float y,float w,float h,string paper,string text="",int size=22,string ink=Cream,string key=null,bool literal=false)
@@ -589,7 +598,7 @@ namespace Kommunisty.Games1
             }else{
                 Box(20,636,600,72,null,id switch{
                     "01.06" when n==2=>"ПОЛУЧЕНО    /    ОБРЕЗ",
-                    "01.11" when n==1=>"ГЛАВА  II    /    КРАСНАЯ ПЛОЩАДЬ",
+                    "01.11"=>"",
                     "02.06"=>"ПОЛУЧЕНО    /    ПАРАБЕЛЛУМ",
                     "02.08"=>"НОВАЯ ЦЕЛЬ    /    СПАСТИ ВСЕХ!",
                     _=>"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ"

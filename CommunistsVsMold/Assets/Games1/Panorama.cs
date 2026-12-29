@@ -228,7 +228,9 @@ namespace Kommunisty.Games1
             if (x + width / 2f <= 0f || x - width / 2f >= Tile) return;
 
             int left = cell * cellWidth;
-            Art("iskriapeople", x, RoadFloor - 55f, height, left, 0, left + cellWidth, cellHeight);
+            if(g.Arena||g.RivalActive)return;
+            ContactShadow(x,width*.85f);
+            Art("iskriapeople", x, RoadFloor, height, left, 0, left + cellWidth, cellHeight);
         }
 
         private void RoadLandmark(float x, float height, int left, int top, int right, int bottom,

@@ -330,7 +330,12 @@ namespace Kommunisty.Games1
             g.Time=.5f;Expect(SliceStage.Compose(g).Any(m=>m.art=="officer"&&m.l==767),"normal before morph");
             g.Time=1.5f;Expect(SliceStage.Compose(g).Any(m=>m.art=="officer"&&m.l==1518),"mold after morph");
             g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("01.11"),"title scene");g.Beat=1;g.Time=4.9f;
-            Expect(g.BeatDuration==5&&!g.Input("next")&&SliceStage.Compose(g).Any(m=>m.text=="КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ"&&m.ink=="F5BA30"),"five seconds yellow title");
+            Expect(g.BeatDuration==5&&!g.Input("next")&&SliceStage.Compose(g).Any(m=>m.art=="cover"),"five seconds menu cover");
+            foreach(var (time,remaining) in new[]{(.01f,3),(.72f,2),(1.2f,1),(2f,0)}){
+                g.Time=time;
+                Expect(SliceStage.Compose(g).Count(m=>m.paper=="190E0B"&&m.polygon!=null)==remaining,
+                    "opening title reveals one row at a time");
+            }
             g=new SliceGame(data);Expect(g.Flow.Campaign.JumpToScene("02.01"),"chapter 2 goals");
             Expect(SliceStage.Compose(g).Any(m=>m.spokenText!=null&&m.spokenText.Contains("похмелье")),"hangover first");
             g.Beat=3;

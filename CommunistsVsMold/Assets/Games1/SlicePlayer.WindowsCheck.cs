@@ -18,10 +18,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
+                || (args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152");
+                throw new ArgumentException("Expected -games1-check <guid:N> timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -189,8 +189,9 @@ namespace Kommunisty.Games1
                 }
             }
 
-            bool snapshotsOnly, requestedFrame, lessonVideo;
+            bool snapshotsOnly, requestedFrame, lessonVideo, titleVideo;
             int lessonFrames;
+            const int TitleFrames=24*6;
             IEnumerator Capture(bool withMix=false)
             {
                 // A hidden Windows window can have an empty back buffer. Read the actual
@@ -206,11 +207,14 @@ namespace Kommunisty.Games1
                     {
                         yield return new WaitForEndOfFrame();
                         mix?.Record();
-                        bool recordingLesson=lessonVideo&&lessonFrames<24*16&&(lessonFrames>0||Game.OnRoad&&Game.Training);
+                        int framesNeeded=titleVideo?TitleFrames:24*16;
+                        string videoPath=Path.Combine(folder,titleVideo?"title":"lesson");
+                        bool startClip=titleVideo?Game.Id=="01.11"&&Game.Beat==0&&Game.Time>=.16f:Game.OnRoad&&Game.Training;
+                        bool recordingLesson=(titleVideo||lessonVideo)&&lessonFrames<framesNeeded&&(lessonFrames>0||startClip);
                         if(recordingLesson){
                             if(lessonFrames==0){
-                                Directory.CreateDirectory(Path.Combine(folder,"lesson"));
-                                liveMix=new MixFile(Path.Combine(folder,"lesson"));
+                                Directory.CreateDirectory(videoPath);
+                                liveMix=new MixFile(videoPath);
                             }
                             liveMix.Record();
                         }
@@ -227,8 +231,8 @@ namespace Kommunisty.Games1
                         }
                         finally { RenderTexture.active = previous; }
                         if(recordingLesson){
-                            File.WriteAllBytes(Path.Combine(folder,"lesson",$"{lessonFrames++:D5}.jpg"),pixels.EncodeToJPG(94));
-                            if(lessonFrames==24*16){liveMix.Dispose();liveMix=null;}
+                            File.WriteAllBytes(Path.Combine(videoPath,$"{lessonFrames++:D5}.jpg"),pixels.EncodeToJPG(94));
+                            if(lessonFrames==framesNeeded){liveMix.Dispose();liveMix=null;}
                         }else File.WriteAllBytes(Path.Combine(folder, $"{frame++:D5}.jpg"), pixels.EncodeToJPG(94));
                     }
                 }
@@ -1911,6 +1915,11 @@ namespace Kommunisty.Games1
                     yield return Journey214(id);
                 }
                 else if(phase=="journey204")yield return Journey204(id);
+                else if(phase=="title255"){
+                    titleVideo=snapshotsOnly=true;
+                    yield return Opening181(id,true);
+                    Check(lessonFrames==TitleFrames,"opening clip complete");
+                }
                 else if(phase=="route186")yield return Opening181(id,true);
                 else if(phase=="counter76")yield return CounterRun(id);
                 else if(phase=="rush73"||phase=="cart73"||phase=="cart82")yield return StrikeRun(id,phase!="rush73",phase=="cart82");

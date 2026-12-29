@@ -591,7 +591,7 @@ namespace Kommunisty.Games1
             float lastVy=velocity,prior=Height;
             MoveTrolleys();
             next=PlatformStep(next,dt);
-            StrikeLanding(next);
+            StrikeLanding(next,prior);
             LandOnEnemy(prior,lastVy,next);
             FollowHeight(dt,lastVy,next);
             if(Chapter==11&&prior>0&&lastVy<0&&Height==0)CartLanding=1;

@@ -15,7 +15,7 @@ namespace Kommunisty.Games1
         int heavyHits;
         internal float StunLeft { get; private set; }
         float dodgeWindow, bounceWait, reportTime;
-        const float SweepStun=.42f, SweepReach=34f, SweepThrow=235f;
+        const float SweepStun=.42f, SweepReach=58f, SweepThrow=235f;
         readonly HashSet<Foe> sweptFoes=new HashSet<Foe>();
         internal bool CanBurst=>!DoubleEnabled||Grounded||!usedBurst;
         internal string Debrief=>reportTime>0?Report:null;
@@ -86,12 +86,12 @@ namespace Kommunisty.Games1
         }
         void SlideSweep(float next){
             if(!Sliding){sweptFoes.Clear();return;}
-            if(!HumanRoadCombat||Height!=0||!GroundedAt(next))return;
+            if(!HumanRoadCombat||!GroundedAt(next))return;
             float furthest=Math.Max(0,(next-WorldX)*Facing)+SweepReach;
-            bool hit=false;
+            int hits=0;
             foreach(var e in Enemies){
-                if(!OrdinaryRoadFoe(e)||!StrikeEligible(e)||e.Rise!=0||e.Hover!=0||e.Hop>0||e.PounceFlight||
-                    RoadSupport(e.World)!=0)continue;
+                if(!OrdinaryRoadFoe(e)||!StrikeEligible(e)||Math.Abs(e.Rise-Height)>22||e.Hover!=0||e.Hop>0||e.PounceFlight)
+                    continue;
                 float ahead=(e.World-WorldX)*Facing;
                 if(ahead< -e.Width*.35f||ahead>furthest+e.Width||!sweptFoes.Add(e))continue;
                 float cooldown=e.Cooldown,stagger=e.Stagger;
@@ -100,9 +100,9 @@ namespace Kommunisty.Games1
                 e.CrossTierStrike=TierStrike.None;
                 e.Cooldown=Math.Max(e.Cooldown,cooldown);
                 e.Stagger=Math.Max(stagger,SweepStun);
-                hit=true;
+                hits++;
             }
-            if(hit)MarkMove("ПОДСЕЧКА",SweepStun);
+            if(hits>0)MarkMove(hits==1?"ПОДСЕЧКА":"ПОДСЕЧКА   × "+hits,SweepStun);
         }
         void MoveClock(float dt){
             StrikeCooldown=Math.Max(0,StrikeCooldown-dt);
@@ -153,7 +153,7 @@ namespace Kommunisty.Games1
         }
         Foe strikeTarget;
         int strikeFacing;
-        float strikeAge,freeStrikeLeft,strikePriorHeight;
+        float strikeAge,freeStrikeLeft;
         const float FreeStrikeTime=.32f, FreeStrikeSpeed=940f;
         internal const float StrikeRadius=174f;
         internal float StrikeWave,PounceHitX,PounceHitY;
@@ -165,7 +165,7 @@ namespace Kommunisty.Games1
             !e.NoReward&&!Protected(e)&&!Entering(e)&&Visible(e)&&
             !(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0));
         bool OrdinaryImpactFoe(Foe e)=>!e.Walker&&(e.Kind!=LastKind.Plain||OrdinaryRoadFoe(e));
-        internal bool CanPounce=>StrikeUnlocked&&Grounded&&!Dashing&&!Sliding&&!Lost&&!PanelOpen&&StunLeft<=0&&
+        internal bool CanPounce=>StrikeUnlocked&&(Grounded||AirReady&&Height>0)&&!Dashing&&!Sliding&&!Lost&&!PanelOpen&&StunLeft<=0&&
             !Switching&&!Pouncing&&StrikeCooldown<=0&&!Flying&&!InVault&&kickTime<=0;
         bool StartPounce(){
             if(!CanPounce)return false;
@@ -173,20 +173,27 @@ namespace Kommunisty.Games1
             float best=float.MaxValue;
             foreach(var e in Enemies){
                 float dx=e.World-WorldX;
-                if(dx*direction<0||Math.Abs(dx)>445||Math.Abs(612-e.Foot-Height)>150||!StrikeEligible(e))continue;
+                float feet=612-e.Foot, crown=612-e.Top;
+                if(dx*direction < -e.Width*.4f || Math.Abs(dx)>475 || feet-Height>285 ||
+                    Height-crown>290 || !StrikeEligible(e))continue;
                 float cost=Tracking?Math.Abs(e.World-CameraX-CursorX)+Math.Abs((e.Top+e.Foot)*.5f-CursorY)
                     :Math.Abs(dx);
                 if(cost>=best)continue;
                 best=cost;strikeTarget=e;
             }
             if(strikeTarget==null){
-                if(!OnRoad||Arena){MarkMove("НЕТ ЦЕЛИ РЯДОМ",.45f);return false;}
+                if(!OnRoad||Arena||!Grounded){MarkMove("НЕТ ЦЕЛИ РЯДОМ",.45f);return false;}
                 freeStrikeLeft=FreeStrikeTime;
                 airUsed=false;
             }
+            bool airborne=!Grounded;
             strikeAge=jumpBuffer=0;StrikeCount=0;
             strikeFacing=Facing=direction;
-            velocity=620+(strikeTarget==null?0:Math.Max(0,strikeTarget.Rise-Height)*1.25f);
+            // Reach above its support. A launch from the street should stay under
+            // the next platform when the target is standing at street level.
+            float required=strikeTarget==null?0:Math.Max(0,612-strikeTarget.Foot-Height+58);
+            velocity=Math.Max(620,(float)Math.Sqrt(2*RoadGravity*required));
+            if(airborne)airUsed=true;
             StrikeCooldown=1.55f;AirKick=.32f;Touchdown=airTime=0;
             return true;
         }
@@ -208,23 +215,41 @@ namespace Kommunisty.Games1
                 strikeTarget=null;return normal;
             }
             Facing=strikeFacing;
-            strikePriorHeight=Height;
             return strikeFacing*Math.Max(0,Math.Min(1040,(strikeTarget.World-WorldX)*strikeFacing/Math.Max(.0001f,dt)));
         }
-        void StrikeLanding(float next){
-            if(velocity>0)return;
+        static bool ClipStrikeAxis(float start,float end,float min,float max,ref float enter,ref float exit)
+        {
+            float change=end-start;
+            if(Math.Abs(change)<.0001f)return start>=min&&start<=max;
+            float a=(min-start)/change,b=(max-start)/change;
+            enter=Math.Max(enter,Math.Min(a,b));
+            exit=Math.Min(exit,Math.Max(a,b));
+            return enter<=exit;
+        }
+        internal static bool StrikeTouches(float from,float prior,float next,float height,
+            float left,float right,float feet,float crown)
+        {
+            if (height>=prior) return false;
+            float enter=0,exit=1;
+            return ClipStrikeAxis(from,next,left,right,ref enter,ref exit)&&
+                ClipStrikeAxis(prior,height,feet-6,crown+8,ref enter,ref exit);
+        }
+        void StrikeLanding(float next,float prior)
+        {
+            if(Height>=prior)return;
             var target=strikeTarget;
-            if(target==null){
-                if(freeStrikeLeft>0&&GroundedAt(next))freeStrikeLeft=0;
+            if(target==null&&freeStrikeLeft>0)
+                foreach(var e in Enemies)
+                    if(StrikeEligible(e)&&StrikeTouches(WorldX,prior,next,Height,
+                        e.World-e.Width,e.World+e.Width,612-e.Foot,612-e.Top)){target=e;break;}
+            if(target==null||!StrikeEligible(target)||
+                !StrikeTouches(WorldX,prior,next,Height,target.World-target.Width,
+                    target.World+target.Width,612-target.Foot,612-target.Top)){
+                if(GroundedAt(next)){strikeTarget=null;freeStrikeLeft=0;}
                 return;
             }
-            if(!StrikeEligible(target)){strikeTarget=null;return;}
-            float feet=612-target.Foot,crown=612-target.Top;
-            if(Height>=strikePriorHeight||Height<feet||Height>crown||Math.Abs(next-target.World)>target.Width){
-                if(GroundedAt(next))strikeTarget=null;
-                return;
-            }
-            strikeTarget=null;
+            float feet=612-target.Foot;
+            strikeTarget=null;freeStrikeLeft=0;
             if(!Exhibition&&!TwinScene)PounceHistory=Math.Min(99,PounceHistory+1);
             PounceHitX=target.World;PounceHitY=feet;StrikeCount=1;
             Damage(target,OrdinaryImpactFoe(target)?target.Health:2);

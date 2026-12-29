@@ -11,8 +11,9 @@ namespace Kommunisty.Games1
             internal readonly float Home;
             internal float At, Wind, Recovery, Wound;
             internal bool Luring;
-            internal int Hp=8;
-            internal Titan(float x,bool upper){Home=At=x;Upper=upper;}
+            internal readonly int MaxHp;
+            internal int Hp;
+            internal Titan(float x,bool upper,int health){Home=At=x;Upper=upper;Hp=MaxHp=health;}
             internal float Reach=>Upper?212:278;
             internal float Swing=>Math.Max(0,(Recovery-1.42f)/.28f);
         }
@@ -26,9 +27,9 @@ namespace Kommunisty.Games1
 
         void ResetTitans(){
             ResetVault();
-            bruiser=new Titan(13060,false);
-            miner=new Titan(1690,true);
-            murinoTitan=new Titan(MurinoEnd-445,true);
+            bruiser=new Titan(13060,false,24);
+            miner=new Titan(1690,true,28);
+            murinoTitan=new Titan(MurinoEnd-445,true,36);
         }
 
         bool TitanShot(){
@@ -113,9 +114,11 @@ namespace Kommunisty.Games1
                 Box(Math.Max(14,x-t.Reach-172),213,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
             }
             float label=Math.Max(112,Math.Min(1168,x));
-            Box(label-102,78,204,36,Black,t.Upper?"ПРОХОДЧИК":"ГРОМИЛА",17,Gold);
-            Box(label-98,107,196,5,Red);
-            Box(label-98,107,196*t.Hp/8f,5,Gold);
+            // Keep the large opponent's health under the HUD and above normal silhouettes.
+            const float top=112;
+            Box(label-102,top,204,31,Black,$"{(t.Upper?"ПРОХОДЧИК":"ГРОМИЛА")}  {t.Hp}/{t.MaxHp}",15,Gold);
+            Box(label-98,top+24,196,4,Red);
+            Box(label-98,top+24,196f*t.Hp/t.MaxHp,4,Gold);
             if(t.Wound>0)Burst(x,376,25);
         }
     }

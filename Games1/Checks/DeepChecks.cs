@@ -58,14 +58,18 @@ namespace Kommunisty.Games1
                         Require(duel.Input("secret"),"vault duel");
                         for(int i=0;i<fps;i++)duel.Tick(dt,0);
                     }
-                    duel.WorldX=duel.Giant.At-430;
+                    duel.WorldX=duel.Giant.At-690;
                     Require(SliceStage.Compose(duel).Any(m=>m.art==(up?"g1miner":"g1bruiser")&&m.h>440),"224 titan wall silhouette");
                     int coins=duel.Coins;
-                    for(int i=0;i<3;i++){
-                        Require(duel.AimFire(duel.Giant.At-duel.CameraX,i==0?184:366),"weak spot");
-                        for(int j=0;j<fps/2;j++)duel.Tick(dt,0);
+                    int shots=0;
+                    while(duel.Giant.Hp>0&&shots<16){
+                        bool fired=duel.AimFire(duel.Giant.At-duel.CameraX,shots==0?184:366);
+                        Require(fired,$"weak spot up={up}, shot={shots}, life={duel.Life}, x={duel.WorldX}, height={duel.Height}, rounds={duel.MagazineRounds}, flash={duel.Flash}, reload={duel.Reloading}, scene={duel.Id}");
+                        shots++;
+                        if(shots==1)Require(duel.Giant.Hp>0&&duel.Giant.Hp<duel.Giant.MaxHp,"sturdy giant reacts to hit");
+                        for(int j=0;j<fps*3/2;j++)duel.Tick(dt,0);
                     }
-                    Require(duel.Giant.Hp==0&&duel.Coins==coins+6,"giant drops");
+                    Require(duel.Giant.Hp==0&&shots>3&&duel.Coins==coins+6,"giant drops");
                     duel.Input("fire");
                     Require(duel.Coins==coins+6,"no second payout");
                 }

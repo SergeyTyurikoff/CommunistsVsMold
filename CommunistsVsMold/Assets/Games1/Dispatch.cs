@@ -98,7 +98,7 @@ namespace Kommunisty.Games1
             get {
                 var g=Game;
                 if(AudioPaused || g.Lost || g.Flow.Done || g.Flow.Campaign.Blackout)return null;
-                if(g.Id=="01.11"&&g.Beat==0)return null; // let the existing chapter cue enter with the title
+                if(g.Id=="01.11")return g.Beat==0?null:"g1_title_rock";
                 if(g.FightMusic!=null)return g.FightMusic switch{
                     "g1_fight4" or "g1_fight10"=>"g1_metal_boss1",
                     "g1_fight5" or "g1_fight11"=>"g1_metal_boss2",
@@ -212,7 +212,7 @@ namespace Kommunisty.Games1
         public float ScoreGain {
             get {
                 // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
-                float gain=Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive||Game.MoldHunt?.65f:.56f):.40f;
+                float gain=Music=="g1_title_rock"?.76f:Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive||Game.MoldHunt?.65f:.56f):.40f;
                 if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
                 return gain*(SustainedFire?.82f:1f);
             }
