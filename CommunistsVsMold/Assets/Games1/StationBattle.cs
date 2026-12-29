@@ -41,6 +41,9 @@ namespace Kommunisty.Games1
         public int ShotDir { get; private set; }
         public bool HitTarget { get; private set; }
         float attackWait, nextOil, oilDodgeGrace;
+        internal BossStrike StationStrike;
+        float stationStrikeWait;
+        const float StationStrikeReach=196, StationStrikeHeight=68;
         bool openingOil;
         int spill, startAmmo;
         string startItem;
@@ -96,6 +99,8 @@ namespace Kommunisty.Games1
             WarningX=WarningHeight=OilFlight=SecondOilX=WaveWarning=WaveX=nextOil=0;
             openingOil=PairedOil=false;
             oilDodgeGrace=0;
+            StationStrike=default;
+            stationStrikeWait=0;
             spill=0;
             Array.Clear(SlickX,0,SlickX.Length);
             Array.Clear(SlickTime,0,SlickTime.Length);
@@ -198,7 +203,8 @@ namespace Kommunisty.Games1
             bool steamRam=Mushroom&&StationSteam>0&&UnderSteam(X,Height);
             float dx=Sliding?Facing*500:dash>0?DashDirection*760:axis*(Mushroom?(steamRam?900:660):RunSpeed*RunFactor);
             float desired=Shield?BossX:Math.Min(BossX,Math.Max(768,X+163));
-            StationBossX+=Math.Max(-145*dt,Math.Min(368*dt,desired-StationBossX));
+            if(StationStrike.Lead<=0&&StationStrike.Recover<=0)
+                StationBossX+=Math.Max(-145*dt,Math.Min(368*dt,desired-StationBossX));
             float edge=Math.Min(Shield&&!Mushroom?778:905,StationBossX-(Mushroom?106:143));
             float pos=Math.Max(94,Math.Min(Math.Max(edge,X-420*dt),X+dx*dt));
             float next=CameraX+pos;
@@ -222,7 +228,27 @@ namespace Kommunisty.Games1
                 return;
             }
             if(Shield)WaveStep(dt,pos);
-            else OilStep(dt,pos);
+            else{
+                OilStep(dt,pos);
+                StationStrikeStep(dt,pos);
+            }
+        }
+
+        void StationStrikeStep(float dt,float pos)
+        {
+            stationStrikeWait=Math.Max(0,stationStrikeWait-dt);
+            if(StationStrike.Step(dt)){
+                if(Mushroom)return;
+                if(!StationStrike.Covers(pos)||Height>=StationStrikeHeight||Dashing)
+                    DodgeReply(BossStrike.Recovery);
+                else OilHit(8);
+                return;
+            }
+            if(stationStrikeWait>0||StationStrike.Lead>0||openingOil||OilFlight>0||
+               nextOil<=BossStrike.Windup+dt||Mushroom||Height>=StationStrikeHeight||
+               StationBossX-pos>StationStrikeReach)return;
+            StationStrike.Begin(StationBossX,-1,StationStrikeReach);
+            stationStrikeWait=2.8f;
         }
 
         void OilStep(float dt,float pos)

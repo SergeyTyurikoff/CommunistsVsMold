@@ -1398,12 +1398,13 @@ namespace Kommunisty.Games1
             {
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
                 Time.captureFramerate=24;
                 yield return Click("chapters");
                 yield return Click(late?"chapter8":"chapter4");
                 for(int n=0;n<40&&!Game.OnRoad;n++)yield return Press(Key.Enter);
                 Check(Game.OnRoad,"direct chapter start");
-                var rec=player.StartCoroutine(Capture());
+                var rec=player.StartCoroutine(Capture(late));
                 yield return Hold(.8f,"rack");
                 int shots=Game.ShotNumber;
                 yield return Click("quick:pistol");
@@ -1465,6 +1466,15 @@ namespace Kommunisty.Games1
                 yield return Hold(.9f,"workshop");
                 yield return Click("workshop");
                 Check(!Game.WorkshopOpen&&Game.Coins==coins,"leave workshop without buying");
+                yield return Click("kitPage");
+                Check(Game.KitPage,"equipment shelf");
+                yield return Hold(1.6f,"gear234");
+                if(late&&Game.Coins>=12){
+                    yield return Click("orderKit:14");
+                    Check(Game.Flares==1&&Game.Coins==coins-12,"buy a flare");
+                    yield return Hold(1.15f,"packed234");
+                }
+                yield return Click("kitPage");
                 if(!late){
                     yield return Click("buyWater");
                     Check(Game.Drinks==1,"buy water once");
@@ -1621,6 +1631,7 @@ namespace Kommunisty.Games1
                 yield return ThirdChapter();
                 string lastScene="";
                 bool won=false,entered=false,lipJump=false;
+                bool stationPrint=false,metroPrint=false;
                 for(int i=0;i<24*360&&!Game.Lost;i++){
                     var g=Game;
                     if(i%360==0)Debug.Log($"G1JOURNEY step={g.Id} x={g.WorldX} y={g.Height} life={g.Life} panel={g.PanelOpen}");
@@ -1641,6 +1652,13 @@ namespace Kommunisty.Games1
                         Debug.Log($"G1JOURNEY {g.Id} hp={g.Life:F1} water={g.Drinks} coins={g.Coins} attempts={g.Attempt}");
                     }
                     if(g.Id=="04.07")won=true;
+                    if(snapshotsOnly&&((!stationPrint&&g.Arena&&g.Chapter==4)||
+                        (!metroPrint&&g.OnRoad&&g.Chapter==5&&g.Time>.7f))){
+                        bool station=g.Chapter==4;
+                        if(station)stationPrint=true;else metroPrint=true;
+                        yield return new WaitForEndOfFrame();
+                        Journey214Capture(folder,g.Chapter,station?"station":"metro");
+                    }
                     if(g.Chapter==6)entered=true;
                     if(entered&&g.Id!="06.01")break;
                     var keys=new KeyboardState();

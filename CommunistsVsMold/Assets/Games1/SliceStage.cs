@@ -72,6 +72,7 @@ namespace Kommunisty.Games1
             // damage live, but do not draw leftover tracer streaks across its cue.
             if(game.ShotLeft>0&&!StationPickup(game))stage.Shot(game);
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
+            stage.KitSignals(game);
             stage.ProjectField(game);
             stage.FrameCast(game);
             if(motion&&!game.TwinScene)stage.KickCamera(game);
@@ -83,6 +84,7 @@ namespace Kommunisty.Games1
                     stage.BloodPrint(game.Time-OfficerBurstStart,stage.CastX(907),stage.CastY(482),17);
             }
             if(!game.SuppressBlood&&game.OnRoad&&game.Splatter>0)stage.BloodEdges(game);
+            if(game.OnRoad&&game.DoseLineLeft>0&&!game.Talking&&stage.speech==null)stage.Talk("ЛЕНИН",game.DoseLine);
             if(game.CallingGuide)stage.Talk("ЛЕНИН","Товарищ, погоди!");
             if(game.Talking){
                 // Flying debris and the palace cornice must stay behind the reply, even mid-jump.

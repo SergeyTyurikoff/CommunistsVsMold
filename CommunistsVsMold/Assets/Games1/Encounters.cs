@@ -381,6 +381,7 @@ namespace Kommunisty.Games1
                     if(e.Kind==LastKind.Medusa)e.World=next+CartOrbit(1,Time);
                     continue;
                 }
+                if(Distract(e,dt))continue;
                 if(Chapter>=9&&LastEnemy(e,next,dt))continue;
                 // LineEnemy handles ceiling drops and the walkers' gas and melee behavior.
                 if(Chapter>=6&&LineEnemy(e,next,dt)){
@@ -608,6 +609,7 @@ namespace Kommunisty.Games1
             if(LateCombatRoute&&(!LateFieldCombat||Talking||distance<108))return false;
             if(FieldAttackBusy(e,player))return false;
             float target=Math.Max(origin,Math.Min(e.FieldFoe ? FieldRight : goal,player));
+            if(RoadWaveFoe(e)&&!WavePounceRoute(e,target))return false;
             // A marked landing needs a continuous stretch of road.
             if(TryStationPitExit(target,e.World,out _)||TryStationPitExit(e.World,target,out _)||
                 StationPitOpen&&Math.Min(e.World,target)<PitLeft&&Math.Max(e.World,target)>PitRight)return false;
@@ -628,6 +630,14 @@ namespace Kommunisty.Games1
             e.PounceProgress=0;
             e.PounceWindup=true;
             return true;
+        }
+
+        bool WavePounceRoute(Foe e,float target)
+        {
+            float left=target-PounceRadius-44f, right=target+PounceRadius+44f;
+            bool retreat=(left>=origin && RoadSupport(left)==0 && !TryStationPitExit(left,target,out _)) ||
+                (right<=goal && RoadSupport(right)==0 && !TryStationPitExit(right,target,out _));
+            return retreat && ChaseHopClear(ActiveCanopies,e.Rise,new ChaseHop(e.World,target),PounceArc);
         }
 
         bool PounceBlocks(float from,float to)
@@ -704,6 +714,7 @@ namespace Kommunisty.Games1
 
         void StepFoeHop(Foe e,float dt){
             if(e.PounceEnabled)e.CancelPounce();
+            if(e.Hop==HopDuration)ChooseWaveLanding(e);
             float start=1-e.Hop/HopDuration;
             e.Hop=Math.Max(0,e.Hop-dt);
             float t=1-e.Hop/HopDuration;
@@ -718,7 +729,7 @@ namespace Kommunisty.Games1
         void EnemyStep(Foe e,float player,float dt)
         {
             e.Fall=Math.Max(0,e.Fall-dt);
-            bool incoming=e.FieldFoe&&e.OrbTime>0&&!e.Returning;
+            bool incoming=(e.FieldFoe||RoadWaveFoe(e))&&e.OrbTime>0&&!e.Returning;
             StepSpore(e,player,dt);
             if(incoming&&(e.OrbTime<=0||e.Returning))EndFieldAttack(e);
             // Once launched, a ground wave can outlive its owner. Sweep even at 15 fps.
@@ -747,7 +758,9 @@ namespace Kommunisty.Games1
                 return;
             }
             if(e.Rise>0&&e.PounceEnabled&&TryStartPounce(e,player,distance))return;
-            if((DoubleEnabled||e.FieldFoe)&&ChaseTier(e,player,dt))return;
+            bool onWavePerch=WavePerchAttack(e,player);
+            if(onWavePerch&&e.Style==Foe.Courier)return;
+            if(!onWavePerch&&(DoubleEnabled||e.FieldFoe)&&ChaseTier(e,player,dt))return;
             if(e.Strain!=FoeStrain.None&&
                 (e.Strain!=FoeStrain.Sapper||e.StrainTime>0||!FieldAttackBusy(e,player))&&
                 StepStrain(e,player,d,distance,dt)){
@@ -798,11 +811,12 @@ namespace Kommunisty.Games1
             bool shooter=e.Style==Foe.Spitter, heavy=e.Style==Foe.Brute, fast=e.Style==Foe.Courier;
             // Keep ranged enemies on screen when passed, including on the mandatory clear route.
             if(!e.FieldFoe&&!e.Pursuer&&fast&&TryHop(e,player))return;
-            float range=e.FieldFoe&&e.Rise>0?565:d>0?240:e.Rise>0?800:655;
+            float range=onWavePerch||e.FieldFoe&&e.Rise>0?565:d>0?240:e.Rise>0?800:655;
             bool onRoadFloor=e.Rise==RoadSupport(e.World);
             bool pitLeader=HasStationPit&&e.PackLeader&&WithinStationPit(e.World);
             bool wave=(e.Breaker||pitLeader)&&onRoadFloor&&distance>210&&distance<510&&Visible(e);
             bool sprint=fast&&e.Rise==0&&(!e.PounceEnabled&&distance<355||LateFieldCombat&&distance<108);
+            if(onWavePerch&&shooter)e.Lob=true;
             if(e.Cooldown<=0 && (wave||(shooter&&distance<=range&&(!e.FieldFoe||Visible(e)))||(heavy&&distance<177)||sprint) &&
                 !FieldAttackBusy(e,player)){
                 TierStrike strike=shooter&&e.Lob?TierStrike.Lob:
@@ -818,7 +832,8 @@ namespace Kommunisty.Games1
                     return;
                 }
             }
-            float stop=shooter?range-50:heavy?93:53;
+            bool waveSupport=RoadWaveFoe(e)&&FieldAttackBusy(e,player);
+            float stop=shooter?range-50:heavy?93:waveSupport?TacticSupportGap:53;
             if(e.Rise>0){
                 if(!shooter&&!heavy&&distance<68&&Math.Abs(Height-e.Rise)<62&&!FieldAttackBusy(e,player))
                     HurtPlayer(e,8,true);
@@ -832,8 +847,11 @@ namespace Kommunisty.Games1
                 e.Travel+=Math.Abs(next-e.World);
                 e.World=next;
             }
-            if(!heavy&&!shooter&&distance<68&&Math.Abs(Height-e.Rise-e.Hover)<62&&!FieldAttackBusy(e,player))
+            if(!heavy&&!shooter&&distance<68&&Math.Abs(Height-e.Rise-e.Hover)<62&&!FieldAttackBusy(e,player)){
+                float life=Life;
                 HurtPlayer(e,fast?8:10,true);
+                if(Life<life&&RoadWaveFoe(e))EndFieldAttack(e);
+            }
         }
 
         void StepGroundWave(Foe e,float player,float dt){
@@ -977,14 +995,15 @@ namespace Kommunisty.Games1
             magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
         float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f);
         public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
-        internal float ReloadProgress => Reloading?1-reloadLeft/ReloadTime:0;
+        internal float ReloadProgress => Reloading?1-reloadLeft/reloadDuration:0;
         internal bool CanReload => !Lost&&!Flow.Done&&!ShawarmaWon&&StunLeft<=0&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
         bool RoundReady => MagazineCapacity==0||(!Reloading&&MagazineRounds>0);
 
         void StartReload()
         {
             reloadItem=Flow.Selected;
-            reloadLeft=ReloadTime;
+            reloadLeft=reloadDuration=ReloadTime*(pouchHits==3&&KitActive(PouchId)?.8f:1f);
+            pouchHits=0;
             burst=0;
         }
 
@@ -1015,6 +1034,10 @@ namespace Kommunisty.Games1
         void SpendRound()
         {
             if(MagazineCapacity==0)return;
+            if(KitActive(PouchId)&&pouchHits<3){
+                pouchHits=HitTarget?pouchHits+1:0;
+                if(pouchHits==3)MarkMove("ПОДСУМОК  ·  ПЕРЕЗАРЯДКА −20%",1.1f);
+            }
             int remaining=MagazineRounds-1;
             magazineRounds[Flow.Selected]=remaining;
             if(remaining==0)StartReload();

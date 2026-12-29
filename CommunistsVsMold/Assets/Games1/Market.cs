@@ -86,7 +86,7 @@ namespace Kommunisty.Games1
             if(rank<=0)return rare.Effect;
             return rare.Bit switch{
                 RareHerbs=>$"+{HerbHealing+HealingPerForge*rank} ОЗ от кипятка",
-                RareTag=>$"+{TagIncome+IncomePerForge*rank} мон. за 3 победы",
+                RareTag=>$"+{TagIncome+IncomePerForge*rank} мон. за 3 · до выплаты {3-(Chapter<=3?run.wins:roadCashVictories)%3}",
                 RareInsoles=>$"Бег ×{RareSpeed*(1f+SpeedPerForge*rank/100f):0.00}",
                 _=>$"Входящий урон ×{RareDamageScale*ForgeGuard:0.00}"
             };
@@ -100,6 +100,7 @@ namespace Kommunisty.Games1
         // All existing actions, including "master", continue down the caller's input path.
         internal bool MarketInput(string key)
         {
+            if(KitInput(key))return true;
             if(ReserveInput(key))return true;
             if(InventoryOpen&&key!=null&&key.StartsWith("pack:",StringComparison.Ordinal)){
                 SyncPack();
@@ -125,6 +126,7 @@ namespace Kommunisty.Games1
 
             if (!StoreOpen || !InventoryOpen)
                 return false;
+            if(KitPage)return false;
             if(WorkshopOpen||key=="workshop")return WorkshopInput(key);
             if (BazaarInput(key))
                 return true;
@@ -184,7 +186,8 @@ namespace Kommunisty.Games1
             if(!g.InventoryOpen)return;
             g.SyncPack();
             Box(0,0,1280,720,g.StoreOpen?"100B09BB":"100B0948",key:"close");
-            if(g.StoreOpen&&g.WorkshopOpen)MarketWorkshop(g);
+            if(g.StoreOpen&&g.KitPage)KitShop(g);
+            else if(g.StoreOpen&&g.WorkshopOpen)MarketWorkshop(g);
             else if(g.StoreOpen){
                 string merchant=(g.Guest,g.CurrentMerchant) switch{
                     (1,_)=>"ТРАВНИЦА",(2,_)=>"ЧАСОВЩИК",
@@ -205,7 +208,8 @@ namespace Kommunisty.Games1
                 Box(38,597,576,20,MarketInk,g.SetStatus(true),14,g.TravelSynergy?MarketGold:MarketCut);
                 Box(38,621,283,33,g.BazaarHerbalist?MarketPine:MarketSlate,g.BazaarHerbalist?"Травница  ·  сбор и оберег":$"Травница  ·  с гл. {SliceGame.HerbalistChapter}, разговор E",15,MarketIvory,g.BazaarHerbalist?"guest1":"panel");
                 Box(331,621,283,33,g.BazaarWatchmaker?MarketPine:MarketSlate,g.BazaarWatchmaker?"Часовщик  ·  бирка и стельки":$"Часовщик  ·  победы {g.Wins}/{SliceGame.WatchmakerWins}",15,MarketIvory,g.BazaarWatchmaker?"guest2":"panel");
-                Box(38,660,576,29,MarketInk,g.Guest==0?"I    /    Оставить только рюкзак":"←    К лавочнику",16,MarketGold,g.Guest==0?"bag":"guest0");
+                Box(38,660,283,29,MarketPine,"Снаряжение   →",16,MarketIvory,"kitPage");
+                Box(331,660,283,29,MarketInk,g.Guest==0?"I    /    Оставить только рюкзак":"←    К лавочнику",16,MarketGold,g.Guest==0?"bag":"guest0");
             }
             MarketBag(g);
         }
@@ -247,6 +251,10 @@ namespace Kommunisty.Games1
             Stroke(1114,148,995,166,1,MarketCut);
             Stroke(804,236,927,238,1,MarketCut);
             Stroke(1114,236,983,232,1,MarketCut);
+            int slots=0;
+            for(int id=SliceGame.KitStart;id<SliceGame.FlareId;id++)
+                if(g.KitActive(id))CharmSlot(819+222*slots++,100,id,"");
+            for(;slots<2;slots++)Box(819+222*slots,100,48,48,MarketSlate,"+"+(slots+1),14,MarketCut);
             CharmSlot(886,144,7,"Сбор");
             CharmSlot(987,199,8,"Бирка");
             PaperSlot(g,692,107,"В РУКЕ",equipped);
@@ -254,7 +262,7 @@ namespace Kommunisty.Games1
             PaperSlot(g,692,198,"ОБЕРЕГ",g.Pack.Cell(10)>=0?10:-1);
             PaperSlot(g,1110,198,"ОБУВЬ",g.Pack.Cell(9)>=0?9:-1);
             Box(820,264,274,24,"211814EC","В. И. ЛЕНИН   ·   УР. "+g.Level,15,MarketGold);
-            Box(682,298,550,24,"52341C",$"1   КИПЯТОК   {g.Drinks}/{SliceGame.WaterLimit}                         2   САМОГОН   {g.Medkits}/{SliceGame.MedkitLimit}    +{SliceGame.DosePercent}% плесени",15,MarketIvory);
+            Box(682,298,550,24,"52341C",$"1   КИПЯТОК   {g.Drinks}/{SliceGame.WaterLimit}                         2   САМОГОН   {g.Medkits}/{SliceGame.MedkitLimit}    {Math.Round(g.Infection*100)} → {g.InfectionAfterDose}%",15,MarketIvory);
             for(int i=0;i<8;i++)MarketBeltCell(g,682+69*i,i>=6,i>=6?i-6<g.Medkits:i<g.Drinks);
             Box(682,370,550,2,MarketCut);
             for(int c=0;c<40;c++){
@@ -272,12 +280,15 @@ namespace Kommunisty.Games1
                 Box(x,y,w,h,i==g.PackHover?MarketIvory:selected?MarketGold:spare||eligible?"80C9AB":"90744B",key:"pack:"+i);
                 Box(x+2,y+2,w-4,h-4,selected?"513A20":spare||i>=PackGrid.WeaponCount?"193B33":"2E2921");
                 ItemIcon(i,x+w/2,y+h/2,w-8,h-5);
+                if(g.KitActive(i))Box(x+4,y+h-5,w-8,3,Lime);
+                if(i==SliceGame.FlareId)Box(x+w-18,y+2,16,16,MarketInk,g.Flares.ToString(),13,Gold);
                 if(selected)Box(x+4,y+4,7,7,MarketGold);
             }
             int first=g.PackPin>=0?g.PackPin:equipped;
             int second=g.PackHover>=0&&g.PackHover!=first?g.PackHover:first!=equipped?equipped:reserve;
             Comparison(g,682,first,g.PackPin>=0?"ВЫБРАНО":"В РУКЕ");
-            Comparison(g,962,second,"СРАВНИТЬ");
+            if(g.PackPin>=SliceGame.KitStart&&!g.PickingReserve)KitAction(g);
+            else Comparison(g,962,second,"СРАВНИТЬ");
             if(g.PickingReserve){
                 Box(682,638,390,20,MarketPine,"Выберите оружие в сетке рюкзака",14,MarketIvory);
                 if(g.Pack.Reserve>=0)Box(1080,638,152,20,MarketBrick,"Снять запас",14,MarketIvory,"reserve:clear");
@@ -341,7 +352,11 @@ namespace Kommunisty.Games1
             bool unlocked = !moon || g.MoonshineUnlocked;
             int refund = price / 2;
             string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "После первого превращения";
-            if(moon&&unlocked)detail=$"{count}/{limit}   +{heal} ОЗ   ·   плесень +{SliceGame.DosePercent}%";
+            if(unlocked){
+                int gain=Math.Min(heal,Math.Max(0,(int)Math.Ceiling(g.MaxLife-g.Life)));
+                detail=moon?$"{count}/{limit}  +{gain} ОЗ  ·  плесень {Math.Round(g.Infection*100)} → {g.InfectionAfterDose}%":
+                    $"{count}/{limit}  +{gain} ОЗ сейчас  ·  потеря {heal-gain}";
+            }
             string buyStatus = !unlocked ? "Закрыто" : count >= limit ? $"Полный запас · {price}" : MarketShortfall(g, price);
             bool hasStock = unlocked && count > 0;
             bool canSell = hasStock && g.CanReceiveSale(refund);

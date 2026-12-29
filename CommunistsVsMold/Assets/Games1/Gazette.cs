@@ -403,7 +403,9 @@ namespace Kommunisty.Games1
             Box(476, 312, 712, 62, null, chapter.Headline, 36, JournalRed);
             Box(492, 382, 680, 2, JournalRule);
             Box(476, 396, 712, 65, null, chapter.Lead, 23, JournalInk);
-            Box(476, 476, 712, 65, null, chapter.Note, 23, JournalInk);
+            Box(476, 476, 712, 65, null, page==3&&g!=null&&g.GreenDoses>0?
+                "Поправка редакции. Принято доз — "+g.GreenDoses+".\n"+(g.GreenDoses>=3?
+                "Корреспондент тоже позеленел. Печатать разрешили.":"Зелёный цвет признан признаком здоровья."):chapter.Note, 23, JournalInk);
         }
     }
 }

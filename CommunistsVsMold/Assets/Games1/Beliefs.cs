@@ -9,6 +9,7 @@ namespace Kommunisty.Games1
         {
             internal int talents, rare, masters, papers, caches, talks, broken, cycle, wins, deals, orders;
             internal int cards, forge, relics, spent, seed, branch, weaponKits;
+            internal KitState kit;
             internal int doses; // Stored with the optional history, also rolled back with savedRun.
             internal bool Extended=>(cards|forge|relics|spent|seed|branch|weaponKits)!=0;
             internal bool Empty => !Extended && (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
@@ -64,7 +65,7 @@ namespace Kommunisty.Games1
         internal void Inherit(SliceGame prior)
         {
             growth=prior.growth; Upgrades=prior.Upgrades;
-            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents,forge=prior.run.forge,cards=prior.Cards,branch=prior.run.branch,seed=prior.run.seed,weaponKits=prior.run.weaponKits};
+            run=new RunLog{cycle=Math.Min(99,prior.run.cycle+1),rare=prior.RareMask,masters=prior.MasterMask,talents=prior.Talents,forge=prior.run.forge,cards=prior.Cards,branch=prior.run.branch,seed=prior.run.seed,weaponKits=prior.run.weaponKits,kit=prior.run.kit};
             Pack.Restore(prior.Pack.Save());
             Life=MaxLife;
             SaveBag();
@@ -115,7 +116,9 @@ namespace Kommunisty.Games1
         }
         internal int GreenDoses=>run.doses;
         internal const int DosePercent=8;
-        internal float Exposure=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+GreenDoses*DosePercent*.01f+
+        internal float Exposure=>ExposureAfter(GreenDoses);
+        internal int InfectionAfterDose=>(int)Math.Round(100*(LockedFace?1:ExposureAfter(Math.Min(99,GreenDoses+1))));
+        float ExposureAfter(int doses)=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+doses*DosePercent*.01f+
             (Capital?.16f:Commune?-.12f:0)+Deals*.035f+Stains*.12f+(Capital?.04f*CountBits(run.branch):0)+(Mutant?.22f:0)));
         internal int HealBonus=>RareHealing+(Commune?5:0)+(Gift(1)?2+(Commune&&Major(0)?2:0):0)+ForgeHeal+(HasCard(Clinic)?6:0)+(HasCard(Reserve)?8:0)+(Relic(3)?5:0);
         int roadCashVictories;

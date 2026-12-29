@@ -13,6 +13,8 @@ namespace Kommunisty.Games1
             internal float AttackPeriod;
             internal int LockedPhase, Volley, LastVolleyPhase;
             internal float DropOrigin, AdvanceSpeed;
+            internal BossStrike CloseStrike;
+            internal float CloseStrikeWait;
             internal bool Alternate=>(Volley&1)!=0;
             internal float DropX(int i,int phase)=>DropOrigin+(phase==1
                 ? (i-2)*(Alternate?176:138)+(Alternate?82:0)
@@ -102,7 +104,8 @@ namespace Kommunisty.Games1
         internal bool ShawarmaColumns {get;private set;}
         internal static float ShawarmaLaneWidth(int phase)=>phase==3?87:116;
         internal static float ShawarmaLaneX(Foe e,int lane)=>e.DropOrigin+lane*235;
-        internal static bool ShawarmaColumnAttack(Foe e)=>e.LockedPhase>=2&&e.Alternate;
+        internal static bool ShawarmaColumnAttack(Foe e)=>e.LockedPhase!=0&&ShawarmaNextColumns(e);
+        internal static bool ShawarmaNextColumns(Foe e)=>LastBossPhase(e)>=2&&e.Alternate;
         // The hull absorbs long bursts. The reserve is shared across weapons, not rams.
         float hullReserve, hullTime;
         int HullDamage(int power){
@@ -151,6 +154,7 @@ namespace Kommunisty.Games1
         internal int MirrorAttackPhase=>mirrorAttackPhase;
         internal (float left,float right) MirrorImpactZone;
         internal bool MirrorThreat=>Duel&&MirrorLead>0;
+        internal bool MirrorFavoriteWarning=>MirrorThreat&&EchoingPlayer&&mirrorMove==mirrorOrder[MirrorIntro];
         internal const float MirrorDodgeLead=.23f;
         float guardReset;
         internal bool MirrorParried;
@@ -266,6 +270,11 @@ namespace Kommunisty.Games1
                     slide=MirrorPattern==1&&CanSlide;
                     jump=MirrorPattern==0;
                 }
+                if(Enemies.Length==1&&Enemies[0].CloseStrike.Lead is >0 and <=.20f&&
+                   Enemies[0].CloseStrike.Covers(WorldX)){
+                    slide=Enemies[0].Kind==LastKind.Chief&&CanSlide;
+                    jump=!slide;
+                }
                 foreach(var h in Hazards){
                     if(h.dx>=0||h.x<WorldX)continue;
                     if(Id=="10.08"&&h.x-WorldX<116)slide=true;
@@ -281,6 +290,12 @@ namespace Kommunisty.Games1
             =>e.Health>0&&Math.Abs(e.World-WorldX)<=(e.Kind==LastKind.Medusa?568:598);
         internal bool MedusaContactRisk(Foe e,float player)
             =>e.World-player<MedusaContactRange&&Height<MedusaContactHeight&&Ram<=MedusaRamGrace;
+        internal bool MedusaClosing(Foe e)
+        {
+            const float lead=.30f;
+            return e.World-WorldX>=MedusaContactRange&&Ram<=MedusaRamGrace+lead&&
+                CartOrbit(LastBossPhase(e),Time+lead)<MedusaContactRange;
+        }
 
         internal bool MedusaInReach{
             get{
@@ -482,13 +497,15 @@ namespace Kommunisty.Games1
             float approach=0;
             int healthPhase=FightPhase(e.Health,e.MaxHealth);
             // A new pattern arrives sooner under pressure, with the full warning intact.
-            if((e.Kind==LastKind.King||e.Kind==LastKind.Chief)&&e.LockedPhase==0&&
+            bool groundBoss=e.Kind==LastKind.King||e.Kind==LastKind.Chief;
+            if(groundBoss&&e.CloseStrike.Lead<=0&&e.LockedPhase==0&&
                e.Volley>0&&(e.Kind==LastKind.Chief||burstBudget<2)&&healthPhase>e.LastVolleyPhase)
                 e.Cooldown=Math.Min(e.Cooldown,e.Kind==LastKind.Chief?LastBossWindup+.05f:1.26f);
             // The cart announces its new pattern sooner, without replacing an attack
             // whose trajectory is already telegraphed.
             if(e.Kind==LastKind.Medusa&&e.LockedPhase==0&&e.Volley>0&&healthPhase>e.LastVolleyPhase)
                 e.Cooldown=Math.Min(e.Cooldown,MedusaPhaseHandoff);
+            if(groundBoss&&GroundBossStrike(e,player,dt))return true;
             // Once telegraphed, the attack survives a phase change unchanged.
             if((e.Kind==LastKind.King||e.Kind==LastKind.Chief||e.Kind==LastKind.Medusa)&&
                 e.Cooldown<=LastBossWindup&&e.LockedPhase==0){
@@ -542,17 +559,45 @@ namespace Kommunisty.Games1
             if(e.LockedPhase!=0&&e.Cooldown>LastBossWindup){
                 e.LastVolleyPhase=e.LockedPhase;e.LockedPhase=0;e.Volley++;
             }
-            if(d>56){
+            if(d>56&&e.CloseStrike.Recover<=0){
                 // Bosses keep advancing through automatic fire. Only regular foes are stun-locked.
-                bool boss=e.Kind==LastKind.King||e.Kind==LastKind.Chief;
-                float step=approach*dt*(e.Stagger<=0?1:boss?.76f:0);
-                if(boss){
+                float step=approach*dt*(e.Stagger<=0?1:groundBoss?.76f:0);
+                if(groundBoss){
                     step=Math.Min(step,Math.Max(0,d-BossGap(e)));
                     e.AdvanceSpeed=dt>0?step/dt:0;
                 }
                 e.World+=e.Direction*step;e.Travel+=step;
             }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
+            return true;
+        }
+
+        bool GroundBossStrike(Foe e,float player,float dt)
+        {
+            ref var strike=ref e.CloseStrike;
+            if(Talking||WaitingForLastLine(e)){
+                strike=default;
+                return false;
+            }
+            bool tail=e.Kind==LastKind.King;
+            float reach=tail?212:167,clearance=tail?74:125;
+            e.CloseStrikeWait=Math.Max(0,e.CloseStrikeWait-dt);
+            if(strike.Step(dt)){
+                if(!strike.Covers(player)||Height>=clearance||Dashing||(Sliding&&!tail))
+                    DodgeReply(BossStrike.Recovery);
+                else HurtPlayer(e,tail?10:8,!tail);
+                Tremor=.12f;
+                return true;
+            }
+            if(strike.Lead>0){
+                e.Direction=strike.Direction;
+                return true;
+            }
+            if(e.CloseStrikeWait>0||e.Volley==0||e.LockedPhase!=0||
+               e.Cooldown<=LastBossWindup+BossStrike.Windup+dt||
+               Height>=clearance||Math.Abs(player-e.World)>reach)return false;
+            strike.Begin(e.World,e.Direction,reach);
+            e.CloseStrikeWait=3.1f;
             return true;
         }
         internal (int kind,float x,float y,float dx,float dy,float gravity,int bounces) ChiefShot(Foe e,int i){

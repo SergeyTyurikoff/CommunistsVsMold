@@ -291,6 +291,9 @@ namespace Kommunisty.Games1
             const string traceSuffix="+trace-medusa";
             bool traceMedusa=stats.EndsWith(traceSuffix,StringComparison.Ordinal);
             if(traceMedusa)stats=stats.Substring(0,stats.Length-traceSuffix.Length);
+            bool wallet=stats.EndsWith("+wallet",StringComparison.Ordinal);
+            if(wallet)stats=stats.Substring(0,stats.Length-7);
+            var visits=new HashSet<string>();
             bool roadNine=stats.EndsWith("+road9",StringComparison.Ordinal);
             if(roadNine)stats=stats.Substring(0,stats.Length-6);
             bool cartRoute=stats.EndsWith("+cart",StringComparison.Ordinal);
@@ -341,6 +344,8 @@ namespace Kommunisty.Games1
             while(!g.Flow.Done&&ticks<fps*1800){
                 string id=g.Id;
                 visited.Add(id);
+                string kiosk=wallet&&g.StoreAvailable?id+"/"+g.StoreWorld+"/"+g.Attempt:null;
+                if(kiosk!=null&&!g.PanelOpen&&visits.Add(kiosk))g.Wallet234(kiosk);
                 if(session.Archive!=null)archive.Add(id+"/"+session.Archive);
                 if(session.Music!=null)scores.Add(session.Music);
                 if(session.Audio!=null){
@@ -398,13 +403,17 @@ namespace Kommunisty.Games1
                         axis=0;
                         var rare=SliceGame.MarketRares.FirstOrDefault(r=>r.Bit!=SliceGame.RareTag&&
                             g.MerchantStocks(r.Bit)&&!g.HasRare(r.Bit)&&g.Coins>=g.RarePrice(r));
-                        if(g.Drinks<2&&g.Coins>=g.WaterPrice)action="buyWater";
+                        if(wallet)shopped.Add(kiosk);
+                        int pick=wallet?g.Pick234(stats):-1;
+                        if(wallet&&g.KitPage)action=pick<0?"kitPage":"orderKit:"+pick;
+                        else if(pick>=0)action="kitPage";
+                        else if(g.Drinks<2&&g.Coins>=g.WaterPrice)action="buyWater";
                         else if(!g.HasPrint(SliceGame.GuardPrint)&&g.Coins>=g.Price(SliceGame.GuardPrint)+g.WaterPrice)action="buyGuard";
                         else if(!g.HasPrint(SliceGame.PowerPrint)&&g.Coins>=g.Price(SliceGame.PowerPrint)+g.WaterPrice)action="buyPower";
                         else if(rare.Bit!=0&&g.Coins>=g.RarePrice(rare)+g.WaterPrice)action=rare.Key;
                         else if(!g.Mastered&&g.MasterBit!=0&&g.Coins>=g.MasterPrice+2*g.WaterPrice)action="master";
                         else action="close";
-                    }else if(shop&&g.StoreAvailable&&!g.PanelOpen&&shopped.Add(id+"/"+g.Attempt)){
+                    }else if(shop&&g.StoreAvailable&&!g.PanelOpen&&(wallet?!shopped.Contains(kiosk):shopped.Add(id+"/"+g.Attempt))){
                         action="store";axis=0;
                     }else if(g.Height<0&&g.Grounded){
                         action="jump";
@@ -520,6 +529,8 @@ namespace Kommunisty.Games1
                     if(g.OnRoad&&!g.Training&&local%fps<fps/12&&g.Chapter!=11)axis=-1;
                     session.Frame(1f/fps,axis,action,click,x,y,click=="aim",0,0,0,0,0);
                 }else session.Advance(1f/fps,axis,action,click,x,y,click=="aim");
+                if(wallet&&kiosk!=null&&((action=="close"&&shopped.Contains(kiosk))||coins>g.Coins))
+                    Console.WriteLine($"SHOP {kiosk} {action} {coins}->{g.Coins} water={g.Drinks}");
                 if(traceMedusa&&id=="11.06")TraceMedusa("after",ticks,action,click);
                 if(g.Life>life&&g.OnRoad&&action!="retry")row.gains++;
                 if(field)row.road++;else row.dialogue++;

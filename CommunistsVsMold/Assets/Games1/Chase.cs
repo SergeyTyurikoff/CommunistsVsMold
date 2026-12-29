@@ -35,6 +35,46 @@ namespace Kommunisty.Games1
         const float ChaseRise = 170f, ChaseReach = 398f, ChaseLocal = 950f;
         const float ChaseInset = 13f, ChaseSide = 56f, ChaseArc = 372f;
 
+        // A short entry is the pack summoned around the current Mushroom run.
+        // Send one courier to an existing stable shelf while the others land on the road.
+        void ChooseWaveLanding(Foe e)
+        {
+            if (!RoadWaveFoe(e) || !Mutant || e.Style != Foe.Courier || e.HopToY != 0 ||
+                Math.Abs(e.HopFromX - e.HopToX) > 120f) return;
+            foreach (var other in Enemies)
+                if (other != e && other.Health > 0 && other.Wave && other.PounceEnabled &&
+                    (other.Hop > 0 && other.HopToY > 0 || other.Rise > 0) &&
+                    Math.Abs(other.World - e.HopToX) < 510f)
+                    return;
+
+            Canopy perch = null;
+            float distance = 115f;
+            foreach (var deck in ActiveCanopies)
+            {
+                if (!deck.Solid || deck.Sweep > 0 || deck.LiftRange > 0 ||
+                    deck.Height < 105f || deck.Height > 305f || deck.Center <= origin || deck.Center >= goal ||
+                    (deck.Center - WorldX) * -e.Direction < 180f) continue;
+                float gap = Math.Abs(deck.Center - e.HopToX);
+                if (gap >= distance) continue;
+                perch = deck;
+                distance = gap;
+            }
+            if (perch == null) return;
+            e.HopToX = perch.Center;
+            e.HopToY = perch.Height;
+            e.PounceEnabled = true;
+        }
+
+        bool WavePerchAttack(Foe e, float player)
+        {
+            if (!RoadWaveFoe(e) || e.Rise <= RoadSupport(e.World) || Height >= e.Rise - 52f ||
+                Math.Abs(player - e.World) > (e.Style == Foe.Spitter ? 565f : PounceReach + 108f) ||
+                (e.Style != Foe.Spitter && (!e.PounceEnabled || e.Rise > 345f || !WavePounceRoute(e, player)))) return false;
+            foreach (var deck in ActiveCanopies)
+                if (deck.Height == e.Rise && deck.Contains(e.World)) return true;
+            return false;
+        }
+
         bool StepStationPitFoe(Foe e,float player,float dt)
         {
             bool overPit=HasStationPit&&WithinStationPit(e.World);
@@ -353,17 +393,17 @@ namespace Kommunisty.Games1
             return below;
         }
 
-        static bool ChaseHopClear(Canopy[] roofs, float height, ChaseHop hop)
+        static bool ChaseHopClear(Canopy[] roofs, float height, ChaseHop hop, float arc = ChaseArc)
         {
             // Descending intersections of the same parabola used by EnemyStep.
-            float slope = ChaseArc + hop.Height - height;
+            float slope = arc + hop.Height - height;
             foreach (var roof in roofs)
             {
                 if (!roof.Solid || roof.Height <= hop.Height || Math.Max(hop.Start, hop.End) < roof.Left ||
                     Math.Min(hop.Start, hop.End) > roof.Right) continue;
-                float discriminant = slope * slope + 4f * ChaseArc * (height - roof.Height);
+                float discriminant = slope * slope + 4f * arc * (height - roof.Height);
                 if (discriminant <= 0) continue;
-                float t = (slope + (float)Math.Sqrt(discriminant)) / (2f * ChaseArc);
+                float t = (slope + (float)Math.Sqrt(discriminant)) / (2f * arc);
                 if (t > 0 && t < 1 && roof.Contains(hop.Start + (hop.End - hop.Start) * t))
                     return false;
             }

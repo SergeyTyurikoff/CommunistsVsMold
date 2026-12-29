@@ -505,6 +505,7 @@ namespace Kommunisty.Games1
                 if(Time+dt>=.09f)Blood.Tick(dt,HallFloor);
             }
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
+            StepKit(dt);
             ReloadStep(dt);
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);

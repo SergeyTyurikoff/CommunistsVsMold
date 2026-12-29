@@ -32,7 +32,7 @@ namespace Kommunisty.Games1
         internal bool StorePresent => OnRoad && !Arena && !Mounted && !Exhibition && !TwinScene && !ShawarmaFight &&
             !Flow.Campaign.ItemsConfiscated &&
             Id is "02.02" or "02.03" or "03.01" or "03.07" or "03.13" or "04.01" or "05.01" or
-                "06.01" or "07.06" or "08.01" or "09.03" or "10.02" or "12.05";
+                "06.01" or "07.06" or "08.01" or "09.03" or "10.02" or "12.01";
         internal bool StoreAvailable => BagAvailable && StorePresent && Math.Abs(WorldX-StoreWorld)<=160f;
         internal bool StoreOpen => supplyPanel == SupplyPanel.Store && StoreAvailable;
         private bool BagOpen => supplyPanel == SupplyPanel.Bag && BagAvailable;
@@ -40,7 +40,7 @@ namespace Kommunisty.Games1
         private void SetSupplyPanel(SupplyPanel panel)
         {
             supplyPanel = panel;
-            PickingReserve = WorkshopOpen = false;
+            PickingReserve = WorkshopOpen = KitPage = false;
         }
 
         private void ResetBag()
@@ -54,6 +54,7 @@ namespace Kommunisty.Games1
 
         private void SaveBag()
         {
+            ResetKitTimers();
             savedRun=run;savedGrowth=growth;
             Array.Copy(weaponUsage,savedUsage,7);savedSquareRoute=squareRoute;
             savedPrints=Upgrades;
@@ -63,6 +64,7 @@ namespace Kommunisty.Games1
 
         private void RestoreBag()
         {
+            ResetKitTimers();
             run=savedRun;growth=savedGrowth;
             ImportWeaponUsage(savedUsage);squareRoute=savedSquareRoute;
             Upgrades=savedPrints;
@@ -93,6 +95,7 @@ namespace Kommunisty.Games1
 
         private bool BagInput(string key)
         {
+            if(KitPage&&key is "buyWater" or "buyMoon" or "sellWater" or "sellMoon")return false;
             switch (key)
             {
                 case "stats" when CanInspect:
@@ -129,6 +132,7 @@ namespace Kommunisty.Games1
                     if(!UseDose(ref medkits, MoonshineHealing))return false;
                     // Buying, selling, cancelling or drinking at full health must not infect.
                     run.doses=Math.Min(99,run.doses+1);
+                    DoseLineLeft=2.2f;
                     MarkMove("ПЛЕСЕНЬ   "+(int)Math.Round(Infection*100)+" %",1.3f);
                     return true;
                 default:

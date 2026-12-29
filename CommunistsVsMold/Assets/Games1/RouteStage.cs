@@ -629,18 +629,29 @@ namespace Kommunisty.Games1
                         float sx=g.X+(x-g.X)*g.FigureScale,sy=bottom+(y-bottom)*g.FigureScale;
                         float tilt=g.Reloading?(float)ReloadTilt(g):shot||g.Tracking?(float)Math.Atan2(ty-sy,Math.Max(1,(tx-sx)*direction)):0;
                         Art("maxim",0,0,111,450,162,1530,708,left,220);
-                        Anchor(.11f,.30f,x-direction*(shot?4:0),y,direction*tilt*57.29578f);
+                        Anchor(.11f,.30f,x,y,direction*(tilt-(shot?(float)ShotKick(g):0))*57.29578f);
                         Tip(.966f,.24f);
                         break;
                     case "conductor":ClubPrint(g,hand.x,hand.y);break;
                     case "gas":
                         Art("bellows",0,0,110,flip:left,width:118);
-                        Anchor(.29f,.08f,hand.x,hand.y,0);break;
+                        Anchor(.29f,.08f,hand.x,hand.y,0);
+                        Tip(.98f,.54f);
+                        break;
                     case "mosin":case "obrez":case "pistol":
                         HeldPrint(g,left,bottom,hand);break;
                 }
             }
             ScaleArt(start,g.X,bottom,g.FigureScale);
+            if(g.Flow.Selected=="gas"&&muzzle?.art=="bellows"&&g.Mist>SliceGame.MistDuration-.16f&&
+                g.FogDirection==g.Facing&&Math.Abs(g.FogX-315*g.Facing-g.WorldX)<85){
+                var (x,y)=Socket(muzzle,tipU,tipV);
+                float pressure=Unit((g.Mist-SliceGame.MistDuration+.16f)/.16f);
+                Stroke(x,y,x+g.Facing*(14+32*pressure)*g.FigureScale,y-3,3+3*pressure,MistEdge[3]);
+            }
+            // Chapter VII's human mosaic is bypassed in the armed form.
+            if(g.ArmedMold&&g.Chapter==7&&g.Flow.Selected=="special")
+                SpecialPrint(g,g.X,bottom+87*(1-g.FigureScale),g.AutoMold?GreenPrint:WarmPrint,false);
             if(stopX.HasValue){
                 float shift=LockedX(g.X)-g.X;
                 headX+=shift;

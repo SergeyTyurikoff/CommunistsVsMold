@@ -89,7 +89,7 @@ namespace Kommunisty.Games1
             int mask=0;
             for(int i=0;i<Equipment.Length;i++)if(OwnsGear(i))mask|=1<<i;
             for(int i=0;i<marketRares.Length;i++)if(HasRare(marketRares[i].Bit))mask|=1<<(PackGrid.WeaponCount+i);
-            Pack.Sync(mask);
+            Pack.Sync(mask | (run.kit.Owned << KitStart) | (Flares>0?1<<FlareId:0));
             if(Pack.Cell(PackPin)<0)PackPin=-1;
         }
         internal const int GridX=682,GridY=384,CellW=55,CellH=48;
@@ -100,18 +100,20 @@ namespace Kommunisty.Games1
         internal static int BaseWeaponClip(string item)=>item switch{"obrez"=>2,"pistol"=>8,"mosin"=>5,"maxim"=>24,_=>0};
         internal int WeaponClip(string item)=>BaseWeaponClip(item)+MagazineKitBonus(Array.IndexOf(Equipment,item));
         internal int RoundsFor(string item)=>magazineRounds.TryGetValue(item,out int n)?Math.Min(n,WeaponClip(item)):WeaponClip(item);
-        internal string ItemName(int id)=>id>=PackGrid.WeaponCount?marketRares[id-PackGrid.WeaponCount].Name:
+        internal string ItemName(int id)=>id>=KitStart?Kits[id-KitStart].name:id>=PackGrid.WeaponCount?marketRares[id-PackGrid.WeaponCount].Name:
             id==2&&MagazineKitBonus(id)>0?"Мосина «Семёрка»":EquipmentNames[id];
         internal string ShortItemName(int id)=>id switch{
             2=>MagazineKitBonus(id)>0?"«Семёрка»":"Мосина",5=>"Удар",6=>"Навык",_=>ItemName(id)
         };
         internal string ItemGrade(int id)=>id switch{
+            >=KitStart=>"Снаряжение",
             >=PackGrid.WeaponCount=>"Редкость",
             2 when MagazineKitBonus(id)>0=>"Уникальное",
             _ when MagazineKitBonus(id)>0||HasMastery(Equipment[id])=>"Улучшено",
             _=>"Штатное"
         };
         internal string ItemDetail(int id){
+            if(id>=KitStart)return KitDetail(id);
             if(id>=PackGrid.WeaponCount){
                 var rare=marketRares[id-PackGrid.WeaponCount];
                 return $"Редкость · ур. {ForgeLevel(rare)}\n{RareEffect(rare)}";
@@ -149,6 +151,7 @@ namespace Kommunisty.Games1
     {
         void ItemIcon(int id,float cx,float cy,float width,float height){
             if(id<PackGrid.WeaponCount)WeaponSeal(id,cx,cy,width,height);
+            else if(id>=SliceGame.KitStart)KitPrint(id,cx,cy,width,height);
             else MarketRareSeal((int)cx,(int)cy,SliceGame.MarketRares[id-PackGrid.WeaponCount].Bit);
         }
 

@@ -2,6 +2,30 @@ using System;
 
 namespace Kommunisty.Games1
 {
+    internal struct BossStrike
+    {
+        internal const float Windup=.58f, Recovery=.52f, Flash=.18f;
+        internal float Lead, Recover, Source;
+        internal int Direction;
+        float reach;
+        internal float Tip=>Source+Direction*reach;
+        internal bool Covers(float x)=>x>=Math.Min(Source,Tip)&&x<=Math.Max(Source,Tip);
+
+        internal void Begin(float source,int direction,float range){
+            Source=source;Direction=direction;reach=range;Lead=Windup;
+        }
+
+        // A release can be resolved only once, even if a frame crosses zero.
+        internal bool Step(float dt){
+            Recover=Math.Max(0,Recover-dt);
+            if(Lead<=0)return false;
+            Lead=Math.Max(0,Lead-dt);
+            if(Lead>0)return false;
+            Recover=Recovery;
+            return true;
+        }
+    }
+
     public sealed partial class SliceGame
     {
         // Snapshot difficulty at the encounter boundary. Opening Settings must not resize a live bar.
@@ -15,6 +39,7 @@ namespace Kommunisty.Games1
         internal float WhistleCard {get;private set;}
         internal float Closing {get;private set;}
         internal float Riposte {get;private set;}
+        internal float RiposteSpan {get;private set;}
         internal float RiposteHit {get;private set;}
         internal bool CounterReady=>Riposte>0;
         internal string Stinger {get;private set;}
@@ -39,16 +64,16 @@ namespace Kommunisty.Games1
         void ClearShowdown(){
             arenaMode=Difficulty;
             burstBudget=7;lastImpact=0;
-            WhistleCard=Closing=Riposte=RiposteHit=cueDelay=0;
+            WhistleCard=Closing=Riposte=RiposteSpan=RiposteHit=cueDelay=0;
             lastBeat=CounterHits=0;
             warned=false;
             Stinger=null;
         }
 
         // A successful evasive move earns one strong reply. It never gates normal damage.
-        void DodgeReply(){
+        void DodgeReply(float duration=1.25f){
             if(!RivalActive||Duel||Shield||Riposte>0||RiposteHit>.12f||Lost)return;
-            Riposte=1.25f;
+            Riposte=RiposteSpan=duration;
             SoundMark("g1_reply");
         }
         // A slide interrupts several attacks during the long seed volley.
@@ -91,10 +116,11 @@ namespace Kommunisty.Games1
                 }
                 lastBeat=beat;PhaseAge=0;phaseReplies=0;
             }
-            bool warning=Arena?(WaveWarning>0||OilFlight>0):
+            bool warning=Arena?(WaveWarning>0||OilFlight>0||StationStrike.Lead>0):
                 EngineAlive?EngineWarning||ReturnWarning:
                 Enemies.Length==1&&Enemies[0].Health>0&&
-                    (Enemies[0].LockedPhase!=0||(Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f));
+                    (Enemies[0].CloseStrike.Lead>0||Enemies[0].LockedPhase!=0||
+                     (Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f));
             if(warning&&!warned&&cueDelay<=0){
                 SoundMark("g1_caution");cueDelay=.85f;
             }
@@ -129,13 +155,13 @@ namespace Kommunisty.Games1
                     string caption=ramHit?"ТАРАН В БОРТ!":g.CounterReady?
                         "КОНТРУДАР   /   +"+(g.ReplyBonus+(g.CartOpening>0?5:0)):"КОНТРУДАР!";
                     Box(x,y,300,30,Black,caption,16,Gold);
-                    if(g.CounterReady)Box(x,y+30,300*Unit(g.Riposte/1.25f),3,Gold);
+                    if(g.CounterReady)Box(x,y+30,300*Unit(g.Riposte/g.RiposteSpan),3,Gold);
                 }
             }else if(g.CounterReady||g.RiposteHit>0){
                 float x=Math.Max(32,Math.Min(992,g.X-110));
                 float y=Math.Max(231,340-g.Height+g.CameraLift);
                 Box(x,y,224,33,Black,g.CounterReady?"КОНТРУДАР   /   +"+(g.ReplyBonus+(g.CartOpening>0?5:0)):"КОНТРУДАР!",18,Gold);
-                Box(x,y+33,224*(g.CounterReady?g.Riposte/1.25f:g.RiposteHit/.33f),4,Red);
+                Box(x,y+33,224*(g.CounterReady?g.Riposte/g.RiposteSpan:g.RiposteHit/.33f),4,Red);
             }
         }
     }

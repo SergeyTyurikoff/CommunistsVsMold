@@ -38,7 +38,7 @@ namespace Kommunisty.Games1
             freeStrikeLeft=0;
             if(++heavyHits%2!=0)return;
 
-            StunLeft=Chapter<=4?1.6f:.85f;
+            StunLeft=(Chapter<=4?1.6f:.85f)*(KitActive(ShockId)?.65f:1f);
             hitDelay=StunLeft+.55f;
             burst=0;burstGap=0;
             flash=0;

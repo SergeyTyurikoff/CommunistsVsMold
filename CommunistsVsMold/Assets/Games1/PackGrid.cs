@@ -4,16 +4,16 @@ namespace Kommunisty.Games1
 {
     internal sealed class PackGrid
     {
-        internal const int Count = 11, Cols = 10, Rows = 4, WeaponCount = 7;
+        internal const int LegacyCount = 11, Count = 15, Cols = 10, Rows = 4, WeaponCount = 7;
 
         private const int CellCount = Cols * Rows;
         private const int AllItems = (1 << Count) - 1;
         private const string PositionCodes = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcd";
 
-        private static readonly int[] PlacementOrder = { 3, 4, 2, 5, 0, 1, 6, 7, 8, 9, 10 };
+        private static readonly int[] PlacementOrder = { 3, 4, 2, 5, 0, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
 
         // These anchors fit the entire catalog at once, so any subset also fits.
-        private static readonly int[] RepackCells = { 0, 2, 3, 7, 10, 12, 13, 14, 15, 16, 23 };
+        private static readonly int[] RepackCells = { 0, 2, 3, 7, 10, 12, 13, 14, 15, 16, 23, 24, 26, 27, 29 };
 
         private readonly int[] _cells = new int[Count];
         private int _ownedMask;
@@ -51,7 +51,7 @@ namespace Kommunisty.Games1
 
         internal static int Width(int id) => id switch
         {
-            0 or 4 => 2,
+            0 or 4 or 11 or 13 => 2,
             2 => 4,
             3 => 3,
             >= 0 and < Count => 1,
@@ -60,7 +60,7 @@ namespace Kommunisty.Games1
 
         internal static int Height(int id) => id switch
         {
-            3 or 4 or 5 => 2,
+            3 or 4 or 5 or 12 => 2,
             >= 0 and < Count => 1,
             _ => 0
         };
@@ -128,6 +128,20 @@ namespace Kommunisty.Games1
                 _cells[id] = (ownedMask & (1 << id)) != 0 ? RepackCells[id] : -1;
         }
 
+        // Purchasing must never rearrange items that the player placed manually.
+        internal bool CanAdd(int id)
+        {
+            if (Cell(id) >= 0) return true;
+            ulong occupied = 0;
+            for (int j = 0; j < Count; ++j) occupied |= Footprint(j, _cells[j]);
+            for (int c = 0; c < CellCount; ++c)
+            {
+                ulong footprint = Footprint(id, c);
+                if (footprint != 0 && (occupied & footprint) == 0) return true;
+            }
+            return false;
+        }
+
         internal bool CanMove(int id,int toCell) => TryMove(id,toCell,false);
         internal bool Move(int id,int toCell) => TryMove(id,toCell,true);
         private bool TryMove(int id, int toCell, bool apply)
@@ -183,6 +197,8 @@ namespace Kommunisty.Games1
 
         internal bool Restore(string encoded)
         {
+            if (encoded != null && (encoded.Length == LegacyCount || encoded.Length == LegacyCount + 2))
+                encoded = encoded.Insert(LegacyCount, new string('-', Count - LegacyCount));
             if (encoded == null || (encoded.Length != Count && encoded.Length != Count + 2))
                 return false;
 

@@ -93,17 +93,20 @@ namespace Kommunisty.Games1
         float TacticMax(Foe e) => Math.Min(TacticRoadEnd(e), e.TacticHome + 350);
         float TacticClamp(Foe e, float target) => Math.Max(TacticMin(e), Math.Min(TacticMax(e), target));
 
+        bool RoadWaveFoe(Foe e) => e.Wave && HordeRoad && DoubleEnabled &&
+            !InVault && !RivalActive && !Exhibition && !WhiteMarch;
+
         void EndFieldAttack(Foe e)
         {
-            if (e.FieldFoe) e.FieldFollowUpAt = Time + .42f;
+            if (e.FieldFoe || RoadWaveFoe(e)) e.FieldFollowUpAt = Time + .42f;
         }
 
         bool FieldAttackBusy(Foe e, float player)
         {
-            if (!e.FieldFoe) return false;
+            if (!e.FieldFoe && !RoadWaveFoe(e)) return false;
             foreach (var other in Enemies)
             {
-                if (other == e || !other.FieldFoe) continue;
+                if (other == e || (!other.FieldFoe && !RoadWaveFoe(other))) continue;
                 if (other.OrbTime > 0 && !other.Returning &&
                     NearTierLane(player, other.OrbX, other.OrbX + other.OrbSpeed * other.OrbTime))
                     return true;
@@ -157,7 +160,7 @@ namespace Kommunisty.Games1
             {
                 e.EarlySkywayFallSpeed = 0f;
                 bool playerBelow = Height <= RoadSupport(player) || Height <= e.Rise - 24f;
-                if (e.Strain == FoeStrain.Sniper) return false;
+                if (e.Strain == FoeStrain.Sniper || e.PounceWindup || WavePerchAttack(e, player)) return false;
                 bool committed = e.SkywayGuard && e.EarlySkywayDropSide != 0;
                 float distance = Math.Abs(player - e.World);
                 if (e.Stagger > 0f || (!committed && (!playerBelow || distance > 825f)))
@@ -328,7 +331,7 @@ namespace Kommunisty.Games1
                 float sameSideOffset = (player - other.World) * e.Direction;
                 gap = Math.Max(gap, Math.Max(TacticSupportGap, sameSideOffset + TacticSupportSpacing));
             }
-            if ((e.FieldFoe && FieldAttackBusy(e, player)) || (LateFieldCombat && PounceBlocks(player, e.World)))
+            if (FieldAttackBusy(e, player) || (LateFieldCombat && PounceBlocks(player, e.World)))
                 gap = Math.Max(gap, TacticSupportGap);
             if (gap == 0) return false;
 

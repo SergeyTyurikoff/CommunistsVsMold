@@ -299,9 +299,14 @@ namespace Kommunisty.Games1
             float shot=Unit(g.ShotLeft/SliceGame.ShotDuration);
             float hit=g.HitTarget?shot:0;
             float spring=hit*hit*(float)Math.Cos((1-hit)*10);
+            var strike=g.StationStrike;
+            float load=strike.Lead>0?PrintFightEase(1-strike.Lead/BossStrike.Windup):0;
+            float lunge=strike.Recover/BossStrike.Recovery;
             float foot=610-2*breath+4*brace;
-            Cell(4,g.BossPose,x+22*spring-9*throwWeight,foot,189-6*brace,false);
-            TiltPrint(5*spring-4*throwWeight+3*brace+.6f*breath,.5f,1);
+            float body=x+22*spring-9*throwWeight+14*load-21*lunge;
+            Cell(4,g.BossPose,body,foot,189-6*brace-8*load,false);
+            TiltPrint(5*spring-4*throwWeight+3*brace+.6f*breath+12*load-15*lunge,.5f,1);
+            CloseStrikeLimb(strike,0,body-18,foot-105,614,false,"976044");
             if(hit>0){
                 float p=1-hit;
                 for(int i=0;i<5;i++){
@@ -391,6 +396,7 @@ namespace Kommunisty.Games1
                 Box(x-span,floor,2*span,5,Ink);
                 Box(x-span,floor,2*span,2,g.SlickTime[i]<.5f?Gold:HazardGold);
             }
+            CloseStrikeLane(g.StationStrike,0,614);
             Rothschild(g);
             if(g.OilFlight>0){
                 float windup=g.PairedOil?SliceGame.PairedOilWindup:SliceGame.SingleOilWindup;

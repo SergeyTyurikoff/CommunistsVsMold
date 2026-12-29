@@ -53,6 +53,8 @@ namespace Kommunisty.Games1
             int face=(mold||g.Infection>=.83f||g.LockedFace||g.Flicker||g.AutoMold||(impact&&!pain))?887:0;
             Art(impact?"hudimpact":"hudfaces",69,711,106,face+3,3,face+884,884);
             if(!impact)InfectedPlate(g);
+            for(int i=0;i<Math.Min(g.GreenDoses,5);i++)
+                Blot(24+15*i,706,4,"B3E059");
             if(g.Lost)Box(16,605,106,106,"471A1AB5");
             if(level)Box(85,603,39,26,Gold,"+"+Math.Max(g.Points,g.Unclaimed),17,Black,"stats");
             RankBar(g,accent);

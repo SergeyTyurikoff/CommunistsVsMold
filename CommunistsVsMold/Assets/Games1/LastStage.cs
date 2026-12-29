@@ -224,6 +224,30 @@ namespace Kommunisty.Games1
                 Box(456,184,368,3,"50332D");
                 Box(456,184,368*Unit(1-e.Cooldown/SliceGame.ShawarmaWarning),3,Gold);
             }
+            else if(e.Volley>0&&g.ShawarmaImpact<=0)ShawarmaNextVolley(e);
+        }
+
+        void ShawarmaNextVolley(SliceGame.Foe e){
+            int phase=SliceGame.LastBossPhase(e);
+            float charge=Unit((2.8f-e.Cooldown)/(2.8f-SliceGame.ShawarmaWarning));
+            Box(566,155,148,34,Black);
+            if(SliceGame.ShawarmaNextColumns(e)){
+                int side=phase==3?1:0;
+                for(int i=-side;i<=side;i++){
+                    float x=640+32*i,tip=174+7*charge;
+                    Stroke(x,161,x,tip,4,"EB795F");
+                    Stroke(x-7,tip-6,x,tip,3,"EB795F");
+                    Stroke(x+7,tip-6,x,tip,3,"EB795F");
+                }
+            }else{
+                for(int dir=-1;dir<=1;dir+=2)
+                    for(int i=0;i<(phase==3?2:1);i++){
+                        float x=640+dir*(15+18*i+18*charge);
+                        Stroke(x-8*dir,164,x,171,4,Gold);
+                        Stroke(x,171,x-8*dir,178,4,Gold);
+                    }
+            }
+            Box(566,189,148*charge,2,Gold);
         }
         void LastHoodActor(SliceGame.Foe e,float x,float hop,bool flip){
             float warning=e.Health>0?Unit(e.Windup/SliceGame.HoodWindup):0;
@@ -290,14 +314,21 @@ namespace Kommunisty.Games1
             float step=g.WaitingForLastLine(e)?0:Unit(e.AdvanceSpeed/210)*(1-recoil);
             float kick=recoil*recoil*(float)Math.Cos((1-recoil)*8.5f);
             float load=PrintFightEase(warning);
+            var strike=e.CloseStrike;
+            float windup=strike.Lead>0?PrintFightEase(1-strike.Lead/BossStrike.Windup):0;
+            float lunge=strike.Recover/BossStrike.Recovery;
             float bodyX=x+dir*((king?-19:-12)*load+(king?28:17)*release-15*kick);
+            bodyX+=strike.Direction*(24*lunge-18*windup);
             float bodyFoot=foot-step*(king?3:6)*Math.Abs(stride)-5*release;
             float compression=king?(phase==3?23:12):(phase==3?18:9);
             float height=(king?450:311)-compression*load+4*release-5*kick;
             ContactShadow(x,king?203:185);
             NorthActor(king?2:4,bodyX,bodyFoot,height,flip);
             float lean=king?(phase==3?4.6f:2.8f):(phase==2?1.5f:3.7f);
-            TiltPrint(dir*(4.4f*release-lean*load-2.6f*kick+step*stride*1.1f),.5f,.98f);
+            TiltPrint(dir*(4.4f*release-lean*load-2.6f*kick+step*stride*1.1f)+
+                strike.Direction*(12*lunge-10*windup),.5f,.98f);
+            CloseStrikeLimb(strike,g.CameraX,bodyX+strike.Direction*(king?45:24),
+                bodyFoot-(king?110:157),612,king,king?"9C7940":"719E89");
             if(!king&&load>.04f){
                 float cheek=bodyX+dir*(64+6*load);
                 float y=bodyFoot-height*.74f;
@@ -308,7 +339,8 @@ namespace Kommunisty.Games1
             }
         }
         void LastGroundPreview(SliceGame g,SliceGame.Foe e){
-            if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief)return;
+            if(e.Health<=0||(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief))return;
+            CloseStrikeLane(e.CloseStrike,g.CameraX,612);
             float warning=LastWarning(g,e);
             if(warning<=0)return;
             if(e.Kind==LastKind.Chief){
@@ -484,6 +516,19 @@ namespace Kommunisty.Games1
 
         const float MedusaHighArcSpeed=-515f;
         const string MedusaArcInk="F19EB7", MedusaHighArcInk="F1C06F", MedusaSkidInk="C2D9A5";
+        const string MedusaRamInk="FF8055";
+
+        void MedusaRamWarning(SliceGame g,float cartX,bool danger){
+            float start=cartX-45;
+            float end=Math.Min(start-22,Math.Max(g.X,start-192));
+            Stroke(start,548,end,548,11,"532424");
+            Stroke(start,548,end,548,3,danger?Cream:MedusaRamInk);
+            for(int i=0;i<3;i++){
+                float x=end+i*(start-end)/3;
+                Stroke(x+13,537,x,548,4,MedusaRamInk);
+                Stroke(x,548,x+13,559,4,MedusaRamInk);
+            }
+        }
 
         static float LastPathY(float y,float dy,float gravity,float t)
             =>y+(dy+.5f*gravity*t)*t;
@@ -690,11 +735,9 @@ namespace Kommunisty.Games1
             float cartX=x+(phase==3?22:12)*load-21*release+29*kick;
             float axle=cartX-CartWheelInset;
             bool danger=!waiting&&g.MedusaContactRisk(e,g.WorldX);
-            const float contactLead=.22f;
-            bool closing=!waiting&&x-g.X>=SliceGame.MedusaContactRange&&g.Height<SliceGame.MedusaContactHeight&&
-                g.Ram<=SliceGame.MedusaRamGrace+contactLead&&
-                SliceGame.CartOrbit(SliceGame.LastBossPhase(e),g.Time+contactLead)<SliceGame.MedusaContactRange;
-            Stroke(axle-26,foot,axle+24,foot+2,danger?7:5,danger?Red:closing?Gold:"384638B8");
+            bool closing=!waiting&&g.MedusaClosing(e);
+            if(danger||closing)MedusaRamWarning(g,x,danger);
+            Stroke(axle-26,foot,axle+24,foot+2,danger?7:5,danger||closing?MedusaRamInk:"384638B8");
             if(release>0||recoil>0||danger||closing)
                 Stroke(axle+7,foot,axle+55+35*recoil,foot+3,3,danger||closing?Gold:"88996BC4");
             Chariot(cartX,foot,true,roll,distance,false);
@@ -889,11 +932,37 @@ namespace Kommunisty.Games1
             string color=now?Red:Gold;
             string weapon=TwinWeaponLabel(g.MirrorItem);
             if(g.MirrorPulses>1)weapon+=$"   {g.MirrorPulse}/{g.MirrorPulses}";
-            if(g.EchoingPlayer)Box(523,66,234,22,Red,"ВАШ ПРИЁМ",14,Cream);
             Box(523,88,234,25,Black,weapon,15,Gold);
             Box(523,113,234,33,Black,high?"S   /   ПОДКАТ":"W   /   ПРЫЖОК",19,now?Cream:Gold);
             Box(523,146,234,4,DarkBrass);
             Box(523,146,234*Unit(1-g.MirrorLead/g.MirrorSpan),4,color);
+        }
+
+        void TwinEcho(SliceGame g,float hand,float y){
+            string ink=g.MirrorFavoriteWarning?"FFD28C":Cream;
+            float spread=17+15*Unit(g.MirrorLead/g.MirrorSpan);
+            for(int i=0;i<2;i++){
+                float x=hand-spread-12*i;
+                Stroke(x+9,y-14-i*4,x,y,4,ink);
+                Stroke(x,y,x+9,y+14+i*4,4,ink);
+            }
+            Blot(hand,y,5,ink);
+            Box(566,62,148,22,Black);
+            for(int i=0;i<2;i++){
+                float x=612+81*i;
+                int start=marks.Count;
+                TwinWeapon(g.MirrorItem,x,73,0,0);
+                const float scale=.22f;
+                ScaleArt(start,x,73,scale,true);
+                for(int j=start;j<marks.Count;j++){
+                    var polygon=marks[j].polygon;
+                    if(polygon==null)continue;
+                    for(int k=0;k<polygon.Length;k++)polygon[k]*=scale;
+                }
+            }
+            Stroke(628,73,650,73,2,ink);
+            Stroke(644,68,650,73,2,ink);
+            Stroke(650,73,644,78,2,ink);
         }
 
         static string TwinWeaponLabel(MirrorWeapon weapon)=>weapon switch{
@@ -982,7 +1051,12 @@ namespace Kommunisty.Games1
                 Art("poses",other,613,124*g.FigureScale,44,15,432,499,true,182*g.FigureScale);
                 MoldAt(g.X,612,238*g.FigureScale);
                 TwinMeters(g,e);
-                TwinCue("ЗЕРКАЛО ДАЛО ТРЕЩИНУ");
+                float crack=Unit(e.Fall/.82f);
+                if(crack>0){
+                    Stroke(other+53,461,other+4,508,5,Cream);
+                    Stroke(other+4,508,other+27,526,4,Gold);
+                    Stroke(other+27,526,other-26,577,3,Cream);
+                }
                 return;
             }
             if(g.MirrorThreat)TwinWarningLane(g);
@@ -1031,7 +1105,10 @@ namespace Kommunisty.Games1
                 }
             }
             if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
-            if(g.MirrorThreat)TwinWarning(g);
+            if(g.MirrorThreat){
+                if(g.EchoingPlayer)TwinEcho(g,muzzlePoint.x,muzzlePoint.y);
+                TwinWarning(g);
+            }
             else if(g.MirrorRecovery>0){
                 string color=g.MirrorCounter?Gold:Cream;
                 Box(523,88,234,30,g.MirrorPreciseCounter?Leaf:Black,g.MirrorPreciseCounter?"ТОЧНЫЙ КОНТРУДАР":g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);

@@ -48,6 +48,45 @@ namespace Kommunisty.Games1
                 Box(x + 47, y + 69, 610, 30, null, line, PrintFightType(line, 610, 23), paper);
         }
 
+        void CloseStrikeLane(BossStrike strike,float camera,float floor)
+        {
+            if(strike.Lead<=0&&strike.Recover<=BossStrike.Recovery-BossStrike.Flash)return;
+            bool impact=strike.Lead<=0;
+            float left=Math.Min(strike.Source,strike.Tip)-camera;
+            float right=Math.Max(strike.Source,strike.Tip)-camera;
+            float load=impact?1:Unit(1-strike.Lead/BossStrike.Windup);
+            Box(left,floor-7,right-left,12,impact?"B52F36A0":"D69D3838");
+            Box(left,floor+3,right-left,3,impact?Red:Gold);
+            float tip=strike.Tip-camera;
+            Stroke(tip,floor-12,tip,floor+6,3,impact?Cream:Gold);
+            if(impact)ShowFragments(tip,floor-4,(BossStrike.Recovery-strike.Recover)/BossStrike.Flash,Gold,7);
+            else{
+                float needle=strike.Source-camera+(strike.Tip-strike.Source)*load;
+                Box(Math.Min(needle,tip),floor+6,Math.Abs(needle-tip),2,"654126");
+            }
+        }
+
+        void CloseStrikeLimb(BossStrike strike,float camera,float jointX,float jointY,float floor,
+            bool tail,string ink)
+        {
+            if(strike.Lead<=0&&strike.Recover<=0)return;
+            float load=strike.Lead>0?PrintFightEase(1-strike.Lead/BossStrike.Windup):0;
+            float swing=strike.Lead>0?0:Unit((strike.Recover-.12f)/(BossStrike.Recovery-.12f));
+            int dir=strike.Direction;
+            float tip=strike.Tip-camera;
+            float elbowX=jointX+dir*(18-51*load+54*swing);
+            float elbowY=jointY-(tail?62:42)*load+22*swing;
+            float endX=jointX+dir*(40-57*load);
+            endX+=(tip-endX)*swing;
+            float endY=jointY-(tail?119:58)*load;
+            endY+=((tail?floor:floor-86)-endY)*swing;
+            Stroke(jointX,jointY,elbowX,elbowY,tail?29:19,Black);
+            Stroke(elbowX,elbowY,endX,endY,tail?19:16,Black);
+            Stroke(jointX,jointY,elbowX,elbowY,tail?21:13,ink);
+            Stroke(elbowX,elbowY,endX,endY,tail?11:9,ink);
+            if(!tail)Blot(endX,endY,9,ink);
+        }
+
         // The caller supplies normalized progress over the 0.72 seconds before the scorecard.
         void PrintFinish(SliceGame g, string color, float progress)
         {

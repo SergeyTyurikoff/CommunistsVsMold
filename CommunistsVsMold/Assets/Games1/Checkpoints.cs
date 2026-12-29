@@ -27,6 +27,7 @@ namespace Kommunisty.Games1
                 $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
             var extra=activeSegment?savedRun:run;
             if(!extra.Empty)body+="|"+extra.Pack();
+            if(extra.kit.Code!=0)body+="|k:"+extra.kit.Code.ToString(CultureInfo.InvariantCulture);
             if(extra.doses>0)body+="|d:"+extra.doses.ToString(CultureInfo.InvariantCulture);
             int[] uses=activeSegment?savedUsage:weaponUsage;
             int route=activeSegment?savedSquareRoute:squareRoute;
@@ -71,6 +72,12 @@ namespace Kommunisty.Games1
             int doses=0;
             if(newCurve&&fields[fields.Length-1].StartsWith("d:",StringComparison.Ordinal)){
                 if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),99,out doses)||doses==0)return false;
+                Array.Resize(ref fields,fields.Length-1);
+            }
+            KitState kit=default;
+            if(newCurve&&fields[fields.Length-1].StartsWith("k:",StringComparison.Ordinal)){
+                if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),191,out int code)||
+                    code==0||!KitState.TryDecode(code,out kit))return false;
                 Array.Resize(ref fields,fields.Length-1);
             }
             bool extended=fields[0]=="6",hasOrders=extended||fields[0]=="5";
@@ -138,7 +145,7 @@ namespace Kommunisty.Games1
             Pack.SetPair(reserve,partner);
             ImportWeaponUsage(uses);squareRoute=route;
             TeaTaken=tea;
-            run=restored;run.doses=doses;growth=stats;
+            run=restored;run.kit=kit;run.doses=doses;growth=stats;
             Upgrades=prints;
             WorldX = position;
             Life = life;

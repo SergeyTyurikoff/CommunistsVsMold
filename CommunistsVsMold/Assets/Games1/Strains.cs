@@ -106,6 +106,12 @@ namespace Kommunisty.Games1
         {
             if (e.Windup > 0f)
             {
+                if (!SniperInFrame(e, player))
+                {
+                    e.Windup = 0f;
+                    EndFieldAttack(e);
+                    return;
+                }
                 e.Windup = Math.Max(0f, e.Windup - dt);
                 if (e.Windup > 0f) return;
                 e.OrbX = e.MouthX;
@@ -119,10 +125,19 @@ namespace Kommunisty.Games1
             e.Direction = delta >= 0f ? 1 : -1;
             if (e.Rise == 0f && distance > 505f)
                 WalkTactic(e, Math.Max(origin, Math.Min(goal, player)), 145f * dt);
-            if (e.Cooldown > 0f || e.OrbTime > 0f || distance > 625f || !Visible(e)) return;
+            if (e.Cooldown > 0f || e.OrbTime > 0f || distance > 625f ||
+                !SniperInFrame(e, player) || FieldAttackBusy(e, player)) return;
             e.MarkX = player;
             e.MarkY = 612f - 102f * FigureScale - Height;
             e.Windup = e.WarningSpan = .92f * WarningScale;
+        }
+
+        bool SniperInFrame(Foe e, float player)
+        {
+            // EncounterStep runs before WorldX receives this substep's position.
+            float camera = Arena || ShawarmaFight ? CameraX : Math.Max(0f, player - 360f);
+            float x = e.World - camera;
+            return x >= 0f && x < 1280f && !Hidden(e);
         }
 
         bool StepAbsorber(Foe e, float player, float dt)
@@ -466,8 +481,18 @@ namespace Kommunisty.Games1
                     break;
                 case FoeStrain.Sniper:
                     warning = e.Windup > 0f;
-                    if (warning) DrawFloatingAim(g, e);
-                    bar -= 27;
+                    if (warning)
+                    {
+                        DrawFloatingAim(g, e);
+                        float target = e.MarkX - g.CameraX;
+                        if (target >= 0f && target < 1280f)
+                        {
+                            float y = Math.Max(121f - g.CameraLift, Math.Min(593f - g.CameraLift, e.MarkY));
+                            Box(target - 13f, y - 2f, 26f, 4f, Gold);
+                            Box(target - 2f, y - 13f, 4f, 26f, Gold);
+                        }
+                    }
+                    bar = Math.Max(132f - g.CameraLift, bar - 27f);
                     label = warning ? "УЙДИТЕ С ЛИНИИ" : "СНАЙПЕР";
                     break;
                 case FoeStrain.Commander:
