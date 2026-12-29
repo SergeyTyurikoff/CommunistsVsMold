@@ -41,7 +41,10 @@ namespace Kommunisty.Games1
                 ("04.01", 2470) => FoeStrain.Guarded,
                 ("04.03", 11060) => FoeStrain.Summoner,
                 ("04.03", 8200) => FoeStrain.Absorber,
+                ("05.03", 5650) or ("06.01", 9230) => FoeStrain.Sniper,
                 ("06.01", 6080) => FoeStrain.Climber,
+                ("06.01", 6290) or ("07.03", 5010) => FoeStrain.Commander,
+                ("05.03", 6355) or ("07.03", 7370) => FoeStrain.Absorber,
                 ("07.03", 2610) => FoeStrain.Sapper,
                 _ => FoeStrain.None
             };
@@ -92,7 +95,7 @@ namespace Kommunisty.Games1
 
         internal Foe CommanderFor(Foe ally)
         {
-            if (Id != "02.08" || InVault || ally.Kind != LastKind.Plain || ally.Health <= 0 ||
+            if (Id is not ("02.08" or "06.01" or "07.03") || InVault || ally.Kind != LastKind.Plain || ally.Health <= 0 ||
                 ally.Strain == FoeStrain.Commander || ally.Dormant || Entering(ally)) return null;
             return Array.Find(Enemies, e => e.Strain == FoeStrain.Commander && e.Health > 0 &&
                 !e.Dormant && !Entering(e) && e.Stagger <= 0f &&
@@ -358,6 +361,23 @@ namespace Kommunisty.Games1
         {
             if(e.Cloudpants){
                 Art("cloudpants",x,e.Foot,154,flip:flip,width:148);
+                return true;
+            }
+            // Both rows are hand registered to the feet, not to the centre of the rifle or the cape.
+            if(e.Strain is FoeStrain.Commander or FoeStrain.Sniper or FoeStrain.Absorber){
+                bool ready=e.Health>0&&e.Stagger<=0;
+                bool signal=ready&&e.Active&&Math.Sin(e.Travel*.023+e.World*.012)>-.25;
+                var (l,t,r,b,axis)=e.Strain switch {
+                    FoeStrain.Commander when signal=>(8,526,481,1013,250),
+                    FoeStrain.Commander=>(66,6,436,510,232),
+                    FoeStrain.Sniper when ready&&(e.Windup>0||e.OrbTime>2.05f)=>(475,531,1005,1012,790),
+                    FoeStrain.Sniper=>(532,12,959,507,768),
+                    FoeStrain.Absorber when ready&&e.StrainTime>0=>(1054,515,1520,1017,1282),
+                    _=>(1053,4,1503,508,1280)
+                };
+                float tall=e.Strain==FoeStrain.Absorber?248:e.Strain==FoeStrain.Commander?223:213;
+                float shift=((l+r)*.5f-axis)*tall/(b-t);
+                Art("g1specialists",x+(flip?-shift:shift),e.Foot,tall,l,t,r,b,flip);
                 return true;
             }
             int cell=e.Strain switch {

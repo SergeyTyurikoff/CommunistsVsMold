@@ -9,7 +9,7 @@ namespace Kommunisty.Games1
         readonly int[] weaponUsage=new int[7], savedUsage=new int[7];
         int squareRoute,savedSquareRoute;
         internal int SquareRoute=>squareRoute;
-        internal bool EchoingPlayer=>mirrorOrder!=null&&MirrorStrikes>MirrorLessons;
+        internal bool EchoingPlayer=>mirrorOrder!=null&&MirrorStrikes>=MirrorIntro;
 
         // Call once after an accepted player attack, including misses. A burst is one action.
         public bool RecordWeaponUse(string item)
@@ -40,9 +40,11 @@ namespace Kommunisty.Games1
         {
             if(!Array.Exists(weaponUsage,count=>count>0))return null;
             var weapons=Enumerable.Range(0,weaponUsage.Length);
-            int[] favorites=weapons.OrderByDescending(index=>weaponUsage[index]).Take(2).ToArray();
+            int[] favorites=weapons.Where(index=>weaponUsage[index]>0)
+                .OrderByDescending(index=>weaponUsage[index]).ThenBy(index=>index).Take(2).ToArray();
+            mirrorFavorites=favorites.Length;
             // Demonstrate the other weapons first, then alternate the two favorites.
-            return weapons.Where(index=>index!=favorites[0]&&index!=favorites[1]).Concat(favorites).ToArray();
+            return weapons.Where(index=>!favorites.Contains(index)).Concat(favorites).ToArray();
         }
 
         const int WagonExtensionStart=10360, SquareExtensionStart=7880, HollandExtensionStart=9920;

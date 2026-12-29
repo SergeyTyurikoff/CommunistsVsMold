@@ -126,7 +126,7 @@ namespace Kommunisty.Games1
             string shot=id switch{
                 0=>HumanRoadCombat?"3 луча · угол ±12°":"3 луча · угол ±8°",
                 1=>"Одна цель",
-                2=>HumanRoadCombat?"Навылет · попадание в голову":"Навылет",
+                2=>RifleRoadCombat?"Навылет · целься в голову":"Навылет",
                 _=>Chapter>=6?"Автоогонь · очередь "+(mastered?4:3):"Автоогонь"
             };
             string reach=Arena?"":$" · дальн. {(item==Flow.Selected?RoadReach:WeaponReach(item))}";

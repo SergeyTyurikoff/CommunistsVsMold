@@ -156,14 +156,16 @@ namespace Kommunisty.Games1
         internal bool MirrorParried;
         internal bool MirrorCounter=>MirrorRecovery>0&&!MirrorParried;
         internal const int MirrorLessons=5;
+        int mirrorFavorites;
+        int MirrorIntro=>MirrorArsenal.Length-mirrorFavorites;
         internal const float MirrorPreciseWindow=.36f;
-        internal bool MirrorPreciseCounter=>mirrorOrder!=null&&MirrorStrikes>MirrorLessons&&MirrorCounter&&
+        internal bool MirrorPreciseCounter=>mirrorOrder!=null&&MirrorStrikes>MirrorIntro&&MirrorCounter&&
             !mirrorPreciseLanded&&MirrorRecovery>=MirrorRecoverySpan-MirrorPreciseWindow;
 
         int NextMirrorMove()
         {
             if(mirrorOrder==null)return MirrorStrikes%MirrorArsenal.Length;
-            int index=MirrorStrikes<MirrorLessons?MirrorStrikes:MirrorLessons+(MirrorStrikes-MirrorLessons)%2;
+            int index=MirrorStrikes<MirrorIntro?MirrorStrikes:MirrorIntro+(MirrorStrikes-MirrorIntro)%mirrorFavorites;
             return mirrorOrder[index];
         }
 
@@ -191,7 +193,7 @@ namespace Kommunisty.Games1
 
             hullReserve=4;hullTime=0;
             MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorRecoverySpan=MirrorFlash=0;
-            mirrorOrder=null;mirrorPreciseLanded=false;
+            mirrorOrder=null;mirrorFavorites=0;mirrorPreciseLanded=false;
             mirrorTarget=mirrorStart=mirrorSource=0;
             mirrorRearm=.68f;mirrorMove=mirrorPulse=mirrorAttackPhase=MirrorStrikes=0;MirrorImpactZone=default;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=hoodShotDelay=0;

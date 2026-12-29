@@ -39,6 +39,14 @@ sysinfo.txt
 # Сборки/пакеты
 *.apk
 *.aab
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.idsig
+*.key
+*.pem
+Signing.local/
 *.unitypackage
 *.app
 

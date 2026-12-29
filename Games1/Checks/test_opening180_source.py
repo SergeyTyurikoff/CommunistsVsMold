@@ -28,7 +28,7 @@ class Opening180Tests(unittest.TestCase):
         self.assertIn('else Art("run",x,612,236,1024,0,1536,512,f);',STAGE)
         self.assertIn('if(g.MovingBackwards)frame=7-frame;',STAGE)
         self.assertIn('"obrez" when EarlyControls=>480',read('Encounters.cs'))
-        self.assertIn('EarlyControls?(Mastered?.21f:.28f)',read('Encounters.cs'))
+        self.assertIn('"pistol" when EarlyControls||Arena=>Mastered?.26f:.34f',read('Encounters.cs'))
     def test_destruction_exact_thresholds_and_sample_scope(self):
         self.assertIn('EarlyDeckLimit=12,EarlyPitLimit=24',WORLD)
         self.assertIn('Flow.Selected=="obrez"?4:Flow.Selected=="pistol"?3:4',WORLD)

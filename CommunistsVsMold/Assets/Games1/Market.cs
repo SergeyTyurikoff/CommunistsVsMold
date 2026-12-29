@@ -254,7 +254,7 @@ namespace Kommunisty.Games1
             PaperSlot(g,692,198,"ОБЕРЕГ",g.Pack.Cell(10)>=0?10:-1);
             PaperSlot(g,1110,198,"ОБУВЬ",g.Pack.Cell(9)>=0?9:-1);
             Box(820,264,274,24,"211814EC","В. И. ЛЕНИН   ·   УР. "+g.Level,15,MarketGold);
-            Box(682,298,550,24,"52341C",$"1   КИПЯТОК   {g.Drinks}/{SliceGame.WaterLimit}                         2   САМОГОНКА   {g.Medkits}/{SliceGame.MedkitLimit}",15,MarketIvory);
+            Box(682,298,550,24,"52341C",$"1   КИПЯТОК   {g.Drinks}/{SliceGame.WaterLimit}                         2   САМОГОН   {g.Medkits}/{SliceGame.MedkitLimit}    +{SliceGame.DosePercent}% плесени",15,MarketIvory);
             for(int i=0;i<8;i++)MarketBeltCell(g,682+69*i,i>=6,i>=6?i-6<g.Medkits:i<g.Drinks);
             Box(682,370,550,2,MarketCut);
             for(int c=0;c<40;c++){
@@ -339,6 +339,7 @@ namespace Kommunisty.Games1
             bool unlocked = !moon || g.MoonshineUnlocked;
             int refund = price / 2;
             string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "После первого превращения";
+            if(moon&&unlocked)detail=$"{count}/{limit}   +{heal} ОЗ   ·   плесень +{SliceGame.DosePercent}%";
             string buyStatus = !unlocked ? "Закрыто" : count >= limit ? $"Полный запас · {price}" : MarketShortfall(g, price);
             bool hasStock = unlocked && count > 0;
             bool canSell = hasStock && g.CanReceiveSale(refund);

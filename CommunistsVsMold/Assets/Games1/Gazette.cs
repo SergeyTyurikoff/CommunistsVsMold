@@ -196,7 +196,7 @@ namespace Kommunisty.Games1
                     JournalFolios(page, reached, news, false);
                     break;
                 case 2:
-                    JournalNewspaper(chapter, page, news, g.SquareRoute);
+                    JournalNewspaper(chapter, page, news, g);
                     JournalFolios(page, reached, news, true);
                     break;
                 default:
@@ -367,14 +367,17 @@ namespace Kommunisty.Games1
             }
         }
 
-        void JournalNewspaper(JournalChapter chapter, int page, int news, int route)
+        void JournalNewspaper(JournalChapter chapter, int page, int news, SliceGame g)
         {
+            int route=g.SquareRoute;
             bool collected = JournalHasIssue(news, page);
             Box(52, 169, 1176, 433, JournalRule);
             Box(56, 173, 1168, 425, JournalPale);
             Box(72, 179, 1136, 57, null, "ВЧЕРАШНЯЯ ГАЗЕТА", 39, JournalInk);
             Box(72, 239, 1136, 3, JournalInk);
             Box(72, 246, 1136, 1, JournalRule);
+            if(collected&&g.GreenDoses>0)
+                Box(92,548,1096,42,null,$"САНБЮЛЛЕТЕНЬ     Зелёный самогон     Доз выпито — {g.GreenDoses}     Плесень — {(int)(100*g.Infection)} %",20,JournalRed);
 
             if (!collected)
             {

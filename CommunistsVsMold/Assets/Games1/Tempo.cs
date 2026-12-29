@@ -67,7 +67,14 @@ namespace Kommunisty.Games1
                 return Incursion.None;
             }
         }
-        internal int RushCap => 5 + Difficulty + (Chapter>=6?1:0);
+        // Ease in at the square. Permanent capacity never drops under an active formation.
+        int CrowdTier=>Chapter<=2?0:!HasFungus?1:Chapter<=4?2:Chapter<=7?3:4;
+        internal int RushCap=>5+Difficulty+CrowdTier*2;
+        int fungusPacks;
+        float packDelay;
+        bool fungusBurst;
+        bool HordeRoad=>Id is "03.13" or "04.01" or "04.02" or "04.03" or "05.01" or "05.03"
+            or "06.01" or "07.03" or "08.03" or "09.01" or "09.03" or "10.01" or "10.02" or "10.03";
         internal float CrossWarning {get;private set;}
         internal int Formations => formations;
         internal bool LateSurge => RushActive && RushLeft<=RushTotal*.38f;
@@ -80,6 +87,7 @@ namespace Kommunisty.Games1
         void ResetTempo(){
             airUsed=false;CameraLift=airTime=AirKick=Touchdown=0;
             RushTotal=RushLeft=RushResult=spawnClock=rushStart=0;
+            fungusPacks=0;packDelay=0;fungusBurst=false;
             formations=spawnIndex=fallen=RushBonus=0;CrossWarning=0;TrolleyCount=0;
             RushGift=0;giftTriggered=Payday=false;RushSeed=0;RushElite=null;EliteOpening=0;
             firstIncursionUsed=secondIncursionUsed=eliteOpened=false;
@@ -119,11 +127,11 @@ namespace Kommunisty.Games1
             // No waves in tutorials, single duels or scripted puzzle encounters.
             int trigger=Id switch{
                 "02.03"=>280,"03.03"=>340,"04.01"=>565,"04.02"=>410,"05.02"=>600,
-                "06.01"=>580,"09.03"=>350,"10.02"=>290,_=>0
+                "06.01"=>580,"09.03"=>350,"10.02"=>290,"04.03"=>475,"07.03"=>840,"08.03"=>650,_=>0
             };
             if(trigger>0){
                 rushStart=origin+trigger;
-                RushTotal=Id=="02.03"?10:12;
+                RushTotal=Id=="02.03"?10:Chapter>=6?15:12;
             }
             int spacing=Id switch{
                 "02.03" or "02.08" or "04.01" or "04.02" or "04.03"=>440,
@@ -133,6 +141,7 @@ namespace Kommunisty.Games1
                 _=>0
             };
             if(spacing==0)return;
+            if(HasFungus)spacing=Math.Min(spacing,Chapter<5?365:Chapter<8?340:310);
             var crowd=new List<Foe>(Enemies);
             var water=new List<int>(Water);
             int i=0;
@@ -154,7 +163,21 @@ namespace Kommunisty.Games1
                     }
                 }
                 PrepareFieldFighter(foe,kind);
+                if(foe.Rise>0&&foe.Style==Foe.Courier&&Chapter>=3)foe.PounceEnabled=true;
                 crowd.Add(foe);
+            }
+            // Divers wait on actual ledges. Keep the centre clear for the scripted actors.
+            if(HordeRoad&&HasFungus&&Id!="08.03"&&Id!="03.13"){
+                int divers=0;
+                foreach(var roof in ActiveCanopies){
+                    if(!roof.Solid||roof.Height<112||roof.Height>340||roof.Center<origin+(Id=="04.01"?1250:450)||
+                        roof.Center>end-220||crowd.Exists(f=>Math.Abs(f.World-roof.Center)<115&&
+                        Math.Abs(f.Rise-roof.Height)<91))continue;
+                    var diver=AddFighter(roof.Center,Foe.Courier,false);
+                    diver.PounceEnabled=true;diver.Rise=roof.Height;diver.Direction=-1;
+                    crowd.Add(diver);
+                    if(++divers>=CrowdTier)break;
+                }
             }
             // Extra water in long gaps. A short survival run should not require shopping first.
             for(float x=origin+940;x<end-115;x+=1120){
@@ -177,14 +200,46 @@ namespace Kommunisty.Games1
             e.TacticHome=e.World;
         }
 
+        // A bounded, front-loaded pack for the ram. No repeating score/loot farm at the shop.
+        void MushroomPack(float next,float dt){
+            packDelay=Math.Max(0,packDelay-dt);
+            if(!Mutant){fungusBurst=false;return;}
+            if(!HordeRoad||InVault||Exhibition||Training||!HasFungus||RivalActive||fungusPacks>=2||
+                (Id=="05.03"&&next>TrackStart-820)||WhiteMarch&&!UsedFog||packDelay>0)return;
+            if(!fungusBurst){
+                fungusBurst=true;packDelay=.10f;
+                return;
+            }
+            int direction=Facing<0?-1:1;
+            float limit=direction>0?goal-next:next-origin;
+            if(limit<395||Height>160)return;
+            int count=Math.Min(Math.Min(5+CrowdTier,(int)((limit-215)/68)),RushCap-RushAlive);
+            if(count<2)return;
+            var expanded=Enemies;
+            int start=expanded.Length;
+            Array.Resize(ref expanded,start+count);
+            for(int i=0;i<count;i++){
+                float target=next+direction*(195+68*i);
+                var e=AddFighter(target,i%3==1?Foe.Courier:0,true);
+                e.Active=true;e.Direction=-direction;e.Cooldown=.55f+.06f*i;
+                e.Hop=HopDuration;e.HopFromX=target+direction*95;
+                e.HopFromY=150+35*(i%3);e.HopToX=target;e.HopToY=0;
+                e.World=e.HopFromX;e.Rise=e.HopFromY;
+                SetFoeLevel(e,Level);
+                expanded[start+i]=e;
+            }
+            Enemies=expanded;fungusPacks++;packDelay=1.40f;
+        }
+
         void CrowdStep(float next,float dt){
+            MushroomPack(next,dt);
             RushResult=Math.Max(0,RushResult-dt);
             StepRushElite(dt);
             RushGift=Math.Max(0,RushGift-dt);
             if(RushSeed!=0&&!giftTriggered&&RushActive&&RushLeft<RushTotal*.60f){
                 giftTriggered=true;RushGift=2.2f;
             }
-            if(rushStart>0&&next>=rushStart){
+            if(rushStart>0&&next>=rushStart&&(!WhiteMarch||UsedFog)){
                 rushStart=0;RushLeft=RushTotal;
                 if(Id!="02.03")StartIncursions();
             }
@@ -201,6 +256,7 @@ namespace Kommunisty.Games1
             if(CrossWarning>0){
                 CrossWarning=Math.Max(0,CrossWarning-dt);
                 if(CrossWarning>0)return;
+                if(capacity<2)return;
                 formations++;
                 JoinWave(next,2,true);
                 JoinWave(next,formations%2==1?3:1,true);
@@ -215,8 +271,10 @@ namespace Kommunisty.Games1
                 return;
             }
             if(spawnClock>0||RushLeft<.8f||capacity<1)return;
-            spawnClock=(Difficulty==0?1.15f:Difficulty==1?.82f:.65f)*(LateSurge?.69f:1)*(Chapter>=6?.9f:1);
+            spawnClock=(Difficulty==0?1.15f:Difficulty==1?.82f:.65f)*(LateSurge?.69f:1)*(1-.09f*CrowdTier);
             JoinWave(next,spawnIndex%5,false);
+            if(HasFungus&&capacity>=2&&spawnIndex%3==0&&RushLeft>1.3f)
+                JoinWave(next,3,true);
         }
 
         void StartIncursions(){
@@ -316,6 +374,7 @@ namespace Kommunisty.Games1
             }
             if(Id=="04.01"&&(leader||e.Rise>0))SeparateStationEntry(e,next,behind);
             PrepareFieldFighter(e,role);
+            if(e.Rise>0&&e.Style==Foe.Courier&&Chapter>=4)e.PounceEnabled=true;
             // Jump in from beyond the viewport rather than appearing on the player.
             var entry=TakeIncursion(group,behind,e.Rise);
             e.Hop=HopDuration;e.HopFromX=next+(behind?-435:group&&role==0?1140:1010);

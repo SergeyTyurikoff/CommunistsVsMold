@@ -27,6 +27,7 @@ namespace Kommunisty.Games1
                 $"{CheckpointVersion}|{Id}|{flags}|{position:R}|{life:R}|{coins}|{water}|{medicine}|{ammo}|{charge:R}|{selected}|{Supply}|{prints}|{stats.xp}|{stats.vitality}|{stats.speed}|{stats.defense}");
             var extra=activeSegment?savedRun:run;
             if(!extra.Empty)body+="|"+extra.Pack();
+            if(extra.doses>0)body+="|d:"+extra.doses.ToString(CultureInfo.InvariantCulture);
             int[] uses=activeSegment?savedUsage:weaponUsage;
             int route=activeSegment?savedSquareRoute:squareRoute;
             if(route!=0||Array.Exists(uses,n=>n>0))body+="|m:"+route+","+string.Join(",",uses);
@@ -65,6 +66,11 @@ namespace Kommunisty.Games1
                 uses=new int[7];
                 for(int i=0;i<uses.Length;i++)
                     if(!TryCheckpointInt(memory[i+1],int.MaxValue,out uses[i]))return false;
+                Array.Resize(ref fields,fields.Length-1);
+            }
+            int doses=0;
+            if(newCurve&&fields[fields.Length-1].StartsWith("d:",StringComparison.Ordinal)){
+                if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),99,out doses)||doses==0)return false;
                 Array.Resize(ref fields,fields.Length-1);
             }
             bool extended=fields[0]=="6",hasOrders=extended||fields[0]=="5";
@@ -132,7 +138,7 @@ namespace Kommunisty.Games1
             Pack.SetPair(reserve,partner);
             ImportWeaponUsage(uses);squareRoute=route;
             TeaTaken=tea;
-            run=restored;growth=stats;
+            run=restored;run.doses=doses;growth=stats;
             Upgrades=prints;
             WorldX = position;
             Life = life;

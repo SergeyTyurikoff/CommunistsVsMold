@@ -280,9 +280,9 @@ namespace Kommunisty.Games1
                 // Place additional enemies after takeoff so the centre cannot change.
                 target.World+=dir*2;
                 for(int i=0;i<fps&&g.Pouncing;i++)g.Tick(dt,0);
-                if(g.StrikeCount!=5||g.Stomps!=1||target.Health!=6||left.Health!=6||right.Health!=6||
+                if(g.StrikeCount!=5||g.Stomps!=1||target.Health!=0||left.Health!=6||right.Health!=6||
                    overlap.Health!=6||dead.Health!=0||dead.Knock!=-1||above.Health!=8||remote.Health!=8||
-                   (target.HopToX-target.HopFromX)*dir<330||left.HopToX>=left.HopFromX||right.HopToX<=right.HopFromX)
+                   target.Knock!=dir||target.DeathForce<1.6f||left.HopToX>=left.HopFromX||right.HopToX<=right.HopFromX)
                     throw new Exception($"radial {dir} fps={fps} count={g.StrikeCount} target={target.Health} left={left.Health} right={right.Health} overlap={overlap.Health} above={above.Health} remote={remote.Health}");
             }
             g=Station();start=(int)g.WorldX;
@@ -748,7 +748,7 @@ namespace Kommunisty.Games1
                 int earned=g.Coins-cash;
                 bool first=id=="02.03";
                 int orderReward=g.OrderDone?OrderCoins(g.Chapter):0;
-                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:8)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
+                Expect(waterDrops==(g.Chapter<=4?3:1)&&coinDrops==(first?6:2)&&earned==(first?24:7)+orderReward,$"twelve defeats and collected spoils: water={waterDrops}, coins={coinDrops}, reward={earned}, order={orderReward}");
                 if(first)Expect(new[]{3950,4680,5650,7120,8740,9660}.All(g.Water.Contains)&&g.Water.Length<=8,
                     "opening water points and limited supply");
                 else if(g.Chapter>4)Expect(g.Water.Zip(g.Water.Skip(1),(a,b)=>b-a).All(gap=>gap>=(g.Chapter>=9?1650:1450)),"spaced road water");

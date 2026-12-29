@@ -308,7 +308,11 @@ namespace Kommunisty.Games1
             if(BagInput(key))return true;
             if(PanelOpen)return false;
             if(key=="chapter2"&&AtIntro){Flow.StartSquare();ResetStage();return true;}
-            if(key=="restart"){Flow.Restart();ResetStage();return true;}
+            if(key=="restart"){
+                // Restart uses this instance, unlike New Game from the menu.
+                Flow.Restart();ImportWeaponUsage(null);squareRoute=0;
+                Pack.SetPair(-1,-1);ResetStage();return true;
+            }
             if(AtIntro&&(key=="chapter6"||key=="chapter7"||key=="chapter8")){
                 Flow.StartLine(key[7]-'0');ResetStage();return true;
             }

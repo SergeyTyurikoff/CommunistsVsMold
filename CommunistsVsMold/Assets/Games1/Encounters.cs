@@ -18,6 +18,7 @@ namespace Kommunisty.Games1
             public bool Returning;
             public bool PounceWindup, PounceFlight;
             public float PounceX, PounceProgress, PounceImpact;
+            internal float PounceFromY;
             internal bool PounceEnabled;
             internal float PounceFromX, PounceLeft, PounceWindupSpan;
             internal bool Lob, Breaker, WindingWave;
@@ -58,7 +59,7 @@ namespace Kommunisty.Games1
                 // KickAway can keep the current height by setting up its hop first.
                 if(PounceFlight && Hop<=0 && Health>0)Rise=0;
                 PounceWindup=PounceFlight=false;
-                PounceX=PounceProgress=PounceImpact=PounceFromX=PounceLeft=PounceWindupSpan=0;
+                PounceX=PounceProgress=PounceImpact=PounceFromX=PounceFromY=PounceLeft=PounceWindupSpan=0;
             }
         }
 
@@ -500,8 +501,8 @@ namespace Kommunisty.Games1
             if(!e.PounceEnabled || !OnRoad || Arena || Training || Duel || Lost ||
                 e.Kind!=LastKind.Plain || e.Walker || e.Ceiling || e.Crew || e.Dormant ||
                 e.TacticRole>TacticRank.Regular || e.Tactic!=TacticPhase.Pursue ||
-                e.Cooldown>0 || e.Windup>0 || e.Sprint>0 || e.Rise!=0 || e.DeckFalling ||
-                distance>PounceReach || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
+                e.Cooldown>0 || e.Windup>0 || e.Sprint>0 || e.Rise<0 || e.Rise>345 || e.DeckFalling ||
+                distance>PounceReach+(e.Rise>0?108:0) || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
                 return false;
 
             if(LateCombatRoute&&(!LateFieldCombat||Talking||distance<108))return false;
@@ -521,7 +522,7 @@ namespace Kommunisty.Games1
             }
 
             e.Direction=target>=e.World?1:-1;
-            e.PounceFromX=e.World;
+            e.PounceFromX=e.World;e.PounceFromY=e.Rise;
             e.PounceX=target;
             e.PounceLeft=e.PounceWindupSpan=PounceWindupTime*WarningScale;
             e.PounceProgress=0;
@@ -587,7 +588,7 @@ namespace Kommunisty.Games1
             float t=1-e.PounceLeft/PounceFlightTime;
             e.PounceProgress=t;
             e.World=e.PounceFromX+(e.PounceX-e.PounceFromX)*t;
-            e.Rise=PounceArc*t*(1-t);
+            e.Rise=(1-t)*(e.PounceFromY+PounceArc*t);
             if(e.PounceLeft>0)return;
 
             e.World=e.PounceX;
@@ -645,6 +646,7 @@ namespace Kommunisty.Games1
                 StepSniper(e,player,d,distance,dt);
                 return;
             }
+            if(e.Rise>0&&e.PounceEnabled&&TryStartPounce(e,player,distance))return;
             if((DoubleEnabled||e.FieldFoe)&&ChaseTier(e,player,dt))return;
             if(e.Strain!=FoeStrain.None&&
                 (e.Strain!=FoeStrain.Sapper||e.StrainTime>0||!FieldAttackBusy(e,player))&&
@@ -799,20 +801,32 @@ namespace Kommunisty.Games1
         }
 
         bool HumanRoadCombat=>OnRoad&&(Chapter is >=2 and <=10)&&!ShawarmaFight&&!Arena&&!ArmedMold&&!RivalActive&&!Exhibition;
-        bool OrdinaryRoadFoe(Foe e)=>e.Kind==LastKind.Plain&&e.Style!=Foe.Brute&&e.Strain==FoeStrain.None&&
-            e.TacticRole<=TacticRank.Regular&&!e.PackLeader&&!e.Cloudpants&&!e.Crew&&!e.Ceiling&&!e.Walker&&
-            !e.Dormant&&!Protected(e);
+        bool RifleRoadCombat=>OnRoad&&(Chapter is >=2 and <=10 or 12)&&!RivalActive&&!Exhibition;
+        bool OrdinaryRoadFoe(Foe e)=>e.Style!=Foe.Brute&&e.Strain==FoeStrain.None&&
+            e.TacticRole<=TacticRank.Regular&&!e.PackLeader&&!e.Cloudpants&&!e.Crew&&!e.Walker&&
+            !e.Dormant&&!Protected(e)&&e!=vaultMimic;
 
-        bool RifleHeadHit(Foe e,float center,float dx,float dy)
+        static float RifleTargetTop(Foe e)=>e.Ceiling?e.Foot-197*e.Scale:e.Kind switch{
+            LastKind.Dumpling=>e.Foot-(e.MaxHealth==2?93:122)*e.Scale,
+            LastKind.Lizard=>e.Foot-213*e.Scale,
+            LastKind.Hood=>e.Foot-179*e.Scale,
+            _=>e.Top
+        };
+
+        bool RifleHeadHit(Foe e,float center,float dx,float dy,float top,float foot)
         {
-            if(!OrdinaryRoadFoe(e))return false;
-            float neck=e.Top+(e.Foot-e.Top)*.25f;
+            if(e.Kind is not (LastKind.Plain or LastKind.Dumpling or LastKind.Lizard or LastKind.Hood)||!OrdinaryRoadFoe(e))return false;
+            // Ceiling enemies hang upside down, with the head at the lower end of the sprite.
+            float neck=top+(foot-top)*(e.Ceiling?.75f:.25f);
+            float headTop=e.Ceiling?neck:top,headBottom=e.Ceiling?foot:neck;
+            float bodyTop=e.Ceiling?top:neck,bodyBottom=e.Ceiling?neck:foot;
+            float headWidth=e.Width*.55f;
             // At point-blank range the muzzle can overlap a taller opponent's head.
             // If the cursor is on the sprite, use the actual point the player picked.
-            if(Math.Abs(aimX-center)<=e.Width&&aimY>=e.Top&&aimY<=e.Foot)
-                return aimY<=neck&&Math.Abs(aimX-center)<=e.Width*.55f;
-            float head=ShotEntry(dx,dy,center,e.Width*.55f,e.Top,neck);
-            return head<float.PositiveInfinity&&head<=ShotEntry(dx,dy,center,e.Width,neck,e.Foot);
+            if(Math.Abs(aimX-center)<=e.Width&&aimY>=top&&aimY<=foot)
+                return aimY>=headTop&&aimY<=headBottom&&Math.Abs(aimX-center)<=headWidth;
+            float head=ShotEntry(dx,dy,center,headWidth,headTop,headBottom);
+            return head<float.PositiveInfinity&&head<=ShotEntry(dx,dy,center,e.Width,bodyTop,bodyBottom);
         }
 
         public bool Visible(Foe e)=>e.World-CameraX>=-70 && e.World-CameraX<=1350;
@@ -837,11 +851,16 @@ namespace Kommunisty.Games1
             "obrez" when HumanRoadCombat=>380,
             "obrez" when EarlyControls=>480,"obrez" when Chapter>=4=>760,"pistol"=>880,"mosin"=>1100,"maxim"=>980,_=>800
         };
-        public int RoadPowerAt(Foe e)=>RoadPower+((Chapter>=4||HumanRoadCombat&&OrdinaryRoadFoe(e))&&
+        public int RoadPowerAt(Foe e)=>RoadPower+((Chapter>=4||HumanRoadCombat&&e.Kind==LastKind.Plain&&!e.Ceiling&&OrdinaryRoadFoe(e))&&
             !ArmedMold&&Flow.Selected=="obrez"&&
             !e.Walker&&!e.Crew&&(e.Kind is LastKind.Plain or LastKind.Hood or LastKind.Lizard or LastKind.Dumpling)&&
             Math.Abs(e.World-WorldX)<230?1:0);
-        public float ShotHold => (Flow.Selected=="pistol"?(EarlyControls?(Mastered?.21f:.28f):(Mastered?.09f:.125f)):Flow.Selected=="mosin"?.31f:.205f)*AttackInterval;
+        public float ShotHold => (Flow.Selected switch {
+            "pistol" when EarlyControls||Arena=>Mastered?.26f:.34f,
+            "pistol"=>Mastered?.15f:.18f,
+            "mosin"=>.31f,
+            _=>.205f
+        })*AttackInterval;
         public const float Spread=.14f;
         const float CloseFanSpread=.22f;
 
@@ -916,16 +935,17 @@ namespace Kommunisty.Games1
             bool fan=Flow.Selected=="obrez", rifle=Flow.Selected=="mosin", pierce=ArmedMold||rifle;
             bool humanRoad=HumanRoadCombat;
             bool closeFan=humanRoad&&fan, precisePistol=humanRoad&&Flow.Selected=="pistol";
-            bool aimedRifle=humanRoad&&rifle&&aimed;
+            bool aimedRifle=rifle&&aimed&&RifleRoadCombat;
             float dx=aimed?aimX-X:Facing,dy=aimed?aimY-LaunchY:0f;
             if(dx==0&&dy==0)dx=Facing;
             float primaryDistance=float.PositiveInfinity;
+            int headshots=0;
             foreach(var e in Enemies){
                 if(e.Health<=0||WaitingForLastLine(e)||Entering(e)||!Visible(e)||Math.Abs(e.World-WorldX)>RoadReach)continue;
                 float center=e.World-CameraX;
                 // In the race the rider sits above the wheels, the roadside bandits are smaller.
                 bool cart=e.Kind==LastKind.Medusa;
-                float top=cart?269:Mounted?444:e.Top, foot=cart?550:e.Foot, half=cart?75:e.Width;
+                float top=cart?269:Mounted?444:aimedRifle?RifleTargetTop(e):e.Top, foot=cart?550:e.Foot, half=cart?75:e.Width;
                 float distance=Math.Abs(e.World-WorldX);
                 if(closeFan||precisePistol||aimedRifle){
                     float entry=ShotEntry(dx,dy,center,half,top,foot);
@@ -939,8 +959,10 @@ namespace Kommunisty.Games1
                 }else if(!InLine(center,half,top,0,foot) && !(fan&&(InLine(center,half,top,Spread,foot)||
                     InLine(center,half,top,-Spread,foot))))continue;
                 if(distance<primaryDistance){primary=e;primaryDistance=distance;}
-                if(aimedRifle&&RifleHeadHit(e,center,dx,dy))Damage(e,e.Health,weapon:true);
-                else if(fan||pierce)RoadHit(e,aimedNearest);
+                if(aimedRifle&&RifleHeadHit(e,center,dx,dy,top,foot)){
+                    Damage(e,e.Health,weapon:true,headshot:true);
+                    if(e.Health==0)headshots++;
+                }else if(fan||pierce)RoadHit(e,aimedNearest);
             }
             if(primary==null&&TitanShot())return;
             if(primary!=null&&!fan&&!pierce)RoadHit(primary,aimedNearest);
@@ -970,6 +992,15 @@ namespace Kommunisty.Games1
                     ImpactY=aimed?Math.Max(boss?269:444,Math.Min(boss?550:612,ImpactY)):boss?397:519;
                 }else ImpactY=aimed?Math.Max(primary.Top,Math.Min(primary.Foot,ImpactY)):primary.Foot-102*primary.Scale;
             }
+            if(Mounted&&aimed){
+                for(int i=0;i<Stones.Length;i++){
+                    float cx=Stones[i]-CameraX;
+                    if(Stones[i]<=WorldX||cx>1280||!InLine(cx,47,548,0,612))continue;
+                    ImpactPrint(Stones[i],1);
+                    Stones[i]=0;MarkMove("ПУТЬ СВОБОДЕН",.44f);
+                    if(!pierce)break;
+                }
+            }
             if(!InVault)CrackCrate();
             SmashAlongShot();
             if(ArmedMold&&primary!=null){
@@ -977,10 +1008,11 @@ namespace Kommunisty.Games1
                 SmashAt(primary.World,ImpactY,Chapter==12?245:330,Facing,includeSupports:!EarlyControls);
                 if(Chapter!=12)HitSkyline(primary.World,Facing);
             }
+            if(headshots>0)MarkMove(headshots==1?"ХЕДШОТ":$"ХЕДШОТ ×{headshots}",.48f);
             flash=ShotHold;
         }
 
-        void Damage(Foe e,int power=0,bool weapon=false)
+        void Damage(Foe e,int power=0,bool weapon=false,bool headshot=false)
         {
             if(WaitingForLastLine(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
@@ -997,6 +1029,9 @@ namespace Kommunisty.Games1
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             int hit=(power==0?RoadPower:power)*(ArmedMold?(Chapter==12?3:4):1);
+            // Apply the body-shot limit after the Mushroom damage multiplier.
+            if(weapon&&!headshot&&Flow.Selected=="mosin"&&RifleRoadCombat&&e.MaxHealth>1&&e.Health>=e.MaxHealth)
+                hit=Math.Min(hit,e.Health-1);
             if(e.Kind==LastKind.Double){
                 hit=MirrorPower(hit);
                 if(hit==0){e.Stagger=e.HitPulse=0;return;}

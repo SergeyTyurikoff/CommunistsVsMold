@@ -20,6 +20,7 @@ namespace Kommunisty.Games1
                 road.Damage(victim,9);
                 Expect(road.Coins==paid&&road.Chain==i,"one payout per defeat");
                 Expect(road.ChainPrize==i/8,"series tiers");
+                Expect((road.ComboPulse>0)==(i>=8),"blast starts on the eighth consecutive kill");
                 if(i<3)Expect(road.SprayLeft==0,"no continuous spatter");
                 if(i==3){
                     road.Tick(.18f,0);

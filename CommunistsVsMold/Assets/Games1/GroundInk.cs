@@ -68,6 +68,7 @@ namespace Kommunisty.Games1
         void GroundBlood(SliceGame game,bool inHall=false)
         {
             float cam=inHall?0:game.CameraX,lift=inHall?0:game.CameraLift;
+            bool dense=game.Blood.Drops.Count>=40;
             foreach(var d in game.Blood.Drops)
             {
                 float x=d.X-cam,y=612-d.Y;
@@ -80,9 +81,9 @@ namespace Kommunisty.Games1
                     float w=r*(d.Running?5.5f:2.65f);
                     if(game.InkProbe=="floor"||x+w<0||x-w>1280||y+lift-r>624)continue;
                     // Settled pools keep their shape and lose the moving highlights.
-                    if(d.Pool&&d.Age>3f&&d.VX==0){
+                    if(d.Pool&&d.Age>(dense?.7f:3f)&&d.VX==0){
                         Box(x-w,y-r*.29f,w*2,r*.58f,"740F17");
-                        if(r>=10)Box(x-w*.47f,y-r*.4f,w*.92f,r*.26f,"AB1820");
+                        if(!dense&&r>=10)Box(x-w*.47f,y-r*.4f,w*.92f,r*.26f,"AB1820");
                         continue;
                     }
                     Cutout(x-w,y-r*.46f,2*w,r*.92f,"690E16",0,.45f*r,.5f*w,0,1.6f*w,.1f*r,2*w,.52f*r,1.12f*w,.92f*r,.18f*w,.75f*r);
@@ -99,9 +100,9 @@ namespace Kommunisty.Games1
                         continue;
 
                     Stroke(x - d.VX * wake, tailY, x, y, (d.Jet ? 2.45f : 1.65f) * r, "9B111A");
-                    if (d.Jet)
+                    if (d.Jet&&(!dense||r>3f))
                         Stroke(x - d.VX * wake * .55f, y + d.VY * wake * .55f, x, y, 1.2f * r, "EB2419");
-                    else if (r > 2.4f)
+                    else if (!dense&&r > 2.4f)
                         Box(x - r * .5f, y - r * .5f, r, r, "F14B2A");
                 }
             }

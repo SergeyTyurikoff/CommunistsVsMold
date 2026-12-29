@@ -348,7 +348,7 @@ namespace Kommunisty.Games1
                     float start=e.World-g.CameraX;
                     for(int i=1;i<6;i++){
                         float f=i/6f;
-                        float xx=start+(x-start)*f,yy=550-440*f*(1-f);
+                        float xx=start+(x-start)*f,yy=550-(e.PounceFromY+440*f)*(1-f);
                         Cutout(xx-6,yy-6,12,12,Black,0,0,12,0,6,12);
                         Cutout(xx-4,yy-4,8,8,hot,0,0,8,0,4,8);
                     }

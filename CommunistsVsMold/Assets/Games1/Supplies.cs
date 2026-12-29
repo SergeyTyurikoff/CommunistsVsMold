@@ -126,7 +126,11 @@ namespace Kommunisty.Games1
                     return UseDose(ref drinks, WaterHealing + HealBonus);
                 case "useMoon" when MoonshineUnlocked && (BagOpen || StoreOpen):
                 case "quickMoon" when MoonshineUnlocked && BagAvailable && !PanelOpen:
-                    return UseDose(ref medkits, MoonshineHealing);
+                    if(!UseDose(ref medkits, MoonshineHealing))return false;
+                    // Buying, selling, cancelling or drinking at full health must not infect.
+                    run.doses=Math.Min(99,run.doses+1);
+                    MarkMove("ПЛЕСЕНЬ   "+(int)Math.Round(Infection*100)+" %",1.3f);
+                    return true;
                 default:
                     return false;
             }

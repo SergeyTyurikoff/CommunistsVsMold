@@ -25,7 +25,13 @@ namespace Kommunisty.Games1
                     support.World>675,"support holds back during lunge");
                 x=Station();
                 x.Enemies=new[]{new Foe(420,0),new Foe(560,0)};
-                Expect(x.Input("turbo")&&x.Input("fire")&&x.Defeated==2,"ram fire pierces the line");
+                Expect(x.Input("turbo")&&x.Input("fire")&&x.Flow.Selected=="mosin"&&
+                    x.Enemies.All(e=>e.Health==1),"ram rifle wounds both bodies");
+                x=Station();
+                Expect(x.Input("switch"),"change weapon before ram");
+                x.Tick(.25f,0);
+                x.Enemies=new[]{new Foe(420,0),new Foe(560,0)};
+                Expect(x.Flow.Selected!="mosin"&&x.Input("turbo")&&x.Input("fire")&&x.Defeated==2,"ram fire pierces the line");
                 x=Station();
                 Expect(x.Input("jump"),"jump");
                 x.Tick(1f/fps,0);
@@ -65,6 +71,7 @@ namespace Kommunisty.Games1
                 for(int i=0;i<fps*3;i++)x.Tick(1f/fps,0);
                 Expect(shelf.Solid,"repair");
                 FieldImpactChecks(data,fps,Expect);
+                PlayerImpactChecks(Station,fps,Expect);
             }
 
             var shop=Station();shop.Input("store");
@@ -145,6 +152,90 @@ namespace Kommunisty.Games1
                 fight.AwardRelic(i-1);Expect(fight.RelicMask==0,"no trophies from rematches");
             }
             Console.WriteLine("PASS 13–15: lift, collapse, kettle, perfect dodge, bounce, stop, draft, v6 rollback, shop, rank and boss phases");
+        }
+
+        static void PlayerImpactChecks(Func<SliceGame> station,int fps,Action<bool,string> expect){
+            float dt=1f/fps;
+            SliceGame Road(int side){
+                var g=station();
+                g.WorldX=g.origin+640;
+                g.roadCanopies=Array.Empty<Canopy>();
+                g.Facing=side;
+                return g;
+            }
+            Foe Dummy(float world)=>new Foe((int)world,0){Health=8,MaxHealth=8,Active=true,Scale=.72f,Stagger=2};
+
+            foreach(int side in new[]{1,-1}){
+                var g=Road(side);
+                var first=Dummy(g.WorldX+side*35);
+                var second=Dummy(g.WorldX+side*52);
+                var later=Dummy(g.WorldX+side*170);
+                var rear=Dummy(g.WorldX-side*100);
+                var airborne=Dummy(g.WorldX+side*60);airborne.Rise=165;
+                g.roadCanopies=new[]{new Canopy((int)airborne.World,44,165)};
+                g.Enemies=new[]{second,first,later,rear,airborne};
+                expect(g.Input("slide"),"slide input");
+                g.Tick(dt,0);
+                expect(first.Hop>0&&second.Hop>0&&first.Health==8&&second.Health==8&&
+                    (first.World-first.HopFromX)*side>0&&(second.World-second.HopFromX)*side>0,
+                    "one slide pushes both initial contacts forward");
+                float firstLaunch=first.HopFromX, firstHop=first.Hop;
+                for(int i=1;i<fps*.3f;i++)g.Tick(dt,0);
+                expect(later.Hop>0&&rear.Hop==0&&airborne.Hop==0&&
+                    first.Hop<firstHop&&first.HopFromX==firstLaunch,"slide hits later foes once and respects height");
+                for(int i=0;i<fps&&g.Sliding;i++)g.Tick(dt,0);
+                var nextSlide=Dummy(g.WorldX+side*40);
+                g.Enemies=new[]{nextSlide};
+                expect(g.Input("slide"),"second slide input");
+                g.Tick(dt,0);
+                expect(nextSlide.Hop>0,"new slide hits without waiting for a shared cooldown");
+
+                g=Road(side);
+                var target=Dummy(g.WorldX+side*225);
+                var near=Dummy(target.World+side*100);
+                var fragile=Dummy(target.World-side*100);fragile.Health=2;
+                var above=Dummy(target.World+side*135);above.Rise=250;
+                var boss=Dummy(target.World+side*25);boss.Kind=LastKind.King;
+                var speaker=Dummy(target.World+side*40);g.Talker=speaker;g.LineLeft=5;
+                g.roadCanopies=new[]{new Canopy((int)above.World,70,250)};
+                g.Enemies=new[]{target};
+                expect(g.Input("pounce"),"directional pounce input");
+                g.Tick(dt,0);
+                expect(target.Health==8&&g.velocity>0,"pounce does not hit on ascent");
+                g.Enemies=new[]{near,fragile,boss,speaker,above,target};
+                for(int i=0;i<fps&&g.Pouncing;i++)g.Tick(dt,0);
+                expect(g.Stomps==1&&g.StrikeCount==3&&g.Defeated==2&&target.Health==0&&target.Knock==side&&
+                    target.DeathForce>1.1f&&fragile.Health==0&&fragile.Knock==-side&&fragile.DeathForce>1.1f,
+                    "direct pounce kills an ordinary foe and both deaths have a directional impulse");
+                expect(near.Health==6&&(near.HopToX-near.HopFromX)*side>0&&above.Health==8&&
+                    boss.Health==8&&speaker.Health==8&&boss.Hop==0&&speaker.Hop==0,
+                    "pounce splash damages and pushes nearby foes on the same tier");
+            }
+
+            var x=Road(1);
+            var below=Dummy(x.WorldX+150);below.Scale=.4f;
+            x.roadCanopies=new[]{new Canopy((int)x.WorldX+100,500,130)};
+            x.Height=130;x.Enemies=new[]{below};
+            expect(x.Input("pounce"),"pounce can aim from a deck");
+            for(int i=0;i<fps&&x.Pouncing;i++)x.Tick(dt,0);
+            expect(!x.Pouncing&&x.Height==130&&below.Health==8&&x.StrikeCount==0,
+                "deck above the target blocks direct contact");
+
+            x=Road(1);
+            var stomped=Dummy(x.WorldX+12);
+            x.Enemies=new[]{stomped};
+            x.Height=612-stomped.Top+1;x.velocity=-580;
+            x.Tick(dt,0);
+            expect(x.Stomps==1&&x.velocity>0&&stomped.Health==0&&stomped.Knock==1&&stomped.DeathForce>1.1f,
+                "hard falling stomp kills a healthy ordinary foe with a visible impulse");
+
+            x=Road(1);
+            var protectedFoe=Dummy(x.WorldX);
+            x.Enemies=new[]{protectedFoe};x.Talker=protectedFoe;x.LineLeft=5;
+            x.Height=612-protectedFoe.Top+1;x.velocity=-580;
+            x.Tick(dt,0);
+            expect(x.Stomps==0&&protectedFoe.Health==8&&protectedFoe.Hop==0,"stomp leaves the active speaker safe");
+            Console.WriteLine($"PASS player impact at {fps} fps: multi-target slide, pounce, splash, deck, stomp and protected targets");
         }
 
         static void FieldImpactChecks(CampaignData data,int fps,Action<bool,string> expect){

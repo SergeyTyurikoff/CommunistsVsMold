@@ -86,7 +86,7 @@ namespace Kommunisty.Games1
             int reserve=game.Pack.Reserve,partner=game.Pack.Partner;
             if(packLayout.Length>0)game.Pack.Restore(packLayout);
             // A resumed chapter owns its pair, even if another run used the grid.
-            if(reserve>=0)game.Pack.SetPair(reserve,partner);
+            game.Pack.SetPair(reserve,partner); // Even an empty pair belongs to this save.
         }
         void StorePack(){
             packLayout=game.Pack.Save();
@@ -371,7 +371,7 @@ namespace Kommunisty.Games1
 
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
             ReleaseMenuCursor();
@@ -811,7 +811,7 @@ namespace Kommunisty.Games1
         int? packFinger;
         float packPressedAt;
         void ResetAndroidControls(bool waitForRelease){
-            if(packFinger.HasValue)CancelPackDrag();
+            CancelPackDrag();
             packFinger=null;
             moveStick=aimStick=default;
             runFinger=fireFinger=null;
@@ -929,10 +929,12 @@ namespace Kommunisty.Games1
                     if(finger.Id!=packFinger||finger.Began)continue;
                     if(!game.InventoryOpen||session.Screen!=null)break;
                     Vector2 at=finger.Position;
-                    if((at-pressPoint).sqrMagnitude<144&&game.PackDrag<0)at=pressPoint;
+                    float slop=12f*ButtonScale;
+                    if((at-pressPoint).sqrMagnitude<slop*slop&&game.PackDrag<0)at=pressPoint;
+                    if(!OnCanvas(at)&&!finger.Down){CancelPackDrag();packFinger=null;return true;}
                     if(picked>=0&&game.PackDrag<0&&at==pressPoint&&Time.unscaledTime-packPressedAt>=.42f){
                         int pinned=picked;
-                        CancelPackDrag();game.PackPin=pinned;
+                        CancelPackDrag();game.PackPin=game.PackPin==pinned?-1:pinned;
                         packFinger=null;
                         return true;
                     }
@@ -983,8 +985,9 @@ namespace Kommunisty.Games1
             if(pressed)QueueAndroidStageTaps(moveArea,aimArea,runButton,fireButton);
             if(key==null&&(!physicalAction||touched)&&touchCommands.Count>0){
                 var command=touchCommands.Dequeue();
-                if(command.StageTap&&aim==Vector2.zero)action=command.Action;
-                else key=command.Action;
+                if(command.StageTap){
+                    if(aim==Vector2.zero&&!fireTouchActive)action=command.Action;
+                }else key=command.Action;
                 if(!command.StageTap){
                     touchButtonCommand=command.Action;
                     touchFeedbackUntil=Time.unscaledTime+.15f;

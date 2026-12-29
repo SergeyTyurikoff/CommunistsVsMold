@@ -114,7 +114,7 @@ internal static class RouteChecks
             Assert(g.AimFire(860,485)&&!g.Input("fire"),"recovery");
             Assert(g.Enemies[0].Health==(kit=="rushlong"?3:4),"front hit");
             Assert(g.Enemies[1].Health==(kit=="rushlong"?3:5),"only the rifle reaches the second distant target");
-            Wait(.13f);Assert(g.Flash==(kit!="rushside"),"quick pistol");
+            Wait(.13f);Assert(g.Flash,"pistol no longer fires every 0.13s");
             Wait(.09f);Assert(g.Flash==(kit=="rushlong"),"slow rifle");
             Wait(.15f);
             g.Enemies[0]=new SliceGame.Foe(2900,0);
@@ -236,12 +236,14 @@ internal static class RouteChecks
             RoundTrip();
             int chapter=g.Chapter;
             float x=g.WorldX;
-            bool walking=g.OnRoad, arena=g.Arena;
+            bool walking=g.OnRoad, arena=g.Arena, flying=g.Flying;
             g.Tick(1f/fps,axis);
             if(g.RushActive)rushes.Add(g.Id);
             if(chapter==g.Chapter&&!arena){
                 float delta=g.WorldX-x;
-                Check(Math.Abs(delta)<=761f/fps,"teleport");
+                // The collector's horizontal throw covers 2560 units with a peak speed of 3200.
+                if(flying)Check(delta<=(g.Flying?0:761f/fps)&&-delta<=3201f/fps,"throw speed");
+                else Check(Math.Abs(delta)<=761f/fps,"teleport");
                 if(!walking)Check(delta==0,"dialogue drift");
                 distances[chapter]+=delta;
             }
@@ -347,13 +349,13 @@ internal static class RouteChecks
                 int axis=1;
                 if(g.Height<0&&g.Grounded)g.Input("jump");
                 if(g.Life<45&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
-                if(g.CanHit&&!g.Flash&&!g.Reloading){
+                if(g.CanHit&&!g.Flash&&!g.Reloading&&!g.Flying){
                     var e=g.Nearest;
                     int hp=e.Health;
                     var aim=e.World-g.CameraX;
                     float aimY=(e.Braced?e.Foot-15:e.Foot-99*e.Scale)+g.CameraLift;
                     var health=g.Enemies.Select(t=>t.Health).ToArray();
-                    Check(g.AimFire(aim,aimY),"mouse shot");
+                    Check(g.AimFire(aim,aimY),$"mouse shot {g.Flow.Selected} {aim}/{aimY} guard={e.Braced} dash={g.Dashing} rounds={g.MagazineRounds} switching={g.Switching}");
                     bool shieldBlocked=e.Braced&&e.StrainFlash>0&&e.Health==hp;
                     var hit=g.Enemies.Where((t,n)=>t.Health<health[n]).ToArray();
                     bool intercepted=false;
@@ -362,7 +364,8 @@ internal static class RouteChecks
                         intercepted=hit.Length==1&&Math.Abs(hit[0].World-g.WorldX)-hit[0].Width<=Math.Abs(e.World-g.WorldX)&&
                             hit[0].Health==Math.Max(0,health[Array.IndexOf(g.Enemies,hit[0])]-g.RoadPowerAt(hit[0]));
                     }
-                    Check(g.HitTarget&&(shieldBlocked||intercepted||e.Health==Math.Max(0,hp-g.RoadPowerAt(e))),$"individual health or shield block {g.Flow.Selected} aim={aim}/{aimY} dx={e.World-g.WorldX} hp={hp}->{e.Health} dmg={g.RoadPowerAt(e)} scale={e.Scale} hit={g.HitTarget} kind={e.Style} strain={e.Strain}");
+                    int minimum=g.Flow.Selected=="mosin"&&hp==e.MaxHealth&&hp>1?1:0;
+                    Check(g.HitTarget&&(shieldBlocked||intercepted||e.Health==Math.Max(minimum,hp-g.RoadPowerAt(e))),$"individual health or shield block {g.Flow.Selected} aim={aim}/{aimY} dx={e.World-g.WorldX} hp={hp}->{e.Health} dmg={g.RoadPowerAt(e)} scale={e.Scale} hit={g.HitTarget} kind={e.Style} strain={e.Strain}");
                     Check(!g.Input("slide"),"slide lock");
                 }
                 Frame(axis);
@@ -725,6 +728,7 @@ internal static class RouteChecks
                 Press("fire");Frame(1);Press("retry");
                 Check(g.Enemies.Length==1&&g.Enemies[0].Health==g.Enemies[0].MaxHealth&&g.Ram==0&&g.Swing==0,"boss retry");
             }
+            bool backFromGate=false;
             for(int tick=0;tick<fps*(road=="09.04"?110:90)&&g.Id==road&&g.OnRoad&&!g.Lost;tick++){
                 if(g.Height<0&&g.Grounded)g.Input("jump");
                 if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
@@ -750,7 +754,13 @@ internal static class RouteChecks
                     var target=g.Nearest;
                     g.AimFire(target.World-g.CameraX,target.Foot-92*target.Scale+g.CameraLift);
                 }else if(!g.Flash&&g.Enemies.Any(e=>e.Health>0&&e.World-g.WorldX<786))g.Input("fire");
-                Frame(1);
+                if(road=="10.02"&&g.RushActive){
+                    if(g.WorldX>=g.Goal-180)backFromGate=true;
+                    if(g.WorldX<=g.Goal-1500)backFromGate=false;
+                    var threat=g.Nearest;
+                    if(g.Grounded&&g.CanJump&&threat!=null&&Math.Abs(threat.World-g.WorldX)<110)g.Input("jump");
+                    Frame(backFromGate?-1:1);
+                }else Frame(1);
             }
             if(road=="09.04")Console.WriteLine($"Shawarma {fps} fps {g.ShawarmaBattleTime:F1}s hp={g.Life:F1} {g.Id}");
             Check((!g.OnRoad||g.Id!=road)&&!g.Lost,"unfinished "+road+" "+g.Flow.Selected+" "+string.Join(",",g.Enemies.Select(e=>e.Health+"@"+e.World)));
@@ -769,7 +779,7 @@ internal static class RouteChecks
               areas[2].SetEquals(new[]{"square","gates"})&&areas[3].SetEquals(new[]{"future","tunnel"}),"missing background");
         RoundTrip();Console.WriteLine($"{fps} fps: {restored.Count} checkpoint round trips OK");
         Check(platformRoutes.Count==34&&platformRoutes.Contains("09.04")&&platforms>270,"missing route coverage");
-        Check(rushes.SetEquals(new[]{"02.03","03.03","04.01","04.02","05.02","06.01","09.03","10.02"}),
+        Check(rushes.SetEquals(new[]{"02.03","03.03","04.01","04.02","04.03","05.02","06.01","07.03","08.03","09.03","10.02"}),
               "timed rush coverage "+string.Join(",",rushes));
         if(auto)Check(new[]{"01.02","01.05","01.07","01.08","01.10","02.01","02.06","02.08",
             "03.03","03.07","03.09","03.11","03.13","04.03","04.04","04.05","04.07"}.All(spoken.Contains),"missing speech");

@@ -169,7 +169,7 @@ internal static class RushChecks
             Check(runner.Rise==0&&g.Height==0,"pursuit descends");
             Check(g.Input("retry"),"retry stair");
             Wait(fps*3/2,1);
-            bool bonus=false,leader=false,warning=false,boost=false,pulse=false;
+            bool bonus=false,leader=false,warning=false,boost=false;
             int rushKills=0;
             for(int i=0;i<fps*14&&!g.Lost;i++){
                 if(g.CanHit&&!g.Flash){
@@ -180,12 +180,12 @@ internal static class RushChecks
                 Check(g.RushAlive<=g.RushCap,"reinforcements capped");
                 warning|=g.CrossWarning>0;
                 boost|=g.ComboBoost;
-                pulse|=g.ComboPulse>0;
+                // The eight-kill pulse is tested without incoming hits in StyleChecks.
                 leader|=g.Enemies.Any(e=>e.PackLeader&&e.MaxHealth>3);
                 if(g.RushResult>0){bonus=g.RushBonus>0; rushKills=g.RushKills;}
             }
             Check(!g.Lost&&!g.RushActive&&leader&&bonus&&rushKills>=g.RushQuota,"wave payout "+rushKills);
-            Check(warning&&g.Formations==2&&pulse&&boost,"pincer and combo "+g.Formations+" pulse="+pulse+" boost="+boost+" kills="+rushKills+" HP="+g.Life);
+            Check(warning&&g.Formations==2&&boost,"pincer and combo "+g.Formations+" boost="+boost+" kills="+rushKills+" HP="+g.Life);
             Console.WriteLine($"PASS {fps} fps, rush kills {rushKills}, life {g.Life:F0}");
         }
         var defendedMs=new int[6];

@@ -18,17 +18,17 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
+                || (args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey204|deep184|wagon152|white152");
+                throw new ArgumentException("Expected -games1-check <guid:N> timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
             StartCoroutine(new WindowsCheck(this).Run(args[i + 2], id));
         }
 
-        sealed class WindowsCheck
+        sealed partial class WindowsCheck
         {
             readonly SlicePlayer player;
             GameSession Session => player.session;
@@ -189,6 +189,7 @@ namespace Kommunisty.Games1
                 }
             }
 
+            bool snapshotsOnly, requestedFrame;
             IEnumerator Capture(bool withMix=false)
             {
                 // A hidden Windows window can have an empty back buffer. Read the actual
@@ -204,6 +205,8 @@ namespace Kommunisty.Games1
                     {
                         yield return new WaitForEndOfFrame();
                         mix?.Record();
+                        if(snapshotsOnly&&!requestedFrame)continue;
+                        requestedFrame=false;
                         var previous = RenderTexture.active;
                         try
                         {
@@ -229,7 +232,9 @@ namespace Kommunisty.Games1
             {
                 yield return new WaitForSeconds(seconds);
                 if (shot == null) yield break;
+                requestedFrame=true;
                 yield return new WaitForEndOfFrame();
+                if(snapshotsOnly&&requestedFrame)yield return new WaitForEndOfFrame();
                 var colors = pixels.GetRawTextureData<byte>();
                 int min = 255, max = 0;
                 for (int i = 0; i < colors.Length; i += 127)
@@ -830,7 +835,8 @@ namespace Kommunisty.Games1
                 if(!Game.OnRoad)yield return Press(Key.Backspace);
                 for(int n=0;n<60&&!Game.OnRoad;n++)yield return null;
                 Check(Game.Id=="04.01"&&Game.OnRoad,"station counter");
-                var runner=Game.Enemies.Single(e=>e.PounceEnabled);
+                // Several couriers can dive now. Follow the first one to telegraph a landing.
+                SliceGame.Foe runner=null;
                 folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 Debug.Log("G1WIN captures="+folder);
@@ -839,10 +845,13 @@ namespace Kommunisty.Games1
                 float locked=0,height=0;
                 for(int i=0;i<270&&!Game.Lost;i++){
                     var keys=new KeyboardState();
-                    if(runner.PounceWindup&&warning<0){warning=i;locked=runner.PounceX;}
+                    if(warning<0){
+                        runner=Game.Enemies.FirstOrDefault(e=>e.PounceWindup);
+                        if(runner!=null){warning=i;locked=runner.PounceX;}
+                    }
                     if(warning<0&&Game.WorldX<1450)keys.Set(Key.D,true);
-                    if(runner.PounceFlight&&flight<0){flight=i;keys.Set(Key.W,true);}
-                    if(runner.PounceImpact>0&&land<0){
+                    if(runner!=null&&runner.PounceFlight&&flight<0){flight=i;keys.Set(Key.W,true);}
+                    if(runner!=null&&runner.PounceImpact>0&&land<0){
                         land=i;height=Game.Height;
                         Check(Math.Abs(locked-runner.World)<.1f,"courier lands on warning");
                     }
@@ -1817,6 +1826,11 @@ namespace Kommunisty.Games1
                 else if(phase=="timing204")yield return Timing204();
                 else if(phase=="dry188"){dryRun=true;yield return Square(id,true);}
                 else if(phase=="drain187"){probeDrain=true;yield return Square(id,false,true);}
+                else if(phase=="journey214"){
+                    snapshotsOnly=Environment.GetCommandLineArgs().Contains("-games1-snapshots-only");
+                    yield return Journey204(id);
+                    yield return Journey214(id);
+                }
                 else if(phase=="journey204")yield return Journey204(id);
                 else if(phase=="route186")yield return Opening181(id,true);
                 else if(phase=="counter76")yield return CounterRun(id);

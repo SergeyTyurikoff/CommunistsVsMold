@@ -54,7 +54,9 @@ namespace Kommunisty.Games1
                 // be signed separately and must never reuse this throwaway build.
                 PlayerSettings.Android.useCustomKeystore = false;
                 // Keep the native build separate from the existing WebView prototype.
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "ru.iskria.games1.unity");
+                bool personal = Environment.GetEnvironmentVariable("G1_ANDROID_PERSONAL") == "1";
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,
+                    personal ? "ru.iskria.games1.personal" : "ru.iskria.games1.unity");
 
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {

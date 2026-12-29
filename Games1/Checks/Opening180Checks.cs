@@ -38,6 +38,87 @@ namespace Kommunisty.Games1
             fungus.Charge=1;
             Expect(fungus.Input("mutation")&&fungus.Mushroom&&fungus.Mutant&&!fungus.Input("turbo"),"V and T share one activation");
             Console.WriteLine("PASS 189 rifle head/body, pistol, close fan, sweep and shared fungus");
+            Foe RifleTarget(SliceGame game,int offset,int hp=10)=>new Foe((int)game.WorldX+offset,0){
+                Health=hp,MaxHealth=hp,Active=true,Scale=game.FigureScale
+            };
+            bool AimAt(SliceGame game,Foe foe,float y)=>game.AimFire(foe.World-game.CameraX,y+game.CameraLift);
+            foreach(int side in new[]{-1,1}){
+                var rifle=Road("02.03",3750,"mosin");
+                var first=RifleTarget(rifle,side*120);
+                var upper=RifleTarget(rifle,side*240);
+                var body=RifleTarget(rifle,side*300);
+                var behind=RifleTarget(rifle,-side*160);
+                float y=first.Top+10;
+                upper.Rise=rifle.LaunchY-y;
+                body.Rise=1.5f*upper.Rise+70;
+                rifle.Enemies=new[]{body,upper,behind,first};
+                int rounds=rifle.MagazineRounds;
+                Expect(AimAt(rifle,first,y)&&first.Health==0&&upper.Health==0&&body.Health==8&&behind.Health==10,
+                    "Mosin pierces two heads and a body only in the shot direction "+side);
+                Expect(rifle.MagazineRounds==rounds-1&&rifle.ShotNumber==1,"one round for the penetrating shot");
+                Expect(SliceStage.Compose(rifle).Count(m=>m.text!=null&&m.text.StartsWith("ХЕДШОТ",StringComparison.Ordinal))==1&&
+                    rifle.MoveText=="ХЕДШОТ ×2","one headshot notice with both kills");
+                rifle.Enemies=Array.Empty<Foe>();rifle.rushStart=0;rifle.RushLeft=0;
+                Expect(rifle.Input("reload")&&rifle.Reloading,"Mosin reload starts after penetrating shot");
+                for(int i=0;i<45;i++)rifle.Tick(1f/60,0);
+                Expect(rifle.moveTime==0&&rifle.Reloading&&rifle.MagazineRounds==rounds-1,"short notice and unrefilled magazine during reload");
+                for(int i=0;i<20;i++)rifle.Tick(1f/60,0);
+                Expect(!rifle.Reloading&&rifle.MagazineRounds==rounds,"Mosin reload refills the magazine");
+            }
+            foreach(bool down in new[]{false,true}){
+                var rifle=Road("04.02",7360,"mosin");
+                var target=RifleTarget(rifle,0);
+                rifle.Height=240;rifle.Enemies=new[]{target};
+                float y=down?target.Top+10:rifle.LaunchY-45;
+                Expect(AimAt(rifle,target,y)&&target.Health==(down?0:10)&&rifle.HitTarget==down,
+                    "vertical Mosin shot down hits, up misses "+down);
+                Expect(down?rifle.MoveText=="ХЕДШОТ":rifle.MoveText==null,"single headshot notice only on a kill");
+            }
+            foreach(bool head in new[]{false,true}){
+                var rifle=Road("06.01",900,"mosin");
+                var ceiling=rifle.Enemies.First(e=>e.Ceiling);
+                ceiling.Health=ceiling.MaxHealth=10;
+                rifle.Enemies=new[]{ceiling};
+                Expect(AimAt(rifle,ceiling,ceiling.Foot-(head?12:120))&&ceiling.Health==(head?0:8),
+                    "inverted ceiling target head and body "+head);
+            }
+            var hoodRoad=Road("10.01",LastStart("10.01"),"mosin");
+            var hood=hoodRoad.Enemies.First(e=>e.Kind==LastKind.Hood);
+            hoodRoad.Enemies=new[]{hood}; // One silhouette here. Piercing and the multiplier are checked above.
+            bool hoodShot=AimAt(hoodRoad,hood,hood.Foot-155*hood.Scale);
+            Expect(hoodShot&&hood.Health==0&&hoodRoad.MoveText=="ХЕДШОТ",
+                $"late roadside foe uses its shorter head silhouette: shot={hoodShot}, hp={hood.Health}, text={hoodRoad.MoveText}, rival={hoodRoad.RivalActive}, protected={hoodRoad.Protected(hood)}");
+            foreach(bool head in new[]{false,true}){
+                var rifle=Road("04.01",220,"mosin");
+                rifle.Charge=1;
+                Expect(rifle.Input("mutation")&&rifle.ArmedMold,"activate Mushroom with Mosin");
+                var first=RifleTarget(rifle,170,head?12:2);
+                var second=RifleTarget(rifle,330,head?12:2);
+                rifle.Enemies=new[]{second,first};
+                if(head)second.Rise=(rifle.LaunchY-first.Top-10)*(second.World-first.World)/(first.World-rifle.WorldX);
+                else second.Health=1;
+                Expect(AimAt(rifle,first,head?first.Top+10:rifle.LaunchY)&&first.Health==(head?0:1)&&second.Health==0,
+                    "Mushroom Mosin pierces heads or wounds a full target and finishes a wounded one "+head);
+                Expect(head?rifle.MoveText=="ХЕДШОТ ×2":rifle.MoveText==null,"Mushroom notice counts only headshots");
+            }
+            foreach(bool early in new[]{false,true})
+            foreach(bool mastered in new[]{false,true})
+            foreach(bool cursor in new[]{false,true}){
+                var pistol=Road(early?"02.03":"04.02",early?3750:3380,"pistol");
+                if(mastered)pistol.run.masters|=pistol.MasterBit;
+                var target=RifleTarget(pistol,180,30);
+                pistol.Enemies=new[]{target};pistol.rushStart=0;pistol.RushLeft=0;
+                float y=target.Foot-90*target.Scale;
+                if(cursor)pistol.Point(true,target.World-pistol.CameraX,y);
+                bool Fire()=>cursor?AimAt(pistol,target,y):pistol.Input("fire");
+                int rounds=pistol.MagazineRounds;
+                Expect(Fire()&&!Fire(),"pistol fires once and rejects an immediate press");
+                for(int i=0;i<60;i++)pistol.Tick(1f/60,0,true,cursor);
+                int shots=early?(mastered?4:3):(mastered?7:6);
+                Expect(pistol.ShotNumber==shots&&pistol.MagazineRounds==rounds-shots&&target.Health==30-shots,
+                    $"slower held pistol early={early} mastered={mastered} cursor={cursor} shots={pistol.ShotNumber}, hp={target.Health}");
+            }
+            Console.WriteLine("PASS Mosin penetration, vertical and ceiling hits, Mushroom, reload and held pistol");
             var after=Road("03.13",12500,"mosin");
             after.Charge=1;after.StartRoad(); // 03.12 exit grants a full charge before saving.
             var reload=new SliceGame(data);
