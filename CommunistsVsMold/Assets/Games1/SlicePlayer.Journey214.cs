@@ -38,6 +38,7 @@ namespace Kommunisty.Games1
                 var stores = new HashSet<float>();
                 int water = game.Drinks, moon = game.Medkits;
                 double started = Time.realtimeSinceStartupAsDouble;
+                double sceneSeconds = 0;
 
                 for (int tick = 0; tick < 24 * 1200; tick++)
                 {
@@ -67,6 +68,7 @@ namespace Kommunisty.Games1
                         previous = game.Id;
                         scenes++;
                         sceneStart = tick;
+                        sceneSeconds = 0;
                         roadEnemies = null;
                         stores.Clear();
                         Debug.Log($"G1JOURNEY214 scene={game.Id} hp={game.Life:F1}/{game.MaxLife} " +
@@ -75,7 +77,9 @@ namespace Kommunisty.Games1
                     }
 
                     int sceneFrames = tick - sceneStart;
-                    Journey214Require(sceneFrames < 24 * 150, "scene frame deadline");
+                    // Profiling temporarily releases the 24 Hz capture clock. Count actual game time.
+                    sceneSeconds += Time.unscaledDeltaTime;
+                    Journey214Require(sceneSeconds < 150, "scene time deadline");
                     Journey214Require(!game.Flow.Done || game.Id == "12.08", "campaign ended early");
                     if (sceneFrames > 0 && sceneFrames % (24 * 15) == 0)
                         Debug.Log($"G1JOURNEY214 progress scene={game.Id} x={game.WorldX:F0}/{game.Goal:F0} " +

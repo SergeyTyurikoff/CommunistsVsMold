@@ -1396,8 +1396,9 @@ namespace Kommunisty.Games1
             bool profile244;
             IEnumerator Window244(string scene){
                 // Read the normal player clock while the very same input loop is running.
-                int old=Time.captureFramerate;
+                int old=Time.captureFramerate,oldTarget=Application.targetFrameRate;
                 Time.captureFramerate=0;
+                Application.targetFrameRate=120;
                 try{
                     yield return null;
                     var samples=new System.Collections.Generic.List<double>(256);
@@ -1418,9 +1419,9 @@ namespace Kommunisty.Games1
                         }
                         samples.Sort();
                         int n=samples.Count;
-                        Debug.Log(FormattableString.Invariant($"G1PERF scene={scene} index={i} frames={n} seconds={last-start:F3} p95ms={samples[(int)Math.Ceiling(.95*n)-1]:F2} allocatedMiB={peak/1048576d:F1} clock={Time.captureFramerate}"));
+                        Debug.Log(FormattableString.Invariant($"G1PERF scene={scene} index={i} frames={n} seconds={last-start:F3} p95ms={samples[(int)Math.Ceiling(.95*n)-1]:F2} allocatedMiB={peak/1048576d:F1} clock={Time.captureFramerate} target={Application.targetFrameRate}"));
                     }
-                }finally{Time.captureFramerate=old;}
+                }finally{Application.targetFrameRate=oldTarget;Time.captureFramerate=old;}
             }
 
             IEnumerator Sample(string window,float seconds)
