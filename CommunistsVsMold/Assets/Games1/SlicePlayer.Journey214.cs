@@ -32,6 +32,8 @@ namespace Kommunisty.Games1
 
                 int[] lastLine = { 9, 8, 4, 5, 16, 7, 8 }; // Chapters VI–XII.
                 int chapter = 6, line = 2, scenes = 0, passed = 0, captures = 0, sceneStart = 0;
+                bool captureMurino=Environment.GetCommandLineArgs().Contains("-games1-murino254");
+                bool murinoShot=false;
                 string previous = null;
                 SliceGame.Foe[] roadEnemies = null;
                 var milestones = new HashSet<string>();
@@ -116,6 +118,13 @@ namespace Kommunisty.Games1
                             $"incomplete evidence chapters={passed} scenes={scenes} frames={captures}");
                     }
 
+                    if(captureMurino&&!murinoShot&&game.Id=="10.03"&&game.OnRoad&&game.Giant is { Hp: > 0 } giant&&
+                        giant.At-game.WorldX is > 345 and < 720)
+                    {
+                        murinoShot=true;
+                        yield return new WaitForEndOfFrame();
+                        Journey214Capture(shots,0,"murino-giant");
+                    }
                     string shot = Journey214Shot(game);
                     if (shot != null && milestones.Add("shot:" + shot))
                     {
@@ -125,6 +134,7 @@ namespace Kommunisty.Games1
                     }
                     if (final)
                     {
+                        Journey214Require(!captureMurino||murinoShot,"Murino evidence");
                         Debug.Log($"G1JOURNEY214 PASS scene={game.Id} chapters={passed}/7 scenes={scenes} " +
                             $"frames={captures} hp={game.Life:F1} wallSeconds={Time.realtimeSinceStartupAsDouble - started:F1}");
                         yield break;

@@ -291,6 +291,9 @@ namespace Kommunisty.Games1
             const string traceSuffix="+trace-medusa";
             bool traceMedusa=stats.EndsWith(traceSuffix,StringComparison.Ordinal);
             if(traceMedusa)stats=stats.Substring(0,stats.Length-traceSuffix.Length);
+            bool mixedHealing=stats.EndsWith("+moon",StringComparison.Ordinal);
+            if(mixedHealing)stats=stats.Substring(0,stats.Length-5);
+            int moonUses=0, moonBought=0;
             RoadLog244 rhythm=null;
             if(stats.EndsWith("+rhythm",StringComparison.Ordinal)){rhythm=new RoadLog244();stats=stats.Substring(0,stats.Length-7);}
             bool wallet=stats.EndsWith("+wallet",StringComparison.Ordinal);
@@ -410,6 +413,7 @@ namespace Kommunisty.Games1
                         int pick=wallet?g.Pick234(stats):-1;
                         if(wallet&&g.KitPage)action=pick<0?"kitPage":"orderKit:"+pick;
                         else if(pick>=0)action="kitPage";
+                        else if(mixedHealing&&g.MoonshineUnlocked&&g.Medkits==0&&g.Coins>=g.MoonshinePrice)action="buyMoon";
                         else if(g.Drinks<2&&g.Coins>=g.WaterPrice)action="buyWater";
                         else if(!g.HasPrint(SliceGame.GuardPrint)&&g.Coins>=g.Price(SliceGame.GuardPrint)+g.WaterPrice)action="buyGuard";
                         else if(!g.HasPrint(SliceGame.PowerPrint)&&g.Coins>=g.Price(SliceGame.PowerPrint)+g.WaterPrice)action="buyPower";
@@ -420,7 +424,10 @@ namespace Kommunisty.Games1
                         action="store";axis=0;
                     }else if(g.Height<0&&g.Grounded){
                         action="jump";
-                    }else if(g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing){
+                    }else if(mixedHealing&&g.CanDrinkMoon&&g.Life<=g.MaxLife-(g.Drinks==0?16:24)){
+                        action="quickMoon";axis=0;
+                    }else if(g.BagAvailable&&g.Drinks>0&&g.Life<=g.MaxLife-SliceGame.WaterHealing&&
+                        (!mixedHealing||!g.CanDrinkMoon)){
                         action="quickWater";axis=0;
                     }else if(priority.Length>0&&g.CanInspect&&g.Points>0&&!g.PanelOpen&&!g.Training){
                         action="stats";axis=0;
@@ -532,6 +539,8 @@ namespace Kommunisty.Games1
                     if(g.OnRoad&&!g.Training&&local%fps<fps/12&&g.Chapter!=11)axis=-1;
                     session.Frame(1f/fps,axis,action,click,x,y,click=="aim",0,0,0,0,0);
                 }else session.Advance(1f/fps,axis,action,click,x,y,click=="aim");
+                if(action=="quickMoon"&&g.Life>life)moonUses++;
+                if(action=="buyMoon"&&g.Coins<coins)moonBought++;
                 if(wallet&&kiosk!=null&&((action=="close"&&shopped.Contains(kiosk))||coins>g.Coins))
                     Console.WriteLine($"SHOP {kiosk} {action} {coins}->{g.Coins} water={g.Drinks}");
                 if(traceMedusa&&id=="11.06")TraceMedusa("after",ticks,action,click);
@@ -549,6 +558,10 @@ namespace Kommunisty.Games1
                 ticks++;local++;
             }
             rhythm?.Print(fps);
+            if(mixedHealing){
+                if(moonUses==0)throw new Exception("Mixed healing route never drank moonshine");
+                Console.WriteLine($"PASS mixed healing: moonshine uses {moonUses}, purchases {moonBought}, doses at end {g.GreenDoses}");
+            }
             visited.Add(g.Id);
             foreach(string role in new[]{"station","king","chief","medusa"})
                 for(int phase=1;phase<=3;phase++)

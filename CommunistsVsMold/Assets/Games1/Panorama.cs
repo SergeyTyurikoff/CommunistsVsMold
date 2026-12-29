@@ -353,6 +353,7 @@ namespace Kommunisty.Games1
             if (canopy.Fragile) DrawFragileCanopy(canopy, center, y, width);
             if (!canopy.Link && !canopy.CoinTaken)
             {
+                if(g.MoonshineLanding(canopy)&&g.CanAddMoonshine){HudIcon(5,center,y-14,35);return;}
                 Box(center - 5, y - 37, 10, 21, "56381F");
                 Box(center - 8, y - 34, 16, 15, "56381F");
                 Box(center - 5, y - 35, 10, 17, Gold);
@@ -370,7 +371,7 @@ namespace Kommunisty.Games1
                 float rise=36*(1-roof.Feedback/SliceGame.CanopyFeedbackDuration);
                 float left=roof.Center-game.CameraX+55;
                 float top=RoadFloor-roof.Height-68-rise;
-                Box(left,top,54,27,Black,roof.HomeHeight>=190?"+1":"+3",19,Gold);
+                Box(left,top,roof.BottleTaken?111:54,27,Black,roof.BottleTaken?"САМОГОНКА":roof.HomeHeight>=190?"+1":"+3",roof.BottleTaken?13:19,Gold);
                 Box(left,top,3,27,Gold);
             }
         }
@@ -408,7 +409,7 @@ namespace Kommunisty.Games1
                 Center=Home+Sweep*(float)Math.Sin(time*1.72);
                 Delta=Center-old;
             }
-            internal bool CoinTaken;
+            internal bool CoinTaken, BottleTaken;
             internal float Feedback;
 
             internal Canopy(float center, float width, float height)
@@ -625,12 +626,16 @@ namespace Kommunisty.Games1
             }
         }
 
+        internal bool MoonshineLanding(Canopy canopy)=>Id=="10.03"&&canopy.HomeHeight==482;
+
         private void CollectCanopyCoin(Canopy canopy)
         {
             if (canopy.Link || canopy.CoinTaken) return;
             canopy.CoinTaken = true;
             canopy.Feedback = CanopyFeedbackDuration;
             if(Chapter==5)MarkOrder(orderProgress+1);
+            // The higher route provides a bottle at one marked, reachable landing.
+            if(MoonshineLanding(canopy)&&TryAddMoonshine()){canopy.BottleTaken=true;return;}
             Reward(Chapter<=3||Arena?canopy.HomeHeight>=190?1:3:1);
         }
     }

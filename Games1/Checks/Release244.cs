@@ -54,6 +54,11 @@ namespace Kommunisty.Games1
             finale.EarnVictory();
             Require(finale.Level==10,"rank opens in XI");
 
+            var ceiling=road.ActiveCanopies.Single(road.MoonshineLanding);
+            int balance=road.Coins;
+            road.CollectCanopyCoin(ceiling);road.CollectCanopyCoin(ceiling);
+            Require(ceiling.CoinTaken&&ceiling.BottleTaken&&road.Medkits==1&&road.Coins==balance,"marked high route bottle once");
+
             var hunt=Wave234Road(data,"10.03","mosin",MurinoEast);
             hunt.WorldX=MurinoEast+760;
             Require(hunt.CanMutate&&hunt.Input("turbo"),"mold activation");

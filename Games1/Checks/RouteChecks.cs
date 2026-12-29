@@ -772,7 +772,11 @@ internal static class RouteChecks
         finale.Advance(.02f,0,"chapter12",null,0,0,false);
         Check(finale.Game.RestoreCheckpoint(g.Checkpoint())&&finale.Draw().Count==2&&finale.Music==null,"final save");
         finale.Advance(.02f,0,"next",null,0,0,false);
-        Check(finale.Game.Id=="01.01","end restart");
+        Check(finale.AtEnding&&finale.Screen==null,"protect the closing title");
+        for(int i=0;i<180;i++)finale.Advance(.02f,0,null,null,0,0,false);
+        Check(finale.Draw().Any(mark=>mark.action=="endReport"),"show report on the closing title");
+        finale.Advance(.02f,0,null,"endReport",0,0,false);
+        Check(finale.Screen=="epilogue"&&finale.Game.Id=="12.08","report keeps ending progress");
         ProfileChecks.Finish(data,g);
         Check(cameraMax[1]>=5.8f*1280&&cameraMax[4]>8*1280&&cameraMax[2]>=10*1280&&cameraMax[3]>=11*1280,"short pan");
         Check(areas[5].SetEquals(new[]{"rail"})&&areas[4].SetEquals(new[]{"station","freight"})&&areas[1].SetEquals(new[]{"hall","gallery","service","colonnade"})&&
