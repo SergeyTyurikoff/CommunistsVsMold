@@ -1,0 +1,290 @@
+﻿Файл в Resources;Группа;Происхождение по записям проекта;Где сверять;До публикации;SHA-256
+g1_air_canal.wav;Фон;Процедурный синтез 238;Checks/air238.py;Сэмплы не используются;291d6f03ffcb1b5a983fa1dade313c479db68c545fee850c547efc22eb9f7b12
+g1_air_gallery.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;fc3e8b277c61263c7801f05a33f3cf60fa9d48650320b75ad2b09822b5728bbd
+g1_air_mine.wav;Фон;Процедурный синтез 238;Checks/air238.py;Сэмплы не используются;d3b6c5f177f5752d7b0f11a13fe301da073e5e6e36556ba69cce661a00a96d1b
+g1_air_quarry.wav;Фон;Процедурный синтез 238;Checks/air238.py;Сэмплы не используются;1246bdb457ff1f74ce514f062cf9fc6997c7ba6a8d94f0b14939c5439ab41e7f
+g1_air_rails.wav;Фон;Процедурный синтез 238;Checks/air238.py;Сэмплы не используются;bb481debfddf3a265acf48dcf60e05038fa2ee99b5d7d61492c0fbb577af4c3d
+g1_air_station.wav;Фон;Процедурный синтез 238;Checks/air238.py;Сэмплы не используются;f55f11405abd64c9bbde08740d1a429f7f8009d8c52247f878cc4cbb62d75658
+g1_air_street.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;cbd38688c615dd6699f419ec5e3b5e4cebd641391ac677200b34a9932d3436fe
+g1_archive_comrades.wav;Архив;Две грамзаписи, четыре фрагмента;Audio-39.md;Проверить оцифровки и территории;96e71b75bd2c8eee3a212cd0f594fc330d9c2c469ae8763a63dec739c9ee9fa5
+g1_archive_question.wav;Архив;Две грамзаписи, четыре фрагмента;Audio-39.md;Проверить оцифровки и территории;b22b40db3dd33e2ec0d2138b9dc7e03ae8a7f026963b2bebbd38075de46dcb6b
+g1_archive_rail.wav;Архив;Две грамзаписи, четыре фрагмента;Audio-39.md;Проверить оцифровки и территории;e9842a458d63d400846583ba71986ad8627e68549974dc831fdb27896dbde131
+g1_archive_victory.wav;Архив;Две грамзаписи, четыре фрагмента;Audio-39.md;Проверить оцифровки и территории;9d412f12f06ba8f6579f091d0c1b3a5ebd920c4a7e330ed5aa98988d9bf9decb
+g1_bark_chief1.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;018b891fa00122bda1754098ee986b7a11f2f412ccaf92adb13f24c9b7105aa5
+g1_bark_chief2.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;99bb12d5bc8bfd413cc19afa089db7fb27170c598a121759d4897c412963f7c0
+g1_bark_chief3.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;94b3ce2fe68e634aeba2ba8f5d0ec1bfe6b9b21f74dfe7d2bcee897288a9dfc9
+g1_bark_king1.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;eac8c8dc5d157d33a33dbd5d18962c55b925d800f732673cdb0c2136fe37a252
+g1_bark_king2.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;3f5832c61a66018bf7a47a0f201005e206ce7bd35e0a9b9e6797eb877702f79e
+g1_bark_king3.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;a5939272a7e2944cfa2ff72b682e0511ddf009bca70ed8ae77ad72613e23c495
+g1_bark_medusa1.wav;Босс;Irina;Audio-42.md и план 221;Заменить либо подтвердить права;4d5dc6a4990b264be12aea1ce6ebb677375c828497643b0c8cdb3512417da874
+g1_bark_medusa2.wav;Босс;Irina;Audio-42.md и план 221;Заменить либо подтвердить права;ef0588f2bd4fac75b7a715494c92b188bc571b8669ef026048bd7397cb7ee8b0
+g1_bark_medusa3.wav;Босс;Irina;Audio-42.md и план 221;Заменить либо подтвердить права;e3714be8cdb314efcf94f58eae7873bb68f0f0abbda867f942be46963a280dba
+g1_bark_station1.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;faf7bb6a13ade5d0749ed87c8c263ea83e46f126d8b371c7fe278bad79e9a1ff
+g1_bark_station2.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;99175c55026d6f02cf41a0c105e6c53cdbc715e72b9d4a49d4bab0504984079b
+g1_bark_station3.wav;Босс;Denis или Dmitri;Audio-42.md и план 221;Сверить модель и текст;a183c9da478a038e9cf0e64626d54f2857e7105bf60abe8e7c78b500ff14b9e4
+g1_boss_growl.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;43cf8b4aa76a0dd19dd3174aff47fa1a4257a170cdc0b96e5f85b11d4fc95af8
+g1_boss_oil.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;07457d2a3f3867f15c32492082e7e43ba42b6432dac148dcaf5b4f542d8d6a73
+g1_boss_victory.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;a632c260f47a7260c0baf6d7e32808890cf07141cca439fbf3e003e39c6edc7a
+g1_breath.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;df3b4077cb7b027d3a60842e4b28f4acd24f15814991003e8888630e8aa6d266
+g1_brute_slam.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;0282994c805543190544054cb3c496ce2735aad7df9d65cc16561a38fee8d18e
+g1_caution.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;0c6af7c10259d6911da768f8de5f926c9e2892bfd79ee203db50fb5fe4736414
+g1_coda.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;7076a3c7583a27ca355c3dddc9d9902e2876fc8aa41604c2ee058ebecd85726b
+g1_coin.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;f1342e2da525a819083cc67bd9669aea79044de77ad0bff6a5ba6fdb48c34cfa
+g1_courier_dash.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;5061c49e1be0a1485f4e5db785533f26ca0acddba523b5a70e8d00af24268a11
+g1_crunch.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;e85d1a9eddd9f6ea026cd2f6d1ae697f98e04a6ded7f617d025d92e19c1ede58
+g1_dash.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;fd76fe755c1788c8fc357a1617f540a85909628fb9551df51bad9df10ad069f4
+g1_fanfare.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;2bfc2794ab1a4fd65e4733117e58a68df05472309467c4b870415f65a08bdaa6
+g1_fight10.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;4aaf276785b19f53020e83919328943409a992763640fed6a0d131134f083386
+g1_fight11.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;216651835a1fc985197fa958ccb987d9e8acc3f01c34c05697efd5abae2247cc
+g1_fight12.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;8d41cbb4a2aa6b43134ea22b53519da772a8420d3de93c90675c569730e2ce65
+g1_fight4.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;43cafdbbf1f71d68a69967878f25b20d598959b35056f52ded3405fc8f8f7d97
+g1_fight5.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;07095a415a944b3437a1a1d5872ebd3c3319496a5ef75de6dd98640b53824c5d
+g1_fight9.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;49f384eff309077b7e23be0c3dfb283f0660b318c0f26d88222d295ac9c9a64a
+g1_foe_down.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;c4932b253ca3f1af782544702267caf7814947f25c581248dfb344eb359ac6cd
+g1_foe_hit.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;4b74c30e3aef089931a9bb1bbdccf97e83b7ce560010df529410dc4224845cde
+g1_fog.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;073f9089d31dae60d89a4b578ed7122f224cbcb4a6e83470e6a8e2ce9fcea1ca
+g1_fx_bell.wav;Фонотека;Daniel Simion · CC BY 3.0;[Звонок на стойке](https://soundbible.com/2218-Service-Bell-Help.html);Сверить условия и титры по Audio-41.md;c3c6c7e16290e86700d350cf3920cb14af5ac05b5db4482976cd2f8cc9290166
+g1_fx_brakes.wav;Фонотека;Mike Koenig · CC BY 3.0;[Резкий поворот](https://soundbible.com/1044-Car-Cornering-Fast.html);Сверить условия и титры по Audio-41.md;022dec44a881bcb531e01e5475a50681d5fda0ee87f2fd2a3adddb7224c5fbb0
+g1_fx_clock.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;5b3e234e14ecb48534512d8efee7e17ba97f4a2d7c34ba865db757f4129d2558
+g1_fx_crash.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;71bf82ec152f3a6d8f5d01b7623cff6ce69fe4e4df1ce1a6bc5e7032caea0a91
+g1_fx_crush.ogg;Аудио;Импорт 190;1f36cce;Нужен первоисточник;e087396f2b6c6dbcc0e7698f5d183047d26ed48c06de5e42d8d89f3b0d9b3f00
+g1_fx_door.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;b9cf8b2e353c77555b1d87d6fb7904fbdffa49162cc46e50e11b230d6d61bf09
+g1_fx_effort.wav;Фонотека;cicifyre · CC0;[Боль · damaged1 / 41](https://opengameart.org/content/female-rpg-voice-starter-pack);Сверить условия и титры по Audio-41.md;c339a890a92d6e36bacc94a95262e4e1744ef9f940c49816426d60f3e4263443
+g1_fx_fist.ogg;Аудио;Импорт 190;1f36cce;Нужен первоисточник;b369ca606d9e844d4e4ba74a953fb1b2f244045019f82b54f5791d2ecab23944
+g1_fx_gasp.wav;Фонотека;cicifyre · CC0;[Реакция · gasp1](https://opengameart.org/content/voice-clip-packs-for-visual-novels-and-rpgs);Сверить условия и титры по Audio-41.md;667948b61688899b09149355cba4a93a0f8eca910e71aaf4cf9ce0526fd886cd
+g1_fx_grunt.wav;Фонотека;HaelDB · CC0;[Крик · 3grunt2](https://opengameart.org/content/male-gruntyelling-sounds);Сверить условия и титры по Audio-41.md;87f782f37c8dd7fe1aa6db99255d778193acab2a42ee71ad189292c2b33d386b
+g1_fx_hiss.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;4e372360439ea23961e8e1fb65cc1cfe3ce24083f3eeaf2747e911775d83bdff
+g1_fx_howl.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;6dc035ee6e8b169708f6bcd5e445032f90e4d75c7c4c05edbeb8e84963fde221
+g1_fx_hurt.wav;Фонотека;wolfwoot · CC0;[Эмоция · hurt1](https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg);Сверить условия и титры по Audio-41.md;67644225a3ed122c23d7eae38244b802c4ffd759c998a5311dfadd8d1cfd2807
+g1_fx_laugh.wav;Фонотека;Mike Koenig · CC BY 3.0;[Короткий мужской смех](https://soundbible.com/877-Male-Laugh-Short.html);Сверить условия и титры по Audio-41.md;44080fd2d43a633fab31d36b4f9d23c77ef7bd3725d5132497ca06d21ebfb558
+g1_fx_morph.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;a447c9eaf05bc0e0b4201f1b77d88cd0c6852b073ffadb634667d823ebc49b1e
+g1_fx_paper.wav;Фонотека;Mike Koenig · CC BY 3.0;[Короткий разрыв бумаги](https://soundbible.com/1930-Clean-Paper-Rip.html);Сверить условия и титры по Audio-41.md;3345c27329046afa74a123501ca88a5b84e66922bd7a6cfcf6ffb6765ee4128d
+g1_fx_pile.wav;Толпа;HaelDB и wolfwoot, фонотека;Audio-42.md;Сверить монтаж и источники;00950d975fcf331c3d3e3c2f604b13c35f40b6f399e5891e762e7be11cedfa1e
+g1_fx_pulse.wav;Фонотека;Mike Koenig · CC BY 3.0;[Сердцебиение](https://soundbible.com/1707-Hearbeat-2.html);Сверить условия и титры по Audio-41.md;8b4c81ac13c0e71ac051ffa6ebd08facca7ed30b25f23348f900fdc6b01ffc82
+g1_fx_relief.wav;Фонотека;cicifyre · CC0;[Облегчение · healed2 / 48](https://opengameart.org/content/female-rpg-voice-starter-pack);Сверить условия и титры по Audio-41.md;9918c0788dfae47065f1058cc47900d76eb450bda2cd6acf7ad0e94aeb89cfef
+g1_fx_roll0.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;61042046fd75c2144035fd17dc470acbbc0546d16b6bc442f257e3f7becd403e
+g1_fx_roll1.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;5f02115b214598f8e6602dc5e3e5f7087719a017400c9e38b8cff7202fcfad60
+g1_fx_shatter.wav;Фонотека;Mike Koenig · CC BY 3.0;[Разбивается стекло](https://soundbible.com/1761-Glass-Breaking.html);Сверить условия и титры по Audio-41.md;f104b624c7e839ced76efe597c63a0c50ce687f6e223d6b1591c8fac225e3c5c
+g1_fx_snarl.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;2fd34c6ccfe724ea287babb99d938f9c4c032e219573e8da0f3f3409c2a9f18e
+g1_fx_snore.wav;Фонотека;Popup Pixels · CC BY 3.0;[Храп](https://soundbible.com/1634-Snoring.html);Сверить условия и титры по Audio-41.md;a441feb6c7be342dcf522c3d0296d41110a1102a336d487f18aa3eaaad72d79c
+g1_fx_splat.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;94270299ba049070f170187b9153741b137100b25b6311d3bdc035a8a917bb67
+g1_fx_swarmL.wav;Толпа;HaelDB и wolfwoot, фонотека;Audio-42.md;Сверить монтаж и источники;b771be408b473c239fcafbbde3265d89b4074c5a63e157db0aaf1337dec7ac9a
+g1_fx_swarmR.wav;Толпа;HaelDB и wolfwoot, фонотека;Audio-42.md;Сверить монтаж и источники;942daf11bdb31e9601fecf201728bf39ee97ab585c01fde7509b38e159e04fa8
+g1_fx_train.wav;Фонотека;Mike Koenig · CC BY 3.0;[Скрежет колёс](https://soundbible.com/1697-Train-Wheels-Grinding.html);Сверить условия и титры по Audio-41.md;058b3a5045519d2c62b3c115591abf976a2e66b08ac59dd4a8fc3f7dcffbd762
+g1_fx_whistle.wav;Фонотека;Daniel Simion · CC BY 3.0;[Свисток паровоза](https://soundbible.com/2177-Steam-Train-Whistle.html);Сверить условия и титры по Audio-41.md;1d45bd6af4ebebdc19adde21d367bcf17cd222da5b883856a02a2141ca0c89a8
+g1_fx_wilhelm.wav;Крик;Sunset Editorial, Craig Smith;Audio-42.md;Проверить статус источника;25cd0ca5beeb9bf44eebb4e0aba048a2652c3cab606dd8328508ea47cfe1f782
+g1_fx_yell.wav;Фонотека;HaelDB · CC0;[Крик · 1yell8](https://opengameart.org/content/male-gruntyelling-sounds);Сверить условия и титры по Audio-41.md;6d6775cbb1381e878d2ef270399eb9649e929082a8c91a4e8a8927f157592414
+g1_gust.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;4c1ca82ca321b2437d3cdc81d63546cae93923da7fff8f59aba8524e433a0c12
+g1_jump.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;ed71787caf952f0b7154713b52c01d8af79f9a2c18bfabaf61e56ad06302331b
+g1_land.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;3635cccb3eb291897e1b027bc8f1634784fd62740c4223be34e4f720b5a70d51
+g1_line_00.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;e87934344dc3974988b4c65fa3818ed80111998f34e5616a701d64333523afe0
+g1_line_01.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;22c3f58ff6300ca31b24943611f96bad5597cc495602658a7a1bf40149df6270
+g1_line_02.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6f7dc995633d16e4971066e4af726021788e6c123d94397ba6d89a9b3036ed97
+g1_line_03.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;c3839ca81b234f22ab34b3be945f4414a5fb64d99cb63d656c8bc7ce0239f601
+g1_line_04.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6212ebe46403c411710c43fc1e0ec7e4367fc6bad694aad385df73003240f676
+g1_line_05.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;bc5e7abdf4a9b59e9422ff9ab3543f7c01f3c1bb804e50671a3b0ecdb95da34a
+g1_line_06.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;818724a8352a2a8bc2f8700ffe5d83aed1b938b1f4f2d834deb268876a3ccc74
+g1_line_07.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;f93144b18c91e8450cb3618059059c656d621894f7120d6bc388fe42c78a8624
+g1_line_08.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;a4aa95b3fbeeadd3071b6eb428db78ccaa5b5fb7288ea951ff13e18472aad999
+g1_line_09.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;7e71e937a24162b5fb0be86c60ea0ba110e54f3f95d4edcae91d30f7620488be
+g1_line_10.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;8ebc396b0a28b4b05aafc35d4c58aa480c46ba8add52b6bb6d06b8d0e7379c1a
+g1_line_11.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;21c947273a1e725d2ecc6335addd6be6fdbb250c8b2cc0e34965b47d0c2d31dd
+g1_line_12.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;c2ec15a206c8b8e56972f996883ee765da07f96b21c14c5523f2adc5effce4a7
+g1_line_13.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;aaa5345093610c78b33261b45b3ba549659d674dc2e2609c0ef192ccc00b1629
+g1_line_14.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;47afcae8592359b22d2a301ffb9cf73a065912aa77067585e85b56b28a6e8418
+g1_line_15.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;a8c0e4b00f5848f464e1ffc97179fc5f0d8c09ed36ec55c12dbe54e881f647d8
+g1_line_16.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;eb6e89f0e27d5d23e4c93f61e048966b5cf55b7bbd5599dd25efd63933e6e40c
+g1_line_17.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;e0662fcce9b56a882081932bd42b0838745c52eeb4ae3e8f377503d81defbcde
+g1_line_18.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;d4e7c8105069c04f5fbfd19c1247565a4991d1d980c9a665855134d46f54c3e5
+g1_line_19.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;acfe226f4e79a702fa5ddd3241a615868eb9d94fe820a725c300e96444d6c107
+g1_line_20.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;3e325caef6af4d4952651b4705764d75085d2c8cbb26f498a599b7869d4608ec
+g1_line_21.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;677267670736b842195c2f8688b4cee42fec7d47e1b1d1bf68a6b9d811eae397
+g1_line_22.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;75d1cfc7b6c3f56fb7d5feb30b0bf0119260ea2219f9c383892512172b40ec28
+g1_line_23.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;52d63cb01afe8346daf1e2c27a1249673401440a45d3218ab0f064c2b4f7b060
+g1_line_24.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;14ce8a1ca199a97eb51ba775d7aefae3d32a20322cfb61b123006a2e0d2567fe
+g1_line_25.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;9d563c552671ab243436eec8ab2c348647b2da585365eec7cd23abf9a9e20c13
+g1_line_26.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;7964df3454db8dffbd3e6d4c0c955507ee23fdddfa918fd2f7e6102d9616a356
+g1_line_27.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;d3a1ee4d62a30bc22c85b7db13d340c1294965db0f1dc1d4031f854d24769747
+g1_line_28.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;03afd055c42d9538031c55a102e868d73421bb8a933e82442d44ff4d8a5862f5
+g1_line_29.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;204b028f11323111e0a2f6b0d2c599022566b0b175634160a6eaa988737d09d6
+g1_line_30.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;53132ab3964ac604d13fd5cb0b4eb5d9d74711b38543f5c1428c664c1b85a531
+g1_line_31.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;537ddd1054072e54ae8b5d89210b2171e0c178b7649850eede8c76b0817eef5a
+g1_line_32.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;e3f2b3a82a0c9af92845ee78c4b99b0a9278965ca5e1302ac262af85725f75d9
+g1_line_33.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;0085ddfdf3c5b6dc47d149265aa82bf7264c440ed8f0d0ad9f086a0ef903f487
+g1_line_34.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6de7bc0e76b8984d7460d4126351d7380a1ab847c791c1292b3de37c06fc344c
+g1_line_35.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;1c20c2e8a497769145c8568e9c55d19b392524f97941bf416330272517f3f704
+g1_line_36.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;01e1177ab63b85b3f4f9eaf7be6a944c818694a44d80bc40bd8fabaf166aa19c
+g1_line_37.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;904d559db6c2c691dcbd5f04f300ce36aea9e7e040e4d32cbc2f86a2d574b6a2
+g1_line_38.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;97672e3754ac285dd9af59747536b6d3d524988335d97ce761174eb31cf29c44
+g1_line_39.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;d8ac86f19ee94982be1c4f74d2a0aac1199a10af8f7d0aa6813b29357bb1d048
+g1_line_40.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;ecda8a5a47e9b3d7ac3a745ad13293e3ce3040db3bcf79c302ba162474fe1033
+g1_line_41.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;3f8f2e4b09ff414ce7423a1cb3357e655ee8f3ce61ee1bd3fee59ebea5cf6994
+g1_line_42.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;0b2316b1b97d302fea6b0e57abe4c0576c183710278ad5e4f41027599e74b5a8
+g1_line_43.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;15652b44cc88ddb9a5c1e2692fe0895e5b6c0a02546911cec538f9461e0f4727
+g1_line_44.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;117607ef4ee365e9ff3cec1619b8b8f068dadfaf4e413d02d36faf7023dc60f4
+g1_line_45.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6c585fadf9b9f4716f972a21bbf5526d15e89b2b2c085e8d837de2d1a929d93b
+g1_line_46.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;8c9443ff0175339788d8c15a7e3c94b1503b6bcdb0e2b3d37fc70f6fa377b856
+g1_line_47.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;07af0ad11181fca3ce9ae13b0e227a11f45314fda30bef33a2601ca80a1cd503
+g1_line_48.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;929b2ef9987e3a7ea853faa5f508f04075a5a17e2693f5bd3dbf6e8a1d26db48
+g1_line_49.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;699f47c87237c971f3de096716e57c82a1c8c128875f2638f32e0c529641371a
+g1_line_50.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;2bc5fb97b7ac07864710e9ac4913cb9a13cb172cf3c8371f3b56dac119281962
+g1_line_51.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;f18b97ca3de25b827e6d08c1df7afd8c9d587abbc189ffde6013a5c2e4f41f81
+g1_line_52.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;fd52f7db184abb6ac1279c53f612169f63db3988cbcd081a42d3bff20a7c23ca
+g1_line_53.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;41a0ba1142eec4e04aed8530c90e4c6dafbd449bc96b8c61ec3ba65b9e2000be
+g1_line_54.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;b7ebca8c73f8c8efa50a0e483e7b019e7d64c7cdc33c1db0e0f79ee80ef71ced
+g1_line_55.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;0f177dfa4ec3a24fbdcdcb61d18ce786c5302b20bcdfb1a53403bfa139d1a121
+g1_line_56.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;16a4590755c43c3870cce58f5feb0fae148781f586d0795832edbf77cb9a78b6
+g1_line_57.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;22b20a32ecf39f8f118fb205435b3638f784f40963e74501d1f23f6c2e1a33d8
+g1_line_58.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;bb9f0e8c405b5943fa2a586768c585716aa21b2a7c2977986e7f8e66ee9ab283
+g1_line_59.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;b64929fbc24424be66f4e24ee4dc6f01c7b4fb110f65294ee1413ac163651b40
+g1_line_60.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;01aedbb18e0344fb13e370a78fc5d06722f7ae19a7210d533fa0987c0d741c1b
+g1_line_61.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;dc03d9ccc3e6659d5838271cae4128d400bc4166754f1ff15f50ec635ff54de1
+g1_line_62.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;94731ecd04f794a07b93bb0465324cc8aa1ca95a332188c351ca96903d177116
+g1_line_63.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;3b6e7038b96cdb3a983153ec6492d7af20913434665ff072e7446ee5cf4273c2
+g1_line_64.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;a25271d347fa8622f8078c72779717ecdb55472ba3f9bbd58e252d475f68aac2
+g1_line_65.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6cb782b283152c7662626bce5fdf06f839fa9e4ead922a4e98faaa1c973bf770
+g1_line_66.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;288d7cd679cf4862782aac832fbb87ed1ae16f19a97ad47f7ab6c48f71f3eaba
+g1_line_67.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;02286dd425712a923b99336e48f45e87b4ca695d956ceeae18147b70e654fe1c
+g1_line_68.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;9558068dba10f897354391d55d1b2c53c3571b37340aa45976d664eca5450213
+g1_line_69.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;6e3201fef2461080a9606d7a12c59314d6fa335829b8fe29bddbaa6f9196ca2d
+g1_line_70.wav;Реплика;Синтез, реплики сценария;Audio-40.md и Audio-41.md;Сверить голос и текст по Dispatch.cs;14877aecf8a43c8a9bc8256886616f47c14bab5dac01683a48fb0d47e4952267
+g1_metal_boss1.ogg;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;4db07e3d7c7ed1bc662cea9481b87d53ad29c105dd921d1006373242bf459b8d
+g1_metal_boss2.ogg;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;7c13288e62674ba3023079c3e6fe48be304a5a0371c6fa6f0b3b62e4f703b75c
+g1_metal_fault.ogg;Аудио;Импорт 190;1f36cce;Нужен первоисточник;8044f781ef11df567ec2e7efcf2f1cc455b1ce30e6e3193e5e9271654fa5854f
+g1_metal_furnace.ogg;Аудио;Импорт 190;1f36cce;Нужен первоисточник;05aad3b9bab136ee1b6cf48790c7e1693c039a76873fb2145ab5c8f95bdcc8e1
+g1_metal_giant.ogg;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;5239ad5225b51e86d832ce887fb0e28fcd2d08f45ec81b7493aa325954ade974
+g1_metal_pressure.ogg;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;85d92c0026ee3e9f08107061bab98544e5d40ce4aab47ff5479e67230a901173
+g1_metal_run1.ogg;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;86b3328dbf87f68f2529191f9edb97bd9d4879fb62f01db232f6b791f085b924
+g1_metal_run2.ogg;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;01d3d505139161a04b3f225ad9cdc0acb52a8e21c997e658c916173def647df8
+g1_mosin.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;1b0897dfa48242c54cded04c71b41d37f3f60836271b39c942a6266df8152495
+g1_music1.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;5697b3a749b7f3bd82cbd711853bbb3c578c24b93e80336c49a0d6fe423abd18
+g1_music10.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;7c08104ba34487947da7bfad9fccba3c826d0ee97265a24c0b400859efbb6fa9
+g1_music11.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;7e7afb683fa8f37898b9ec92bde8ea73758451c018d172af6a16479bdc3806d5
+g1_music12.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;6591d255da19a436c98f732a51af58437ca37a196a9cab7d40628cd10f08b1c4
+g1_music2.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;7064d6187281b8a403b47c6f81ae2108c9a509245f668e348cf17109ca9bc571
+g1_music3.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;e1fce79f258e2db3faf8c0f9897b7b7892f213de82744c81c7ad3add3b96a93c
+g1_music4.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;b7ec2db8e05847a03f9b63c4a1890487dacff5d6193eac1e1f935c99e1633661
+g1_music5.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;35f1ac79d7b5a6bc17d81a0da6afcfdcfba68817f26502a54e653f68279006bc
+g1_music6.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;ec92e66f6ad2dc55d03ba525af65bb4b5bc7f80215ae983086dfbe8f02ebbafe
+g1_music7.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;f3d0342c9c78328f0f48cb51c0a91f5accfb825a5fec06310d65a8438ca83541
+g1_music8.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;9dfe5d4bd025d6ec1596be9db24a33ef739a70729cad8ab80280fe3b48d409dc
+g1_music9.wav;Музыка;MintoDog · CC0 по описи;Audio-39.md и Audio-46.md;Сверить карточки и сохранить происхождение;3e3dffb35d9bd73225774590b66adbb5a8ced6f7ede48c39a234a98feb07ce7f
+g1_obrez.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;14c48edaa35a2f91f974e88cf0587dd655fdd2284d3c5abcc988e2f79ac9f6ab
+g1_pistol.wav;Новый микс 224;Сессия 215–224, mix224.py;899054e;Сохранить источник и условия генерации;47e8704ff52315223fdf447dca8b87eaf1a19ea07f4f740965a1f09b7fceec2b
+g1_plate_hit.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;e4fb613c2669b0ae9f547f3eb74a94bb12307269f95b44206c0201545877d342
+g1_player_down.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;f17d2ded1fc733644737461044e7700e815786e4314cfef2315ee9f1d396d360
+g1_player_hit.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;5fb080325d420716bdde9a23c9639beb1982c3e75cd3eba4959a38ec4be2194a
+g1_pulse.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;e02ae2de3943ce7e52848a347e85812fa43aa89506f375fcf2ef86c79110e30f
+g1_reload_maxim.wav;Перезарядка;Банк автора, четыре исходника;Checks/reload_audio.py;Сверить права каждого исходника;853993e6df8dbe2c2eb9a31224904b1454dc1e56fb6ece0527fab56b3c7721fe
+g1_reload_mosin.wav;Перезарядка;Банк автора, четыре исходника;Checks/reload_audio.py;Сверить права каждого исходника;75c55f350aa2f76661fe605ef9ee75730e614c1e5924c7006ebed4b35d728de9
+g1_reload_obrez.wav;Перезарядка;Банк автора, четыре исходника;Checks/reload_audio.py;Сверить права каждого исходника;ba0d626f0472552c395e10ac050e813b28c7b1dc22e44660d056b78b7ef47c42
+g1_reload_pistol.wav;Перезарядка;Банк автора, четыре исходника;Checks/reload_audio.py;Сверить права каждого исходника;3f8bbbc0cc90c2b4f7895c09fc83af5e83bfa239138f44e1260cb26142f3c005
+g1_reload_ready.wav;Перезарядка;Банк автора, четыре исходника;Checks/reload_audio.py;Сверить права каждого исходника;f05250e7f3da171f00b12ac6b53e6e4df0695071f11051f2c2ab8c4473220f4f
+g1_reply.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;49d9d53afea8eb4494a088ba9be939aa0abefc4f7782968fdc9d5e260d2f7ce0
+g1_rock.mp3;Искрия;Большая шаурма · инструментальная версия;Реестр.md;Разрешение на песню и фонограмму;8b2c2108a32ce977c3c339c7262f073f87dab6307c70fd494b6a7098049827b5
+g1_roof_knock.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;bc5ace9c1b87cdd9e9336e775aa96bb75dbb251ff4caf823b5745f50f6c179f9
+g1_roof_whistle.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;b73e3b73d4ffd38151949d427df692fc7b590a937156ef07f0116e2dfb7bf169
+g1_roof_wind.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;44808b1267f858e169e514b8340d2173bc3c908ed9ff48630cfa80b317d8acd3
+g1_run.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;3caeecc8f1d2e00882e6303275338420250f5eed920a4ee3b77d0a469ef1c777
+g1_seed.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;75b100e4c4a112a4edeb0f5391c09598d36ff80cbc2fa134c97ebbba8d09e2ca
+g1_slide.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;82998dfe1a9f26dac3f29edcdb23c52705e0034c0665aaa059e033d404bbc17a
+g1_spore.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;0917858433398f61158cfccab9553b8871127b0d666e34c8824690ae98ed980c
+g1_stamp.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;62700d3b349772ed924d38ba560604abf9bbd44a0bb68a0d35fe706108e1e526
+g1_steps.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;e5abf0883da2591c5d98a3b32247d4ce88d15ae302db2ec900c2f89bccfc4451
+g1_strange.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;7548bc0154a9368f0b0dff3de127f77098cdcaf4ee203a134b4c18c11fb5175d
+g1_ticket.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;619cc1a43663113e21cb6af601f8c7267b3ce50728cc21ad8bc06d11df80cb17
+g1_turn.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;6802ce74e05fd4bc904a524488a79fe506868101343058f26f29f08be2e8970d
+g1_walk.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;8c598ad56c16b329607e1bdfba1b70b904f738b062e67ffb75cb8db1957b1252
+g1_water.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;d4ad675caf6506e76193424c5a353fffaf58025506876b0277122d14c6d238b7
+g1_wheel.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;d6e199393d9e7793074a10751d1ceed7de0157b83cbbb9f9c04c662d52d28c21
+Games1Art/action.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;2326ff4af8e8c2d54745d3f7b9dacbf889b8289a6bb07dfbd5bbe66f3bc16446
+Games1Art/arch.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;d7c9f95958e0fd00cbdde21dc7baafce25ce62c79784fa632c0edac53df2f194
+Games1Art/arms.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;fee3b192862f9ccb6e33100ace43bfa376f455ac717d508d80dbc89199e2b306
+Games1Art/bellows.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;f335e31bb179c9f3dcecddf6bc4f552ea950cb38e81e64b2f372cb5646fc72bc
+Games1Art/bender.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;f318c8d758adc5eb2b4044106840df3094a2abf9dff952c5b47fe8087f53405a
+Games1Art/boutprints.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;6693f303a77775540aed9b8302289f1e13153e47f8b813edf55462fe21bca97b
+Games1Art/caravan.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7c64728be6a8e7ecb619ade69543727d16e2e75444451009df052c466a179100
+Games1Art/carry.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;9131ad961bd59ed37507d95ef71af28fe08c9015ba94310db576aed0e8c72907
+Games1Art/cellar.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;eb0754b380b4cbb5a48e046c2cccbb06b0205567d868db233aafd52d91d3b8c1
+Games1Art/choice.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;bc4a71d80ca2de6e3f09b57cc319d456884895fd6bceab8554e803d389e0133d
+Games1Art/cloudpants.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;ab1cc5d0bb55edf539a6fa80cba5b87a8ffe715832c89ad6eb5fdfc408cff43e
+Games1Art/colonnade.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;05033064e634124cc094a486850ecf3dda751c2be2d2b1bccc274bdbd119bf06
+Games1Art/courier.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;6357e90de27e07bd0e0a74fdefdaa36dc90e9bc54b94610e3a6a50a47d4cf4ea
+Games1Art/cover.png;Меню;Основной вариант проекта;Решение автора;Согласовать отдельное оформление витрины;4e756dcfdad4c2c9781804408e3b471d037ca4bc71d517366cfe804f80eecfee
+Games1Art/depths.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;51266d8e83b1a594d57ba64fec3aa36d27b8dca71e7702324ccbd05fcffaaff3
+Games1Art/enemycast.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;21630073f28eff1678e0e195cc7e001e6459c6a60bf231d246074b6ec02c78bf
+Games1Art/enemywalk.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;e14eba288698c31f827f1b579eb18b91e73006f6533bd6140e5587ac7da8d813
+Games1Art/foes.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;d2b47046ed2d72565eeae5d07fd7607331191d30361e56a705f996597a4febf1
+Games1Art/freight.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;e7fb6d964440d20f10e18e1ed9bd37c4c579dffec4ba15b4033a2ab0fcea6791
+Games1Art/fungus.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;3f70d74a8676886a42481cac08e2cea71854536e085af981f34324e58444d191
+Games1Art/future.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;561f747dc8f4b14afeff1be7fec567cb98a6633b33efe4bbd33d1a59be97d70d
+Games1Art/g1bruiser.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;21cdf0e00a5d5d295a9458e85140f9e91d49519f3419cf38eef5e64e74882ce5
+Games1Art/g1inventory.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;48131a0006f0c04887fb9f63c344319a0a101eb5f1b66d6b41ba013390a52d93
+Games1Art/g1kit.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7b49f435dc86223d248917bfc0cb949f796a0be151580e91109deb464a58d60d
+Games1Art/g1miner.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;ee4edf4cbd2474535501f5905cc5fc77186ba25876e1201865a68f9ec924d0bc
+Games1Art/g1shaft.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;68b109ab482599ce7c7379b3994e5c62eae165f4ece6ca50a02c3fe861d980ba
+Games1Art/g1specialists.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;e73ec4f86d02f24910d2dcda987bcd14ae7581f94c71ce5696b576b190130bca
+Games1Art/gallery.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;08e9cd2a8ea1ee3fc9b6fd344805aa58ba675045a709a75ff11e81823b62d2de
+Games1Art/gates.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;2c1d27332f02bf39523f1c695af672798a15ded4f60dd49799123b6f37e7d981
+Games1Art/hall.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;94e6c8ed940d98bf7308ed0cb782e7c77c297461e0319606989b087b141886a1
+Games1Art/holland.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7cf2dec2979b56fea5be552a60151e594ad793bd6a998434125e8e749853236b
+Games1Art/hoodalt.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;112f0d3696e6cfd5e6ba1b896aa9ad539167f991644acb05aff1bab29a0a0762
+Games1Art/hoodmove.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;3df084cf672e4d5b30a038cfb5c88461cd82459a3188b06e4633339e2bbe66cd
+Games1Art/hudfaces.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;3b4b1324dc258bcbdbee08d3d24890f59f40a72aa909beb325d3bb431f8283fc
+Games1Art/hudicons.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;2ad6e1dab85d03c04527a054c88fcf45a8f312dcc35a2a3e348f64cc5bcd8952
+Games1Art/hudimpact.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;3bd57fd17c127a8f0ca8689b0e961548b69ced5081f7b08c28376c2d94037432
+Games1Art/ibrahim.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;61e9f945c69eb49a5a14cc3b762495d633425b89350dc07e640b147f04f4e35a
+Games1Art/inkfx.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;5882588984ae17e74a1935b009e59eb59942685ce9a3105d41a1be4812fbe63c
+Games1Art/inspector.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;5e57cec74a9e6f451258f22d36e152293ab0d2105f1e4ba0e7abea1aa0429d3f
+Games1Art/iskria.jpg;Искрия;Обложка и её производные;Реестр.md;Согласовать изображение и образы участников;59b2bc67c73d214f332db58d5010bdc765457a6247dab1a202818bf60575a9de
+Games1Art/iskriapeople.png;Искрия;Обложка и её производные;Реестр.md;Согласовать изображение и образы участников;528c5b8e43fa5081ad3fdcd67ffd9cc34de95a97068123d36f360cb630a55f3f
+Games1Art/landmarks.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;33e1b98e161234ef918fe1a6a4c6cbf64f8ab32db31d65a73a0c9d051c239a12
+Games1Art/ledges.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;d25ce6eb3c2a07072fc8ae6501e11321ca39c3e15ccdcfce21b8713796e5453c
+Games1Art/maxim.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;09658120d5e9793701b3be571af42fabdc23bb2b369cc07c9fd92499d80c3d75
+Games1Art/medusa.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;45e1ceef5baa29f5b89a59ef86d837551c6fb6a853d34c8e67789a8125094ff9
+Games1Art/minitrain.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;30498dfcdda888a53753a1c646f70993eeb5f1595e3567492bc2208c7f559964
+Games1Art/moldlenin.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;4003aa691065748a81e3f0de6c4f90ca72e854b76dea10c888a98176f4012052
+Games1Art/moldrest.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;1fbe79e201210f79cedc2f96b13881a93c18f782ad76e920dd176fe1655e6bf8
+Games1Art/moldrun.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;22d2bec2bef254779ac560b2cd00ff3c20bd875f583e3cc37fb6c5f6f5a74689
+Games1Art/moldswing.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;30e2f35dc08822dd56e2f916d8adcddfa1e36273bc883b38808b421e758dd6f3
+Games1Art/newfoes.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;03e230f838e0dc20bd5eec5dac9cdd87f403389f0eefbe54d8ec6733fbe6a67b
+Games1Art/newfoes_attack.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;8bc1741455024dade3bd34090b6cf8e27bd142bfc8317f5edabb12162f2c03d6
+Games1Art/newfoes_pass.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;715e0346ae78cb4db61749eccb8b4b1c2a4edcef6042659ced81a2995ba57547
+Games1Art/newfoes_step.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;fe31e9250ea0674e368daab758c99975a6a5ffe8a8a3998af397087f221ac632
+Games1Art/north.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;76af920d3424415cc3add0a6ab1d8bb6bdb96fe51956b3d6baa235c0c53caf54
+Games1Art/northcast.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;0f9f75ee82768852e7f0553ae078bef3e26231946b78365c47f05cd99b142dfc
+Games1Art/officer.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;9e9e921ed54a7a8ca7ebd9d5c08bbd6f08f4107d1b893b77562fe9743e1d0395
+Games1Art/opening181.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;c623b6dc84f5bb230a4812219fec9029031b29029eec56b9b7c227a6f1543c3e
+Games1Art/pillframe.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;3cd1738116096173f2228c27b635552d9278573ad3336f6aef7d4e53ab753cd8
+Games1Art/plate.png;Искрия;Обложка и её производные;Реестр.md;Согласовать изображение и образы участников;d26f7ef011ef63547ef3a51d4dc8a9aa901b3ef18377a8a05cc590cc26c69561
+Games1Art/poses.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;69b3f9d94529945d2e4a41e522918e4e6f91d095fa0acdccbf213e9ea3df534b
+Games1Art/props.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7114d47f960be6b4588f1ca71fcdffaac331fc55fd490bb17d536f6edcb5b945
+Games1Art/racers.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;8ed70eeb1d16076a28f2fa4b281b0ff75b81b6554fcad330a3b95f92910ad889
+Games1Art/rail.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;b5243de31b308d0fa49e9a91af53bf0740aee010afa0b10eb305f7115f69e48f
+Games1Art/reactions.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;317d10ca93e1261eeea0e929eb448c7dc984a49e81989d7d796ce7edf394887e
+Games1Art/ruinprint.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;b741b8db628290c50db1bff0357585aad02c475edacd5803e39e7e5adc30d62d
+Games1Art/run.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;72969a601d36d97a84d9db26cbf4418f4b98eb73800b1ed904949cda3de6806a
+Games1Art/rushlong.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;4446bb9a24903ed597c2b2b2c1aa70ad5450855c0d7bdbf43da451727aa33758
+Games1Art/rushshort.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;012bc3265dd9071b2d7ecb0da425ddd1af9a86f5ba8a8944d5d190fcd8f9c158
+Games1Art/rushside.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;f61ca737986d1b319e0a64b267691f2a944842c55f715b5d07073973d6367125
+Games1Art/service.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;ce0d533f2b238babfc7c470da902903d6f394d0f8197ff5df2dbba37b68374f6
+Games1Art/shawarma.png;Искрия;Обложка и её производные;Реестр.md;Согласовать изображение и образы участников;b59f6a3e164f481e7c1b5fbde9b9779d870d21a77ed8d6b674567378c990f14a
+Games1Art/sleep.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;1326761b8952a6e9f937edf3b218b5f50bca15e04c0a82c7282e376aff6ec628
+Games1Art/snapjaw.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;a647962531e52090571186bf364d9796656cd5a97e8a72b76e7ed4709278c539
+Games1Art/sporebreak.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;487d89809003a93067da0ed5dd71d06b4eccbbe6a0f99effb6edf66b0dd7509e
+Games1Art/square.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;59354c3dc498d442f4922e816a59987632b2c052667b1e8b257da74e58461279
+Games1Art/squarecast.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;68fb9ff6aee4593e9c35fdf5596accedaae811080bbcbad0671d32628f402363
+Games1Art/station.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;4c5ad0a4ad99900ff4e508b57cf0d0ac157412e55c9c1c7b7431adcb64bca0d6
+Games1Art/stationcast.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;2b50e0c1803e75f1dba80b53c7c83273cc36d7381fc57fb41c94885591a307b7
+Games1Art/stationfx.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;6c4084a444b18ee5a8202b345d1fa373ebeed6a8afd68399e01e4238b36f81d0
+Games1Art/stationwalk.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;e38f007420ac408c69bd01613e84f370cf9e79c66686fb1bfc90da6d7c673464
+Games1Art/torso.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;970bc8cb68adecac17f086297ae93c33f92e48f256a7179d78442775e433d1c1
+Games1Art/tunnel.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;c18e004b5ac239cecaf25d05f5f637b54c57691b0748f15288a49650eff084ae
+Games1Art/vosstanie.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;01de01ba90bb52f0cfb97068ca0f121f91b3e7e03ff075bd9ebfa9914e5ce23b
+Games1Art/wagon.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;02d3bec404f2207659520a0288cd9f75923316e6d2c96bc2d2fe4355467d9a34
+Games1Art/whitecoat.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;666522cbc94ec4ce12915873af4b959df6a9ad2b806d896f9567ba0b2c1f36a9
+Games1Art/whitewalk.png;Отсылка;Авторская постановка и визуальные референсы;Публикация-244.md;Сверить оригинал и сходство, при необходимости заменить;411718554b816031cdd979c1f6438613e52fecd916f5290da63f8da12d297b2d
+Games1Art/workers.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7e2851a3967858813ce82811448a0622cc9d2b91dd0c3760554a69f3a1098f50
+Games1Art/workers_run.png;Графика;Атлас проекта;Games1Art;Сверить источник и сведения о генерации;7b00526ed847a1e250c32a344e080da9233a0c51871d59abd4d2faf8af4416b1
+InkBoom.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;f684103229d59dfe9318096cd8539698d1fcba57f93f90be97957fcf9106ae2d
+InkCrack.wav;Эффект;Звуковой банк проекта;Audio-46.md и Checks/press_audio.py;Проверить соответствие исходному банку;b548f5c0080e1593760674d39123c47889687d41d98f3e308600b32b33f7fb72
