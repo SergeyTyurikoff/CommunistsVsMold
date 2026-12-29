@@ -63,6 +63,7 @@ namespace Kommunisty.Games1
         void ResetSpoils()
         {
             spoilsDrops.Clear();
+            CharmReset();
             ComboPulse=0;
             spoilsDefeated.Clear();
             kettleCandidates=coinCandidates=0;

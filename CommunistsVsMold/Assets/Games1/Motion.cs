@@ -50,22 +50,19 @@ namespace Kommunisty.Games1
             int u=frame%3*512,v=frame/3*512;
             int shoulder=shoulders[frame];
             float offset=(256-shoulder)*.45f;
-            // Keep the pivot on the shoulder seam even on the widest stride.
-            // The aiming sheet omits both arms. Restore the rear sleeve from the
-            // matching full print, under the torso and opposite the weapon hand.
-            if(g.Grounded&&!g.Running){
-                // An idle shooter needs the lowered sleeve. The bent running arm
-                // crosses the lapel and reads like a second gun hand while aiming up.
-                Art("poses",g.X+(flip?23:-23),532,96,125,110,239,317,flip);
-            }else{
-                float rear=g.X+(flip?1:-1)*(shoulder-185)*230f/512;
-                float align=(shoulderRows[frame]-shoulderRows[2])*230f/512;
-                Art("run",rear,617-266*230f/512+align,172*230f/512,1127,74,1291,246,flip);
-            }
+            float shoulderY=617-230+230*shoulderRows[frame]/512f;
+            // Use the opposite shoulder and hand from the full print. The old
+            // crop of the near sleeve repeated that arm behind the gun hand.
+            int side=flip?-1:1;
+            float offsetY=g.Running&&g.Grounded?2*(frame%3-1):0;
+            Art("run",0,0,49,1336,113,1440,224,flip);
+            var support=marks[marks.Count-1];
+            support.artTint="B4A39A";
+            bool oneHand=g.Flow.Selected=="pistol";
+            Anchor(.12f,.60f,g.X+side*25,shoulderY+17+offsetY,
+                side*(oneHand?45:24));
             Art("torso",g.X+(flip?-offset:offset),617,230,u,v,u+512,v+512,flip);
-            // The six torso cells have different shoulder heights. Follow the seam
-            // through the run and jump rather than holding the sleeve at one screen Y.
-            Sleeve(g,flip,617-230+230*shoulderRows[frame]/512f);
+            Sleeve(g,flip,shoulderY);
         }
         // Fist locations measured on each existing print, in local pixels from the feet.
         static readonly (int dx,int up)[] fists={

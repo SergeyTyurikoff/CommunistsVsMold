@@ -251,6 +251,10 @@ namespace Kommunisty.Games1
         {
             float left=g.PitLeft-g.CameraX, right=g.PitRight-g.CameraX;
             if(right<0||left>Tile)return;
+            if(g.HasDeepPit&&g.StationPitOpen){
+                DrawDeepPit(g,left,right);
+                return;
+            }
             float depth=-SliceGame.StationPitBottom;
             if(g.StationPitOpen){
                 Box(left,RoadFloor,right-left,depth,"262A2A");
@@ -272,6 +276,39 @@ namespace Kommunisty.Games1
             if(g.EarlyControls&&g.EarlyPitDamage>0)Box(left,RoadFloor+3,(right-left)*g.EarlyPitDamage/SliceGame.EarlyPitLimit,4,Red);
             for(float x=left+10;x<right-16;x+=35)
                 Stroke(x,RoadFloor+2,x+10,RoadFloor+12,2,"312A25");
+        }
+
+        private void DrawDeepPit(SliceGame g,float left,float right)
+        {
+            float width=right-left, depth=-g.PitBottom;
+            Cutout(left,RoadFloor,width,depth,"212127DE",
+                0,0,9,5,width-10,5,width,0,width-6,depth,6,depth);
+            Cutout(left,RoadFloor,21,depth,"654638",
+                0,0,15,5,21,depth,5,depth);
+            Cutout(right-21,RoadFloor,21,depth,"654638",
+                6,5,21,0,16,depth,0,depth);
+            for(float row=14;row<depth;row+=13){
+                Stroke(left+3,RoadFloor+row,left+15,RoadFloor+row+1,2,"A77B5E");
+                Stroke(right-15,RoadFloor+row+1,right-3,RoadFloor+row,2,"A77B5E");
+            }
+            Box(left+5,RoadFloor+depth,width-10,10,"4E3931");
+            Box(left+6,RoadFloor+depth,width-12,2,"A77B5E");
+            foreach(var step in g.DeepPitSteps){
+                float x=step.Left-g.CameraX, y=RoadFloor-step.Height, span=step.Right-step.Left;
+                Cutout(x,y,span,14,"81533D",0,0,span,0,span-4,12,4,14);
+                Box(x,y,span,3,"C69C73");
+                for(float seam=x+14;seam<x+span-6;seam+=17)
+                    Stroke(seam,y+4,seam-2,y+11,1.5f,"54382F");
+            }
+            for(int i=0;i<3;i++){
+                float offset=4+i*5;
+                Stroke(left-offset,RoadFloor+1,left-offset+5,RoadFloor-6,3,"E5AC4A");
+                Stroke(right+offset,RoadFloor+1,right+offset-5,RoadFloor-6,3,"E5AC4A");
+            }
+            if(g.StationPitAge<.45f)
+                DrawStationFragments(left,RoadFloor,width,g.StationPitAge,1,depth);
+            if(g.DeepPitWarning)
+                Box((left+right)*.5f-87,RoadFloor-42,174,27,"39271A","ВРАГИ ВНИЗУ!",16,Gold);
         }
 
         private void DrawStationFragments(float x,float y,float width,float age,int direction,float depth)
@@ -432,15 +469,32 @@ namespace Kommunisty.Games1
         private const float CanopyCoinReach = 36f;
         internal const float CanopyFeedbackDuration = .78f;
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
+        private Canopy[] deepPitPlayerSupports = Array.Empty<Canopy>();
+        internal Canopy[] DeepPitSteps { get; private set; } = Array.Empty<Canopy>();
         private Canopy liftDropThrough;
         internal Canopy[] ActiveCanopies => InVault ? vaultDecks : Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
+        private Canopy[] PlayerCanopies => HasDeepPit && StationPitOpen ? deepPitPlayerSupports : ActiveCanopies;
+
+        private void OpenDeepPitSteps()
+        {
+            // Reuse the player's one-way landing solver without registering underground
+            // ledges as street decks that can be damaged or award coins.
+            DeepPitSteps = new[]
+            {
+                new Canopy(PitLeft + 64f, 84f, -38f) { Link = true },
+                new Canopy(PitRight - 64f, 84f, -60f) { Link = true }
+            };
+            deepPitPlayerSupports = new Canopy[roadCanopies.Length + DeepPitSteps.Length];
+            Array.Copy(roadCanopies, deepPitPlayerSupports, roadCanopies.Length);
+            Array.Copy(DeepPitSteps, 0, deepPitPlayerSupports, roadCanopies.Length, DeepPitSteps.Length);
+        }
 
         public bool Grounded => GroundedAt(WorldX);
         bool GroundedAt(float at)
         {
             if (velocity != 0) return false;
             if (Height == RoadSupport(at)) return true;
-            foreach (var canopy in ActiveCanopies)
+            foreach (var canopy in PlayerCanopies)
                 if (Height == canopy.Height && canopy.Contains(at)) return true;
             return false;
         }
@@ -450,6 +504,8 @@ namespace Kommunisty.Games1
             liftDropThrough = null;
             StationPitOpen = false;
             stationPitBrokenAt = 0f;
+            deepPitGroupSpawned = false;
+            DeepPitSteps = deepPitPlayerSupports = Array.Empty<Canopy>();
             earlyPitDamage=0;earlyPitImpactAt=-10;EarlyPitCollected=false;
             roadCanopies = Id switch
             {
@@ -508,8 +564,8 @@ namespace Kommunisty.Games1
 
         private float PlatformStep(float next, float dt)
         {
-            var canopies = ActiveCanopies;
-            StepSpecialDecks(canopies, dt);
+            StepSpecialDecks(ActiveCanopies, dt);
+            var canopies = PlayerCanopies;
             float endHeight = RoadHeightAt(Height, velocity, dt);
             float endVelocity = velocity - RoadGravity * dt;
             float airEnd = KeepBelowRoad(WorldX, next, Height, velocity * dt, -RoadGravity * .5f * dt * dt);

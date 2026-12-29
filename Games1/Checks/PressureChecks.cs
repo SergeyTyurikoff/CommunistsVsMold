@@ -131,8 +131,11 @@ namespace Kommunisty.Games1
                         Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"grate reset");
                         continue;
                     }
-                    Expect(g.Height==StationPitBottom&&g.Input("jump"),"pit fall "+id);
-                    for(int i=0;i<fps*2/3;i++)g.Tick(1f/fps,dir);
+                    Expect(g.Height==g.PitBottom&&g.Input("jump"),"pit fall "+id);
+                    for(int i=0;i<(g.HasDeepPit?fps*2:fps*2/3);i++){
+                        if(g.HasDeepPit&&g.Grounded&&g.Height<0)g.Input("jump");
+                        g.Tick(1f/fps,dir);
+                    }
                     Expect((dir<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight)&&g.Height>=0,$"pit exit {id} dir={dir} x={g.WorldX} y={g.Height} left={g.PitLeft} panel={g.PanelOpen} time={g.Time} life={g.Life}");
                     Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"pit reset "+id);
                 }

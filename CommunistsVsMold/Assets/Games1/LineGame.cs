@@ -57,9 +57,9 @@ namespace Kommunisty.Games1
 
         const int WagonExtensionStart=10360, SquareExtensionStart=7880, HollandExtensionStart=9920;
         internal const int Beta152WagonExit=14460, Beta152HollandExit=12820;
-        internal const int WagonExit=Beta152WagonExit+1200, SquareBags=SquareExtensionStart+3100,
-            SquareExit=SquareBags+3460, Arch=2050, Formation=3960,
-            HollandExit=Beta152HollandExit+1200, Luggage=SquareBags+2280;
+        internal const int WagonExit=Beta152WagonExit+1980, SquareBags=SquareExtensionStart+3100,
+            SquareExit=SquareBags+4060, Arch=2050, Formation=3960,
+            HollandExit=Beta152HollandExit+1920, Luggage=SquareBags+2280;
         internal const int InspectorStand=Luggage+690;
         internal int LineEnd=>Chapter==6?WagonExit:Chapter==7?SquareExit:HollandExit;
         int LineExtensionStart=>Id switch{

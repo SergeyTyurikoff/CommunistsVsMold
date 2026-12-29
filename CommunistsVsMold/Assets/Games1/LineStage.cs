@@ -113,8 +113,9 @@ namespace Kommunisty.Games1
             float t=1-Unit(g.Swing/.38f);
             float strike=Unit(Math.Min(t*5,(1-t)*2.1f));
             // Bend away from the face before the vertical section. Keep the end at the hit range.
-            float bend=52*(1-strike);
-            float dx=107+(length-107)*strike-bend,dy=-lift+(lift-24)*strike;
+            float bend=23*(1-strike);
+            float restingReach=Math.Max(139,lift*.49f);
+            float dx=restingReach+(length-restingReach)*strike-bend,dy=-lift+(lift-24)*strike;
             // Lift the mounted sweep above the runners, leaving its horizontal reach intact.
             if(g.Mounted&&d>0)dy-=76*strike;
             float total=(float)Math.Sqrt(dx*dx+dy*dy);
@@ -131,19 +132,19 @@ namespace Kommunisty.Games1
                 Box(0,0,depth,width,ink);
                 Anchor(d<0?1:0,.5f,x+d*dx*offset/total,root+dy*offset/total,d*tilt);
             }
-            Band(-6,55,shaft+11,"432C23");
-            Band(-5,48,shaft+10,palette[0]);
+            Band(-6,70,shaft+11,"432C23");
+            Band(-5,63,shaft+10,palette[0]);
             for(float i=-4;i<shaft;i+=23){
-                Band(i,38,Math.Min(24,shaft-i+1),palette[1]);
-                Band(i,16,Math.Min(24,shaft-i+1),palette[2+(int)(i/23)%2]);
+                Band(i,47,Math.Min(24,shaft-i+1),palette[1]);
+                Band(i,20,Math.Min(24,shaft-i+1),palette[2+(int)(i/23)%2]);
             }
             if(g.AutoMold){
                 Art("snapjaw",0,0,55,flip:d<0,width:116);
                 Anchor(.13f,.5f,x+d*dx*shaft/total,root+dy*shaft/total,d*tilt);
             }else{
-                Band(shaft-9,62,20,"873D38");
-                Band(shaft-5,54,20,"D87568");
-                Band(shaft+12,36,9,"EA9381");
+                Band(shaft-9,76,21,"873D38");
+                Band(shaft-5,66,21,"D87568");
+                Band(shaft+12,47,11,"EA9381");
             }
         }
 

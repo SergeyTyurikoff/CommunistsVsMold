@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        public const int RoofSchool=2100, RoofPatrol=4750, RoofEnd=8350;
+        public const int RoofSchool=2100, RoofPatrol=4750, RoofEnd=9010;
         internal const int TrackStart=6900;
         internal const int RoofCoverStart=5680, RoofCoverEnd=6780, RoofCoverHeight=93;
         internal const int RoofCrewX=6220, RoofHighHeight=350, RoofRiskPrize=6;

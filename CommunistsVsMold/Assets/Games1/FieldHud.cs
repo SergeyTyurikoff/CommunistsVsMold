@@ -23,7 +23,7 @@ namespace Kommunisty.Games1
     {
         const string Brass="AD7E42", DarkBrass="604A33", Soot="151513", Ivory="FFE7B0";
 
-        void FieldHud(SliceGame g)
+        void FieldHud(SliceGame g,bool underAttack,bool lowLife)
         {
             bool field=g.OnRoad||g.Arena, tutorial=g.Id=="03.10", primed=tutorial;
             bool mold=g.Mushroom||g.Chapter==12, learned=g.Flow.Campaign.Skills.Contains("turbo");
@@ -43,7 +43,7 @@ namespace Kommunisty.Games1
             Box(0,717,1280,3,sick?Leaf:g.Capital?Gold:SupplyRed);
             // The portrait sits slightly above the rail, with a second keyline at the print edge.
             bool level=(g.Points>0||g.Unclaimed>0)&&g.CanInspect;
-            if(level){
+            if(level&&!underAttack){
                 float pulse=2.5f+2f*(float)Math.Sin(g.Time*5);
                 Box(9-pulse,598-pulse,120+2*pulse,120+2*pulse,"FFD46E77");
             }
@@ -56,9 +56,9 @@ namespace Kommunisty.Games1
             for(int i=0;i<Math.Min(g.GreenDoses,5);i++)
                 Blot(24+15*i,706,4,"B3E059");
             if(g.Lost)Box(16,605,106,106,"471A1AB5");
-            if(level)Box(85,603,39,26,Gold,"+"+Math.Max(g.Points,g.Unclaimed),17,Black,"stats");
+            if(level&&!underAttack)Box(85,603,39,26,Gold,"+"+Math.Max(g.Points,g.Unclaimed),17,Black,"stats");
             RankBar(g,accent);
-            if(!g.FieldAction&&g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
+            if(!underAttack&&!g.FieldAction&&g.Points>0&&g.CanInspect&&!g.PanelOpen&&g.OnRoad)
                 Box(862,20,216,44,Gold,"C   /   Улучшить   +"+g.Points,18,Black,"stats");
             float duration=g.Arena?3:g.MoldRoad?SliceGame.RamDuration:6;
             if(g.Chapter==12)Gauge(685,1,"Плесень",Leaf);
@@ -80,9 +80,11 @@ namespace Kommunisty.Games1
             bool needWater=g.BagAvailable&&!g.Lost&&g.Life<=g.MaxLife*.46f;
             bool useMoon=g.PreferMoon;
             string supplies=needWater?(useMoon?"2  /  САМОГОНКА":g.Drinks>0?"1  /  КИПЯТОК":"НАЙДИТЕ ЛЕЧЕНИЕ"):"ЗАПАСЫ";
-            Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
-                needWater?(useMoon?"quickMoon":g.Drinks>0?"quickWater":null):null);
-            Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
+            if(needWater||!underAttack)
+                Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
+                    needWater?(useMoon?"quickMoon":g.Drinks>0?"quickWater":null):null);
+            if(!underAttack)Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
+            else if(lowLife)Box(566,626,133,24,"852F27","МАЛО ОЗ",15,Cream);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
             if(g.MoonshineUnlocked)Slot(479,5,"2","quickMoon",g.CanDrinkMoon,useMoon,count:g.Medkits);
@@ -95,7 +97,7 @@ namespace Kommunisty.Games1
                 Box(725,625,303,26,g.CanPounce?Leaf:DarkBrass,
                     "X  /  НАСКОК"+(g.StrikeCooldown>0?"    "+g.StrikeCooldown.ToString("0.0")+" с":""),
                     16,g.CanPounce?Cream:Gold,"pounce");
-            }else Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
+            }else if(!underAttack)Box(725,626,293,24,null,"СПОСОБНОСТИ",15,"D6BC93");
             Slot(725,0,g.EarlyControls?"W/Space":"W","jump",field&&g.CanJump,!g.Grounded||g.Flow.Pending=="jump");
             if(g.EarlyControls)Slot(801,1,"Shift",null,false,g.SprintHeld);
             else Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");

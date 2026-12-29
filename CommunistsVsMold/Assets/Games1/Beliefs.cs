@@ -11,6 +11,7 @@ namespace Kommunisty.Games1
             internal int cards, forge, relics, spent, seed, branch, weaponKits;
             internal KitState kit;
             internal int doses; // Stored with the optional history, also rolled back with savedRun.
+            internal int charmOwned, charmActive;
             internal bool Extended=>(cards|forge|relics|spent|seed|branch|weaponKits)!=0;
             internal bool Empty => !Extended && (talents|rare|masters|papers|caches|talks|broken|cycle|wins|deals|orders)==0;
             internal string Pack() => string.Join(",",talents,rare,masters,papers,caches,talks,broken,cycle,wins,deals)
@@ -131,7 +132,7 @@ namespace Kommunisty.Games1
         internal int InfectionAfterDose=>(int)Math.Round(100*(LockedFace?1:ExposureAfter(Math.Min(99,GreenDoses+1))));
         float ExposureAfter(int doses)=>Math.Max(0,Math.Min(.96f,(Chapter-1+WorldX/Length)*.082f+doses*DosePercent*.01f+
             (Capital?.16f:Commune?-.12f:0)+Deals*.035f+Stains*.12f+(Capital?.04f*CountBits(run.branch):0)+(Mutant?.22f:0)));
-        internal int HealBonus=>RareHealing+(Commune?5:0)+(Gift(1)?2+(Commune&&Major(0)?2:0):0)+ForgeHeal+(HasCard(Clinic)?6:0)+(HasCard(Reserve)?8:0)+(Relic(3)?5:0);
+        internal int HealBonus=>CharmWaterBonus+RareHealing+(Commune?5:0)+(Gift(1)?2+(Commune&&Major(0)?2:0):0)+ForgeHeal+(HasCard(Clinic)?6:0)+(HasCard(Reserve)?8:0)+(Relic(3)?5:0);
         int roadCashVictories;
 
         void PayVictory(Foe e){

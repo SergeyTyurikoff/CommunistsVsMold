@@ -34,7 +34,7 @@ namespace Kommunisty.Games1
                 if(!ok)throw new InvalidOperationException("254 "+step);
             }
             var road=Wave234Road(data,"10.03","mosin",MurinoEast);
-            Require(road.Goal==MurinoEnd&&road.Goal-road.WorldX==2600,"extended courtyard");
+            Require(road.Goal==MurinoEnd&&road.Goal-road.WorldX==3260,"extended courtyard");
             Require(road.ActiveCanopies.Any(deck=>deck.Height>=380)&&road.Giant!=null,"high route and giant");
             Require(road.Enemies.Any(e=>e.Strain==FoeStrain.Sniper&&e.Rise>0)&&
                 road.Enemies.Any(e=>e.Strain==FoeStrain.Commander),"group roles");

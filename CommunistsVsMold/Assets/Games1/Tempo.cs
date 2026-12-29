@@ -108,10 +108,11 @@ namespace Kommunisty.Games1
             Touchdown=Math.Max(0,Touchdown-dt);
             if(!DoubleEnabled)return;
             // Keep the landing edge visible. Look up before reaching the next ledge.
-            float target=Math.Max(0,Height-211+Math.Max(0,velocity)*.092f);
+            // Keep the opened pit floor above the fixed lower HUD.
+            float target=StationPitOpen&&Height<0?Height:Math.Max(0,Height-211+Math.Max(0,velocity)*.092f);
             CameraLift+=(target-CameraLift)*(1-(float)Math.Exp(-dt*(target>CameraLift?12f:8f)));
             CameraLift=Math.Max(Height-291,Math.Min(Height+18,CameraLift));
-            if(CameraLift<.1f)CameraLift=0;
+            if(Math.Abs(CameraLift)<.1f)CameraLift=0;
         }
 
         void PrepareCrowd(){

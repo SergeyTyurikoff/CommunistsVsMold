@@ -664,7 +664,7 @@ internal static class RouteChecks
                 Press("retry");Check(!g.UsedFog&&g.NeedFog&&g.Flow.Selected=="gas","reset fog");
             }
             if(road=="07.03")Check(!g.BagAvailable&&!g.Input("switch"),"seized equipment");
-            for(int tick=0;tick<fps*45&&g.Id==road&&g.OnRoad&&!g.Lost;tick++){
+            for(int tick=0;tick<fps*(road=="08.03"?56:45)&&g.Id==road&&g.OnRoad&&!g.Lost;tick++){
                 if(g.Height<0&&g.Grounded)g.Input("jump");
                 if(g.Life<=g.MaxLife-SliceGame.WaterHealing&&g.Drinks>0&&g.BagAvailable&&!g.PanelOpen)g.Input("quickWater");
                 if(road=="06.01"&&g.WorldX>g.Goal-800&&g.Life<=g.MaxLife-18&&g.Drinks>0&&g.BagAvailable)g.Input("quickWater");
@@ -791,7 +791,7 @@ internal static class RouteChecks
         Check(moving>=20&&debris>=8,"moving surfaces and props");
         Console.WriteLine($"{fps} fps: {moving} moving, {debris} breakables, {platforms} platforms ({links} links) on {platformRoutes.Count} routes, {spoken.Count} speaking scenes");
         Check(visited.Count==103,"missing scenes "+visited.Count);
-        Check(distances[1]==6*1280&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
+        Check(distances[1]==SliceGame.HallEnd-220&&distances[4]>=8*1280&&distances[2]>=10*1280&&distances[3]>=11*1280,"short route");
         Press("restart");Check(g.WorldX==220&&g.Supply==""&&!g.Flow.FoundSecret&&g.Flow.Campaign.Items.Count==0,"reset");
         Press("chapter4");Check(g.Id=="04.01"&&g.Charge==1&&!g.Flow.Campaign.ThirstActive&&g.Flow.Campaign.Skills.Contains("turbo"),"station select");
         Press("restart");Wait(3.9f);Press("next");Frame();

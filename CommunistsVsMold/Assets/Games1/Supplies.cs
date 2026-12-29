@@ -44,7 +44,7 @@ namespace Kommunisty.Games1
         private void SetSupplyPanel(SupplyPanel panel)
         {
             supplyPanel = panel;
-            PickingReserve = WorkshopOpen = KitPage = false;
+            PickingReserve = WorkshopOpen = KitPage = CharmPage = false;
         }
 
         private void ResetBag()

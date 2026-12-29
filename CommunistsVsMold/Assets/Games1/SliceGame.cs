@@ -102,7 +102,7 @@ namespace Kommunisty.Games1
         public bool OnRoad => goal>0;
         public bool Active => !Lost && !Flow.Done && (OnRoad || Id==SliceFlow.Shawarma || Flow.Pending.Length>0);
         public float Goal => goal;
-        public int Length => Chapter>=9?LastEnd:Chapter>=6?LineEnd:Chapter==1 ? HallEnd : Chapter==2 ? 13700 : Chapter==3 ? 14500 : Chapter==5 ? RoofEnd : StationEnd;
+        public int Length => Chapter>=9?LastEnd:Chapter>=6?LineEnd:Chapter==1 ? HallEnd : Chapter==2 ? SquareRoadEnd : Chapter==3 ? ExhibitionRoadEnd : Chapter==5 ? RoofEnd : StationEnd;
         float goal, origin, checkpointLife;
         float callUntil;
         internal string SoundCue => Chapter>=9?LastSound:Chapter>=6?LineSound:Chapter==5 ? RoofSound : OnRoad ? null :
@@ -113,7 +113,7 @@ namespace Kommunisty.Games1
         float slide,flash,dash,change,velocity,hitDelay;
         bool trialHit;
         public SliceGame(CampaignData data) { Flow=new SliceFlow(data); ResetStage(); }
-        public const int GalleryEnd=2820, BoilerEnd=5400, HallEnd=7900;
+        public const int GalleryEnd=2820, BoilerEnd=5400, HallEnd=8440, SquareRoadEnd=14420, ExhibitionRoadEnd=15280;
         public bool AtIntro => Id=="01.01"||Id=="01.02"||Id=="01.03";
         public bool Cinematic => !Active&&!Lost&&!Flow.Done&&!Flow.Campaign.NeedsIntroChoice;
         public float BeatDuration => Id switch {
@@ -149,9 +149,9 @@ namespace Kommunisty.Games1
         };
         public int Destination => Id switch {
             "01.05"=>GalleryEnd, "01.06"=>BoilerEnd, "01.08"=>HallEnd,
-            "02.02"=>Kettle,"02.03"=>9900,"02.08"=>13700,
+            "02.02"=>Kettle,"02.03"=>9900,"02.08"=>SquareRoadEnd,
             "03.01"=>3200,"03.03"=>5800,"03.04"=>8250,"03.07"=>9900,
-            "03.12"=>12500,"03.13"=>14500,
+            "03.12"=>12500,"03.13"=>ExhibitionRoadEnd,
             "04.01"=>3380,"04.02"=>7360,"04.03"=>StationEnd,"05.01"=>RoofSchool,"05.02"=>RoofPatrol,"05.03"=>RoofEnd,_=>Chapter>=9?LastDestination(Id):LineDestination(Id)
         };
 
@@ -250,6 +250,7 @@ namespace Kommunisty.Games1
             if(Chapter>=9)BeginLast();
             PrepareTactics();
             ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();SpaceRoadWater();ResetBreakables();PrepareFixtures();
+            AddFinalStretch();
             PrepareFoeLevels();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;PrepareRush();}
         }
@@ -535,6 +536,7 @@ namespace Kommunisty.Games1
             ReloadStep(dt);
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}
             MoveClock(dt);
+            TickCharms(dt);
             if(Talking&&(LineLeft-=dt)<=0)NextLine();
             ShowStep(dt);ScoreBeat(dt);
             if(ShawarmaWon){
@@ -609,6 +611,7 @@ namespace Kommunisty.Games1
                 HallSealTaken=true;
                 MarkMove(Id=="01.05"?"ПРОПУСК  ·  ЖИВ":Id=="01.06"?"ПРОПУСК  ·  ВООРУЖЁН":"ПРОПУСК  ·  ОСОБО ЖИВ",1.5f);
             }
+            BossAid(next);
             EncounterStep(dt,next);
             if(Id=="03.13"&&RoadRam&&beforeContact<3&&Scattered>=3){
                 Reward(3);

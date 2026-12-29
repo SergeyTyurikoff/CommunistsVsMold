@@ -40,6 +40,7 @@ namespace Kommunisty.Games1
                 "05.02"=>!g.Bounced?"T    /    Плесневый подскок":g.Echo>0?"W    /    Перепрыгните волну":"Бегите к броневагону",
                 "05.03"=>g.EngineAlive?"Остановите мини-поезд":g.EngineHP==0?"Перешагните через поезд":"Пройдите расчёт",_=>"Вперёд"
             };
+            objective=g.StretchObjective??objective;
             if(g.Chapter==1&&g.WorldX<g.Goal){
                 // The guide sprints out of view, then reappears beyond each checkpoint.
                 float start=g.Id=="01.05"?220:g.Id=="01.06"?SliceGame.GalleryEnd:SliceGame.BoilerEnd;
@@ -259,6 +260,7 @@ namespace Kommunisty.Games1
                     continue;
                 }
                 if(e.Health==0){
+                    DrawParasiteHostWarning(g,e,x,e.Foot);
                     PrintBurst(fall,e.Knock,e.Foot,(int)e.World,g.EarlyControls?Math.Max(1f,e.DeathForce):e.DeathForce,e.DetachedArm);
                     HitInk(e,x);
                     MoldFlecks(g,e,x);

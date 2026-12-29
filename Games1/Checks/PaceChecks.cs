@@ -207,7 +207,7 @@ namespace Kommunisty.Games1
             st.Advance(.02f,0,null,null,0,0,false);
             void VerifyOldGate(string scene){
                 var current=bossRun.Checkpoint();
-                string body=current.Substring(0,current.LastIndexOf('|')).Replace("|9060|","|6860|");
+                string body=current.Substring(0,current.LastIndexOf('|')).Replace("|"+LastStart(scene)+"|","|6860|");
                 var old=new SliceGame(data);
                 Expect(body.Contains("|6860|")&&old.RestoreCheckpoint(body+"|"+CheckpointChecksum(body).ToString("X8"))
                     &&old.Id==scene&&old.Checkpoint()==current,"legacy gate "+scene);

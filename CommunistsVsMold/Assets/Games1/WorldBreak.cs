@@ -30,14 +30,20 @@ namespace Kommunisty.Games1
         int nextDeckBlast;
 
         internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
+        const float DeepPitWidth=328f, DeepPitBottom=-96f, DeepPitWarningTime=.8f;
         internal float PitLeft=>Id switch{
             "01.06"=>4100f,"02.03"=>6400f,"02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
-            "04.03"=>8410f,"06.01"=>3720f,"07.03"=>3420f,"08.03"=>13140f,"09.03"=>origin+2180f,_=>-1f
+            "04.03"=>8410f,"06.01"=>3720f,"07.03"=>3420f,"08.03"=>13140f,"09.03"=>origin+2180f,
+            "10.03"=>origin+1500f,_=>-1f
         };
-        internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:210f);
+        internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:Id is ("09.03" or "10.03")?DeepPitWidth:210f);
         internal bool HasStationPit=>!InVault&&OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
+        internal bool HasDeepPit=>Id is ("09.03" or "10.03")&&HasStationPit;
+        internal float PitBottom=>HasDeepPit?DeepPitBottom:StationPitBottom;
         internal bool StationPitOpen {get;private set;}
         internal float StationPitAge=>Time-stationPitBrokenAt;
+        internal bool DeepPitWarning=>HasDeepPit&&StationPitOpen&&!deepPitGroupSpawned;
+        bool deepPitGroupSpawned;
         float stationPitBrokenAt;
         int earlyPitDamage;
         float earlyPitImpactAt=-10;
@@ -46,7 +52,7 @@ namespace Kommunisty.Games1
         internal const int EarlyDeckLimit=12,EarlyPitLimit=24;
         internal int EarlyShotDamage=>Flow.Selected=="obrez"?4:Flow.Selected=="pistol"?3:4;
         internal bool WithinStationPit(float x)=>x>=PitLeft&&x<=PitRight;
-        internal float RoadSupport(float x)=>StationPitOpen&&HasStationPit&&WithinStationPit(x)?StationPitBottom:0f;
+        internal float RoadSupport(float x)=>StationPitOpen&&HasStationPit&&WithinStationPit(x)?PitBottom:0f;
 
         bool TryStationPitExit(float from,float to,out float edge){
             edge=to<from?PitLeft:PitRight;
@@ -80,7 +86,10 @@ namespace Kommunisty.Games1
                 (shot?!shotPit:Time-earlyPitImpactAt>=.45f)){
                 shotPit=true;if(!shot)earlyPitImpactAt=Time;
                 earlyPitDamage=Math.Min(EarlyPitLimit,earlyPitDamage+amount);
-                if(earlyPitDamage>=EarlyPitLimit){StationPitOpen=true;stationPitBrokenAt=Time;Collapses++;}
+                if(earlyPitDamage>=EarlyPitLimit){
+                    StationPitOpen=true;stationPitBrokenAt=Time;Collapses++;
+                    if(HasDeepPit)OpenDeepPitSteps();
+                }
             }
             foreach(var deck in ActiveCanopies){
                 if(!deck.Solid||world+radius<deck.Left||world-radius>deck.Right)continue;
@@ -160,6 +169,7 @@ namespace Kommunisty.Games1
         }
 
         bool FreeSpot(float x){
+            if(HasDeepPit&&x>PitLeft-54f&&x<PitRight+54f)return false;
             foreach(var p in Fixtures)if(Math.Abs(p.World-x)<119)return false;
             foreach(var p in RoadCrates)if(Math.Abs(p.World-x)<126)return false;
             foreach(var p in streetScenery)if(Math.Abs(p.World-x)<108)return false;
@@ -230,7 +240,7 @@ namespace Kommunisty.Games1
             }
         }
         void StepFixtures(float next,float dt){
-            if(EarlyControls&&!EarlyPitCollected&&StationPitOpen&&WithinStationPit(next)&&Height<=StationPitBottom+.5f){
+            if(EarlyControls&&!HasDeepPit&&!EarlyPitCollected&&StationPitOpen&&WithinStationPit(next)&&Height<=StationPitBottom+.5f){
                 EarlyPitCollected=true;Reward(8);TryAddWater();MarkMove("ТАЙНИК  +8 мон.",1.2f);
             }
             foreach(var p in Fixtures){
@@ -244,6 +254,18 @@ namespace Kommunisty.Games1
             }
             if(Dashing||Sliding||Mushroom||Ram>0)
                 SmashAt(next,588-Height,Ram>0?112:42,Facing,!Dashing);
+            if(DeepPitWarning&&StationPitAge>=DeepPitWarningTime)SpawnDeepPitGroup();
+        }
+
+        void SpawnDeepPitGroup(){
+            float center=(PitLeft+PitRight)*.5f;
+            int count=Enemies.Length;
+            var enemies=new Foe[count+2];
+            Array.Copy(Enemies,enemies,count);
+            enemies[count]=new Foe((int)(center-44f),Foe.Courier){Active=true,Rise=PitBottom,Scale=FigureScale};
+            enemies[count+1]=new Foe((int)(center+44f),Foe.Spitter){Active=true,Rise=PitBottom,Scale=FigureScale};
+            Enemies=enemies;
+            deepPitGroupSpawned=true;
         }
     }
 

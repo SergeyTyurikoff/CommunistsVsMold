@@ -4,7 +4,7 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        public const int StationEnd=11580;
+        public const int StationEnd=12300;
         public const float ShotDuration=.23f, BossX=1030;
         internal const float SingleOilWindup=.95f, PairedOilWindup=1.08f;
         internal const float SingleOilRadius=91, PairedOilRadius=64;
@@ -212,6 +212,8 @@ namespace Kommunisty.Games1
             PlatformStep(next,dt);
             FollowHeight(dt,priorVelocity,next);
             WorldX=next;
+            BossAid(next);
+            SpoilsStep(next,dt);
             if(Mushroom&&pos>=875&&Height<145){
                 HeldWorld=SliceStage.Hold(this);
                 AwardRelic(0);FileReport();

@@ -34,6 +34,7 @@ namespace Kommunisty.Games1
             int pounces=activeSegment?savedPounces:PounceHistory;
             if(route!=0||pounces!=0||Array.Exists(uses,n=>n>0))
                 body+="|m:"+route+","+string.Join(",",uses)+(pounces>0?","+pounces.ToString(CultureInfo.InvariantCulture):"");
+            if(extra.charmOwned!=0)body+="|a:"+(extra.charmOwned|(extra.charmActive<<4));
             if(Pack.Reserve>=0)body+="|r:"+Pack.SavePair();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
@@ -59,6 +60,11 @@ namespace Kommunisty.Games1
             if(newCurve&&fields[fields.Length-1].StartsWith("r:",StringComparison.Ordinal)){
                 if(!PackGrid.ReadPair(fields[fields.Length-1].Substring(2),out reserve,out partner)||reserve<0)
                     return false;
+                Array.Resize(ref fields,fields.Length-1);
+            }
+            int charms=0;
+            if(newCurve&&fields[fields.Length-1].StartsWith("a:",StringComparison.Ordinal)){
+                if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),255,out charms)||!ValidCharms(charms))return false;
                 Array.Resize(ref fields,fields.Length-1);
             }
             int[] uses=null;
@@ -119,17 +125,21 @@ namespace Kommunisty.Games1
             bool tea=(flags & CheckpointTea)!=0;
             bool foundSecret = (flags & CheckpointSecret) != 0;
             int chapter=ChapterOf(scene);
-            if((scene==SliceFlow.Shawarma||scene==SliceFlow.ShawarmaMeal)&&position==6860)
+            if((scene==SliceFlow.Shawarma||scene==SliceFlow.ShawarmaMeal)&&(position==6860||position==9060))
                 position=LastStart(scene);
             // Old saves store the exact boundary, never an arbitrary mid-level position.
             if(chapter>=6&&chapter<=8){
                 int boundary=LineStart(scene);
-                if((boundary==WagonExit&&(position==4650||position==10360||position==Beta152WagonExit))||
+                if((boundary==WagonExit&&(position==4650||position==10360||position==15660||position==Beta152WagonExit))||
                    (boundary==SquareBags&&(position==3550||position==7880))||
-                   (boundary==SquareExit&&(position==5100||position==10080||position==11340))||
-                   (boundary==HollandExit&&(position==6890||position==9920||position==Beta152HollandExit)))
+                   (boundary==SquareExit&&(position==5100||position==10080||position==11340||position==14440))||
+                   (boundary==HollandExit&&(position==6890||position==9920||position==14020||position==Beta152HollandExit)))
                     position=boundary;
             }
+            int previous = Previous264Boundary(scene);
+            if (previous>0 && position==previous) position=chapter==5?RoofStart(scene):LastStart(scene);
+            if (scene=="04.06" && position==11580)position=StationEnd;
+            if (scene=="04.07" && position>=11580 && position<=12125)position+=StationEnd-11580;
             if (chapter == 10 && position == LegacyMurinoStart(scene)) position = LastStart(scene);
             if ((tea&&!foundSecret) || chapter<1||chapter>12||
                 (chapter==5 && (position!=RoofStart(scene) || road && scene!="05.01" && scene!="05.02" && scene!="05.03" || done&&road)) ||
@@ -149,7 +159,7 @@ namespace Kommunisty.Games1
             Pack.SetPair(reserve,partner);
             ImportWeaponUsage(uses);squareRoute=route;PounceHistory=pounces;
             TeaTaken=tea;
-            run=restored;run.kit=kit;run.doses=doses;growth=stats;
+            run=restored;run.kit=kit;run.doses=doses;run.charmOwned=charms&15;run.charmActive=charms>>4;growth=stats;
             Upgrades=prints;
             WorldX = position;
             Life = life;
@@ -187,9 +197,9 @@ namespace Kommunisty.Games1
                 int destination = scene switch
                 {
                     "01.05" => GalleryEnd, "01.06" => BoilerEnd, "01.08" => HallEnd,
-                    "02.02" => Kettle, "02.03" => 9900, "02.08" => 13700,
+                    "02.02" => Kettle, "02.03" => 9900, "02.08" => SquareRoadEnd,
                     "03.01" => 3200, "03.03" => 5800, "03.04" => 8250, "03.07" => 9900,
-                    "03.12" => 12500, "03.13" => 14500,
+                    "03.12" => 12500, "03.13" => ExhibitionRoadEnd,
                     "04.01" => 3380, "04.02" => 7360, "04.03" => StationEnd,
                     "05.01"=>RoofSchool,"05.02"=>RoofPatrol,"05.03"=>RoofEnd,
                     _ => ChapterOf(scene)>=9?LastDestination(scene):LineDestination(scene)
@@ -207,7 +217,7 @@ namespace Kommunisty.Games1
                 "04.07" => position >= StationEnd && position <= StationEnd - 360 + 905,
                 _ => position <= (scene[1] switch
                 {
-                    '1' => HallEnd, '2' => 13700, '3' => 14500, _ => StationEnd
+                    '1' => HallEnd, '2' => SquareRoadEnd, '3' => ExhibitionRoadEnd, _ => StationEnd
                 })
             };
         }

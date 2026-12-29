@@ -153,13 +153,15 @@ namespace Kommunisty.Games1
             Box(457, 385, 170, 35, null, g.XPNeeded == 0 ? "Макс. уровень" : $"Опыт {g.LevelXP} / {g.XPNeeded}", 16);
             Box(633, 385, 172, 40, Black, $"Свободные очки  {g.Points}", 16, g.Points > 0 ? Gold : Cream);
             Box(811, 385, 128, 40, Black, "Esc / Закрыть", 16, Gold, "close");
+            Stroke(519,425,519,606,2,DarkBrass);
 
             void Stat(int y, string title, int rank, string current, string benefit, string action)
             {
                 bool available = g.CanRaiseStat(rank);
                 Box(341, y, 598, 50, "372D25");
                 Box(345, y, 160, 50, null, title, 20, Cream);
-                Box(508, y, 74, 50, null, $"{rank}/{SliceGame.StatCap}", 16, Gold);
+                Blot(519,y+25,4,available?Gold:DarkBrass);
+                Box(527, y, 54, 50, null, $"{rank}/{SliceGame.StatCap}", 16, Gold);
                 Box(585, y, 99, 50, null, current, 18, Cream);
                 Box(688, y, 189, 50, null, rank == SliceGame.StatCap ? "Максимум" : benefit, 16, Gold);
                 Box(886, y + 4, 49, 42, available ? Gold : DarkBrass, "+", 29,

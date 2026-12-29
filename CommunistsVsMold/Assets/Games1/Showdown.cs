@@ -72,6 +72,7 @@ namespace Kommunisty.Games1
 
         // A successful evasive move earns one strong reply. It never gates normal damage.
         void DodgeReply(float duration=1.25f){
+            if(ActiveCharm(2))charmCounter=2.2f;
             if(!RivalActive||Duel||Shield||Riposte>0||RiposteHit>.12f||Lost)return;
             Riposte=RiposteSpan=duration;
             SoundMark("g1_reply");

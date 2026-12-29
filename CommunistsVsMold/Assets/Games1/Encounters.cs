@@ -50,8 +50,9 @@ namespace Kommunisty.Games1
             public bool Active, Crew;
             internal bool FieldFoe, Cloudpants;
             internal float FieldDelay, FieldReadyAt = -1f, FieldFollowUpAt;
+            internal readonly int PlacedX;
             public Foe(int x,int style) {
-                World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
+                PlacedX=x; World=x; Style=style; Health=MaxHealth=style switch{Brute=>5,Spitter or 1 or 2=>3,_=>2};
             }
 
             public void CancelPounce()
@@ -394,7 +395,7 @@ namespace Kommunisty.Games1
                 if(ArmedMold&&e.Kind==LastKind.Plain&&e.Health>0&&!e.Dormant&&Math.Abs(next-e.World)<e.Width+40&&
                     612-Height>e.Top+6&&612-Height-201*FigureScale<e.Foot){
                     Damage(e,e.Health);
-                    if(e.Health==0)Scattered++;
+                    if(e.Health==0&&e.Strain!=FoeStrain.Parasite)Scattered++;
                 }
                 if(e.FieldFoe&&e.Health>0){
                     if(e.FieldReadyAt<0&&Math.Abs(next-e.World)<660f)e.FieldReadyAt=Time+e.FieldDelay;
@@ -422,6 +423,8 @@ namespace Kommunisty.Games1
                 EnemyStep(e,next,dt);
                 if(!hopping)e.World=KeepBelowRoad(previous,e.World,rise,e.Rise-rise);
             }
+            // Damage can arm a host during this pass. A hatch joins the next pass.
+            if(dt>0f&&ParasiteRoad)HatchParasite(next);
         }
 
         void HurtPlayer(Foe e,int amount,bool canSlide) =>
@@ -434,7 +437,7 @@ namespace Kommunisty.Games1
             DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
-            Life=Math.Max(lifeFloor,Life-Incoming(amount+attackBonus));
+            Life=Math.Max(lifeFloor,Life-CharmGuard(Incoming(amount+attackBonus)));
             ContactLoss=Lost;
             hitDelay=1;
             if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&!Exhibition&&!Training&&Id!="03.12"&&
@@ -599,14 +602,16 @@ namespace Kommunisty.Games1
 
         bool TryStartPounce(Foe e,float player,float distance)
         {
+            bool parasite=e.Strain==FoeStrain.Parasite;
+            float reach=parasite?ParasitePounceReach:PounceReach+(e.Rise>0?108:0);
             if(!e.PounceEnabled || !OnRoad || Arena || Training || Duel || Lost ||
                 e.Kind!=LastKind.Plain || e.Walker || e.Ceiling || e.Crew || e.Dormant ||
                 e.TacticRole>TacticRank.Regular || e.Tactic!=TacticPhase.Pursue ||
                 e.Cooldown>0 || e.Windup>0 || e.Sprint>0 || e.Rise<0 || e.Rise>345 || e.DeckFalling ||
-                distance>PounceReach+(e.Rise>0?108:0) || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
+                distance>reach || Height!=0 || !GroundedAt(player) || !Visible(e) || Hidden(e))
                 return false;
 
-            if(LateCombatRoute&&(!LateFieldCombat||Talking||distance<108))return false;
+            if(LateCombatRoute&&(!LateFieldCombat||Talking||!parasite&&distance<108))return false;
             if(FieldAttackBusy(e,player))return false;
             float target=Math.Max(origin,Math.Min(e.FieldFoe ? FieldRight : goal,player));
             if(RoadWaveFoe(e)&&!WavePounceRoute(e,target))return false;
@@ -626,7 +631,7 @@ namespace Kommunisty.Games1
             e.Direction=target>=e.World?1:-1;
             e.PounceFromX=e.World;e.PounceFromY=e.Rise;
             e.PounceX=target;
-            e.PounceLeft=e.PounceWindupSpan=PounceWindupTime*WarningScale;
+            e.PounceLeft=e.PounceWindupSpan=(parasite?ParasitePounceWindup:PounceWindupTime)*WarningScale;
             e.PounceProgress=0;
             e.PounceWindup=true;
             return true;
@@ -676,6 +681,8 @@ namespace Kommunisty.Games1
 
         void StepPounce(Foe e,float player,float dt)
         {
+            bool parasite=e.Strain==FoeStrain.Parasite;
+            float flight=parasite?ParasitePounceFlight:PounceFlightTime;
             if(e.PounceImpact>0){
                 e.PounceImpact=Math.Max(0,e.PounceImpact-dt);
                 e.PounceProgress=1-e.PounceImpact/PounceRecoveryTime;
@@ -691,14 +698,14 @@ namespace Kommunisty.Games1
                 dt-=e.PounceLeft;
                 e.PounceWindup=false;
                 e.PounceFlight=true;
-                e.PounceLeft=PounceFlightTime;
+                e.PounceLeft=flight;
             }
 
             e.PounceLeft=Math.Max(0,e.PounceLeft-dt);
-            float t=1-e.PounceLeft/PounceFlightTime;
+            float t=1-e.PounceLeft/flight;
             e.PounceProgress=t;
             e.World=e.PounceFromX+(e.PounceX-e.PounceFromX)*t;
-            e.Rise=(1-t)*(e.PounceFromY+PounceArc*t);
+            e.Rise=(1-t)*(e.PounceFromY+(parasite?ParasitePounceArc:PounceArc)*t);
             if(e.PounceLeft>0)return;
 
             e.World=e.PounceX;
@@ -709,7 +716,7 @@ namespace Kommunisty.Games1
             e.Cooldown=1.25f;
             EndFieldAttack(e);
             if(Math.Abs(player-e.PounceX)<=PounceRadius && e.Rise==0 && Height==0 && GroundedAt(player))
-                HurtPlayer(e,LateFieldCombat&&!Talking?12:8,false);
+                HurtPlayer(e,parasite?6:LateFieldCombat&&!Talking?12:8,parasite);
         }
 
         void StepFoeHop(Foe e,float dt){
@@ -748,11 +755,16 @@ namespace Kommunisty.Games1
             e.Cooldown=Math.Max(0,e.Cooldown-dt);
             e.HopWait=Math.Max(0,e.HopWait-dt);
             if(e.Hop>0){StepFoeHop(e,dt);return;}
+            if(e.Strain==FoeStrain.Parasite&&!ParasiteRoad){e.CancelPounce();return;}
             if(e.PounceWindup || e.PounceFlight || e.PounceImpact>0){
                 StepPounce(e,player,dt);
                 return;
             }
             if(e.Stagger>0)return;
+            if(e.Strain==FoeStrain.Parasite){
+                StepParasite(e,player,d,distance,dt);
+                return;
+            }
             if(e.Strain==FoeStrain.Sniper){
                 StepSniper(e,player,d,distance,dt);
                 return;
@@ -1159,6 +1171,7 @@ namespace Kommunisty.Games1
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             int hit=(power==0?RoadPower:power)*(ArmedMold?(Chapter==12?3:4):1);
+            if(!TwinScene)hit=CharmStrike(hit,weapon);
             // Apply the body-shot limit after the Mushroom damage multiplier.
             if(weapon&&!headshot&&Flow.Selected=="mosin"&&RifleRoadCombat&&e.MaxHealth>1&&e.Health>=e.MaxHealth)
                 hit=Math.Min(hit,e.Health-1);
@@ -1176,7 +1189,10 @@ namespace Kommunisty.Games1
             else if(rival)hit=ReplyDamage(hit,e.Health,e.MaxHealth,e.World,shawarma?e.Foot-ShawarmaHeight*.5f:e.Foot-138,floor);
             int previousHealth=e.Health;
             e.Health=Math.Max(floor,e.Health-hit);
-            if(e.Health<previousHealth)HitBlood(e);
+            if(e.Health<previousHealth){
+                HitBlood(e);
+                if(weapon)CharmShot(e);
+            }
             if(e.PounceWindup || (e.Health==0 && e.PounceEnabled)){
                 e.CancelPounce();
                 e.Cooldown=Math.Max(e.Cooldown,.78f);
@@ -1193,6 +1209,10 @@ namespace Kommunisty.Games1
                 };
             e.Sprint=e.Windup=0;
             ReleaseArm(e);
+            if(ParasiteRoad&&IsParasiteHost(e)){
+                e.ParasiteHatchAt=Time+ParasiteHatchDelay;
+                seedSound=Math.Max(seedSound,.15f);
+            }
             if(e==vaultMimic)PayoutVaultMimic();
             if(e.Strain==FoeStrain.Explosive)ExplodeFoe(e);
             if(e.NoReward)return;

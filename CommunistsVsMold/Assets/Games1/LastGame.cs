@@ -26,26 +26,27 @@ namespace Kommunisty.Games1
             internal int ChiefShots=>LockedPhase==1?7:LockedPhase==2?5:3;
             internal bool NoReward, LowBounce;
         }
-        internal const int MurinoEast = 4610, MurinoEnd = 7210, MineGate = 8810, MineExit = 10380;
+        internal const int MurinoEast = 4610, MurinoEnd = 7870, MineGate = 9470, MineExit = 11040;
+        internal const int PalaceExit=9720, CartStart=5820, CartEnd=8540, MirrorStart=4300, QuarryExit=5580;
         // Every pair is also the save point on entry and the exact boundary on exit.
         static int LastStart(string scene)=>scene switch {
             "09.01" or "10.01" or "11.01" or "12.01"=>220,
-            "09.02"=>3200,"09.03"=>4660,SliceFlow.Shawarma or SliceFlow.ShawarmaMeal=>9060,
+            "09.02"=>3200,"09.03"=>4660,SliceFlow.Shawarma or SliceFlow.ShawarmaMeal=>PalaceExit,
             "10.02"=>2080,"10.03"=>MurinoEast,"10.04" or "10.05"=>MurinoEnd,
             "10.06" or "10.07" or "10.08"=>MineGate,
             _ when scene.StartsWith("10.",StringComparison.Ordinal)=>MineExit,
-            "11.02" or "11.03"=>2840,"11.04" or "11.05" or "11.06"=>5100,"11.07"=>7820,
-            "12.02" or "12.03"=>2120,"12.04" or "12.05" or "12.06"=>3650,
-            "12.07" or "12.08"=>4930,_=>-1
+            "11.02" or "11.03"=>2840,"11.04" or "11.05" or "11.06"=>CartStart,"11.07"=>CartEnd,
+            "12.02" or "12.03"=>2120,"12.04" or "12.05" or "12.06"=>MirrorStart,
+            "12.07" or "12.08"=>QuarryExit,_=>-1
         };
         static int LastDestination(string scene)=>scene switch{
-            "09.01"=>3200,"09.02"=>4660,"09.03"=>9060,
-            SliceFlow.Shawarma=>9980,
+            "09.01"=>3200,"09.02"=>4660,"09.03"=>PalaceExit,
+            SliceFlow.Shawarma=>PalaceExit+920,
             "10.01"=>2080,"10.02"=>MurinoEast,"10.03"=>MurinoEnd,"10.05"=>MineGate,"10.08"=>MineExit,
-            "11.01"=>2840,"11.03"=>5100,"11.06"=>7820,
-            "12.01"=>2120,"12.03"=>3650,"12.06"=>4930,_=>0
+            "11.01"=>2840,"11.03"=>CartStart,"11.06"=>CartEnd,
+            "12.01"=>2120,"12.03"=>MirrorStart,"12.06"=>QuarryExit,_=>0
         };
-        internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:9060):Chapter==10?MineExit:Chapter==11?7820:4930;
+        internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:PalaceExit):Chapter==10?MineExit:Chapter==11?CartEnd:QuarryExit;
         internal bool Duel=>Id=="12.06"&&OnRoad;
         internal bool TwinScene=>Chapter==12&&string.CompareOrdinal(Id,"12.04")>=0;
         internal bool LockedFace=>Flow.Campaign.Form!=CampaignForm.Normal;

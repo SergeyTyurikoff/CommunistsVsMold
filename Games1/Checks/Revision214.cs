@@ -74,7 +74,7 @@ namespace Kommunisty.Games1
             var cart=new SliceGame(data);
             cart.Flow.RestoreCheckpoint("11.03","mosin",false,false);
             cart.ResetStage();cart.WorldX=LastStart("11.03");cart.StartRoad();
-            Check(cart.Mounted&&cart.Stones.Length==3,"cart road");
+            Check(cart.Mounted&&cart.Stones.Length==5&&cart.Stones[4]>cart.Stones[3],"extended cart road");
             float stone=cart.Stones[0]-cart.CameraX;
             Check(cart.AimFire(stone,572)&&cart.Stones[0]==0&&cart.Stones[1]>0&&cart.Ram<=0,"blast stone without ram");
             Console.WriteLine("PASS 214 arch club keyboard/mouse, cart stones, medicine, save/retry/reset, arsenal, crowd capacity and aerial landings 15/30/60");

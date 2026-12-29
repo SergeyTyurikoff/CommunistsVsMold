@@ -79,6 +79,7 @@ namespace Kommunisty.Games1
             if(dash<=0&&!(low&&Sliding))return false;
             if(RivalActive)DodgeReply();
             if(DoubleEnabled&&dodgeWindow>0&&SlowLeft<=0){
+                if(ActiveCharm(2))charmCounter=2.2f;
                 dodgeWindow=0;SlowLeft=HasCard(Strike)?.53f:.39f;PerfectCount++;
                 MarkMove("В ПОСЛЕДНИЙ МИГ",.75f);
             }

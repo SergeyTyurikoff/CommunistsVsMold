@@ -5,12 +5,13 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
-        internal enum FoeStrain { None, FloatingSpore, Explosive, Guarded, Summoner, Sapper, Medic, Climber, Commander, Sniper, Absorber }
+        internal enum FoeStrain { None, FloatingSpore, Explosive, Guarded, Summoner, Sapper, Medic, Climber, Commander, Sniper, Absorber, Parasite }
 
         public sealed partial class Foe
         {
             internal FoeStrain Strain;
             internal float Hover, StrainTime, StrainFlash, CompanionTime;
+            internal float ParasiteHatchAt;
             internal Fixture BroodPoster;
             internal bool Absorbed;
             internal bool Braced => Strain == FoeStrain.Guarded && StrainTime > 0;
@@ -27,6 +28,55 @@ namespace Kommunisty.Games1
         const float FloatingWindup = .64f, FloatingCooldown = 1.88f, FloatingShotSpeed = 435f;
         const float CompanionDuration = 3.2f;
         internal const int CompanionCount = 2;
+        internal const float ParasiteHatchDelay = .60f;
+        const float ParasiteScale = .32f, ParasiteSpeed = 402f;
+        const float ParasitePounceReach = 230f, ParasitePounceWindup = .32f, ParasitePounceFlight = .28f;
+        const float ParasitePounceArc = 224f;
+
+        bool ParasiteRoad => Id is ("10.02" or "10.03") && OnRoad && !Training && !Arena &&
+            !Exhibition && !RivalActive && !InVault && !Talking && !Lost && !Flow.Done;
+
+        // Offsets are measured at placement in BeginLast, before movement or knockback.
+        internal bool IsParasiteHost(Foe e)
+        {
+            int offset = Id switch { "10.02" => 1040, "10.03" => 1241, _ => 0 };
+            return offset != 0 && e.Kind == LastKind.Hood && e.Strain == FoeStrain.None &&
+                !e.Reinforcement && !e.Crew && !e.NoReward && e.PlacedX == (int)origin + offset;
+        }
+
+        void HatchParasite(float player)
+        {
+            Foe host = null;
+            foreach (var e in Enemies)
+            {
+                if (e.Health > 0 || e.ParasiteHatchAt <= 0f || Time < e.ParasiteHatchAt) continue;
+                host = e;
+                break;
+            }
+            if (host == null) return;
+
+            host.ParasiteHatchAt = 0f;
+            var parasite = new Foe((int)host.World, Foe.Courier) {
+                World = host.World, Rise = RoadSupport(host.World), Scale = ParasiteScale,
+                Kind = LastKind.Plain, Strain = FoeStrain.Parasite, Health = 2, MaxHealth = 2,
+                NoReward = true, PounceEnabled = true,
+                Direction = player >= host.World ? 1 : -1, Cooldown = .20f
+            };
+            var expanded = Enemies;
+            Array.Resize(ref expanded, expanded.Length + 1);
+            expanded[expanded.Length - 1] = parasite;
+            Enemies = expanded;
+        }
+
+        void StepParasite(Foe e, float player, float delta, float distance, float dt)
+        {
+            if (TryStartPounce(e, player, distance)) return;
+            e.Direction = delta >= 0f ? 1 : -1;
+            float step = Math.Min(ParasiteSpeed * dt, Math.Max(0f, distance - 55f));
+            float next = Math.Max(origin, Math.Min(goal, e.World + e.Direction * step));
+            e.Travel += Math.Abs(next - e.World);
+            e.World = next;
+        }
 
         void PrepareStrain(Foe e, int position)
         {
@@ -96,7 +146,7 @@ namespace Kommunisty.Games1
         internal Foe CommanderFor(Foe ally)
         {
             if (Id is not ("02.08" or "06.01" or "07.03" or "10.02" or "10.03") || InVault || ally.Kind != LastKind.Plain || ally.Health <= 0 ||
-                ally.Strain == FoeStrain.Commander || ally.Dormant || Entering(ally)) return null;
+                ally.Strain is (FoeStrain.Commander or FoeStrain.Parasite) || ally.Dormant || Entering(ally)) return null;
             return Array.Find(Enemies, e => e.Strain == FoeStrain.Commander && e.Health > 0 &&
                 !e.Dormant && !Entering(e) && e.Stagger <= 0f &&
                 Math.Abs(e.World - ally.World) <= 340f && Math.Abs(e.Rise - ally.Rise) <= 70f);
@@ -353,7 +403,8 @@ namespace Kommunisty.Games1
             if(e.Health<=0||e==vaultMimic||e.Walker||e.Crew||e.Dormant||
                 e.Kind is not (LastKind.Plain or LastKind.Hood or LastKind.Lizard))return;
             // A close fan stops a light opponent; the rifle gives a short, heavy stagger.
-            if(ArmedMold&&Chapter!=12)KickAway(e,WorldX,270);
+            if(e.Strain==FoeStrain.Parasite)KickAway(e,WorldX,150);
+            else if(ArmedMold&&Chapter!=12)KickAway(e,WorldX,270);
             else if(hit>RoadPower&&!RivalActive)KickAway(e,WorldX,e.Style==Foe.Brute?80:150);
             else if(Flow.Selected=="mosin"&&e.Style!=Foe.Brute)e.Stagger=Math.Max(e.Stagger,.20f);
         }
@@ -374,6 +425,10 @@ namespace Kommunisty.Games1
         static readonly int[] strikeCenters={270,244,258,245,279,240};
         bool StrainActor(SliceGame.Foe e,float x,bool flip)
         {
+            if(e.Strain==FoeStrain.Parasite){
+                DrawParasite(e,x,flip);
+                return true;
+            }
             if(e.Cloudpants){
                 Art("cloudpants",x,e.Foot,154,flip:flip,width:148);
                 return true;
@@ -422,6 +477,8 @@ namespace Kommunisty.Games1
 
         void StrainMarks(SliceGame g, SliceGame.Foe e, float x, float bar)
         {
+            if(g.IsParasiteHost(e))
+                Art("parasite264",x+8,e.Top+55,29,270,105,1290,859,width:35);
             bool warning = e.StrainTime > 0;
             string label;
             switch (e.Strain)
@@ -509,6 +566,27 @@ namespace Kommunisty.Games1
                     return;
             }
             Box(Math.Max(6, Math.Min(1102, x - 86)), bar - 26, 172, 26, warning ? Red : Black, label, 15, warning ? Cream : Gold);
+        }
+
+        void DrawParasite(SliceGame.Foe e, float x,bool flip)
+        {
+            float stride=(float)Math.Sin(e.Travel*.087f);
+            float stretch=e.PounceFlight?14:stride*6;
+            Art("parasite264",x,e.Foot+2,142-stretch,270,105,1290,859,flip,183+stretch);
+        }
+
+        // A separate corpse pass can call this when it bypasses StrainMarks.
+        void DrawParasiteHostWarning(SliceGame g, SliceGame.Foe host, float x, float foot)
+        {
+            if (host.ParasiteHatchAt <= 0f) return;
+            float progress = Unit(1f - (host.ParasiteHatchAt - g.Time) / SliceGame.ParasiteHatchDelay);
+            float y = foot - 24f;
+            float spread = 12f + 12f * progress;
+            Stroke(x - spread, y + 6f, x - 4f, y - 10f - 14f * progress, 5, Black);
+            Stroke(x + spread, y + 6f, x + 4f, y - 10f - 14f * progress, 5, Black);
+            Box(x - 7f, y - 13f, 14f, 15f, progress < .5f ? Lime : Sun);
+            Box(x - 23f, y + 12f, 46f, 7f, Black);
+            Box(x - 21f, y + 14f, 42f * progress, 3f, Sun);
         }
 
         void DrawFloatingAim(SliceGame g, SliceGame.Foe e)

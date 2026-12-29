@@ -120,6 +120,10 @@ namespace Kommunisty.Games1
                 Box(32,174,1216,52,null,g.Level==SliceGame.LevelCap?"Все постановления приняты":"Следующий выбор на уровне "+(g.Level+1),24,Gold);
                 Box(32,208,1216,35,null,"Усиления действуют до конца прохождения",18,Cream);
             }
+            for(int j=0;j<3&&g.Unclaimed>0;j++){
+                int card=34+j*409;
+                Stroke(card+190,158,card+190,169,2,Gold);
+            }
             int accepted=g.LastDraft;
             if(accepted>=0&&g.HasCard(accepted)){
                 string status=accepted==SliceGame.Reserve&&g.ReserveSpent?"ИЗРАСХОДОВАНО":"ПРИНЯТО";
@@ -136,7 +140,7 @@ namespace Kommunisty.Games1
             for(int i=0;i<2;i++){
                 string name=g.Capital?(i==0?"Рента  ·  +2 монеты за 3 победы":"Картель  ·  при 75 монетах сила +1"):
                     (i==0?"Бригада  ·  ещё +2 ОЗ от кипятка":"Круговая порука  ·  −12% урона");
-                string status=g.Major(i)?"★  ":g.CanMajor(i)?"+  ":!g.Commune&&!g.Capital?"Нужен путь   /   ":!g.Gift((g.Capital?4:1)+i)?"Нужен талант "+(i+2)+"   /   ":g.Level<7?"Ур. 7   /   ":"Ур. 9   /   ";
+                string status=g.Major(i)?"★  ":g.CanMajor(i)?"+  ":!g.Commune&&!g.Capital?"Нужен путь   /   ":!g.Gift((g.Capital?4:1)+i)?"Нужен талант "+(i+2)+"   /   ":"Ур. "+(i==0?7:9)+"   /   ";
                 Box(34+i*613,449,598,42,g.CanMajor(i)?Gold:g.Major(i)?Leaf:DarkBrass,status+name+(g.Capital?"   ·   +4%":""),
                     17,g.CanMajor(i)?Black:Ivory,g.CanMajor(i)?"major"+i:"panel");
             }

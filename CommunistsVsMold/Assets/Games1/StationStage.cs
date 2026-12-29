@@ -383,6 +383,7 @@ namespace Kommunisty.Games1
 
         void Battle(SliceGame g)
         {
+            Spoils(g);
             RailArena(g);
             foreach(var roof in g.ActiveCanopies)DrawCanopy(g,roof);
             worldEnd=marks.Count;

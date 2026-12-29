@@ -65,6 +65,11 @@ namespace Kommunisty.Games1
                 stage.OpeningTitle(game.Time);
                 return stage.marks;
             }
+            // Use the live attack window so the road HUD can return to normal between blows.
+            bool underAttack=(game.OnRoad||game.Arena)&&!game.Training&&!game.Exhibition&&!game.TwinScene&&!game.PanelOpen&&!game.Lost&&!game.Flow.Done&&
+                (game.Arena&&!game.Talking||game.RivalActive&&!game.Talking||game.Hurt>0||game.StunLeft>0||
+                 (game.Giant is { Hp: > 0 } titan&&(titan.Wind>0||titan.Swing>0)));
+            bool lowLife=(game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f;
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
             stage.HazardSignals(game);
@@ -101,13 +106,13 @@ namespace Kommunisty.Games1
             int hudStart=stage.marks.Count;
             stage.ChapterPrint(game);
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
-            else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game);
+            else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game,underAttack,lowLife);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
-            if((game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f){
+            if(lowLife&&!underAttack){
                 string aid=!game.BagAvailable?"":game.PreferMoon?"    2 · Самогонка":game.Drinks>0?"    1 · Кипяток":"    Найдите лечение";
                 stage.Box(349,79,582,33,"931D19","У Ленина заканчивается жизнь!"+aid,18,"FFF3C9");
             }
-            if(game.OnRoad||game.Arena)stage.ChainBadge(game);
+            if((game.OnRoad||game.Arena)&&!underAttack)stage.ChainBadge(game);
             if(game.Cinematic&&!game.TwinScene)stage.Box(0,716,1280*game.Time/game.BeatDuration,4,Gold);
             if(game.Lost)stage.LossPrint(game,game.Attempt);
             if(game.PanelOpen)foreach(var m in stage.marks)m.action=null;
@@ -118,10 +123,10 @@ namespace Kommunisty.Games1
                 stage.DrawIncursion(game);
                 if(!game.Talking){
                     stage.DrawShow(game);
-                    stage.StylePrint(game,motion);
+                    if(!underAttack)stage.StylePrint(game,motion);
                 }
                 stage.DrawShowdown(game);
-                stage.MovePrint(game);
+                if(!underAttack)stage.MovePrint(game);
             }
             if(game.CanSkip)stage.Box(968,84,290,36,Black,"Пропустить   /   Backspace",17,Gold,"skip");
             stage.QuickRack(game);

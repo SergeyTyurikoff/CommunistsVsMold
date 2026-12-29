@@ -100,6 +100,8 @@ namespace Kommunisty.Games1
         // All existing actions, including "master", continue down the caller's input path.
         internal bool MarketInput(string key)
         {
+            if(CharmInput(key))return true;
+            if(CharmPage)return false;
             if(KitInput(key))return true;
             if(ReserveInput(key))return true;
             if(InventoryOpen&&key!=null&&key.StartsWith("pack:",StringComparison.Ordinal)){
@@ -186,7 +188,8 @@ namespace Kommunisty.Games1
             if(!g.InventoryOpen)return;
             g.SyncPack();
             Box(0,0,1280,720,g.StoreOpen?"100B09BB":"100B0948",key:"close");
-            if(g.StoreOpen&&g.KitPage)KitShop(g);
+            if(g.CharmPage)CharmShop(g);
+            else if(g.StoreOpen&&g.KitPage)KitShop(g);
             else if(g.StoreOpen&&g.WorkshopOpen)MarketWorkshop(g);
             else if(g.StoreOpen){
                 string merchant=(g.Guest,g.CurrentMerchant) switch{
@@ -197,13 +200,13 @@ namespace Kommunisty.Games1
                 };
                 MarketFrame(15,merchant,$"В кошельке   {g.Coins} мон.");
                 int right=GoodsX+GoodsWidth-GoodsCell;
-                MarketSupply(g,GoodsX,90,false);
-                MarketSupply(g,right,90,true);
-                MarketPrint(g,GoodsX,188,SliceGame.PowerPrint,"Печать силы","+1 к урону оружия","buyPower");
-                MarketPrint(g,right,188,SliceGame.LongDash,"Длинный рывок","+33% к длине рывка","buyDash");
-                MarketPrint(g,GoodsX,286,SliceGame.GuardPrint,"Печать защиты","−25% урона от врагов","buyGuard");
-                MarketMaster(g,right,286);
-                for(int i=0;i<4;i++)MarketRareOffer(g,i%2==0?GoodsX:right,384+98*(i/2),SliceGame.MarketRares[i]);
+                MarketSupply(g,GoodsX,112,false);
+                MarketSupply(g,right,112,true);
+                MarketPrint(g,GoodsX,210,SliceGame.PowerPrint,"Печать силы","+1 к урону оружия","buyPower");
+                MarketPrint(g,right,210,SliceGame.LongDash,"Длинный рывок","+33% к длине рывка","buyDash");
+                MarketPrint(g,GoodsX,308,SliceGame.GuardPrint,"Печать защиты","−25% урона от врагов","buyGuard");
+                MarketMaster(g,right,308);
+                for(int i=0;i<4;i++)MarketRareOffer(g,i%2==0?GoodsX:right,402+88*(i/2),SliceGame.MarketRares[i]);
                 Box(38,574,576,20,MarketInk,g.SetStatus(false),14,g.HerbalSynergy?MarketGold:MarketCut);
                 Box(38,597,576,20,MarketInk,g.SetStatus(true),14,g.TravelSynergy?MarketGold:MarketCut);
                 Box(38,621,283,33,g.BazaarHerbalist?MarketPine:MarketSlate,g.BazaarHerbalist?"Травница  ·  сбор и оберег":$"Травница  ·  с гл. {SliceGame.HerbalistChapter}, разговор E",15,MarketIvory,g.BazaarHerbalist?"guest1":"panel");
@@ -212,6 +215,15 @@ namespace Kommunisty.Games1
                 Box(331,660,283,29,MarketInk,g.Guest==0?"I    /    Оставить только рюкзак":"←    К лавочнику",16,MarketGold,g.Guest==0?"bag":"guest0");
             }
             MarketBag(g);
+            if(g.StoreOpen){
+                ShelfTab(38,"ПРИПАСЫ","marketGoods",!g.CharmPage&&!g.WorkshopOpen&&!g.KitPage);
+                ShelfTab(232,"АМУЛЕТЫ  "+g.EquippedCharms+" / 2","charms",g.CharmPage);
+                ShelfTab(426,"ОРУЖИЕ","marketWeapons",g.WorkshopOpen);
+            }else Box(1036,73,170,28,MarketPine,"АМУЛЕТЫ  "+g.EquippedCharms+" / 2",15,MarketIvory,"charms");
+
+            void ShelfTab(int x,string label,string key,bool active){
+                Box(x,77,187,27,active?MarketGold:MarketSlate,label,15,active?MarketInk:MarketIvory,active?"panel":key);
+            }
         }
 
         void PaperSlot(SliceGame g,int x,int y,string caption,int id,bool reserve=false){
@@ -384,9 +396,9 @@ namespace Kommunisty.Games1
 
         private void MarketWorkshop(SliceGame g){
             MarketFrame(15,"МАСТЕРСКАЯ",$"В кошельке   {g.Coins} мон.");
-            Box(38,80,576,33,MarketInk,"На оружие устанавливается одно улучшение.",16,MarketIvory);
+            Box(38,106,576,20,MarketInk,"На оружие устанавливается одно улучшение.",14,MarketIvory);
             for(int id=0;id<SliceGame.GunCount;id++){
-                int y=120+id*126;
+                int y=129+id*123;
                 string item=SliceGame.Equipment[id];
                 int mastery=g.MasterPriceFor(item),kit=g.WorkshopPrice(id);
                 bool can=g.CanTuneWeapon(item);
@@ -434,7 +446,7 @@ namespace Kommunisty.Games1
             Box(x, y, GoodsCell, 88, MarketCut);
             Box(x + 2, y + 2, GoodsCell - 4, 84, MarketInk);
             // All stock remains visible in one panel, with a matching icon on each card.
-            int kind=(y-90)/98*2+(x==GoodsX?0:1);
+            int kind=(y>=402?6+(y-402)/88*2:(y-112)/98*2)+(x==GoodsX?0:1);
             int inset=kind>=6?48:4;
             Box(x+inset,y+4,GoodsCell-inset-4,23,titlePaper,title,kind>=6?15:17,MarketInk);
             if(kind==0)HudIcon(4,x+24,y+55,28);
