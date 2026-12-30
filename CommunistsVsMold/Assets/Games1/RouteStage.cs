@@ -115,6 +115,13 @@ namespace Kommunisty.Games1
             ribbonObjective=objective;
             ribbonHint=g.Training||g.Nearest!=null&&g.Nearest.World<g.WorldX?hint:
                 g.DoubleEnabled?(g.RushResult>0?"":g.Id=="02.03"?"W × 2   Двойной прыжок     S   Спуститься":""):null;
+            if(g.Id=="02.03"&&g.MustClear&&g.RushResult==0&&g.WorldX<g.Goal-240)
+                ribbonHint="Выстойте в раше и откройте проход";
+            if(g.Id=="08.01"&&!g.UsedGust)
+                ribbonHint=g.Flow.Selected=="conductor"?"Подойдите к врагу и ударьте бортпроводницей":
+                    "Возьмите бортпроводницу из панели оружия";
+            if(g.Id=="10.02"&&Array.Exists(g.Enemies,e=>e.ParasiteHatchAt>g.Time&&Math.Abs(e.World-g.WorldX)<320f))
+                ribbonHint="Из носителя выйдет паразит. Отойдите";
             if(g.HallChoice)ribbonHint="Прыгните за печатью или пройдите внизу";
             if(g.Baggage&&!g.Stamp&&!g.Cover&&g.WorldX<SliceGame.Luggage)
                 ribbonHint="При проверке спрячьтесь за тележкой   ·   "+(int)Math.Ceiling((SliceGame.Luggage-g.WorldX)/100f)+" м";

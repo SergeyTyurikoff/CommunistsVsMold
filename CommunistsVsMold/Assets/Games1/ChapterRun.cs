@@ -12,7 +12,7 @@ namespace Kommunisty.Games1
         {
             internal SliceGame World;
             internal Soundscape Sounds;
-            internal string Cue;
+            internal string Cue, SaveNotice;
             internal float Cut;
             internal int Cursor, Tab, Folio;
             internal string BookOrigin;
@@ -43,8 +43,9 @@ namespace Kommunisty.Games1
             PracticeMode=Saved||back=="pause";
             RoutePage=Saved?SliceGame.ChapterOf(SavedScene):1;
             RouteOrders=0;
-            if(Saved){
-                var saved=new SliceGame(data);
+            if(back=="pause")RouteOrders=Game.OrderMask;
+            else if(Saved){
+                var saved=new SliceGame(data){Difficulty=Difficulty};
                 if(saved.RestoreCheckpoint(checkpoint))RouteOrders=saved.OrderMask;
             }
             Show("chapters",Chapters[RoutePage-1]);
@@ -52,7 +53,7 @@ namespace Kommunisty.Games1
         void StartRun(){
             var next=CreateGame(Chapters[RoutePage-1]);
             if(next==null||next.Chapter!=RoutePage)return;
-            campaignReturn??=new ReturnPoint{World=Game,Sounds=sounds,Cue=lastCue,Cut=CutLeft,
+            campaignReturn??=new ReturnPoint{World=Game,Sounds=sounds,Cue=lastCue,Cut=CutLeft,SaveNotice=ManualSaveNotice,
                 Cursor=padIndex,Tab=tab,Folio=folio,BookOrigin=returnTo};
             Game=next;
             // Do not initialise a road or grant an item from the following chapter.
@@ -66,6 +67,7 @@ namespace Kommunisty.Games1
         void ReturnToRoute(){
             var p=campaignReturn;
             Game=p.World;sounds=p.Sounds;lastCue=p.Cue;CutLeft=p.Cut;
+            ManualSaveNotice=p.SaveNotice;
             tab=p.Tab;folio=p.Folio;returnTo=p.BookOrigin;padIndex=p.Cursor;
             campaignReturn=null;
             Show("chapters",Chapters[RoutePage-1]);

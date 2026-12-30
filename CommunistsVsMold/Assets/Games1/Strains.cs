@@ -578,9 +578,14 @@ namespace Kommunisty.Games1
 
         void DrawParasite(SliceGame.Foe e, float x,bool flip)
         {
-            float stride=(float)Math.Sin(e.Travel*.087f);
-            float stretch=e.PounceFlight?14:stride*6;
-            Art("parasite264",x,e.Foot+2,142-stretch,270,105,1290,859,flip,183+stretch);
+            if(e.PounceFlight){
+                Art("parasite284",x,e.Foot+2,108,897,87,1485,407,flip,197);
+            }else if(e.PounceWindup){
+                Art("parasite284",x,e.Foot+2,116,117,148,607,451,flip,184);
+            }else{
+                float stride=(float)Math.Sin(e.Travel*.087f);
+                Art("parasite264",x,e.Foot+2,142-stride*6,270,105,1290,859,flip,183+stride*6);
+            }
         }
 
         // A separate corpse pass can call this when it bypasses StrainMarks.

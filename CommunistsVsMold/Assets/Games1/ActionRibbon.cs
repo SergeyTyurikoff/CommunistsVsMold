@@ -44,8 +44,8 @@ namespace Kommunisty.Games1
                     }
                 }
                 Box(334, 15, 658, 54, Red);
-                Box(342, 19, 258, 37, null, g.CrossWarning>0?"С ДВУХ СТОРОН!":g.LateSurge?"НАТИСК!":"ЗОМБИ-РАШ",
-                    g.CrossWarning>0?24:29, g.CrossWarning>0?Gold:Cream);
+                Box(342, 19, 258, 37, null, g.CrossWarning>0?"С ДВУХ СТОРОН!":g.LateSurge?"НАТИСК!":g.Id=="02.03"?"ПЕРЕЖИВИТЕ РАШ":"ЗОМБИ-РАШ",
+                    g.CrossWarning>0?24:g.Id=="02.03"?23:29, g.CrossWarning>0?Gold:Cream);
                 double seconds = g.RushLeft > 0 && !float.IsInfinity(g.RushLeft) ? Math.Ceiling(g.RushLeft) : 0;
                 RibbonCaption(604, 20, 124, 34, seconds.ToString("0") + " с", 25, 16, Black, Gold);
                 RibbonCaption(732, 20, secret ? 148 : 252, 34, g.RushKills >= g.RushQuota ? "ПРЕМИЯ  +" + (4 + g.Difficulty * 2) : "До премии   " + (g.RushQuota - g.RushKills),

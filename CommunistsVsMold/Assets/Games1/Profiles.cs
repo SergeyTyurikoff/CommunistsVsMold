@@ -82,24 +82,39 @@ namespace Kommunisty.Games1
         // Settings and records are shared. Each slot contains its own checksummed checkpoint.
         static readonly Encoding ProfileUtf8=new UTF8Encoding(false,true);
         const int FirstSlotField=7;
+        const int FirstTailField=FirstSlotField+3;
+
+        static int ProfileVersion(string header)=>header switch{
+            "G1"=>1,"G2"=>2,"G3"=>3,"G4"=>4,"G5"=>5,"G6"=>6,_=>0
+        };
+        static int TimesField(string[] fields,int version){
+            int tail=fields.Length-(version==6?4:1);
+            return tail>=FirstTailField&&fields[tail].IndexOf('~')>=0?tail:FirstTailField;
+        }
 
         // PlayerPrefs remains authoritative. Keep the last confirmed profile outside
         // the preferences file so a torn write cannot take both copies with it.
-        static bool CompleteProfile(string payload){
+        static bool CompleteProfile(string payload,bool allowSplitSlots=true){
             if(string.IsNullOrEmpty(payload)||payload.Length>65536)return false;
             var p=payload.Split('|');
-            if(p[0]!="G5"&&p[0]!="G6")return p.Length>=4&&p[0].StartsWith("G"); // legacy and future readers own their formats
-            if(p.Length!=(p[0]=="G6"?14:11)||!p[10].Contains("~"))return false;
+            int version=ProfileVersion(p[0]);
+            if(version==0)return p.Length>=4&&p[0].StartsWith("G",StringComparison.Ordinal);
+            if(version<5)return p.Length>=(version==4?FirstTailField:version+3);
+            int times=TimesField(p,version);
+            if((!allowSplitSlots&&times!=FirstTailField)||p.Length!=times+(version==6?4:1))return false;
+            int divider=p[times].IndexOf('~');
+            if(divider<=0||divider==p[times].Length-1)return false;
             bool Range(int index,int limit)=>int.TryParse(p[index],out int value)&&value>=0&&value<=limit;
             return Range(1,100)&&Range(2,1)&&Range(3,2)&&Range(4,2)&&ValidKeys(UpgradeKeys(p[6]))&&
-                (p.Length==11||Range(11,100)&&Range(12,100)&&Range(13,100));
+                (version==5||Range(times+1,100)&&Range(times+2,100)&&Range(times+3,100));
         }
         static string BackupStamp(string payload){
             using var sha=System.Security.Cryptography.SHA256.Create();
             return Convert.ToBase64String(sha.ComputeHash(ProfileUtf8.GetBytes(payload)));
         }
         internal static void MirrorProfile(string path,string payload){
-            if(!CompleteProfile(payload)||!(payload.StartsWith("G5|")||payload.StartsWith("G6|")))return;
+            if(!CompleteProfile(payload,allowSplitSlots:false)||
+                !(payload.StartsWith("G5|",StringComparison.Ordinal)||payload.StartsWith("G6|",StringComparison.Ordinal)))return;
             string temp=path+".writing";
             var bytes=ProfileUtf8.GetBytes(BackupStamp(payload)+"\n"+payload);
             using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None)){
@@ -111,26 +126,27 @@ namespace Kommunisty.Games1
         }
         internal static string RecoverProfile(string primary,string path){
             if(CompleteProfile(primary))return primary;
-            var file=new FileInfo(path);
-            if(!file.Exists||file.Length>131072)return primary;
-            var text=File.ReadAllText(path,Encoding.UTF8);
-            int separator=text.IndexOf('\n');
-            if(separator!=44)return primary;
-            var payload=text.Substring(separator+1);
-            return CompleteProfile(payload)&&text.Substring(0,separator)==BackupStamp(payload)?payload:primary;
+            try{
+                var file=new FileInfo(path);
+                if(!file.Exists||file.Length>131072)return primary;
+                var text=File.ReadAllText(path,ProfileUtf8);
+                int separator=text.IndexOf('\n');
+                if(separator!=44)return primary;
+                var payload=text.Substring(separator+1);
+                return CompleteProfile(payload,allowSplitSlots:false)&&text.Substring(0,separator)==BackupStamp(payload)?payload:primary;
+            }catch(IOException){return primary;}
+            catch(UnauthorizedAccessException){return primary;}
+            catch(DecoderFallbackException){return primary;}
         }
 
         void RestoreProfile(string payload){
             var p=payload.Split('|');
-            int version=p[0] switch {"G1"=>1,"G2"=>2,"G3"=>3,"G4"=>4,"G5"=>5,"G6"=>6,_=>0};
+            int version=ProfileVersion(p[0]);
             if(version==0)return;
             string Field(int i)=>i<p.Length?p[i]:null;
 
-            const int firstTailField=FirstSlotField+3;
-            int suffixLength=version==6?4:version==5?1:0;
-            int extra=p.Length-firstTailField-suffixLength;
-            bool splitSlot=version>=4&&extra>0&&(version==4||p[firstTailField+extra].IndexOf('~')>=0);
-            int times=firstTailField+(splitSlot?extra:0);
+            int times=version>=5?TimesField(p,version):FirstTailField;
+            int extra=(version==4?p.Length:times)-FirstTailField;
             if(version>=5&&!string.IsNullOrEmpty(Field(times)))LoadTimes(p[times]);
             if(version>=3&&!string.IsNullOrEmpty(Field(5)))LoadRecord(p[5]);
 
@@ -147,7 +163,7 @@ namespace Kommunisty.Games1
 
             var keys=UpgradeKeys(Field(6));
             if(ValidKeys(keys))Bindings=keys;
-            if(splitSlot)RestoreSplitSlots(p,extra);
+            if(extra>0)RestoreSplitSlots(p,extra);
             else{
                 for(int i=0;i<slots.Length;i++)RestoreSlot(i,Field(FirstSlotField+i));
             }
@@ -195,13 +211,17 @@ namespace Kommunisty.Games1
             if(encoded.Length>512)return false;
             try{
                 string decoded=ProfileUtf8.GetString(Convert.FromBase64String(encoded));
-                var savedGame=new SliceGame(data){Difficulty=Difficulty};
-                if(!savedGame.RestoreCheckpoint(decoded))return false;
+                if(!ReadCheckpoint(decoded,out label))return false;
                 value=decoded;
-                label=savedGame.Id;
                 return true;
             }catch(FormatException){return false;}
             catch(DecoderFallbackException){return false;}
+        }
+        bool ReadCheckpoint(string value,out string label){
+            var savedGame=new SliceGame(data){Difficulty=Difficulty};
+            bool restored=savedGame.RestoreCheckpoint(value);
+            label=restored?savedGame.Id:null;
+            return restored;
         }
         static int ReadChannelVolume(string value)=>int.TryParse(value,out int volume)&&volume>=0&&volume<=100?volume:DefaultChannelVolume;
         void SelectSlot(int slot){
@@ -209,6 +229,13 @@ namespace Kommunisty.Games1
         }
         void Store(){
             if(InPractice)return;
+            if(checkpoint!=slots[Slot]){
+                if(!ReadCheckpoint(checkpoint,out var label)){
+                    SelectSlot(Slot);
+                    return;
+                }
+                SavedScene=label;
+            }
             slots[Slot]=checkpoint;Labels[Slot]=SavedScene;
             string Pack(int i)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(slots[i]??""));
             bool hasMix=MusicVolume!=DefaultChannelVolume||VoiceVolume!=DefaultChannelVolume||EffectsVolume!=DefaultChannelVolume;

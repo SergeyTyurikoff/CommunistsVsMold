@@ -79,8 +79,8 @@ namespace Kommunisty.Games1
             if(!g.Tracking&&!shooting)return 0;
             float gripX=g.X+(x-g.X)*scale;
             float gripY=foot+(y-foot)*scale;
-            float targetX=g.Tracking?g.CursorX:g.ImpactX;
-            float targetY=g.Tracking?g.CursorY:g.ImpactY;
+            float targetX=shooting?g.ImpactX:g.CursorX;
+            float targetY=shooting?g.ImpactY:g.CursorY;
             return Math.Atan2(targetY-gripY,Math.Max(1,(targetX-gripX)*side))-(shooting?ShotKick(g):0);
         }
 

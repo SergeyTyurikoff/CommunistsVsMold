@@ -114,9 +114,14 @@ namespace Kommunisty.Games1
             bool bottle=Drinks==0&&Medkits==0&&CanAddMoonshine;
             if(!bottle&&!CanAddWater)return;
             float spot=Arena?next-42:Mounted?next+72:next+105;
-            // The Medusa pursuit scrolls at CartLimit until the fight ends.
-            float right=Arena?CameraX+845:Id=="11.06"?CartLimit:goal-48;
             float left=Arena?CameraX+100:origin+25;
+            float right=Arena?CameraX+845:goal-48;
+            if(!Arena&&Chapter>=9){
+                left=origin;
+                right=LastFightRight(Enemies[0]);
+                // Keep it ahead of the cart or on the player's side of the boss.
+                if(!Mounted&&(!ShawarmaFight||next<=Enemies[0].World))spot=next-42;
+            }
             spot=Math.Max(left,Math.Min(right,spot));
             spoilsDrops.Add(new SpoilsDrop(spot,bottle?SpoilsKind.Medkit:SpoilsKind.Water,null));
             bossAidUsed=true;

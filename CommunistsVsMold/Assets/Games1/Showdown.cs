@@ -39,9 +39,10 @@ namespace Kommunisty.Games1
         bool RivalTelegraph => Duel ? MirrorThreat :
             Arena ? WaveWarning>0 || OilFlight>0 || StationStrike.Lead>0 :
             EngineAlive ? EngineWarning || ReturnWarning :
-            RivalActive && Enemies.Length==1 && Enemies[0].Health>0 &&
-                (Enemies[0].CloseStrike.Lead>0 || Enemies[0].LockedPhase!=0 ||
-                 Enemies[0].Cooldown>0 && Enemies[0].Cooldown<.48f);
+            RivalActive && Enemies.Length==1 && Enemies[0] is { Health: >0 } rival &&
+                !WaitingForLastLine(rival) &&
+                (rival.CloseStrike.Lead>0 || LastBossPreparing(rival) ||
+                 rival.Kind==LastKind.Medusa && MedusaClosing(rival));
 
         internal bool CombatTelegraph {
             get {

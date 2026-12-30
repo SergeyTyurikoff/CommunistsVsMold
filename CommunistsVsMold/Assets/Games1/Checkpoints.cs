@@ -34,7 +34,9 @@ namespace Kommunisty.Games1
             int pounces=activeSegment?savedPounces:PounceHistory;
             if(route!=0||pounces!=0||Array.Exists(uses,n=>n>0))
                 body+="|m:"+route+","+string.Join(",",uses)+(pounces>0?","+pounces.ToString(CultureInfo.InvariantCulture):"");
-            if(extra.charmOwned!=0)body+="|a:"+(extra.charmOwned|(extra.charmActive<<4));
+            // Equipment can change without altering the checkpoint's inventory or coin balance.
+            int activeCharms=run.charmActive&extra.charmOwned;
+            if(extra.charmOwned!=0)body+="|a:"+(extra.charmOwned|(activeCharms<<4));
             if(Pack.Reserve>=0)body+="|r:"+Pack.SavePair();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
@@ -170,8 +172,11 @@ namespace Kommunisty.Games1
 
             if (road)
                 StartRoad();
-            else if (Arena)
+            else if (Arena){
                 BeginBattle(false);
+                // A restored fight keeps the health recorded at its checkpoint.
+                Life=checkpointLife=life;
+            }
             else if (scene == "01.11")
                 Emit(400,905,true);
             else if(scene=="08.04"&&done){
@@ -186,6 +191,8 @@ namespace Kommunisty.Games1
                 if(done){Flow.Next();WorldX=220;ResetArena();ResetRoof();}
             }
 
+            // Scene setup may change the active loadout. Keep the saved reserve for later use.
+            Pack.SetPair(reserve,partner);
             return true;
         }
 

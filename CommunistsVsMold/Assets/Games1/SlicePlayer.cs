@@ -216,11 +216,14 @@ namespace Kommunisty.Games1
             public readonly List<StageImage> Images=new List<StageImage>();
             public readonly List<Text> Labels=new List<Text>();
             public int UsedImages, UsedLabels;
+            int visibleImages, visibleLabels;
 
             public void Begin()=>UsedImages=UsedLabels=0;
             public void End(){
-                for(int i=UsedImages;i<Images.Count;i++)Images[i].enabled=false;
-                for(int i=UsedLabels;i<Labels.Count;i++)Labels[i].enabled=false;
+                for(int i=UsedImages;i<visibleImages;i++)Images[i].enabled=false;
+                for(int i=UsedLabels;i<visibleLabels;i++)Labels[i].enabled=false;
+                visibleImages=UsedImages;
+                visibleLabels=UsedLabels;
             }
             // Disabled pooled graphics otherwise keep Unity texture references alive.
             public void CollectLiveArt(HashSet<Texture> keep){
@@ -853,9 +856,8 @@ namespace Kommunisty.Games1
         struct AndroidContact
         {
             public int Id;
-            public bool Began, Down, SafeStart;
+            public bool Began, Down;
             public Vector2 Position, Start;
-            public bool CanClaim=>Began&&SafeStart;
         }
 
         struct AndroidStick
@@ -865,6 +867,9 @@ namespace Kommunisty.Games1
         }
 
         readonly List<AndroidContact> androidContacts=new List<AndroidContact>(10);
+#if !ENABLE_INPUT_SYSTEM && ENABLE_LEGACY_INPUT_MANAGER
+        HashSet<int> legacySafeFingers=new HashSet<int>(), nextLegacySafeFingers=new HashSet<int>();
+#endif
         readonly HashSet<int> claimedAndroidContacts=new HashSet<int>();
         readonly Queue<AndroidCommand> touchCommands=new Queue<AndroidCommand>(16);
         AndroidStick moveStick, aimStick;
@@ -891,6 +896,10 @@ namespace Kommunisty.Games1
             touchCommands.Clear();
             touchButtonCommand=null;
             touchOption=-1;
+#if !ENABLE_INPUT_SYSTEM && ENABLE_LEGACY_INPUT_MANAGER
+            legacySafeFingers.Clear();
+            nextLegacySafeFingers.Clear();
+#endif
             waitTouchNeutral|=waitForRelease;
         }
 
@@ -921,29 +930,39 @@ namespace Kommunisty.Games1
                 int id=touch.touchId.ReadValue();
                 if(!held&&!began&&packFinger!=id)continue;
                 down|=held;
-                pressed|=began;
                 Vector2 start=touch.startPosition.ReadValue();
+                if(!touchVisible.Contains(start))continue;
+                pressed|=began;
                 androidContacts.Add(new AndroidContact{
-                    Id=id,Began=began,Down=held,SafeStart=touchVisible.Contains(start),
+                    Id=id,Began=began,Down=held,
                     Position=Local(touch.position.ReadValue()),
                     Start=Local(start)
                 });
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
+            // Legacy reports the current position only. Keep safe starts while
+            // their contacts are present, including when a finger leaves the safe area.
+            nextLegacySafeFingers.Clear();
             for(int i=0;i<Input.touchCount;i++){
                 var touch=Input.GetTouch(i);
                 touched=true;
+                if(touch.phase==UnityEngine.TouchPhase.Canceled)continue;
                 bool held=touch.phase!=UnityEngine.TouchPhase.Ended;
-                if(touch.phase==UnityEngine.TouchPhase.Canceled||!held&&packFinger!=touch.fingerId)continue;
+                int id=touch.fingerId;
+                if(!held&&packFinger!=id)continue;
                 down|=held;
                 bool began=touch.phase==UnityEngine.TouchPhase.Began;
+                if(!(began?touchVisible.Contains(touch.position):legacySafeFingers.Contains(id)))continue;
+                if(held)nextLegacySafeFingers.Add(id);
                 pressed|=began;
                 Vector2 local=Local(touch.position);
                 androidContacts.Add(new AndroidContact{
-                    Id=touch.fingerId,Began=began,Down=held,SafeStart=touchVisible.Contains(touch.position),
-                    Position=local,Start=local
+                    Id=id,Began=began,Down=held,Position=local,Start=local
                 });
             }
+            var previousSafeFingers=legacySafeFingers;
+            legacySafeFingers=nextLegacySafeFingers;
+            nextLegacySafeFingers=previousSafeFingers;
 #endif
             return touched;
         }
@@ -961,7 +980,7 @@ namespace Kommunisty.Games1
             }
             // A finger can acquire a control only where it began.
             foreach(var candidate in androidContacts){
-                if(!candidate.Down||!candidate.CanClaim||!area.Contains(candidate.Start)||
+                if(!candidate.Down||!candidate.Began||!area.Contains(candidate.Start)||
                     !claimedAndroidContacts.Add(candidate.Id))continue;
                 finger=candidate.Id;
                 contact=candidate;
@@ -985,7 +1004,7 @@ namespace Kommunisty.Games1
 
         bool AndroidButtonPressed(Rect area){
             foreach(var contact in androidContacts)
-                if(contact.CanClaim&&area.Contains(contact.Start)&&claimedAndroidContacts.Add(contact.Id))return true;
+                if(contact.Began&&area.Contains(contact.Start)&&claimedAndroidContacts.Add(contact.Id))return true;
             return false;
         }
 
@@ -1003,15 +1022,21 @@ namespace Kommunisty.Games1
                 return true;
             }
             if(touched&&!packFinger.HasValue&&!compareGesture&&picked>=0)CancelPackDrag();
-            if(session.Screen==null&&game.InventoryOpen&&androidContacts.Count>1){
+            int comparisonFingers=0;
+            if(session.Screen==null&&game.InventoryOpen){
+                foreach(var touch in androidContacts)
+                    if(touch.Down)comparisonFingers++;
+            }
+            if(comparisonFingers>1){
                 // The first finger fixes the left comparison card. The second previews,
                 // never buys, sells, drops or equips. Consume both releases as well.
                 if(!compareGesture){
-                    int first=picked;
-                    if(first<0)foreach(var touch in androidContacts){
-                        if(!touch.CanClaim)continue;
-                        first=game.Pack.At(SliceGame.GridCell(touch.Start.x,touch.Start.y));
-                        if(first>=0)break;
+                    int first=-1;
+                    foreach(var touch in androidContacts){
+                        if(!touch.Down)continue;
+                        if(touch.Id==packFinger&&!touch.Began){first=picked;break;}
+                        if(first<0&&touch.Began)
+                            first=game.Pack.At(SliceGame.GridCell(touch.Start.x,touch.Start.y));
                     }
                     CancelPackDrag();packFinger=null;compareGesture=true;
                     if(first>=0)game.PackPin=first;
@@ -1025,7 +1050,7 @@ namespace Kommunisty.Games1
                 key=null;action=null;return true;
             }
             if(compareGesture){
-                if(!androidTouchDown){compareGesture=false;game.PackHover=-1;}
+                if(comparisonFingers==0){compareGesture=false;game.PackHover=-1;}
                 key=null;action=null;return true;
             }
             if(packFinger.HasValue){
@@ -1051,7 +1076,7 @@ namespace Kommunisty.Games1
             }
             if(!session.CanAim){
                 foreach(var contact in androidContacts){
-                    if(!contact.CanClaim||!OnCanvas(contact.Start))continue;
+                    if(!contact.Began||!OnCanvas(contact.Start))continue;
                     if(TouchSettings&&ChangeLayout(contact.Start))break;
                     action=Hit(contact.Start);
                     if(session.Screen==null&&game.InventoryOpen&&SliceGame.GridCell(contact.Start.x,contact.Start.y)>=0){
@@ -1110,7 +1135,7 @@ namespace Kommunisty.Games1
         void QueueAndroidStageTaps(Rect moveArea,Rect aimArea,Rect runButton,Rect fireButton){
             foreach(var contact in androidContacts){
                 Vector2 start=contact.Start;
-                if(!contact.CanClaim||claimedAndroidContacts.Contains(contact.Id)||!OnCanvas(start)||
+                if(!contact.Began||claimedAndroidContacts.Contains(contact.Id)||!OnCanvas(start)||
                     moveArea.Contains(start)||aimArea.Contains(start)||
                     runButton.Contains(start)||fireButton.Contains(start))continue;
                 bool overButton=false;

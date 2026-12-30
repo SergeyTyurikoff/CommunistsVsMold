@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Kommunisty.Games1;
@@ -29,8 +30,101 @@ internal static class ProfileChecks
             Check(!ManualTestProfile.TryResolve(args,out var rejected,out var message)&&rejected==null&&!string.IsNullOrEmpty(message),"manual profile fail closed");
         }
     }
+    static void CampaignProfileMigration(CampaignData data){
+        var source=new GameSession(data);
+        Key(source,"chapter3");Key(source,"next");
+        var profile=source.TakeSave().Split('|');
+        var road=source.Game.Checkpoint().Split('|');
+        road[4]="37.5";
+        string roadBody=string.Join("|",road.Take(road.Length-1));
+        profile[1]="70";
+        profile[2]="0";
+        profile[4]="2";
+        profile[6]=GameSession.Defaults.Substring(0,16);
+        profile[7]=Pack(Sign(roadBody));
+        string oldProfile=string.Join("|",profile);
+
+        var old=new GameSession(data,oldProfile);
+        Key(old,"continue");
+        Check(old.Game.OnRoad&&old.Game.Life==37.5f&&old.Game.EquippedCharms==0&&
+            old.Volume==70&&!old.Camera&&old.Game.Difficulty==2&&old.Bindings==GameSession.Defaults,
+            "legacy G5 road, health and settings through Continue");
+
+        profile[0]="G6";
+        profile[3]="1";
+        profile[8]=Pack(Sign(roadBody+"|a:55|r:10"));
+        string newerProfile=string.Join("|",profile)+"|43|57|81";
+        var session=new GameSession(data,newerProfile);
+        void K(string key)=>Key(session,key);
+        K("continue");
+        var campaign=session.Game;
+        Check(campaign.OnRoad&&campaign.Life==37.5f&&campaign.EquippedCharms==2&&
+            campaign.ActiveCharm(0)&&campaign.ActiveCharm(1)&&campaign.HasCharm(2)&&
+            campaign.Checkpoint().Split('|').Contains("r:10"),"G6 loadout through Continue");
+        K("bag");K("charms");K("wearCharm:1");K("close");
+        Check(campaign.ActiveCharm(0)&&!campaign.ActiveCharm(1)&&campaign.HasCharm(1),
+            "change equipped amulet on the road");
+        session.Advance(.05f,1,null,null,0,0,false);
+        K("pause");K("save");
+        string notice=session.ManualSaveNotice, pausedSave=session.TakeSave();
+        Check(session.Screen=="pause"&&pausedSave!=null,"save prepared in campaign pause");
+        float time=campaign.Time, position=campaign.WorldX, life=campaign.Life;
+        K("chapters");K("chapter6");
+        Check(session.InPractice&&session.Game!=campaign&&session.Game.EquippedCharms==0,
+            "one chapter starts in a separate world");
+        K("pause");K("save");K("runAgain");K("pause");
+        Check(session.Screen=="chapterPause"&&session.TakeSave()==null,"practice pause never queues a campaign save");
+        K("route");K("close");
+        Check(!session.InPractice&&session.Screen=="pause"&&session.Game==campaign&&
+            campaign.Time==time&&campaign.WorldX==position&&campaign.Life==life&&
+            session.ManualSaveNotice==notice&&session.TakeSave()==null,"return to live campaign pause");
+        K("home");K("continue");
+        Check(session.Game!=campaign&&session.Game.OnRoad&&session.Game.Life==37.5f&&
+            session.Game.ActiveCharm(0)&&!session.Game.ActiveCharm(1)&&session.Game.HasCharm(1)&&
+            session.Game.Checkpoint().Split('|').Contains("r:10")&&session.TakeSave()==null,
+            "Continue reads the campaign pause checkpoint after practice");
+        var reopened=new GameSession(data,pausedSave);
+        Check(reopened.Slot==1&&reopened.Labels[0]=="03.01"&&reopened.Labels[2]==null&&
+            reopened.Volume==70&&!reopened.Camera&&reopened.Difficulty==2&&
+            reopened.Bindings==GameSession.Defaults&&reopened.MusicVolume==43&&
+            reopened.VoiceVolume==57&&reopened.EffectsVolume==81,"pause save keeps slots and settings");
+
+        var station=new GameSession(data);
+        Key(station,"chapter4");
+        var arena=station.Game.Checkpoint().Split('|');
+        arena[1]="04.06";arena[2]="0";arena[3]="11580";arena[4]="37.5";
+        var arenaSession=new GameSession(data,"G1|70|1|"+Pack(Sign(string.Join("|",arena.Take(arena.Length-1)))));
+        Key(arenaSession,"continue");
+        Check(arenaSession.Game.Arena&&arenaSession.Game.Life==37.5f,
+            "old station arena boundary and health through Continue");
+        Key(arenaSession,"pause");Key(arenaSession,"save");
+        var arenaReload=new GameSession(data,arenaSession.TakeSave());
+        Key(arenaReload,"continue");
+        Check(arenaReload.Game.Arena&&arenaReload.Game.Life==37.5f,"arena health survives pause save");
+
+        string mirror=Path.Combine(Path.GetTempPath(),"games1-profile-check-"+Guid.NewGuid().ToString("N"));
+        try{
+            GameSession.MirrorProfile(mirror,newerProfile);
+            File.WriteAllText(mirror+".writing",pausedSave.Substring(0,pausedSave.Length-4));
+            Check(GameSession.RecoverProfile("G4|70|0|1",mirror)==newerProfile,"torn primary and unfinished mirror");
+            string tornG5=oldProfile.Substring(0,oldProfile.LastIndexOf('~')+1);
+            Check(GameSession.RecoverProfile(tornG5,mirror)==newerProfile,"interrupted G5 records");
+            profile[8]="!|bad";
+            string damagedSlot=string.Join("|",profile)+"|40|50|60";
+            GameSession.MirrorProfile(mirror,damagedSlot);
+            Check(GameSession.RecoverProfile("",mirror)==newerProfile,"split slot cannot replace confirmed mirror");
+            var recovered=new GameSession(data,GameSession.RecoverProfile(damagedSlot,mirror));
+            Check(recovered.Labels[0]=="03.01"&&recovered.Labels[1]==null&&
+                recovered.MusicVolume==40&&recovered.VoiceVolume==50&&recovered.EffectsVolume==60,
+                "damaged slot keeps intact primary slot and settings");
+        }finally{
+            File.Delete(mirror);
+            File.Delete(mirror+".writing");
+        }
+    }
     internal static void Run(CampaignData data){
         ManualProfileArguments();
+        CampaignProfileMigration(data);
         var s=new GameSession(data);
         void K(string key)=>Key(s,key);
         K("chapter3");K("next");

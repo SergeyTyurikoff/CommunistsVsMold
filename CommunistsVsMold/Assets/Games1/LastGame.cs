@@ -141,6 +141,8 @@ namespace Kommunisty.Games1
         };
         internal float Ram, seedSound;
         float hoodShotDelay, mirrorRearm, mirrorTarget, mirrorStart, mirrorSource;
+        float medusaContactWarning;
+        bool medusaContactPassed;
         int mirrorPulse, mirrorAttackPhase;
         internal float MirrorLead, MirrorSpan, MirrorRecovery, MirrorRecoverySpan, MirrorFlash;
         internal int MirrorStrikes;
@@ -184,6 +186,8 @@ namespace Kommunisty.Games1
             int floor=MirrorStrikes<2?2*foe.MaxHealth/3+1:MirrorStrikes<5?foe.MaxHealth/3+1:
                 mirrorOrder==null?18*Math.Max(0,MirrorArsenal.Length+2-MirrorStrikes):
                 MirrorStrikes<MirrorLessons+2?28:0;
+            // Even a sustained burst needs a clean opening to finish the duel.
+            if(!MirrorCounter)floor=Math.Max(floor,12);
             bool precise=MirrorPreciseCounter;
             int power=MirrorThreat?(AutoMold?3:1):MirrorCounter?Math.Min(17,raw+(AutoMold?6:3)):
                 Math.Min(8,(raw+1)/2+(AutoMold?3:1));
@@ -198,6 +202,7 @@ namespace Kommunisty.Games1
             ShawarmaBattleTime=ShawarmaImpact=0;ShawarmaColumns=false;
 
             hullReserve=4;hullTime=0;
+            medusaContactWarning=0;medusaContactPassed=false;
             MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorRecoverySpan=MirrorFlash=0;
             mirrorOrder=null;mirrorFavorites=0;mirrorPreciseLanded=false;
             mirrorTarget=mirrorStart=mirrorSource=0;
@@ -305,15 +310,30 @@ namespace Kommunisty.Games1
 #endif
         internal const float CartRamDelay=.62f, CartOpeningTime=1.05f;
         internal const float MedusaContactRange=357, MedusaContactHeight=90, MedusaRamGrace=.26f;
+        const float MedusaContactLead=.30f, MedusaMinimumContactWarning=.18f;
         internal bool CartRamInRange(Foe e)
             =>e.Health>0&&Math.Abs(e.World-WorldX)<=(e.Kind==LastKind.Medusa?568:598);
         internal bool MedusaContactRisk(Foe e,float player)
-            =>e.World-player<MedusaContactRange&&Height<MedusaContactHeight&&Ram<=MedusaRamGrace;
-        internal bool MedusaClosing(Foe e)
+            =>!medusaContactPassed&&e.World-player<MedusaContactRange&&Height<MedusaContactHeight&&Ram<=MedusaRamGrace;
+        internal bool MedusaClosing(Foe e)=>MedusaClosing(e,WorldX);
+        bool MedusaClosing(Foe e,float player)
+            =>!medusaContactPassed&&!WaitingForLastLine(e)&&e.World-player>=MedusaContactRange&&
+                Ram<=MedusaRamGrace+MedusaContactLead&&
+                CartOrbit(LastBossPhase(e),Time+MedusaContactLead)<MedusaContactRange;
+
+        void MedusaContact(Foe e,float player,float dt)
         {
-            const float lead=.30f;
-            return e.World-WorldX>=MedusaContactRange&&Ram<=MedusaRamGrace+lead&&
-                CartOrbit(LastBossPhase(e),Time+lead)<MedusaContactRange;
+            if(e.World-player>=MedusaContactRange){
+                // Rearm after the closest possible orbit has cleared the contact range.
+                if(CartOrbit(3,Time)>=MedusaContactRange)medusaContactPassed=false;
+                medusaContactWarning=MedusaClosing(e,player)?medusaContactWarning+dt:0;
+                return;
+            }
+            if(medusaContactPassed)return;
+            bool hit=medusaContactWarning>=MedusaMinimumContactWarning&&MedusaContactRisk(e,player)&&!WaitingForLastLine(e);
+            medusaContactPassed=true;
+            medusaContactWarning=0;
+            if(hit)HurtPlayer(6,false);
         }
 
         internal bool MedusaInReach{
@@ -544,7 +564,7 @@ namespace Kommunisty.Games1
                     break;
                 case LastKind.King:
                     // Keep a safe lane for dodging the columns at the entrance.
-                    approach=d>175&&e.World>origin+BossGap(e)+145&&e.LockedPhase==0?171+35*(healthPhase-1):0;
+                    approach=d>175&&e.LockedPhase==0?171+35*(healthPhase-1):0;
                     if(e.Cooldown<=0){
                         int phase=e.LockedPhase;
                         e.Cooldown=e.AttackPeriod=3.45f-.26f*arenaMode-(phase==3?.18f:0);
@@ -575,7 +595,7 @@ namespace Kommunisty.Games1
                         e.LastVolleyPhase=medusaPhase;
                         e.LockedPhase=0;e.Volley++;
                     }
-                    if(MedusaContactRisk(e,player))HurtPlayer(6,false);
+                    MedusaContact(e,player,dt);
                     return true;
             }
             if(e.LockedPhase!=0&&e.Cooldown>LastBossWindup){
@@ -586,6 +606,11 @@ namespace Kommunisty.Games1
                 float step=approach*dt*(e.Stagger<=0?1:groundBoss?.76f:0);
                 if(groundBoss){
                     step=Math.Min(step,Math.Max(0,d-BossGap(e)));
+                    if(e.Direction<0){
+                        // Leave a strip outside the close strike at the entrance.
+                        float entrance=e.Kind==LastKind.King?BossGap(e)+145:ChiefStrikeReach+68;
+                        step=Math.Min(step,Math.Max(0,e.World-origin-entrance));
+                    }
                     e.AdvanceSpeed=dt>0?step/dt:0;
                 }
                 e.World+=e.Direction*step;e.Travel+=step;
@@ -594,6 +619,7 @@ namespace Kommunisty.Games1
             return true;
         }
 
+        const float ChiefStrikeReach=167;
         bool GroundBossStrike(Foe e,float player,float dt)
         {
             ref var strike=ref e.CloseStrike;
@@ -602,7 +628,7 @@ namespace Kommunisty.Games1
                 return false;
             }
             bool tail=e.Kind==LastKind.King;
-            float reach=tail?212:167,clearance=tail?74:125;
+            float reach=tail?212:ChiefStrikeReach,clearance=tail?74:125;
             e.CloseStrikeWait=Math.Max(0,e.CloseStrikeWait-dt);
             if(strike.Step(dt)){
                 if(!strike.Covers(player)||Height>=clearance||Dashing||(Sliding&&!tail))
@@ -682,16 +708,19 @@ namespace Kommunisty.Games1
             EndShowdown();
         }
 
+        float LastFightRight(Foe rival){
+            if(ShawarmaFight)return goal;
+            float stop=Id=="11.06"?CartLimit:origin+745;
+            if(rival.Kind is LastKind.King or LastKind.Chief or LastKind.Double)
+                stop=Math.Min(stop,rival.World-BossGap(rival));
+            if(rival.Kind==LastKind.Double&&MirrorThreat)
+                stop=Math.Min(stop,mirrorSource-BossGap(rival));
+            return Math.Max(origin,stop);
+        }
+
         float LastStep(float next,float dt){
-            if(!ShawarmaFight&&Enemies.Length==1&&Enemies[0].Health>0){
-                var rival=Enemies[0];
-                float stop=Id=="11.06"?CartLimit:origin+745;
-                if(rival.Kind==LastKind.King||rival.Kind==LastKind.Chief||rival.Kind==LastKind.Double)
-                    stop=Math.Min(stop,rival.World-BossGap(rival));
-                if(rival.Kind==LastKind.Double&&MirrorThreat)
-                    stop=Math.Min(stop,mirrorSource-BossGap(rival));
-                next=Math.Max(origin,Math.Min(stop,next));
-            }
+            if(!ShawarmaFight&&Enemies.Length==1&&Enemies[0].Health>0)
+                next=Math.Max(origin,Math.Min(LastFightRight(Enemies[0]),next));
             CartOpening=Math.Max(0,CartOpening-dt);
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);
             hoodShotDelay=Math.Max(0,hoodShotDelay-dt);
