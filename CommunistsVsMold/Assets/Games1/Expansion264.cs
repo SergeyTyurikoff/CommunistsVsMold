@@ -54,7 +54,7 @@ namespace Kommunisty.Games1
             int n=roadCanopies.Length;
             Array.Resize(ref roadCanopies,n+2);
             roadCanopies[n]=new Canopy(entry+165,150,99);
-            roadCanopies[n+1]=new Canopy(entry+355,152,176);
+            roadCanopies[n+1]=new Canopy(entry+355,Chapter>=5?224:152,176);
             if(Chapter==1)return; // Let the player take the upper route before the encounter.
 
             void AddFoe(int offset,int style,float height=0)

@@ -212,10 +212,21 @@ namespace Kommunisty.Games1
             if(x<-92||x>1372)return;
             const float top=342,w=174,h=91;
             Box(x-w*.5f-3,top-3,w+6,h+6,"392B238A");
+            bool rewriting=g.Chapter>=6&&g.Infection>=.52f&&(g.Flicker||g.DoseLineLeft>0||g.Infection>=.82f);
+            if(rewriting){
+                (first,second)=g.Chapter switch{
+                    6=>("ЛЕНИН","ХОЗЯИН"),
+                    7=>("СВОБОДА","ПО ПРИКАЗУ"),
+                    8=>("КАЖДЫЙ","ЗА СЕБЯ"),
+                    9=>("ТОВАРИЩ","ИЛИ ТОВАР?"),
+                    _=>("РАБОЧИЕ","МОИ")
+                };
+            }
             Box(x-w*.5f,top,w,h,"C8AE86");
-            Box(x-w*.5f+3,top+3,w-6,h-6,"E2C99F");
+            Box(x-w*.5f+3,top+3,w-6,h-6,rewriting?"B3C37A":"E2C99F");
             Box(x-w*.5f+5,top+5,w-10,3,"773B2C");
-            Art("hudfaces",x-55,top+76,61,3,3,884,884);
+            int face=rewriting?887:0;
+            Art("hudfaces",x-55,top+76,61,face+3,3,face+884,884);
             Box(x-20,top+14,102,25,null,first,first.Length>10?11:15,"593323");
             Box(x-20,top+43,102,29,null,second,second.Length>11?11:16,"8C3628");
             Stroke(x-w*.5f+10,top+h-9,x+w*.5f-15,top+h-6,1,"8A684B");
@@ -377,10 +388,11 @@ namespace Kommunisty.Games1
             return variant == 0 ? set.main : variant == 1 ? set.detail : set.accent;
         }
 
-        private void DrawPlatformObject(int print, float left, float walk, float width, bool flip)
+        private void DrawPlatformObject(int print, float left, float walk, float width, bool flip, float maxDepth=110f)
         {
             var cut = print < PlatformCuts.Length ? PlatformCuts[print] : PlatformDetailCuts[print - PlatformCuts.Length];
-            float scale = Math.Min(.5f, width / (cut.right - cut.left));
+            // The walkable lip is fixed. Compress only the print, never move a contact plane.
+            float scale = Math.Min(Math.Min(.5f, width / (cut.right - cut.left)), maxDepth / (cut.bottom - cut.walk));
             Art(print < PlatformCuts.Length ? "platforms306" : "platformdetails306", left + width * .5f,
                 walk + (cut.bottom - cut.walk) * scale, (cut.bottom - cut.top) * scale,
                 cut.left, cut.top, cut.right, cut.bottom, flip, width);
@@ -400,6 +412,8 @@ namespace Kommunisty.Games1
                 marks[marks.Count - 1].transparency = Unit(age / .48f);
             }
         }
+
+        internal static float DeckDepth(float rise) => rise<=0 ? 14 : Math.Min(94,Math.Max(5,Math.Min(rise*.48f,rise-12)));
 
         private void DrawCanopy(SliceGame g, SliceGame.Canopy canopy)
         {
@@ -428,6 +442,17 @@ namespace Kommunisty.Games1
                 return;
             }
 
+            float depth=DeckDepth(canopy.Height);
+            // Suspension rods behind the lip of railway and mine walkways.
+            if ((g.Chapter is 4 or 5 or 6 or 11 or 12) && canopy.Height>150 && deckIndex%3==1){
+                float hang=Math.Min(103, width*.38f);
+                for(int side=-1;side<=1;side+=2){
+                    float hook=center+side*(width*.5f-11);
+                    Stroke(hook,y+3,hook-side*hang*.38f,y-hang,3,"38271F");
+                    Stroke(hook+1,y+3,hook-side*hang*.38f+1,y-hang,1,"DABC80");
+                    Box(hook-side*hang*.38f-6,y-hang-3,12,6,"42332A");
+                }
+            }
             int count = Math.Max(1, (int)Math.Ceiling(width / 306));
             float span = width / count;
             for (int part = 0; part < count; part++)
@@ -438,10 +463,10 @@ namespace Kommunisty.Games1
                 if (print is 18 or 23)
                 {
                     float stairs = Math.Min(135, span * .75f);
-                    DrawPlatformObject(print, left + (flip ? 0 : span - stairs), y + 14, stairs, flip);
-                    DrawPlatformObject(print == 18 ? 4 : 11, left, y, span, flip);
+                    DrawPlatformObject(print, left + (flip ? 0 : span - stairs), y + depth*.18f, stairs, flip, depth*.82f);
+                    DrawPlatformObject(print == 18 ? 4 : 11, left, y, span, flip, depth);
                 }
-                else DrawPlatformObject(print, left, y, span, flip);
+                else DrawPlatformObject(print, left, y, span, flip, depth);
                 // Only short glints on the lip, anchored to the landing segment.
                 float radius = Math.Min(31, span * .17f);
                 string edge = g.Chapter <= 3 ? "ECD1A5" : "D5B48C";
@@ -584,7 +609,7 @@ namespace Kommunisty.Games1
                 _ when Chapter>=9=>LastPlatforms(),
                 "06.01"=>new[]{new Canopy(810,218,108),new Canopy(1120,188,171),new Canopy(2040,236,117),new Canopy(2910,235,120),new Canopy(3660,237,103),
                     new Canopy(4450,228,104),new Canopy(4900,188,140),new Canopy(5480,225,108),
-                    new Canopy(6000,191,131),new Canopy(6530,238,114),new Canopy(7190,188,122),
+                    new Canopy(6000,325,131),new Canopy(6530,238,114),new Canopy(7190,188,122),
                     new Canopy(7740,204,107),new Canopy(8310,224,145),new Canopy(8960,204,109),new Canopy(9530,192,132)},
                 "07.03"=>new[]{new Canopy(942,184,100),new Canopy(1240,210,161),new Canopy(2230,206,117),new Canopy(2950,248,142),
                     new Canopy(3610,203,113),new Canopy(4130,195,142),new Canopy(4680,238,98),
@@ -592,7 +617,7 @@ namespace Kommunisty.Games1
                 "07.06"=>new[]{new Canopy(SquareBags+270,192,98),new Canopy(SquareBags+670,245,159),new Canopy(SquareBags+1870,193,101)},
                 "08.01"=>new[]{new Canopy(850,200,112),new Canopy(1270,192,110)},
                 "08.02"=>new[]{new Canopy(2810,201,125),new Canopy(3390,224,97)},
-                "08.03"=>new[]{new Canopy(4270,201,115),new Canopy(4730,212,98),new Canopy(5270,224,127),new Canopy(5920,206,105),new Canopy(6590,224,107),new Canopy(7450,207,122),new Canopy(7910,220,110),new Canopy(9000,230,124)},
+                "08.03"=>new[]{new Canopy(4270,201,115),new Canopy(4730,212,98),new Canopy(5270,224,127),new Canopy(5920,206,105),new Canopy(6590,224,107),new Canopy(7450,340,122),new Canopy(7910,220,110),new Canopy(9000,230,124)},
                 "05.01" => new[] {new Canopy(770,215,100),new Canopy(1050,182,155),new Canopy(1590,240,112)},
                 "05.02" => new[] {new Canopy(3020,236,96),new Canopy(3370,156,158),new Canopy(4010,260,113)},
                 "05.03" => new[] {new Canopy(5350,227,94),new Canopy(5650,178,150),new Canopy(6220,222,116),new Canopy(7380,165,108)},
@@ -603,9 +628,9 @@ namespace Kommunisty.Games1
                 "02.02" => new[] { new Canopy(978, 218, 90), new Canopy(1238, 166, 142),
                     new Canopy(2660, 300, 96), new Canopy(2920, 160, 148) },
                 "02.03" => new[] {
-                    new Canopy(4010, 216, 98), new Canopy(4270, 156, 148), new Canopy(4520, 144, 200),
+                    new Canopy(4010, 216, 98), new Canopy(4270, 228, 148), new Canopy(4520, 144, 200),
                     new Canopy(5770, 240, 104), new Canopy(6030, 156, 155),
-                    new Canopy(7420, 312, 120),
+                    new Canopy(7420, 362, 120),
                     new Canopy(8800, 280, 110), new Canopy(9060, 156, 158) },
                 "02.08" => new[] {
                     new Canopy(10150, 216, 96), new Canopy(10410, 156, 146),

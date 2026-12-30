@@ -276,6 +276,7 @@ namespace Kommunisty.Games1
                 enemy.Lob|=style==Foe.Spitter&&x is 1690 or 7570 or 1530 or 9100 or 5480 or 9490;
                 enemy.Breaker=style==Foe.Brute&&x is 6790 or 10600 or 6290 or 5010;
                 enemy.Crew=Id=="05.03"&&x==6220;
+                if(Id=="02.03"&&x==4350)enemy.Rise=148;
                 int perch=x;
                 if(style==Foe.Spitter)
                     foreach(var roof in ActiveCanopies)

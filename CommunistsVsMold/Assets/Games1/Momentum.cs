@@ -161,7 +161,7 @@ namespace Kommunisty.Games1
         internal int StrikeCount;
         internal float StrikeCooldown;
         internal bool Pouncing=>strikeTarget!=null||freeStrikeLeft>0;
-        internal bool StrikeUnlocked=>(DoubleEnabled||EarlyControls&&OnRoad)&&!Mushroom&&!RivalActive&&!Exhibition;
+        internal bool StrikeUnlocked=>PounceLearned&&(DoubleEnabled||EarlyControls&&OnRoad)&&!Mushroom&&!RivalActive&&!Exhibition;
         bool StrikeEligible(Foe e)=>e.Health>0&&MobileFoe(e)&&(Id!="08.01"||UsedGust)&&
             !e.NoReward&&!Protected(e)&&!Entering(e)&&Visible(e)&&
             !(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0));

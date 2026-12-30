@@ -32,8 +32,8 @@ namespace Kommunisty.Games1
                     break;
                 case SliceFlow.Shawarma:
                     Pose(276,0);
-                    Art("plate",880,624,103,width:331);
-                    Art("shawarma",880,610,SliceGame.ShawarmaHeight,width:2*SliceGame.ShawarmaHalfWidth);
+                    FeastPose(0,880,612,SliceGame.ShawarmaHeight);
+                    Art("plate",1084,621,87,width:222);
                     break;
                 case SliceFlow.ShawarmaMeal:
                     float approach=g.Beat==0?Unit(t/.55f):1;
@@ -41,7 +41,7 @@ namespace Kommunisty.Games1
                     Pose(288+235*approach,3);
                     Art("plate",743,624,103,width:331);
                     if(f<1){
-                        Art("shawarma",745-201*f,605-193*f,278*(1-f),width:388*(1-f));
+                        FeastPose(5,745-201*f,577-170*f,278*(1-f));
                     }
                     if(g.Beat==0&&t>.68f){
                         float bite=Unit((t-.68f)/.56f);
@@ -52,12 +52,14 @@ namespace Kommunisty.Games1
                         }
                         if(t>1.05f){
                             bool timed=g.ShawarmaBattleTime>0;
-                            Box(809,195,330,timed?96:62,Black);
-                            Box(814,200,320,timed?86:52,Cream);
-                            Box(820,204,308,46,Red,"СЪЕДЕНО",28,Cream);
+                            // Leave the right-hand album frame (x=1098) intact.
+                            const int receipt=752;
+                            Box(receipt,195,330,timed?96:62,Black);
+                            Box(receipt+5,200,320,timed?86:52,Cream);
+                            Box(receipt+11,204,308,46,Red,"СЪЕДЕНО",28,Cream);
                             if(timed){
                                 string duration=g.ShawarmaBattleTime.ToString("0.00",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
-                                Box(820,251,308,32,null,"ВРЕМЯ БОЯ    "+duration+" С",17,Black);
+                                Box(receipt+11,251,308,32,null,"ВРЕМЯ БОЯ    "+duration+" С",17,Black);
                             }
                         }
                     }

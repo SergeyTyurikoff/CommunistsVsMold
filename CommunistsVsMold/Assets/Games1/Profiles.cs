@@ -47,7 +47,7 @@ namespace Kommunisty.Games1
         static readonly string[] SlotKeys={"slot1","slot2","slot3","close"};
         static readonly string[] EndKeys={"plus","home","close"};
         static readonly string[] KeyChoices=Buttons("bind",17,"defaults","close");
-        static readonly string[] Pages=Buttons("folio",12,"journalMap","journalFoes","journalNews","journalOrders","closeJournal");
+        static readonly string[] Pages=Buttons("folio",12,"journalMap","journalFoes","journalNews","journalOrders","journalGuide","closeJournal");
         static string[] Buttons(string prefix,int n,params string[] extra){
             var v=new string[n+extra.Length];
             for(int i=0;i<n;i++)v[i]=prefix+(i+1);
@@ -271,8 +271,8 @@ namespace Kommunisty.Games1
             if(Screen=="journal"){
                 int i=Array.IndexOf(Pages,k);
                 if(k=="close"||k=="closeJournal"||k=="journal"){Show(returnTo,returnTo==null?null:"journal");return true;}
-                if(i>=0&&i<12){folio=i+1;focus=k;}
-                else if(i>=12&&i<=15){tab=i-12;focus=k;}
+                if(i>=0&&i<12){folio=i+1;focus=k;if(tab==4)tab=0;}
+                else if(i>=12&&i<=16){tab=i-12;focus=k;}
                 return true;
             }
             if(Screen=="epilogue"){
@@ -292,14 +292,16 @@ namespace Kommunisty.Games1
             Show("journal","folio"+folio);
         }
 
+        internal bool UsingPad=>padActive;
         List<StageMark> Hints(List<StageMark> list){
             if(Screen!=null||(!padActive&&Bindings==Defaults))return list;
             foreach(var m in list){
+                if(m.lessonKey){m.text=SliceStage.CurrentKey(Game,Bindings,padActive);continue;}
                 if(string.IsNullOrEmpty(m.text)||m.balloon||m.literalText)continue;
                 if(Game.EarlyControls&&!padActive&&m.text.StartsWith("A / D  —")){
                     m.text=KeyName(Bindings[0])+" / "+KeyName(Bindings[1])+"  —  влево / вправо\n"+
                         KeyName(Bindings[4])+" (держать)  —  бег\nПробел / "+KeyName(Bindings[2])+"  —  прыжок\n"+
-                        StrikeKey+"  —  наскок\nЛКМ / "+FireKey+"  —  атака    ·    "+KeyName(Bindings[6])+" — действие";
+                        "ЛКМ / "+FireKey+"  —  атака    ·    "+KeyName(Bindings[6])+" — действие";
                     continue;
                 }
                 if(m.action=="pounce"&&padActive){
@@ -347,7 +349,7 @@ namespace Kommunisty.Games1
         bool ExtraPage(GameSession s){
             if(s.Screen=="journal"){
                 if(s.tab==3)OrdersPrint(s.Game,s.folio);
-                else Journal(s.Game,s.tab,s.folio,s.Game.Chapter,s.Game.NewsMask);
+                else Journal(s.Game,s.tab,s.folio,s.Game.Chapter,s.Game.NewsMask,s);
                 var m=marks.Find(v=>v.action==s.Selection);
                 if(m!=null)Box(m.x,m.y+m.h-4,m.w,4,Gold);
                 return true;

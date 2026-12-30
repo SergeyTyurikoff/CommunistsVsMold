@@ -203,8 +203,9 @@ namespace Kommunisty.Games1
                     Box(x-76,505,152,22,Black,pickup,16,Lime);
                 }
             }
-            if(!holding&&g.Life>=g.MaxLife*.4f&&g.FieldLesson is string lesson)Box(326,80,600,24,Black,lesson,18,Gold);
-            else if(!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
+            if(!holding&&!g.NoticeVisible&&g.Life>=g.MaxLife*.4f&&g.FieldLesson is string lesson)Box(326,80,600,24,Black,lesson,18,Gold);
+            else if(!g.NoticeVisible&&!g.FieldAction&&g.WaterFlash>0)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
+            int scatteredBodies=0;
             List<(float x,float bar,bool lob)> sporeWarnings=null;
             foreach(var e in g.Enemies){
                 if(holding&&(e.Health<=0||g.ArrivalWarning(e)))continue;
@@ -268,7 +269,10 @@ namespace Kommunisty.Games1
                 }
                 if(e.Health==0){
                     DrawParasiteHostWarning(g,e,x,e.Foot);
-                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World,g.EarlyControls?Math.Max(1f,e.DeathForce):e.DeathForce,e.DetachedArm);
+                    // In a dense wave keep the closest detail on heavy hits, simplify distant falls.
+                    bool distant=scatteredBodies>=4&&Math.Abs(x-g.X)>265&&!e.DetachedArm;
+                    PrintBurst(fall,e.Knock,e.Foot,(int)e.World,g.EarlyControls?Math.Max(1f,e.DeathForce):e.DeathForce,e.DetachedArm,distant);
+                    scatteredBodies++;
                     HitInk(e,x);
                     MoldFlecks(g,e,x);
                     if(!g.RoadRam&&g.Chain<2&&e.Paid>0&&(g.SprayLeft<=0||g.SprayLeft<SliceGame.SprayDuration-.24f))

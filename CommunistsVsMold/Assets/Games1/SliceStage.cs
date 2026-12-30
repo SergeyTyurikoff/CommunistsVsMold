@@ -11,7 +11,7 @@ namespace Kommunisty.Games1
         public float x,y,w,h;
         public int l,t,r,b,size;
         public bool flip;
-        internal bool equipmentIcon, balloon, literalText, fixedSize, sceneryPrint;
+        internal bool lessonKey, equipmentIcon, balloon, literalText, fixedSize, sceneryPrint;
         internal StageMark Copy()=> (StageMark)MemberwiseClone();
         internal string spokenText;
         public float blendLeft,angle,transparency;
@@ -73,6 +73,14 @@ namespace Kommunisty.Games1
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
             if(game.Duel)stage.twinEffectsStart=stage.marks.Count;
+            if(game.OnRoad&&game.GreenDoses>0&&!game.PanelOpen&&!game.TwinScene&&motion&&game.DoseLineLeft>1.5f){
+                // Localised double impression after a dose; leave the HUD and aim untouched.
+                float pulse=(float)Math.Sin((2.2f-game.DoseLineLeft)*4.48f);
+                for(int side=0;side<2;side++)for(int band=0;band<6;band++){
+                    float w=(6-band)*7*pulse;
+                    stage.Box(side==0?0:1280-w,90+band*84,w,84,band%2==0?"87CC3D55":"B7E66138");
+                }
+            }
             stage.HazardSignals(game);
             // The station pickup line is a quiet visual beat. Keep shot input and
             // damage live, but do not draw leftover tracer streaks across its cue.
@@ -139,6 +147,7 @@ namespace Kommunisty.Games1
             stage.MusicianCaption(game,health);
             stage.DrawSpeech(game,stage.speaker==null?health:null);
             if(game.EarlyInstruction)stage.EarlyControlsPrint();
+            else stage.Notice(game);
             return stage.marks;
         }
         void GameTitle()=>Box(36,305,1208,108,null,"КОММУНИСТЫ ПРОТИВ… ПЛЕСЕНИ",56,"F5BA30");

@@ -253,6 +253,7 @@ internal static class RouteChecks
             if(g.Chapter<11&&(g.OnRoad||g.Arena)&&platformRoutes.Add(g.Id)){
                 var roofs=g.ActiveCanopies;
                 Check(g.ShawarmaFight?roofs.Length==0:roofs.Length>=2,"platform layout");
+                Check(roofs.All(r=>r.Height<=0||SliceStage.DeckDepth(r.Height)<r.Height),"platform bottom below ground");
                 platforms+=roofs.Length;
                 foreach(var link in roofs.Where(r=>r.Link)){
                     links++;

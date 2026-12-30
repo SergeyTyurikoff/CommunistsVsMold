@@ -70,18 +70,25 @@ namespace Kommunisty.Games1
         }
         // Ease in at the square. Permanent capacity never drops under an active formation.
         int CrowdTier=>Chapter<=2?0:!HasFungus?1:Chapter<=4?2:Chapter<=7?3:4;
-        internal int RushCap=>5+Difficulty+CrowdTier*2;
+        internal int RushCap=>DirectedRoad||CartPackRoad ? 31+Difficulty*2 : 5+Difficulty+CrowdTier*2;
         internal bool MoldHunt => Mutant && !Arena && HordeRoad && fungusPacks>0 && !Lost;
         const float MoldWavePause=.95f, MoldWavePressureLimit=1.8f;
         int fungusPacks;
         float packDelay;
         bool fungusBurst;
         bool HordeRoad=>Id is "03.13" or "04.01" or "04.02" or "04.03" or "05.01" or "05.03"
-            or "06.01" or "07.03" or "08.03" or "09.01" or "09.03" or "10.01" or "10.02" or "10.03";
+            or "06.01" or "07.03" or "08.01" or "08.03" or "09.01" or "09.03" or "10.01" or "10.02" or "10.03";
+        bool DirectedRoad=>DoubleEnabled&&Id is ("08.01" or "09.01" or "09.03" or "10.01" or "10.02" or "10.03");
+        bool RoadRelief=>Life<=MaxLife*.34f;
+        bool MoldMomentum=>HasFungus&&Mutant&&!RoadRelief&&Defeated>=3;
+        int roadPacks, packRemaining, packSlot, crossRemaining, seenCollapses;
+        bool packMold;
+        float roadEntryAt, packEntryAt, collapseRestUntil;
         internal float CrossWarning {get;private set;}
         internal int Formations => formations;
         internal bool LateSurge => RushActive && RushLeft<=RushTotal*.38f;
-        internal float PackSpeed => (1 + Difficulty*.075f + (Chapter>=6?.09f:0)) * (LateSurge?1.13f:1);
+        internal float PackSpeed => (1 + Difficulty*.075f + (Chapter>=6?.09f:0)) *
+            (LateSurge?1.13f:1) * (DirectedRoad&&MoldMomentum?1.16f:1);
         internal int ClearGoal {get;private set;}
         internal int RushQuota=>Difficulty==0?4:Difficulty==1?6:8;
         internal int RushKills=>fallen;
@@ -91,6 +98,8 @@ namespace Kommunisty.Games1
             airUsed=false;CameraLift=airTime=AirKick=Touchdown=0;
             RushTotal=RushLeft=RushResult=spawnClock=rushStart=0;
             fungusPacks=0;packDelay=0;fungusBurst=false;
+            roadPacks=packRemaining=packSlot=crossRemaining=seenCollapses=0;packMold=false;
+            roadEntryAt=packEntryAt=collapseRestUntil=0;
             formations=spawnIndex=fallen=RushBonus=0;CrossWarning=0;TrolleyCount=0;
             RushGift=0;giftTriggered=Payday=false;RushSeed=0;RushElite=null;EliteOpening=0;
             firstIncursionUsed=secondIncursionUsed=eliteOpened=false;
@@ -225,14 +234,20 @@ namespace Kommunisty.Games1
             }
             int direction=Facing<0?-1:1;
             float limit=direction>0?goal-next:next-origin;
-            if(limit<395||Height>160)return;
+            if(Chapter<8&&(Height>160||limit<395))return;
+            if(limit<395){
+                direction=-direction;
+                limit=direction>0?goal-next:next-origin;
+            }
+            if(limit<395)return;
             int count=Math.Min(Math.Min(6+CrowdTier,(int)((limit-215)/68)),RushCap-RushAlive);
             if(count<2)return;
             var expanded=Enemies;
             int start=expanded.Length;
             Array.Resize(ref expanded,start+count);
             for(int i=0;i<count;i++){
-                bool rear=i%4==3 && (direction>0?next-origin:goal-next)>=545;
+                bool rear=i%4==3 && (direction>0?next-origin:goal-next)>=
+                    (Chapter>=8?420+28*i:545);
                 int approach=rear?-direction:direction;
                 float target=rear?next+approach*(325+28*i):next+direction*(195+68*i);
                 var e=AddFighter(target,i%3==1?Foe.Courier:0,true);
@@ -240,6 +255,7 @@ namespace Kommunisty.Games1
                 e.Active=true;e.Direction=-approach;e.Cooldown=.55f+.06f*i;
                 e.PounceEnabled=Chapter>=8&&e.Style==Foe.Courier;
                 e.Hop=HopDuration;e.HopFromX=target+approach*95;
+                if(Chapter>=8)e.HopFromX=Math.Max(origin,Math.Min(goal-24,e.HopFromX));
                 e.HopFromY=150+35*(i%3);e.HopToX=target;e.HopToY=RoadSupport(e.HopToX);
                 e.World=e.HopFromX;e.Rise=e.HopFromY;
                 SetFoeLevel(e,Level);
@@ -248,8 +264,173 @@ namespace Kommunisty.Games1
             Enemies=expanded;fungusPacks++;packDelay=MoldWavePressureLimit;
         }
 
+        bool CanDirectRoad(float player)
+        {
+            if (seenCollapses != Collapses)
+            {
+                seenCollapses = Collapses;
+                collapseRestUntil = Time + 1.15f;
+            }
+            return !Training && !Exhibition && !InVault && !RivalActive && !Talking &&
+                !DeepPitWarning && Height>=0 && Time >= collapseRestUntil &&
+                (Id != "08.01" || UsedGust) &&
+                (Id != "10.02" || player >= origin + FirstParasiteIntroEnd);
+        }
+
+        int RoadCapacity(float player, bool building)
+        {
+            int nearby = 0, waves = 0;
+            foreach (var foe in Enemies)
+            {
+                if (foe.Health <= 0) continue;
+                if (foe.Wave) waves++;
+                if (!foe.Dormant && Math.Abs(foe.World - player) < 910f)
+                    nearby++;
+            }
+            int limit = RoadRelief ? 8 : building || MoldMomentum ? RushCap : 17 + Difficulty * 2;
+            return Math.Min(RushCap - waves, limit - nearby);
+        }
+
+        void StepPack(float player)
+        {
+            if (Time < packEntryAt || Time < roadEntryAt) return;
+            if (!packMold && DirectedRoad && Mutant && !RoadRelief && fungusPacks<3)
+                packRemaining=0;
+            if (packRemaining == 0)
+            {
+                packMold = DirectedRoad && HasFungus && Mutant && !RoadRelief && fungusPacks < 3;
+                if (packMold)
+                    packRemaining = (MoldMomentum ? 9 : 5) + fungusPacks * 3 + Difficulty;
+                else
+                {
+                    if (RushActive || rushStart>0 || RushResult>0 || roadPacks >= 3 || CartPackRoad && roadPacks >= 2) return;
+                    float trigger = CartPackRoad ? .34f + roadPacks * .27f : .26f + roadPacks * .24f;
+                    if (player < origin + (goal - origin) * trigger) return;
+                    packRemaining = (CartPackRoad ? 6 : 5) + roadPacks * 3 + Difficulty;
+                }
+                packSlot = 0;
+            }
+
+            if (packMold && !Mutant)
+            {
+                packRemaining = 0;
+                if (packSlot > 0) packEntryAt = Time + .95f;
+                return;
+            }
+            packEntryAt = Time + .18f;
+            if (RoadCapacity(player, roadPacks > 1 || fungusPacks > 1) <= 0) return;
+            int role = packSlot % 5;
+            int direction = CartPackRoad ? 1 : (Facing < 0 ? -1 : 1);
+            roadEntryAt = Time + .16f;
+            if (!TryRoadEntry(player, role == 2 ? -direction : direction, role, packMold, false, false))
+                return;
+
+            if (packSlot++ == 0)
+            {
+                if (packMold) fungusPacks++;
+                else roadPacks++;
+            }
+            packRemaining--;
+            float interval = RoadRelief ? .78f : CartPackRoad ? .25f : MoldMomentum ? .18f : .31f;
+            float rest = RoadRelief ? 2f : CartPackRoad ? .65f : MoldMomentum ? .95f : 1.65f;
+            packEntryAt = Time + (packRemaining == 0 ? rest : interval);
+        }
+
+        bool TryRoadEntry(float player, int preferred, int role, bool mold, bool rush, bool group)
+        {
+            float left = origin + 24f, right = goal - 36f;
+            if (Id == "10.02") left = origin + FirstParasiteIntroEnd;
+            bool leader = rush && spawnIndex == 4;
+            int direction = preferred;
+            for (int attempt = 0; attempt < (group?1:2); attempt++, direction = -direction)
+            {
+                float room = direction > 0 ? right - player : player - left;
+                float clearance = CartPackRoad ? 290f : 215f;
+                if (room < clearance + 46f) continue;
+                if (!CartPackRoad && !group && !leader && (role == 1 || role == 3))
+                {
+                    foreach (var deck in ActiveCanopies)
+                    {
+                        float gap = (deck.Center - player) * direction;
+                        if (!deck.Solid || deck.Sweep > 0 || deck.LiftRange > 0 ||
+                            deck.Height < 105f || deck.Height > 340f || gap < 300f || gap > 720f ||
+                            deck.Center < left || deck.Center > right ||
+                            !RoadEntryClear(deck.Center, deck.Height)) continue;
+                        AddRoadEntry(direction, deck.Center, deck.Height, role, mold, rush, group, leader);
+                        return true;
+                    }
+                }
+
+                float preferredGap = CartPackRoad ? 505f + 32f * role :
+                    rush ? (group ? 370f : 555f) + 35f * role : 295f + 77f * role;
+                float gapStart = Math.Min(room - 46f, preferredGap);
+                for (int slot = 0; slot < 7; slot++)
+                {
+                    float gap = gapStart + (slot % 2 == 0 ? 1 : -1) * ((slot + 1) / 2) * 102f;
+                    if (gap < clearance || gap > room - 46f) continue;
+                    float x = player + direction * gap;
+                    if (RoadSupport(x) < 0 || !RoadEntryClear(x, 0f)) continue;
+                    AddRoadEntry(direction, x, 0f, role, mold, rush, group, leader);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool RoadEntryClear(float x, float rise)
+        {
+            foreach (var foe in Enemies)
+            {
+                if (foe.Health <= 0 || foe.Dormant) continue;
+                float otherX = foe.Hop > 0 ? foe.HopToX : foe.World;
+                float otherRise = foe.Hop > 0 ? foe.HopToY : foe.Rise;
+                if (Math.Abs(x - otherX) < 94f && Math.Abs(rise - otherRise) < 68f) return false;
+            }
+            return true;
+        }
+
+        void AddRoadEntry(int direction, float x, float rise, int role,
+            bool mold, bool rush, bool group, bool leader)
+        {
+            int style = leader ? Foe.Brute : role switch { 0 or 3 => Foe.Courier, 1 => Foe.Spitter, 4 => 1, _ => 0 };
+            var e = AddFighter(x, CartPackRoad ? 0 : style, true);
+            if (CartPackRoad) PrepareCartPackFoe(e, role);
+            if (leader)
+            {
+                e.PackLeader = true;
+                e.MaxHealth = e.Health = 4 + Difficulty;
+                e.Scale = .72f;
+                RushElite = e;
+            }
+            if (rush) spawnIndex++;
+            if (mold) e.MoldWave = fungusPacks + (packSlot == 0 ? 1 : 0);
+            int levelOffset = rush ? (LateSurge || leader ? 1 : -1) : 0;
+            SetFoeLevel(e, Level + levelOffset);
+            e.Active = true;
+            e.Direction = -direction;
+            e.Cooldown = (RoadRelief ? .78f : .40f) + .09f * role;
+            if (CartPackRoad) e.Cooldown += HopDuration;
+            e.PounceEnabled = !CartPackRoad && style == Foe.Courier;
+            var entry = TakeIncursion(group || !rush, direction < 0, rise);
+            e.Hop = HopDuration;
+            float boundary = direction > 0 ? goal - 24f : Id == "10.02" ? origin + FirstParasiteIntroEnd : origin + 16f;
+            e.HopFromX = entry == Incursion.None ?
+                (direction > 0 ? Math.Min(boundary, x + 135f) : Math.Max(boundary, x - 135f)) : x;
+            e.HopFromY = rise + (entry == Incursion.Above ? 480f : entry == Incursion.Below ? -310f : 96f);
+            e.HopToX = x;
+            e.HopToY = rise;
+            e.World = e.HopFromX;
+            e.Rise = e.HopFromY;
+            var expanded = Enemies;
+            Array.Resize(ref expanded, expanded.Length + 1);
+            expanded[expanded.Length - 1] = e;
+            Enemies = expanded;
+        }
+
         void CrowdStep(float next,float dt){
-            MushroomPack(next,dt);
+            bool directed=DirectedRoad||CartPackRoad;
+            bool canEnter=directed&&CanDirectRoad(next);
+            if(!directed)MushroomPack(next,dt);
             RushResult=Math.Max(0,RushResult-dt);
             StepRushElite(dt);
             RushGift=Math.Max(0,RushGift-dt);
@@ -260,11 +441,23 @@ namespace Kommunisty.Games1
                 rushStart=0;RushLeft=RushTotal;
                 if(Id!="02.03")StartIncursions();
             }
-            if(!RushActive)return;
+            if(!RushActive){
+                if(canEnter)StepPack(next);
+                return;
+            }
             RushLeft=Math.Max(0,RushLeft-dt);
             if(!RushActive){
+                if(directed){CrossWarning=0;crossRemaining=0;}
                 RushResult=2.2f;
                 if(fallen>=RushQuota){RushBonus=4+Difficulty*2;Reward(RushBonus);}
+                return;
+            }
+            if(directed){
+                if(!canEnter){CrossWarning=0;crossRemaining=0;}
+                if(canEnter){
+                    StepDirectedRush(next,dt);
+                    if(crossRemaining==0)StepPack(next);
+                }
                 return;
             }
             spawnClock-=dt;
@@ -292,6 +485,37 @@ namespace Kommunisty.Games1
             JoinWave(next,spawnIndex%5,false);
             if(HasFungus&&capacity>=2&&spawnIndex%3==0&&RushLeft>1.3f)
                 JoinWave(next,3,true);
+        }
+
+        void StepDirectedRush(float player, float dt)
+        {
+            if (CrossWarning > 0) CrossWarning = Math.Max(0, CrossWarning - dt);
+            if (CrossWarning > 0 || Time < roadEntryAt || Time < spawnClock || RushLeft < .65f) return;
+
+            float elapsed = RushTotal - RushLeft;
+            if (RoadCapacity(player, LateSurge) <= 0)
+            {
+                spawnClock = Time + .16f;
+                return;
+            }
+            if (crossRemaining == 0 && !RoadRelief && formations < (Difficulty == 0 ? 1 : 2) &&
+                elapsed >= RushTotal * (formations == 0 ? .17f : .55f) &&
+                RushLeft > 2.6f && player - origin >= 425f && goal - player >= 425f)
+            {
+                CrossWarning = Difficulty == 0 ? .88f : .64f;
+                crossRemaining = Difficulty == 2 ? 3 : 2;
+                return;
+            }
+
+            bool cross = crossRemaining > 0;
+            int role = cross ? (crossRemaining == 2 ? 3 : crossRemaining == 1 ? 2 : 1) : spawnIndex % 5;
+            roadEntryAt = Time + (RoadRelief ? .78f : cross ? .28f : .14f);
+            if (!TryRoadEntry(player, role == 2 ? -1 : 1, role, false, true, cross)) {
+                if(cross){crossRemaining=0;formations++;spawnClock=Time+.5f;}
+                return;
+            }
+            if (cross && --crossRemaining == 0) formations++;
+            spawnClock = Time + (RoadRelief ? .85f : MoldMomentum ? .19f : LateSurge ? .25f : .37f);
         }
 
         void StartIncursions(){

@@ -218,6 +218,7 @@ namespace Kommunisty.Games1
         void ResetStage()
         {
             HeldWorld=null;Settle();
+            lessonScene=null;announced=0;NoticeIndex=-1;
             Blood.Clear();ArmLineLeft=0;
             earlyControlsDismissed=false;
             Attempt=1;
@@ -298,6 +299,8 @@ namespace Kommunisty.Games1
             if(!OnRoad&&!Arena)return false;
             if(Arena){Attempt++;BeginBattle(true);return true;}
             int nextAttempt=Attempt+1;
+            // Keep the checkpoint intact. Only a failed, depleted late run gets an extra pickup.
+            bool relief=Lost&&nextAttempt>=3&&Id=="09.03"&&checkpointLife<=MaxLife*.25f;
             if(MoldRoad||HasStationPit)Charge=entryCharge;
             WorldX=origin;RestoreBag();
             if(Chapter>=6)Flow.RestoreSelection(lineSelection);
@@ -305,6 +308,12 @@ namespace Kommunisty.Games1
             ContactLoss=TimedOut=false;
             if(Training)Flow.RetryTraining();
             StartRoad();Attempt=nextAttempt;
+            if(relief&&Drinks==0&&Medkits==0&&CanAddWater){
+                var cups=new int[Water.Length+1];
+                cups[0]=(int)origin+140;
+                Array.Copy(Water,0,cups,1,Water.Length);
+                Water=cups;
+            }
             return true;
         }
 
@@ -539,6 +548,7 @@ namespace Kommunisty.Games1
                 if(Time+dt>=.09f)Blood.Tick(dt,HallFloor);
             }
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
+            LessonClock(dt);
             StepKit(dt);
             ReloadStep(dt);
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}

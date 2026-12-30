@@ -151,6 +151,9 @@ namespace Kommunisty.Games1
                 if(RushGift>0&&Payday)Reward(2);
             }
             e.Paid=Coins-cash;
+            // Later summoned waves award one XP payment per pair of defeats.
+            // Their density must not max out the build at the start of chapter VIII.
+            if(Chapter>=8&&e.Wave&&elite==0&&(run.wins&1)!=0)return;
             if(HasCard(FiveYears)&&Wins%3==0)EarnVictory();
             EarnVictory();
             if(elite>0||Plus&&run.wins%3==0)EarnVictory();

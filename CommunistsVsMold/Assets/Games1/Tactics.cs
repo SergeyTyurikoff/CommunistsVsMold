@@ -104,6 +104,9 @@ namespace Kommunisty.Games1
         bool FieldAttackBusy(Foe e, float player)
         {
             if (!e.FieldFoe && !RoadWaveFoe(e)) return false;
+            // Let committed attacks finish while dialogue or a collapse delays new attacks.
+            if (e.Wave && DirectedRoad &&
+                (Talking || DeepPitWarning || seenCollapses != Collapses || Time < collapseRestUntil)) return true;
             foreach (var other in Enemies)
             {
                 if (other == e || (!other.FieldFoe && !RoadWaveFoe(other))) continue;

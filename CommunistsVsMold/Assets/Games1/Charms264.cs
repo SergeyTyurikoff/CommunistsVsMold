@@ -155,6 +155,16 @@ namespace Kommunisty.Games1
             int slot=0;
             for(int i=0;i<4;i++)if(g.ActiveCharm(i))SlotLabel(slot++,SliceGame.Charms[i].Name);
             while(slot<2)SlotLabel(slot++,"Пусто");
+            string pair=g.EquippedCharms<2?"Два места. Эффекты надетых амулетов складываются.":
+                (g.ActiveCharm(0),g.ActiveCharm(1),g.ActiveCharm(2)) switch{
+                    (true,true,_)=>"Яд продолжает действовать, пока щит смягчает удар.",
+                    (true,_,true)=>"Уклонись и стреляй. Первая пуля усилена и отравлена.",
+                    (true,_,_)=>"Отрави цель и отступи, чтобы выпить кипяток.",
+                    (_,true,true)=>"Уклоняйся для контратаки. Щит подстрахует при ошибке.",
+                    (_,true,_)=>"Щит снижает сильный урон. Фляга усиливает кипяток при 35% ОЗ.",
+                    _=>"Контратакуй после уклонения. Береги кипяток до 35% ОЗ."
+                };
+            Box(38,546,576,74,MarketCut,pair,17,MarketIvory);
             Box(38,660,576,29,MarketPine,"←    К рюкзаку и припасам",16,MarketIvory,"charms");
 
             void SlotLabel(int i,string value)

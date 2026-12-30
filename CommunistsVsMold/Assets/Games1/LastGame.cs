@@ -48,6 +48,7 @@ namespace Kommunisty.Games1
         };
         internal int LastEnd=>Chapter==9?(ShawarmaFight?Destination:PalaceExit):Chapter==10?MineExit:Chapter==11?CartEnd:QuarryExit;
         internal bool Duel=>Id=="12.06"&&OnRoad;
+        bool CartPackRoad=>Mounted&&Id is ("11.01" or "11.03");
         internal bool TwinScene=>Chapter==12&&string.CompareOrdinal(Id,"12.04")>=0;
         internal bool LockedFace=>Flow.Campaign.Form!=CampaignForm.Normal;
         // These are reversible visual symptoms. The campaign owns both forced changes of face.
@@ -287,6 +288,13 @@ namespace Kommunisty.Games1
             }
             Enemies=pack.ToArray();
             Water=Chapter>=11?Array.Empty<int>():Id=="09.03"?new[]{(int)origin+355,(int)origin+2110,(int)goal-225}:new[]{(int)origin+355,(int)goal-225};
+        }
+
+        static void PrepareCartPackFoe(Foe e, int role)
+        {
+            e.Kind = LastKind.Hood;
+            e.HoodPose = role % 3;
+            e.Health = e.MaxHealth = role == 4 ? 4 : 3;
         }
 #if UNITY_EDITOR
         // The editor driver consumes the same cues as the player without changing simulation state.
@@ -614,6 +622,7 @@ namespace Kommunisty.Games1
             e.Direction=diff>0?1:-1;
             if(e.Kind==LastKind.Double){Mirror(e,player,dt);return true;}
             if(Chapter==11&&e.Kind==LastKind.Hood){
+                if(e.Wave&&(e.Cooldown>0||Talking))return true;
                 if(d<145&&Height<112){if(Ram<=0)HurtPlayer(e,6,false);Damage(e,9);}
                 return true;
             }

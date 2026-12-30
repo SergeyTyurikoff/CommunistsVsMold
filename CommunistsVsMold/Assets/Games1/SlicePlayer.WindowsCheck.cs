@@ -51,10 +51,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "quarry306" && args[i + 2] != "chapters306" && args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
+                || (args[i + 2] != "manual326" && args[i + 2] != "quarry306" && args[i + 2] != "chapters306" && args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> quarry306|chapters306|perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
+                throw new ArgumentException("Expected -games1-check <guid:N> manual326|quarry306|chapters306|perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -1461,6 +1461,40 @@ namespace Kommunisty.Games1
                 }finally{Application.targetFrameRate=oldTarget;Time.captureFramerate=old;}
             }
 
+            IEnumerator Manual326(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter2");
+                Check(Game.PrepareChapterAudit306(2),"square entry");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                for(int i=0;i<96&&!Game.NoticeVisible;i++)yield return null;
+                Check(Game.NoticeVisible,"strike unlocked");
+                yield return Hold(.38f,"card");
+                yield return Press(Key.M);
+                Check(Session.Screen=="journal","open journal");
+                yield return Click("journalGuide");
+                yield return Hold(.42f,"manual");
+                Check(Session.Draw().Any(m=>m.text=="Наскок"),"manual entry");
+                yield return Click("closeJournal");
+                Check(Session.Screen==null,"close journal");
+                for(int i=0;i<80;i++){
+                    var state=new KeyboardState();
+                    if(i<15)state.Set(Key.D,true);
+                    if(i==15)state.Set(Key.X,true);
+                    if(i>34)state.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,state);
+                    yield return null;
+                    if(i==20)yield return Hold(.01f,"strike");
+                }
+                Check(Game.WorldX>SliceGame.Kettle&&!Game.Lost,"play through hint");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator ChapterAudit306(Guid id)
             {
                 Time.captureFramerate=24;
@@ -2017,6 +2051,7 @@ namespace Kommunisty.Games1
                 else if(phase=="floor"||phase=="jets"||phase=="lens"){omitInk=phase;yield return Square(id,true);}
                 else if(phase=="timing204")yield return Timing204();
                 else if(phase=="perf284")yield return Performance284();
+                else if(phase=="manual326")yield return Manual326(id);
                 else if(phase=="chapters306")yield return ChapterAudit306(id);
                 else if(phase=="quarry306")yield return Quarry306(id);
                 else if(phase=="dry188"){dryRun=true;yield return Square(id,true);}

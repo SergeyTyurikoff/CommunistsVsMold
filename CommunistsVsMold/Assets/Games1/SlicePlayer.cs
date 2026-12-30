@@ -412,7 +412,7 @@ namespace Kommunisty.Games1
 
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1kit g1inventory g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1kit g1inventory g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma feast326 sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
             ReleaseMenuCursor();
@@ -798,7 +798,7 @@ namespace Kommunisty.Games1
             }
             // This order breaks ties between buttons pressed in the same frame.
             Add(false,2,UpperRow,"pause","ПАУЗА");
-            Add(false,1,PrimaryRow,"pounce","НАСКОК",game.CanPounce);
+            if(game.PounceLearned)Add(false,1,PrimaryRow,"pounce","НАСКОК",game.CanPounce);
             Add(true,1,PrimaryRow,"quickWater","КИПЯТОК",game.BagAvailable&&game.Drinks>0&&game.Life<game.MaxLife);
             Add(true,2,PrimaryRow,"slide",game.CanDrop?"СПУСК":"ПОДКАТ",game.CanSlide||game.CanDrop,game.Sliding);
             Add(false,0,PrimaryRow,"jump","ПРЫЖОК",!session.InPractice);
@@ -1168,10 +1168,10 @@ namespace Kommunisty.Games1
             if(!session.CanAim)return;
             TouchStick(StickArea(false).center,moveStick,"ДВИЖЕНИЕ");
             TouchStick(StickArea(true).center,aimStick,"ПРИЦЕЛ");
-            TouchButton(RunButton,game.Mounted?"ТАРАН":"БЕГ",active:runTouchActive);
-            TouchButton(FireButton,"ОГОНЬ",active:fireTouchActive);
+            TouchButton(RunButton,game.Mounted?"ТАРАН":"БЕГ",active:runTouchActive||game.NewControl("run"));
+            TouchButton(FireButton,"ОГОНЬ",active:fireTouchActive||game.NewControl("fire"));
             foreach(var button in androidButtons)
-                TouchButton(button.Area,button.Label,button.Ready,button.Active||feedback&&touchButtonCommand==button.Command);
+                TouchButton(button.Area,button.Label,button.Ready,button.Active||game.NewControl(button.Command)||feedback&&touchButtonCommand==button.Command);
         }
 
         static float[] TouchDisc(float radius){

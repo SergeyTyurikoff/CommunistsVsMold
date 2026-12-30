@@ -168,7 +168,7 @@ namespace Kommunisty.Games1
                     "Движение повторяется\nс небольшой задержкой.", "В табеле пока числится\nодна пара сапог."))
         };
 
-        internal void Journal(SliceGame g, int tab, int page, int reached, int news)
+        internal void Journal(SliceGame g, int tab, int page, int reached, int news, GameSession session=null)
         {
             page = Math.Max(1, Math.Min(JournalChapters.Length, page));
             reached = Math.Max(1, Math.Min(JournalChapters.Length, reached));
@@ -189,8 +189,13 @@ namespace Kommunisty.Games1
             Box(52, 154, 1176, 2, JournalRule);
             Box(52, 617, 1176, 2, JournalRule);
 
+            JournalButton(1000,41,220,44,"Оружие и приёмы","journalGuide",tab==4);
             switch (tab)
             {
+                case 4:
+                    GuidePage(session);
+                    JournalFolios(page,reached,news,false);
+                    break;
                 case 1:
                     JournalBestiary(chapter, page, reached);
                     JournalFolios(page, reached, news, false);

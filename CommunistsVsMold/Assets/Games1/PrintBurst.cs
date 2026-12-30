@@ -15,7 +15,7 @@ namespace Kommunisty.Games1
             new[] { .53f, 1f }              // Legs and lower hems
         };
 
-        private void PrintBurst(float elapsed, int direction, float floor, int seed, float force=1f, bool detachArm=false)
+        private void PrintBurst(float elapsed, int direction, float floor, int seed, float force=1f, bool detachArm=false, bool distant=false)
         {
             if (marks.Count == 0)
                 return;
@@ -39,7 +39,7 @@ namespace Kommunisty.Games1
             uint grain = unchecked((uint)seed);
             uint motion = grain ^ 0x9E3779B9u;
             // A light final hit topples the silhouette. Heavy weapons scatter the individual printed panels.
-            if(force<.8f&&(grain%3)!=0){
+            if(distant||force<.8f&&(grain%3)!=0){
                 float fade=Unit((.82f-elapsed)/.23f);
                 float fall=Unit(elapsed/.43f);
                 float center=sprite.x+sprite.w*.5f+travel*42f*fall;

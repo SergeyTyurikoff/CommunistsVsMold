@@ -15,6 +15,7 @@ namespace Kommunisty.Games1
             Box(36, 36, 1208, 648, JournalPaper);
             Box(52, 39, 1176, 48, JournalInk, "ПУТЕВОЙ ЖУРНАЛ", 34, JournalPale);
 
+            JournalButton(1000,41,220,44,"Оружие и приёмы","journalGuide",false);
             JournalButton(52, 98, 229, 44, "Карта путешествия", "journalMap", false);
             JournalButton(294, 98, 229, 44, "Бестиарий", "journalFoes", false);
             JournalButton(536, 98, 229, 44, "Подшивка газет", "journalNews", false);

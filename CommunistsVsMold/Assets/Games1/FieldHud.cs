@@ -9,7 +9,7 @@ namespace Kommunisty.Games1
         internal bool Dashing => dash>0;
         internal bool CanJump => Grounded && !Sliding || CanKick;
         internal bool CanDash => !Mushroom && !Sliding && (!Flash||RivalActive) && dash<=0 && CanBurst;
-        internal bool CanSlide => !Mushroom && (!Flash||RivalActive) && Grounded && !Sliding && Height==0;
+        internal bool CanSlide => Chapter>1 && !Mushroom && (!Flash||RivalActive) && Grounded && !Sliding && Height==0;
         internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
         internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic||Streaming) && Flow.Campaign.Items.Contains("pistol");
@@ -102,8 +102,8 @@ namespace Kommunisty.Games1
             if(g.EarlyControls)Slot(801,1,"Shift",null,false,g.SprintHeld);
             else Slot(801,1,g.DoubleEnabled&&!g.Grounded?"В воздухе":"Shift","dash",field&&g.CanDash,g.Dashing||g.Flow.Pending=="dash");
             bool canDrop=g.CanDrop;
-            Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
-            Slot(953,3,g.Id is "03.10" or "03.11" or "03.12"?"?":"T","turbo",g.CanSnap||g.CanBounce||g.CanFungus&&!g.SpecialContext,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
+            if(g.Chapter>1||canDrop)Slot(877,2,canDrop?"S Спуск":"S","slide",canDrop||(field&&g.CanSlide),g.Sliding||g.Flow.Pending=="slide");
+            if(learned||g.CanSnap||g.CanBounce)Slot(953,3,g.Id is "03.10" or "03.11" or "03.12"?"?":"T","turbo",g.CanSnap||g.CanBounce||g.CanFungus&&!g.SpecialContext,g.CanSnap||g.AutoMold||g.CanBounce||primed||mold||g.CanRam||g.CanTransform);
             Divider(1033);
 
             if(g.QuickRackVisible){

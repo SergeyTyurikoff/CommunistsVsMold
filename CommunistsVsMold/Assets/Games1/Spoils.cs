@@ -47,6 +47,23 @@ namespace Kommunisty.Games1
         private bool bottledThisRoad;
 
         internal int Chain { get; private set; }
+        internal float HonorTime;
+        internal string HonorName;
+        int honorsPaid;
+        void AwardSeries(){
+            var (rank,title)=Chain switch {
+                5=>(1,"УДАРНИК ТРУДА"),10=>(2,"ПЯТИЛЕТКА ЗА ТРИ ГОДА"),
+                20=>(4,"СТАХАНОВЕЦ"),30=>(8,"ГЕРОЙ СОЦИАЛИСТИЧЕСКОГО ТРУДА"),
+                50=>(16,"МИРОВАЯ РЕВОЛЮЦИЯ"),_=>(0,null)
+            };
+            if(rank==0||Exhibition||Training)return;
+            HonorName=title;HonorTime=1.65f;
+            // Each tier pays experience once per road. Never pay coins for summoned packs.
+            if(Chapter>=6&&(honorsPaid&rank)==0){
+                honorsPaid|=rank;
+                EarnVictory();
+            }
+        }
         private bool TutorialSpoils => Training || Id == "02.03";
         private int ChainCoinInterval => TutorialSpoils ? 3 : Chapter<=3?6:10;
         internal bool ComboBoost => DoubleEnabled && !Exhibition && Chain>=4;
@@ -64,7 +81,7 @@ namespace Kommunisty.Games1
         {
             spoilsDrops.Clear();
             CharmReset();
-            ComboPulse=0;
+            ComboPulse=HonorTime=0;honorsPaid=0;
             spoilsDefeated.Clear();
             kettleCandidates=coinCandidates=0;
             bottledThisRoad=false;
@@ -114,6 +131,7 @@ namespace Kommunisty.Games1
 
             chainTime = ChainWindow;
             Chain++;
+            AwardSeries();
             bool early=Chapter<=3;
             bool cashKill=early||!e.Reinforcement;
             if(cashKill)cashChain++;
@@ -142,6 +160,7 @@ namespace Kommunisty.Games1
 
         void SpoilsStep(float next, float dt)
         {
+            HonorTime=Math.Max(0,HonorTime-dt);
             PrizeLeft=Math.Max(0,PrizeLeft-dt);
             ComboPulse=Math.Max(0,ComboPulse-dt);
             if (Chain > 0)
@@ -217,6 +236,13 @@ namespace Kommunisty.Games1
 
         void ChainBadge(SliceGame g){
             if (g.Chain < 2 || g.Lost || g.PanelOpen) return;
+            if(g.NoticeVisible||g.CombatTelegraph||g.Talking)return;
+            if(g.HonorTime>0){
+                Box(390,104,500,40,Gold);
+                Box(392,106,496,36,Red,g.HonorName+"    ×"+g.Chain,19,Cream,literal:true);
+                Box(390,144,500*g.ChainFraction,3,Gold);
+                return;
+            }
             if(g.ComboBoost){
                 Box(423, 105, 212, 43, Black);
                 Box(426,108,58,33,Red,"×"+g.Chain,22,Cream);

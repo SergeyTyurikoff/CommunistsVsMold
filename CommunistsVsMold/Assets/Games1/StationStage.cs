@@ -166,7 +166,7 @@ namespace Kommunisty.Games1
                     if(n==0){
                         Art("stationfx",plate+145,533,121,631,786,1254,1146);
                     }else if(plate>220)Art("stationfx",plate-116,515,95,631,786,1254,1146,true);
-                    Art("plate",plate,490,126,width:252);
+                    Art("dinner326",plate,484,88,width:273);
                     Stroke(830,412,743,375,6,Cream);
                     for(int i=0;i<3;i++)Stroke(747,370+i*5,716,359+i*5,3,Cream);
                     if(n==1)Talk("ЛЕНИН","Кто не работает, тот не ест.");

@@ -213,6 +213,8 @@ namespace Kommunisty.Games1
             get {
                 // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
                 float gain=Music=="g1_title_rock"?.76f:Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive||Game.MoldHunt?.65f:.56f):.40f;
+                if(Metal&&!Game.RivalActive&&!Game.Talking&&!Game.CombatTelegraph&&Game.Life>Game.MaxLife*.4f)
+                    gain=Math.Min(.76f,gain+(Game.Chain>=10?.087f:Game.Chain>=5?.045f:0));
                 if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
                 if(Game.CombatTelegraph)gain*=.70f;
                 return gain*(SustainedFire?.82f:1f);

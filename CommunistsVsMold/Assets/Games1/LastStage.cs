@@ -180,14 +180,28 @@ namespace Kommunisty.Games1
             Art("iskria",1177,390,140,width:140);
         }
 
+        // Row 1: feet planted / striding. Row 2: lift, kick, defeat.
+        void FeastPose(int pose,float x,float floor,float height,bool right=false){
+            int u=pose%3*512,v=pose/3*512;
+            float pivot=pose==4?303:pose==3?272:256;
+            float sole=pose==0?493:pose==5?487:497;
+            float size=height*512/484;
+            Art("feast326",x+(256-pivot)*size/512*(right?-1:1),floor+(512-sole)*size/512,
+                size,u,v,u+512,v+512,right);
+        }
+
         void ShawarmaActor(SliceGame g,SliceGame.Foe e,float x){
             float warning=e.LockedPhase==0?0:Unit(1-e.Cooldown/SliceGame.ShawarmaWarning);
             float squash=g.ShawarmaWon?Unit(1-g.Closing/SliceGame.FinishTime)*.44f:warning*.055f;
             float recoil=Unit(e.HitPulse/.14f);
             ContactShadow(x,316);
-            Art("plate",x,624,103,width:331);
-            Art("shawarma",x,610-9*recoil,SliceGame.ShawarmaHeight*(1-squash),
-                width:2*SliceGame.ShawarmaHalfWidth*(1+squash*.32f));
+            int stride=(int)(g.Time*5)%4;
+            int pose=g.ShawarmaWon?5:g.ShawarmaImpact>0?4:warning>.15f?3:stride==1?1:stride==3?2:0;
+            bool right=g.WorldX>e.World;
+            float sway=pose==1?-12:pose==2?9:0;
+            FeastPose(pose,x+(right?-sway:sway),612-6*recoil,SliceGame.ShawarmaHeight*(1-squash),right);
+            // The musicians remain visible beside the boots on the far side of the table.
+            Art("plate",x+(right?-212:212),619,76,width:199);
             if(!g.ShawarmaWon&&recoil>0)ShowFragments(x,383+g.CameraLift,1-recoil,Gold,5);
         }
 

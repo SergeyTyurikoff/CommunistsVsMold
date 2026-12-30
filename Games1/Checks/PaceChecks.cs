@@ -385,7 +385,7 @@ namespace Kommunisty.Games1
                 float x=0,y=0;
                 int axis=g.OnRoad||g.Arena?1:0;
                 if(g.Lost){
-                    Console.WriteLine($"retry {id} at {g.WorldX} after {local} ticks: water={g.Drinks}, defeated={g.Defeated}, contact={g.ContactLoss}, thirst={g.Flow.Campaign.ThirstActive}");
+                    Console.WriteLine($"retry {id} at {g.WorldX} after {local} ticks: water={g.Drinks}, moon={g.Medkits}, defeated={g.Defeated}, contact={g.ContactLoss}, thirst={g.Flow.Campaign.ThirstActive}");
                     action="retry";row.retries++;local=0;
                 }
                 else if(g.Flow.Campaign.NeedsIntroChoice)action="wake";
