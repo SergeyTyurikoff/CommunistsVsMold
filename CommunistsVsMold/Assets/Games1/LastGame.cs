@@ -236,10 +236,12 @@ namespace Kommunisty.Games1
                     break;
                 case "10.01":case "10.02":case "10.03":
                     for(int i=0;i<5;i++){
+                        if(Id=="10.02"&&(i==2||i==4))continue;
                         Add(LastKind.Hood,437+201*i,3);
-                        pack[i].HoodPose=i%3;
-                        pack[i].Pursuer=pack[i].HoodPose==2;
-                        pack[i].Cooldown=(i%3)*.17f;
+                        var hood=pack[pack.Count-1];
+                        hood.HoodPose=i%3;
+                        hood.Pursuer=hood.HoodPose==2;
+                        hood.Cooldown=(i%3)*.17f;
                     }
                     if(Id is "10.02" or "10.03"){
                         Add(LastKind.Plain,1540,4);
@@ -670,7 +672,7 @@ namespace Kommunisty.Games1
                 e.LockedPhase=0;
                 e.Volley++;
             }
-            if(Math.Abs(player-e.World)<131)HurtPlayer(12,false);
+            if(Math.Abs(player-e.World)<131&&Height<ShawarmaHeight)HurtPlayer(12,false);
         }
 
         void DefeatShawarma(){
@@ -688,7 +690,7 @@ namespace Kommunisty.Games1
                     stop=Math.Min(stop,rival.World-BossGap(rival));
                 if(rival.Kind==LastKind.Double&&MirrorThreat)
                     stop=Math.Min(stop,mirrorSource-BossGap(rival));
-                next=Math.Min(stop,next);
+                next=Math.Max(origin,Math.Min(stop,next));
             }
             CartOpening=Math.Max(0,CartOpening-dt);
             Ram=Math.Max(0,Ram-dt);seedSound=Math.Max(0,seedSound-dt);

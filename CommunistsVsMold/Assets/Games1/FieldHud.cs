@@ -83,8 +83,8 @@ namespace Kommunisty.Games1
             if(needWater||!underAttack)
                 Box(403,626,160,24,needWater?"852F27":null,supplies,15,needWater?Cream:"D6BC93",
                     needWater?(useMoon?"quickMoon":g.Drinks>0?"quickWater":null):null);
-            if(!underAttack)Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
-            else if(lowLife)Box(566,626,133,24,"852F27","МАЛО ОЗ",15,Cream);
+            if(lowLife)Box(566,626,133,24,"852F27","МАЛО ОЗ",15,Cream);
+            else if(!underAttack)Box(566,626,133,24,null,g.Coins+" мон.",17,Gold);
             bool heal=g.BagAvailable&&g.Life<g.MaxLife;
             Slot(403,4,"1","quickWater",heal&&g.Drinks>0,count:g.Drinks);
             if(g.MoonshineUnlocked)Slot(479,5,"2","quickMoon",g.CanDrinkMoon,useMoon,count:g.Medkits);

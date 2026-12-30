@@ -29,6 +29,7 @@ namespace Kommunisty.Games1
         const float CompanionDuration = 3.2f;
         internal const int CompanionCount = 2;
         internal const float ParasiteHatchDelay = .60f;
+        const int FirstParasiteIntroEnd = 1360;
         const float ParasiteScale = .32f, ParasiteSpeed = 402f;
         const float ParasitePounceReach = 230f, ParasitePounceWindup = .32f, ParasitePounceFlight = .28f;
         const float ParasitePounceArc = 224f;
@@ -168,6 +169,7 @@ namespace Kommunisty.Games1
                 e.OrbY = e.MouthY;
                 e.Returning = false;
                 LaunchSpore(e, e.MarkX, e.MarkY, 680f);
+                if (Id == "10.03") e.TierHandoffAt = Time + TierHandoff;
                 e.Cooldown = 2.45f;
                 return;
             }
@@ -177,6 +179,12 @@ namespace Kommunisty.Games1
                 WalkTactic(e, Math.Max(origin, Math.Min(goal, player)), 145f * dt);
             if (e.Cooldown > 0f || e.OrbTime > 0f || distance > 625f ||
                 !SniperInFrame(e, player) || FieldAttackBusy(e, player)) return;
+            if (Id == "10.03")
+            {
+                if (PounceBlocks(e.World, player) || !CanStartTierStrike(TierStrike.Lob, player)) return;
+                // Reserve the aimed lane for the warning and the shot, as for upper spitters.
+                e.CrossTierStrike = TierStrike.Lob;
+            }
             e.MarkX = player;
             e.MarkY = 612f - 102f * FigureScale - Height;
             e.Windup = e.WarningSpan = .92f * WarningScale;

@@ -23,7 +23,7 @@ namespace Kommunisty.Games1
                 Kind = kind;
             }
 
-            internal void FollowDeck(Canopy[] decks, float dt)
+            internal void FollowDeck(Canopy[] decks, float dt, float floor)
             {
                 if (support != null)
                 {
@@ -32,8 +32,8 @@ namespace Kommunisty.Games1
                     height = Height;
                     support = null;
                 }
-                if (height <= 0f) return;
-                support = StepDeckFall(decks, anchor, dt, ref height, ref fallSpeed);
+                if (height <= floor) return;
+                support = StepDeckFall(decks, anchor, dt, ref height, ref fallSpeed, floor);
                 if (support != null) anchor -= support.Center;
             }
         }
@@ -151,11 +151,11 @@ namespace Kommunisty.Games1
                     BreakChain();
             }
 
-            var decks = ActiveCanopies;
+            var decks = PlayerCanopies;
             for (int i = spoilsDrops.Count - 1; i >= 0; i--)
             {
                 var drop = spoilsDrops[i];
-                drop.FollowDeck(decks, dt);
+                drop.FollowDeck(decks, dt, RoadSupport(drop.World));
                 if (Math.Abs(next - drop.World) > 48 || Math.Abs(Height - drop.Height) > 36 ||
                     (drop.Kind == SpoilsKind.Water && !CanAddWater) ||
                     (drop.Kind == SpoilsKind.Medkit && !CanAddMoonshine))

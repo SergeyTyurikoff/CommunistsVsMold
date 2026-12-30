@@ -92,8 +92,8 @@ namespace Kommunisty.Games1
                 float shopX=g.StoreWorld-g.CameraX;
                 if(shopX> -170&&shopX<1450){
                     Art("fungus",shopX,612,180,640,638,1244,1238);
-                    if(g.StoreAvailable&&!g.PanelOpen&&!holding)
-                        Box(shopX-110,400,220,35,Black,"E   /   МАГАЗИН",17,Gold,"store");
+                    if(g.StoreAvailable&&!g.PanelOpen&&!holding&&!g.CombatTelegraph)
+                        Box(shopX-64,402,128,27,Black,"E  /  ЛАВКА",15,Gold,"store");
                 }
             }
             if(!holding&&g.Chapter==4&&g.Id=="04.03"&&target<840)Carriage(target+620);

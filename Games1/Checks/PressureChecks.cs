@@ -865,6 +865,9 @@ namespace Kommunisty.Games1
                 Expect(murino.Flow.RestoreCheckpoint("10.02","maxim",false,false),"Murino checkpoint");
                 murino.ResetStage();murino.WorldX=LastStart("10.02");murino.StartRoad();
                 Expect(murino.ActiveCanopies.Any(p=>p.Height>=530),"upper Murino crossing");
+                // The parasite approach in 10.02 is quiet. The pursuing gopnik tests the next yard.
+                Expect(murino.Flow.RestoreCheckpoint("10.03","maxim",false,false),"Murino yard checkpoint");
+                murino.ResetStage();murino.WorldX=LastStart("10.03");murino.StartRoad();
                 var hood=murino.Enemies.First(e=>e.Kind==LastKind.Hood&&e.Pursuer);
                 var roof=murino.ActiveCanopies.Where(p=>p.Height>=90&&p.Height<=130).OrderBy(p=>p.Center).First();
                 murino.WorldX=roof.Center;murino.Height=roof.Height;hood.World=roof.Center-145;

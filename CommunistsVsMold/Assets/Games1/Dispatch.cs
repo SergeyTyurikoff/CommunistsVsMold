@@ -214,6 +214,7 @@ namespace Kommunisty.Games1
                 // A wave lifts the metal mix, while a nearly fatal hit leaves space for its warning.
                 float gain=Music=="g1_title_rock"?.76f:Music=="g1_rock"?.58f:Metal?(Game.RushActive||Game.RivalActive||Game.MoldHunt?.65f:.56f):.40f;
                 if(Game.Active&&Game.Life<=Game.MaxLife*.32f)gain*=.84f;
+                if(Game.CombatTelegraph)gain*=.70f;
                 return gain*(SustainedFire?.82f:1f);
             }
         }
@@ -238,7 +239,7 @@ namespace Kommunisty.Games1
             "g1_fx_hiss" or "g1_fx_howl" or "g1_fx_snarl" => speaking ? .27f : .54f,
             "g1_fx_splat" => speaking ? .16f : Game.ArmedMold?.53f:.43f,
             // The drum transients overlap the start of the King's lines. Keep them ahead of the guns.
-            "g1_caution" or "g1_turn" => speaking ? .55f : 1,
+            "g1_caution" or "g1_turn" => speaking ? .65f : 1,
             "g1_player_hit" or "g1_boss_oil" => 1,
             _ when speaking => .32f,
             _ when Metal => .54f,

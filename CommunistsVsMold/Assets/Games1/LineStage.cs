@@ -152,36 +152,40 @@ namespace Kommunisty.Games1
         static readonly (int x,int y)[] carryGrip={
             (427,181),(411,195),(420,158),(419,205),(412,166),(440,181)
         };
+        const float MaximTipU=.966f,MaximTipV=.24f;
+        void MaximPrint(float x,float y,float width,float height,bool flip,double aim){
+            const float gripU=.11f,gripV=.30f;
+            double barrel=Math.Atan2((MaximTipV-gripV)*height,(MaximTipU-gripU)*width);
+            float angle=(float)((flip?-1:1)*(aim-barrel)*180/Math.PI);
+            Art("maxim",0,0,height,450,162,1530,708,flip,width);
+            Anchor(gripU,gripV,x,y,angle);
+        }
+        void GasWeapon(float x,float y,bool flip,float width,float height){
+            Art("bellows",0,0,height,flip:flip,width:width);
+            Anchor(.29f,.08f,x,y,0);
+            Tip(.98f,.54f);
+        }
         bool LinePose(SliceGame g){
             int d=g.Facing;
             float x=g.X,bob=g.Running?Math.Abs((float)Math.Sin(g.Time*11))*7:0;
             if(g.Chapter==7&&g.Flow.Selected is "" or "special"){Mosaic(g,x,612-bob,true);return true;}
             string item=g.Flow.Selected;
-            if(item=="maxim"){
-                if(!g.Running&&g.Grounded){Porter(x-d*(g.Flash?9:0),612,-1,d);Tip(.966f,.284f);return true;}
-                int beat=g.Grounded?(int)(g.Stride/40)%8:2;
-                if(g.MovingBackwards)beat=7-beat;
-                int u=beat%4*443,v=beat/4*444;
-                int sole=bootLine[2][beat];
-                float foot=612-strideLift[beat];
-                Art("rushlong",x-d*8,foot,(sole-244)*.521f,u,v+244,u+443,v+sole,d<0);
-                // Keep both hands on the handles and the muzzle at its original anchor.
-                Art("maxim",x-d*(g.Flash?9:0),foot-72,152,0,0,1536,695,d<0,336);
-                Tip(.966f,.419f);
-                return true;
-            }
-            if(item!="special"&&item!="conductor"&&item!="gas")return false;
+            if(item is not ("maxim" or "special" or "conductor" or "gas"))return false;
             float handX=x+43*d,handY=521;
             if(g.Running||!g.Grounded){
                 int beat=g.Grounded?(int)(g.Stride*6/320)%6:2;
-                if(g.MovingBackwards)beat=5-beat;
+                if(g.Grounded&&g.MovingBackwards)beat=5-beat;
                 int u=beat%3*512,v=beat/3*512;
                 Art("run",x,612,236,u,v,u+512,v+512,d<0);
-                handX=x+d*(carryGrip[beat].x-256)*236f/512;
-                handY=376+carryGrip[beat].y*236f/512;
+                (handX,handY)=Socket(marks[marks.Count-1],carryGrip[beat].x/512f,carryGrip[beat].y/512f);
             }else Pose(x,0,d<0);
+            if(item=="maxim"){
+                double aim=GripTilt(g,d<0,handX,handY-g.Height,612-g.Height,g.FigureScale);
+                MaximPrint(handX,handY,220,111,d<0,Math.Max(-1.16,Math.Min(1.02,aim)));
+                Tip(MaximTipU,MaximTipV);
+            }
             if(item=="conductor")ClubPrint(g,handX,handY);
-            if(item=="gas")Art("bellows",handX+23*d,handY+42,108,flip:d<0,width:116);
+            if(item=="gas")GasWeapon(handX,handY,d<0,116,108);
             return true;
         }
 

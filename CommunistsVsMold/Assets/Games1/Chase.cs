@@ -100,7 +100,7 @@ namespace Kommunisty.Games1
             }
 
             e.StationFallSpeed=0f;
-            if(floor!=StationPitBottom||e.Health<=0||e.Stagger>0f||
+            if(floor!=PitBottom||e.Health<=0||e.Stagger>0f||
                 (WithinStationPit(player)&&Height<0f))
                 return false;
             e.Active|=Math.Abs(player-e.World)<825f;

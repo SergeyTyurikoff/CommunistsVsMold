@@ -48,8 +48,7 @@ namespace Kommunisty.Games1
                 frame=poseCycle[beat];
             }
             int u=frame%3*512,v=frame/3*512;
-            int shoulder=shoulders[frame];
-            float offset=(256-shoulder)*.45f;
+            float offset=(256-shoulders[frame])*230f/512;
             float shoulderY=617-230+230*shoulderRows[frame]/512f;
             // Use the opposite shoulder and hand from the full print. The old
             // crop of the near sleeve repeated that arm behind the gun hand.
@@ -73,7 +72,19 @@ namespace Kommunisty.Games1
         });
         static double ShotKick(SliceGame g)=>Math.Pow(Unit(g.ShotLeft/SliceGame.ShotDuration),3)*
             (g.Flow.Selected switch{"obrez"=>.12,"mosin"=>.09,"pistol"=>.07,"maxim"=>.035,_=>0});
-        void HeldPrint(SliceGame g,bool flip,float bottom,(float x,float y)? socket=null){
+        static double GripTilt(SliceGame g,bool flip,float x,float y,float foot,float scale){
+            int side=flip?-1:1;
+            bool shooting=g.ShotLeft>0&&g.ShotDir==side&&g.ShotItem==g.Flow.Selected;
+            if(g.Reloading)return ReloadTilt(g)-(shooting?ShotKick(g):0);
+            if(!g.Tracking&&!shooting)return 0;
+            float gripX=g.X+(x-g.X)*scale;
+            float gripY=foot+(y-foot)*scale;
+            float targetX=g.Tracking?g.CursorX:g.ImpactX;
+            float targetY=g.Tracking?g.CursorY:g.ImpactY;
+            return Math.Atan2(targetY-gripY,Math.Max(1,(targetX-gripX)*side))-(shooting?ShotKick(g):0);
+        }
+
+        void HeldPrint(SliceGame g,bool flip,float bottom,(float x,float y)? socket=null,float? figureScale=null){
             var (dx,up)=!g.Grounded?(128,191):!g.Running?(38,103):fists[(int)(g.Stride/60)%8];
             int side=flip?-1:1;
             var (left,top,right,low,px,py,tip)=g.Flow.Selected switch{
@@ -84,43 +95,31 @@ namespace Kommunisty.Games1
             // Only the hand and item are overprinted. The original pose supplies the sleeve.
             float scale=socket.HasValue?(g.Flow.Selected=="pistol"?.222f:g.Flow.Selected=="mosin"?.276f:.248f):.155f;
             var (handX,handY)=socket??(g.X+dx*side,bottom-up);
-            bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
-            float tx=shooting?g.ImpactX:g.CursorX,ty=shooting?g.ImpactY:g.CursorY;
-            float liveHandX=g.X+(handX-g.X)*g.FigureScale;
-            float liveHandY=bottom+(handY-bottom)*g.FigureScale;
-            double aim=g.Reloading?ReloadTilt(g):shooting||g.Tracking?Math.Atan2(ty-liveHandY,
-                Math.Max(1,(tx-liveHandX)*side)):0;
-            double angle=side*(aim-Math.Atan2(tip-py,right-px)-(shooting?ShotKick(g):0));
-            float ax=(flip?right-px:px-left)*scale,ay=(py-top)*scale;
+            double aim=GripTilt(g,flip,handX,handY,bottom,figureScale??g.FigureScale);
+            double angle=side*(aim-Math.Atan2(tip-py,right-px));
             Art("arms",0,0,(low-top)*scale,left,top,right,low,flip);
-            var grip=marks[marks.Count-1];
-            grip.x=handX-(float)Math.Cos(angle)*ax+(float)Math.Sin(angle)*ay;
-            grip.y=handY-(float)Math.Sin(angle)*ax-(float)Math.Cos(angle)*ay;
-            grip.angle=(float)(angle*180/Math.PI);
+            Anchor((px-left)/(float)(right-left),(py-top)/(float)(low-top),handX,handY,(float)(angle*180/Math.PI));
             Tip(1,(tip-top)/(float)(low-top));
         }
         void Sleeve(SliceGame g,bool flip,float shoulderY){
+            float foot=612-g.Height;
+            double aim=GripTilt(g,flip,g.X,shoulderY-g.Height,foot,g.FigureScale);
+            float tip=ArmsPrint(g.Flow.Selected,flip,g.X,shoulderY,g.Reach,aim);
+            Tip(1,tip);
+        }
+        float ArmsPrint(string item,bool flip,float x,float y,float reach,double aim){
             // Register the shoulder and the forward end of each printed overlay independently.
-            var (top,bottom,right,endY)=g.Flow.Selected switch{
+            var (top,bottom,right,endY)=item switch{
                 "mosin"=>(1062,1512,1004,1266),
                 "pistol"=>(584,954,790,741),
                 _=>(100,452,991,292)
             };
-            float px=132,py=top+104;
-            bool shooting=g.ShotLeft>0&&g.Facing==g.ShotDir&&g.Flow.Selected==g.ShotItem;
-            float dx=(shooting?g.ImpactX:g.CursorX)-g.X,dy=(shooting?g.ImpactY:g.CursorY)-g.LaunchY;
-            float sign=flip?-1:1;
-            double angle=(g.Reloading?ReloadTilt(g):shooting||g.Tracking?Math.Atan2(dy,Math.Max(1,dx*sign)):0)-Math.Atan2(endY-py,right-px);
-            angle=sign*(angle-(shooting?ShotKick(g):0));
-            float scale=g.Reach/(right-px);
-            float ax=(flip?right-px:px-35)*scale,ay=(py-top)*scale;
-            float c=(float)Math.Cos(angle),s=(float)Math.Sin(angle);
-            Art("arms",0,0,(bottom-top)*scale,35,top,right,bottom,flip);
-            var arm=marks[marks.Count-1];
-            arm.x=g.X-c*ax+s*ay;
-            arm.y=shoulderY-s*ax-c*ay;
-            arm.angle=(float)(angle*180/Math.PI);
-            Tip(1,(endY-top)/(float)(bottom-top));
+            const int left=35,px=132,gripRow=104;
+            int height=bottom-top;
+            double angle=(flip?-1:1)*(aim-Math.Atan2(endY-top-gripRow,right-px));
+            Art("arms",0,0,height*reach/(right-px),left,top,right,bottom,flip);
+            Anchor((px-left)/(float)(right-left),gripRow/(float)height,x,y,(float)(angle*180/Math.PI));
+            return (endY-top)/(float)height;
         }
 
         // Hand-cut cells, measured from the ink rather than an assumed uniform grid.

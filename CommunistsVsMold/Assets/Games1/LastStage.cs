@@ -760,24 +760,20 @@ namespace Kommunisty.Games1
         void CartRider(SliceGame g,float foot){
             bool left=g.Facing<0;
             int d=g.Facing;
-            float x=g.X,y=g.LaunchY;
+            float x=g.X;
             MoldAt(x-16*d,foot-58,212,left);
+            var hand=Socket(marks[marks.Count-1],(1477f-1050)/500,(472f-5)/860);
             switch(g.Flow.Selected){
                 case "mosin":case "obrez":case "pistol":
-                    Sleeve(g,left,y);
+                    HeldPrint(g,left,foot,hand,1);
                     break;
                 case "maxim":
-                    // Rotate the rigid gun about its rear grip. Shot() uses this very muzzle.
-                    bool firing=g.ShotLeft>0&&g.ShotItem=="maxim"&&g.ShotDir==d;
-                    float dx=(firing?g.ImpactX:g.CursorX)-x,dy=(firing?g.ImpactY:g.CursorY)-y;
-                    float angle=g.Reloading?(float)ReloadTilt(g)*57.29578f:firing||g.Tracking?(float)Math.Atan2(dy,Math.Max(1,dx*d))*57.29578f:0;
-                    float kick=firing?5*Unit(g.ShotLeft/SliceGame.ShotDuration):0;
-                    Art("maxim",0,0,85,450,162,1530,708,left,168);
-                    Anchor(.12f,.29f,x-d*kick,y,d*(angle+1.7f));
-                    Tip(.966f,.24f);
+                    double aim=GripTilt(g,left,hand.x,hand.y,foot,1);
+                    MaximPrint(hand.x,hand.y,168,85,left,Math.Max(-1.16,Math.Min(1.02,aim)));
+                    Tip(MaximTipU,MaximTipV);
                     break;
-                case "gas":Art("bellows",x+56*d,y+83,99,flip:left,width:110);break;
-                case "conductor":ClubPrint(g,x+27*d,y+58);break;
+                case "gas":GasWeapon(hand.x,hand.y,left,110,99);break;
+                case "conductor":ClubPrint(g,hand.x,hand.y);break;
                 case "special":SpecialPrint(g,x,foot-58,g.AutoMold?GreenPrint:WarmPrint,false);break;
             }
         }
@@ -981,20 +977,16 @@ namespace Kommunisty.Games1
                 case MirrorWeapon.Obrez:
                 case MirrorWeapon.Pistol:
                 case MirrorWeapon.Mosin:
-                    var (top,bottom,right,endY,reach)=weapon switch{
-                        MirrorWeapon.Mosin=>(1062,1512,1004,1266,143f),
-                        MirrorWeapon.Pistol=>(584,954,790,741,88f),
-                        _=>(100,452,991,292,112f)
+                    var (item,reach)=weapon switch{
+                        MirrorWeapon.Mosin=>("mosin",143f),
+                        MirrorWeapon.Pistol=>("pistol",88f),
+                        _=>("obrez",112f)
                     };
-                    float scale=reach/(right-132f);
-                    float tilt=(float)Math.Atan2(endY-top-104,right-132)*57.29578f+5*kick;
-                    Art("arms",0,0,(bottom-top)*scale,35,top,right,bottom,true);
-                    Anchor(97f/(right-35),104f/(bottom-top),x,y,tilt);
-                    return Socket(marks[marks.Count-1],1,(endY-top)/(float)(bottom-top));
+                    float tip=ArmsPrint(item,true,x,y,reach,-5*kick*Math.PI/180);
+                    return Socket(marks[marks.Count-1],1,tip);
                 case MirrorWeapon.Maxim:
-                    Art("maxim",0,0,85,450,162,1530,708,true,168);
-                    Anchor(.12f,.29f,x,y,-1.7f+3*kick);
-                    return Socket(marks[marks.Count-1],.966f,.24f);
+                    MaximPrint(x,y,168,85,true,-3*kick*Math.PI/180);
+                    return Socket(marks[marks.Count-1],MaximTipU,MaximTipV);
                 case MirrorWeapon.Conductor:
                     Art("inspector",0,0,158,flip:false,width:105);
                     Anchor(.49f,.88f,x,y,28*load-105*kick);
@@ -1078,7 +1070,7 @@ namespace Kommunisty.Games1
                 int u=frame%3*512,v=frame/3*512;
                 Art("torso",other-13+shift,617,230-dip,u,v,u+512,v+512,true);
                 TiltPrint(lean,.48f,.94f);
-                grip=Socket(marks[marks.Count-1],shoulders[frame]/512f,.257f);
+                grip=Socket(marks[marks.Count-1],shoulders[frame]/512f,shoulderRows[frame]/512f);
             }else{
                 Art("poses",other+shift,612,224-dip,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
                 TiltPrint(lean,.48f,.94f);

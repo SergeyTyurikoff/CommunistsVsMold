@@ -11,6 +11,7 @@ namespace Kommunisty.Games1
         {
             internal bool Wave, Reinforcement, PackLeader;
             internal float Scale=1, HitPulse;
+            internal int MoldWave;
         }
 
         // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
@@ -71,6 +72,7 @@ namespace Kommunisty.Games1
         int CrowdTier=>Chapter<=2?0:!HasFungus?1:Chapter<=4?2:Chapter<=7?3:4;
         internal int RushCap=>5+Difficulty+CrowdTier*2;
         internal bool MoldHunt => Mutant && !Arena && HordeRoad && fungusPacks>0 && !Lost;
+        const float MoldWavePause=.95f, MoldWavePressureLimit=1.8f;
         int fungusPacks;
         float packDelay;
         bool fungusBurst;
@@ -129,7 +131,7 @@ namespace Kommunisty.Games1
             // No waves in tutorials, single duels or scripted puzzle encounters.
             int trigger=Id switch{
                 "02.03"=>280,"03.03"=>340,"04.01"=>565,"04.02"=>410,"05.02"=>600,
-                "06.01"=>580,"09.03"=>350,"10.02"=>290,"04.03"=>475,"07.03"=>840,"08.03"=>650,_=>0
+                "06.01"=>580,"09.03"=>350,"10.02"=>FirstParasiteIntroEnd,"04.03"=>475,"07.03"=>840,"08.03"=>650,_=>0
             };
             if(trigger>0){
                 rushStart=origin+trigger;
@@ -151,6 +153,7 @@ namespace Kommunisty.Games1
             float end=Id=="05.03"?TrackStart:LineExtensionStart>0?LineExtensionStart:goal;
             for(float x=origin+(Id=="04.01"?1410:Id=="03.01"?1570:Id=="02.03"?765:525);x<end-160;x+=spacing){
                 int kind=(++i+Chapter)%5;
+                if(Id=="10.02"&&x<origin+FirstParasiteIntroEnd)continue;
                 int style=kind switch{0=>Foe.Spitter,1 or 3=>Foe.Courier,2=>0,_=>1};
                 if(Chapter==7)style=kind%2==0?Foe.Courier:0;
                 bool blocked=false;
@@ -171,8 +174,10 @@ namespace Kommunisty.Games1
             // Divers wait on actual ledges. Keep the centre clear for the scripted actors.
             if(HordeRoad&&HasFungus&&Id!="08.03"&&Id!="03.13"){
                 int divers=0;
+                // In the first parasite encounter, keep the closest diving perches quiet too.
+                float firstPerch=origin+(Id=="10.02"?1780:Id=="04.01"?1250:450);
                 foreach(var roof in ActiveCanopies){
-                    if(!roof.Solid||roof.Height<112||roof.Height>340||roof.Center<origin+(Id=="04.01"?1250:450)||
+                    if(!roof.Solid||roof.Height<112||roof.Height>340||roof.Center<firstPerch||
                         roof.Center>end-220||crowd.Exists(f=>Math.Abs(f.World-roof.Center)<115&&
                         Math.Abs(f.Rise-roof.Height)<91))continue;
                     var diver=AddFighter(roof.Center,Foe.Courier,false);
@@ -202,15 +207,21 @@ namespace Kommunisty.Games1
             e.TacticHome=e.World;
         }
 
-        // A bounded, front-loaded pack for the ram. No repeating score/loot farm at the shop.
+        // Give each wave time to land and leave a short opening between waves.
         void MushroomPack(float next,float dt){
             packDelay=Math.Max(0,packDelay-dt);
             if(!Mutant){fungusBurst=false;return;}
             if(!HordeRoad||InVault||Exhibition||Training||!HasFungus||RivalActive||fungusPacks>=(Chapter>=8?3:2)||
-                (Id=="05.03"&&next>TrackStart-820)||WhiteMarch&&!UsedFog||packDelay>0)return;
+                (Id=="05.03"&&next>TrackStart-820)||(Id=="10.02"&&rushStart>0)||WhiteMarch&&!UsedFog)return;
             if(!fungusBurst){
-                fungusBurst=true;packDelay=.10f;
+                fungusBurst=true;packDelay=Math.Max(packDelay,.10f);
                 return;
+            }
+            if(packDelay>0){
+                if(fungusPacks==0||packDelay>MoldWavePressureLimit-MoldWavePause)return;
+                int remaining=0;
+                foreach(var e in Enemies)
+                    if(e.MoldWave==fungusPacks&&e.Health>0&&++remaining>2)return;
             }
             int direction=Facing<0?-1:1;
             float limit=direction>0?goal-next:next-origin;
@@ -225,15 +236,16 @@ namespace Kommunisty.Games1
                 int approach=rear?-direction:direction;
                 float target=rear?next+approach*(325+28*i):next+direction*(195+68*i);
                 var e=AddFighter(target,i%3==1?Foe.Courier:0,true);
+                e.MoldWave=fungusPacks+1;
                 e.Active=true;e.Direction=-approach;e.Cooldown=.55f+.06f*i;
                 e.PounceEnabled=Chapter>=8&&e.Style==Foe.Courier;
                 e.Hop=HopDuration;e.HopFromX=target+approach*95;
-                e.HopFromY=150+35*(i%3);e.HopToX=target;e.HopToY=0;
+                e.HopFromY=150+35*(i%3);e.HopToX=target;e.HopToY=RoadSupport(e.HopToX);
                 e.World=e.HopFromX;e.Rise=e.HopFromY;
                 SetFoeLevel(e,Level);
                 expanded[start+i]=e;
             }
-            Enemies=expanded;fungusPacks++;packDelay=1.23f;
+            Enemies=expanded;fungusPacks++;packDelay=MoldWavePressureLimit;
         }
 
         void CrowdStep(float next,float dt){

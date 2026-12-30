@@ -208,6 +208,7 @@ namespace Kommunisty.Games1
             ClearShowdown();ResetMoves();ResetShow();ResetTempo();BeginOrder();ResetPulse();ResetStreet();Tracking=MovingBackwards=false;
             CartScroll=CartLanding=CartSpeed=LessonPulse=jumpBuffer=0;
             Stride=callUntil=0; Time=Beat=0; Running=false; Facing=1;
+            musicianPassed=false;musicianLineLeft=0;
             Height=slide=flash=dash=change=velocity=hitDelay=0;
             ShotLeft=0;
         }
@@ -444,7 +445,7 @@ namespace Kommunisty.Games1
             if(!OnRoad&&!Arena)return false;
             if(key=="pounce")return StartPounce();
             if(key=="jump"){
-                if(CanJump||(Height==StationPitBottom&&Grounded&&!Sliding)){
+                if(CanJump){
                     jumpBuffer=0;
                     strikeTarget=null;LaunchJump();
                     Learn(key);
@@ -613,6 +614,7 @@ namespace Kommunisty.Games1
             }
             BossAid(next);
             EncounterStep(dt,next);
+            StepRoadMusician(next,dt);
             if(Id=="03.13"&&RoadRam&&beforeContact<3&&Scattered>=3){
                 Reward(3);
                 MarkMove("СТРОЙ ПРОРВАН   /   +3 мон.",1.4f);

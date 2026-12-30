@@ -130,7 +130,7 @@ namespace Kommunisty.Games1
                     return SellDose(ref medkits, MoonshinePrice / 2);
                 case "useWater" when BagOpen || StoreOpen:
                 case "quickWater" when BagAvailable && !PanelOpen:
-                    return UseDose(ref drinks, WaterHealing + HealBonus);
+                    return UseDose(ref drinks, WaterRecovery);
                 case "useMoon" when MoonshineUnlocked && (BagOpen || StoreOpen):
                 case "quickMoon" when CanDrinkMoon && !PanelOpen:
                     if(!UseDose(ref medkits, MoonshineHealing))return false;

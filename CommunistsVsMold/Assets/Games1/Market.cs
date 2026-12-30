@@ -360,14 +360,15 @@ namespace Kommunisty.Games1
             int count = moon ? g.Medkits : g.Drinks;
             int limit = moon ? SliceGame.MedkitLimit : SliceGame.WaterLimit;
             int price = moon ? g.MoonshinePrice : g.WaterPrice;
-            int heal = moon ? SliceGame.MoonshineHealing : SliceGame.WaterHealing + g.HealBonus;
+            int heal = moon ? SliceGame.MoonshineHealing : g.WaterRecovery;
             bool unlocked = !moon || g.MoonshineUnlocked;
             int refund = price / 2;
             string detail = unlocked ? $"{count} / {limit}   ·   до +{heal} ОЗ" : "Откроется в главе III";
             if(unlocked){
                 int gain=Math.Min(heal,Math.Max(0,(int)Math.Ceiling(g.MaxLife-g.Life)));
+                int lostHeal=heal-gain;
                 detail=moon?$"{count}/{limit}  +{gain} ОЗ  ·  плесень {Math.Round(g.Infection*100)} → {g.InfectionAfterDose}%":
-                    $"{count}/{limit}  +{gain} ОЗ сейчас  ·  потеря {heal-gain}";
+                    lostHeal==0?$"{count}/{limit}  +{gain} ОЗ":$"{count}/{limit}  сейчас +{gain} из {heal} ОЗ";
             }
             string buyStatus = !unlocked ? "Закрыто" : count >= limit ? $"Полный запас · {price}" : MarketShortfall(g, price);
             bool hasStock = unlocked && count > 0;

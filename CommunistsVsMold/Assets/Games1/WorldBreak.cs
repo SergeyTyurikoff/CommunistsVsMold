@@ -66,14 +66,15 @@ namespace Kommunisty.Games1
             float t=(edge-from)/(to-from);
             float atWall=height+t*(rise+t*curve);
             if(atWall>=0f)return to;
-            if(height+rise+curve<=0f)return edge;
 
-            // Hold at the wall until the ascending foot reaches road level, then
-            // spend only the rest of the step moving. Both lips use the same sweep.
+            // Release at the ascending crossing, even if the foot is already
+            // descending below road level by the end of the step.
             float speedAtWall=rise+2f*t*curve;
+            if(speedAtWall<=0f)return edge;
             float below=-atWall;
-            float clearance=2f*below/(speedAtWall+(float)Math.Sqrt(Math.Max(0f,
-                speedAtWall*speedAtWall+4f*curve*below)));
+            float discriminant=speedAtWall*speedAtWall+4f*curve*below;
+            if(discriminant<=0f)return edge;
+            float clearance=2f*below/(speedAtWall+(float)Math.Sqrt(discriminant));
             return edge+(to-from)*Math.Max(0f,1f-t-clearance);
         }
 

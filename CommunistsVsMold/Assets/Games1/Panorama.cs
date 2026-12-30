@@ -4,6 +4,30 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        bool musicianPassed;
+        float musicianLineLeft;
+
+        internal (float World, int Cell, string Line)? RoadMusician
+            => !OnRoad || Arena || RivalActive || Exhibition || InVault ? null : Id switch
+            {
+                "02.03" => (5420f,0,"Вечно сонный человек!"),
+                "06.01" => (6600f,1,"Уже назад не повернуть."),
+                "10.01" => (1270f,2,"Нужно кушать груш."),
+                _ => null
+            };
+
+        internal bool MusicianSpeaking => musicianLineLeft>0 && !Lost && !Talking &&
+            !PanelOpen && !CombatTelegraph;
+
+        void StepRoadMusician(float next,float dt)
+        {
+            musicianLineLeft=Math.Max(0,musicianLineLeft-dt);
+            if(musicianPassed||Lost||Talking||CombatTelegraph||RoadMusician is not { } musician||
+                Math.Abs(next-musician.World)>235f)return;
+            musicianPassed=true;
+            musicianLineLeft=3.15f;
+        }
+
         // Events live in panorama coordinates. Only the camera moves when the player backtracks.
         internal readonly System.Collections.Generic.List<(float x,float time,int dir)> Ruins=new();
         internal float SkylineOffset=>Chapter<=4?CameraX*.675f+TrainOffset:
@@ -144,30 +168,18 @@ namespace Kommunisty.Games1
                     DrawCanopy(g, canopy);
         }
 
+
         private void DrawRoadCharacters(SliceGame g)
         {
             DrawRoadPropaganda(g);
+            if(g.RoadMusician is { } musician)
+                DrawRoadMusician(g,musician.World,musician.Cell);
             switch (g.Id)
             {
-                case "02.03":
-                    DrawRoadMusician(g, 5420f, 0);
-                    DrawCloudpants(g, 6700f);
-                    break;
-                case "02.08":
-                    DrawCloudpants(g, 12200f);
-                    break;
-                case "06.01":
-                    DrawRoadMusician(g, 6600f, 1);
-                    break;
-                case "03.07":
-                    DrawCloudpants(g, 9250f);
-                    break;
-                case "10.01":
-                    DrawRoadMusician(g, 1270f, 2);
-                    break;
-                case "10.05":
-                    DrawCloudpants(g, 6230f);
-                    break;
+                case "02.03": DrawCloudpants(g,6700f); break;
+                case "02.08": DrawCloudpants(g,12200f); break;
+                case "03.07": DrawCloudpants(g,9250f); break;
+                case "10.05": DrawCloudpants(g,6230f); break;
             }
         }
 
@@ -217,6 +229,21 @@ namespace Kommunisty.Games1
 
             float foot = 455f + 5f * (float)Math.Cos(g.Time * .9f);
             Art("cloudpants", x, foot, 154f, width: width);
+        }
+
+        void MusicianCaption(SliceGame g,StageMark health)
+        {
+            if(!g.MusicianSpeaking||speech!=null||g.RoadMusician is not { } musician)return;
+            float center=musician.World-g.CameraX;
+            if(center< -160f||center>1440f)return;
+            const float width=310f;
+            float left=Math.Max(18f,Math.Min(1280f-18f-width,center-width/2));
+            float top=Math.Max(208f,Math.Min(502f,420f+g.CameraLift));
+            if(health!=null&&left<health.x+health.w&&left+width>health.x&&
+                top<health.y+health.h&&top+54f>health.y)top-=63f;
+            Box(left,top,width,54,"392B23");
+            Box(left+4,top+3,width-8,20,Black,"ИСКРИЯ",13,Gold);
+            Box(left+8,top+24,width-16,26,null,musician.Line,17,Cream);
         }
 
         private void DrawRoadMusician(SliceGame g, float worldX, int cell)

@@ -251,6 +251,24 @@ namespace Kommunisty.Games1
         private void AddHighCrossings()
         {
             AddHighCrossingRuns();
+            // Add a foothold after the generated crossings so their anchors stay in place.
+            Canopy approach = Id switch
+            {
+                "02.08" when !RivalActive => new Canopy(12420, 144, 330),
+                "04.03" when !RivalActive => new Canopy(10750, 144, 320),
+                "10.03" when !RivalActive => new Canopy(origin + 333, 100, 154),
+                _ => null
+            };
+            if (approach != null && approach.Left > origin && approach.Right < goal &&
+                !Array.Exists(roadCanopies, deck =>
+                    Math.Abs(deck.Home - approach.Home) < deck.Half + deck.Sweep + approach.Half + 24f &&
+                    approach.Height > deck.HomeHeight - 92f &&
+                    approach.Height < deck.HomeHeight + deck.LiftRange + 92f))
+            {
+                approach.CoinTaken = true;
+                Array.Resize(ref roadCanopies, roadCanopies.Length + 1);
+                roadCanopies[roadCanopies.Length - 1] = approach;
+            }
             if (VerticalEncounter && !RivalActive) roadCanopies = AddFieldCover(roadCanopies);
         }
 

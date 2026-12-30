@@ -90,7 +90,7 @@ namespace Kommunisty.Games1
                 StepDeckFoe(enemy, decks, lift, fragile, dt);
         }
 
-        static Canopy StepDeckFall(Canopy[] decks, float x, float dt, ref float height, ref float speed)
+        static Canopy StepDeckFall(Canopy[] decks, float x, float dt, ref float height, ref float speed, float floor=0f)
         {
             float end = RoadHeightAt(height, speed, dt);
             Canopy landing = null;
@@ -99,8 +99,8 @@ namespace Kommunisty.Games1
                 if (!deck.Contains(x) || height < deck.PreviousHeight || end > deck.Height) continue;
                 if (landing == null || deck.Height > landing.Height) landing = deck;
             }
-            height = landing?.Height ?? Math.Max(0f, end);
-            speed = landing != null || height == 0f ? 0f : speed - RoadGravity * dt;
+            height = landing?.Height ?? Math.Max(floor, end);
+            speed = landing != null || height == floor ? 0f : speed - RoadGravity * dt;
             return landing;
         }
     }

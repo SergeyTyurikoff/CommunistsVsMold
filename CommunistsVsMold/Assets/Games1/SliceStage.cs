@@ -68,7 +68,7 @@ namespace Kommunisty.Games1
             // Use the live attack window so the road HUD can return to normal between blows.
             bool underAttack=(game.OnRoad||game.Arena)&&!game.Training&&!game.Exhibition&&!game.TwinScene&&!game.PanelOpen&&!game.Lost&&!game.Flow.Done&&
                 (game.Arena&&!game.Talking||game.RivalActive&&!game.Talking||game.Hurt>0||game.StunLeft>0||
-                 (game.Giant is { Hp: > 0 } titan&&(titan.Wind>0||titan.Swing>0)));
+                 game.CombatTelegraph);
             bool lowLife=(game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f;
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
@@ -108,7 +108,7 @@ namespace Kommunisty.Games1
             if(game.OnRoad&&game.Chapter==11)stage.CartHud(game);
             else if(!game.TwinScene&&(game.OnRoad||game.Arena||game.TurboCue))stage.FieldHud(game,underAttack,lowLife);
             if(game.FieldAction&&!game.Lost&&!game.PanelOpen)stage.ActionRibbon(game,stage.ribbonPlace,stage.ribbonObjective,stage.ribbonHint);
-            if(lowLife&&!underAttack){
+            if(lowLife&&!underAttack&&(!game.FieldAction||game.EarlyControls)){
                 string aid=!game.BagAvailable?"":game.PreferMoon?"    2 · Самогонка":game.Drinks>0?"    1 · Кипяток":"    Найдите лечение";
                 stage.Box(349,79,582,33,"931D19","У Ленина заканчивается жизнь!"+aid,18,"FFF3C9");
             }
@@ -135,6 +135,7 @@ namespace Kommunisty.Games1
             // presentation only, so the playfield remains live and click-to-aim is unchanged.
             if(game.Talking&&!game.PanelOpen)stage.LiveSpeech(game,health,hudStart,hudEnd);
             stage.ArmLine(game,health);
+            stage.MusicianCaption(game,health);
             stage.DrawSpeech(game,stage.speaker==null?health:null);
             if(game.EarlyInstruction)stage.EarlyControlsPrint();
             return stage.marks;

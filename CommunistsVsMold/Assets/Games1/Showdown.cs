@@ -35,6 +35,26 @@ namespace Kommunisty.Games1
         internal int EnginePhase=>FightPhase(EngineHP,EngineCapacity);
         internal int RivalPhase=>Arena?BossPhase:EngineAlive?EnginePhase:FightShow!=ShowFight.None?ShowPhase:0;
         internal bool RivalActive=>Arena||EngineAlive||FightShow!=ShowFight.None;
+
+        bool RivalTelegraph => Duel ? MirrorThreat :
+            Arena ? WaveWarning>0 || OilFlight>0 || StationStrike.Lead>0 :
+            EngineAlive ? EngineWarning || ReturnWarning :
+            RivalActive && Enemies.Length==1 && Enemies[0].Health>0 &&
+                (Enemies[0].CloseStrike.Lead>0 || Enemies[0].LockedPhase!=0 ||
+                 Enemies[0].Cooldown>0 && Enemies[0].Cooldown<.48f);
+
+        internal bool CombatTelegraph {
+            get {
+                if((!OnRoad&&!Arena)||Lost||PanelOpen)return false;
+                if(RivalTelegraph||CrossWarning>0||DeepPitWarning||
+                    Giant is { Hp: >0 } titan && (titan.Wind>0||titan.Swing>0))return true;
+                foreach(var e in Enemies){
+                    if(e.Health<=0||Math.Abs(e.World-WorldX)>470f||Hidden(e))continue;
+                    if(e.PounceWindup||e.Windup>0||e.SkywayTell>0)return true;
+                }
+                return false;
+            }
+        }
         internal const float FinishTime=.72f, OpeningTime=1.48f;
         internal float WhistleCard {get;private set;}
         internal float Closing {get;private set;}
@@ -117,11 +137,7 @@ namespace Kommunisty.Games1
                 }
                 lastBeat=beat;PhaseAge=0;phaseReplies=0;
             }
-            bool warning=Arena?(WaveWarning>0||OilFlight>0||StationStrike.Lead>0):
-                EngineAlive?EngineWarning||ReturnWarning:
-                Enemies.Length==1&&Enemies[0].Health>0&&
-                    (Enemies[0].CloseStrike.Lead>0||Enemies[0].LockedPhase!=0||
-                     (Enemies[0].Cooldown>0&&Enemies[0].Cooldown<.48f));
+            bool warning=RivalTelegraph;
             if(warning&&!warned&&cueDelay<=0){
                 SoundMark("g1_caution");cueDelay=.85f;
             }
