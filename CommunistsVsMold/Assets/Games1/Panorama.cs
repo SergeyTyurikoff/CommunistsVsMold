@@ -115,7 +115,15 @@ namespace Kommunisty.Games1
                     float sill=m.y+py*(m.art=="station"?120:m.art=="north"?88:126);
                     float peek=Unit(.7f+.55f*(float)Math.Cos(g.Time*1.83+tile));
                     int high=(int)(177+390*peek);
-                    Art("ibrahim",cx,sill,high*.102f,395,76,967,76+high,cx>640,58);
+                    // A recessed opening gives the cameo a real wall to peek through.
+                    if(m.art=="vosstanie")sill-=17;
+                    Box(cx-29,sill-57,58,57,"7F573C");
+                    Box(cx-26,sill-54,52,54,"392D29");
+                    Box(cx-31,sill-59,62,4,"F5DAAC");
+                    Box(cx-30,sill-56,3,56,"CFA279");
+                    Box(cx+27,sill-56,3,56,"CFA279");
+                    Art("ibrahim",cx,sill,high*.081f,395,76,967,76+high,cx>640,46);
+                    marks[marks.Count-1].artTint="DBBB99";
                     Box(cx-33,sill,66,5,"503727");Box(cx-33,sill,66,2,"D7AD71");
                 }
             }
@@ -152,6 +160,7 @@ namespace Kommunisty.Games1
             {
                 float x = i * LandmarkSpacing + LandmarkPhase - g.CameraX;
                 if (x >= Tile + 200) break;
+                if(g.Chapter==1&&i==2)continue; // Clear sightline to the falling gun.
                 if (g.OnRoad && g.LandmarkGone(i*LandmarkSpacing+LandmarkPhase)) continue;
 
                 if (g.Chapter == 1 && i % 3 != 0)
@@ -288,12 +297,12 @@ namespace Kommunisty.Games1
         private void DrawStationPit(SliceGame g)
         {
             float left=g.PitLeft-g.CameraX, right=g.PitRight-g.CameraX;
-            if(right<0||left>Tile)return;
+            if((right<0||left>Tile)&&!g.HasCellars)return;
             if(g.StationPitOpen&&g.PitSteps.Length>0){
                 DrawPitInterior(g,left,right);
                 return;
             }
-            float depth=-SliceGame.StationPitBottom;
+            float depth=-g.PitBottom;
             if(g.StationPitOpen){
                 Box(left,RoadFloor,right-left,depth,"262A2A");
                 Box(left,RoadFloor,8,depth,"5F4F40");
@@ -318,67 +327,64 @@ namespace Kommunisty.Games1
 
         private void DrawPitInterior(SliceGame g,float left,float right)
         {
-            const float sectionDepth=280f;
-            float width=right-left, depth=-g.PitBottom, bottom=RoadFloor+depth;
-            bool deep=g.HasDeepPit, timber=g.Id=="10.03";
-            if(g.CameraLift<0f){
-                // Continue the roadbed down to the bottom of the screen when the
-                // camera reveals the earth alongside the opening.
-                if(left>0f)Box(0,RoadFloor,left,sectionDepth,"39302C");
-                if(right<Tile)Box(right,RoadFloor,Tile-right,sectionDepth,"39302C");
-                for(int row=0;row<6;row++){
-                    float y=RoadFloor+row*24;
-                    if(y+g.CameraLift>625)break;
-                    for(float seam=-(g.CameraX%132)-132+row%2*66;seam<Tile;seam+=132){
-                        float x=seam+4;
-                        Box(x,y,128,21,row%2==0?"574236":"493931");
-                        Stroke(x,y+3,x+122,y+1,2,"86644B");
-                        Stroke(x+12,y+20,x+125,y+16,3,"342928");
-                        Stroke(x+80,y+4,x+66,y+11,2,"312824");
-                        Stroke(x+66,y+11,x+74,y+18,2,"312824");
-                        for(int j=0;j<4;j++)Stroke(x+5+j*7,y+16,x+18+j*7,y+7,2,"705441");
-                    }
+            float width=right-left,depth=-g.PitBottom,bottom=RoadFloor+depth;
+            bool deep=g.HasDeepPit;
+            string rail=g.Chapter switch{1 or 2=>"B76744",3 or 4 or 6=>"789698",8 or 9=>"BD956B",_=>"867262"};
+            float shift=g.CameraX*.33f%1280;
+            Box(0,RoadFloor,1280,depth+30,"161C20");
+            for(int i=0;i<2;i++){
+                float x=i*1280-shift;
+                Art("cave366",x+640,bottom,depth,0,85,1536,962,(i+(int)(g.CameraX*.33f/1280))%2!=0,width:1280);
+            }
+            Box(0,RoadFloor,1280,depth,g.Chapter switch{1 or 2=>"620E162D",4 or 6=>"14396338",8 or 9=>"39733A33",_=>"16141931"});
+            void Slab(float a,float b,float y,string color,bool ground=false){
+                a=Math.Max(-8,a);b=Math.Min(Tile+8,b);
+                if(b<=a)return;
+                float h=ground?27:16;
+                Box(a,y,b-a,h+3,"191613");Box(a,y+3,b-a,h-4,color);
+                Box(a,y,b-a,3,"C69C73");
+                for(float dx=a+22;dx<b-7;dx+=36){
+                    Stroke(dx,y+4,dx-5,y+h-2,2,"332D2A");
+                    Stroke(dx+2,y+4,dx+5,y+5,2,"CDA676");
                 }
             }
-            Box(left,RoadFloor,width,depth,timber?"242C2B":"27262B");
-            if(deep){
-                // A recessed timber frame in Murino and a brick arch under the headquarters.
-                float x=(left+right)*.5f-72f, y=RoadFloor+18f, h=depth-18f;
-                Cutout(x,y,144,h,timber?"374440":"403339",
-                    0,h,0,28,21,9,53,0,91,0,123,9,144,28,144,h);
-                Cutout(x+10,y+9,124,h-9,"1C2023",
-                    0,h-9,0,20,19,5,44,0,80,0,105,5,124,20,124,h-9);
-                if(timber){
-                    Stroke(x+9,bottom-1,x+20,y+18,5,"615149");
-                    Stroke(x+135,bottom-1,x+124,y+18,5,"615149");
-                    Box(x+13,y+10,118,6,"615149");
-                }else{
-                    for(int i=1;i<5;i++){
-                        float seam=y+28+i*14;
-                        Box(x,seam,10,2,"685052");
-                        Box(x+134,seam,10,2,"685052");
-                    }
+            Slab(0,left,RoadFloor,rail,true);Slab(right,Tile,RoadFloor,rail,true);
+            float west=g.CellarWest-g.CameraX,east=g.CellarEast-g.CameraX;
+            // Keep the vault visible through the grating at each impassable end.
+            void Gate(float a,float b){
+                if(b-a<1)return;
+                float top=RoadFloor+27;
+                Box(a,top,b-a,depth-27,"141A20AF");
+                for(float x=a+21;x<b-8;x+=51){
+                    Box(x,top,9,bottom-top,"161A1C");
+                    Box(x,top,2,bottom-top,"695744");
+                }
+                for(int level=1;level<3;level++){
+                    float y=RoadFloor+depth*level/3;
+                    Box(a,y,b-a,12,"171518");
+                    Box(a,y,b-a,2,"8E725A");
                 }
             }
-            Cutout(left,RoadFloor,16,depth,"654638",0,0,10,4,16,depth,0,depth);
-            Cutout(right-16,RoadFloor,16,depth,"654638",6,4,16,0,16,depth,0,depth);
-            for(float row=14;row<depth;row+=16){
-                Stroke(left+2,RoadFloor+row,left+10,RoadFloor+row+2,2,"A77B5E");
-                Stroke(right-10,RoadFloor+row+2,right-2,RoadFloor+row,2,"A77B5E");
+            Gate(0,west);Gate(east,Tile);
+            for(int side=-1;side<=1;side+=2){
+                float x=side<0?west:east,lip=side<0?left:right;
+                if(x>=-30&&x<Tile+30){
+                    Box(x-10,RoadFloor+26,20,depth-26,Black);
+                    for(float y=RoadFloor+28;y<bottom;y+=25)Box(x-8,y,16,22,rail);
+                }
+                for(int n=0;n<3;n++)Stroke(lip+side*(4+7*n),RoadFloor,lip+side*(11+7*n),RoadFloor+18,4,Gold);
+                if(!g.NicheTaken(side)&&g.CameraLift< -140){
+                    float nx=g.NicheX(side)-g.CameraX;
+                    Blot(nx,bottom-27,26,"E4B24F55");Art("props",nx,bottom,49,695,634,1214,1210);
+                }
             }
-            Box(left,bottom,width,sectionDepth-depth,"4E3931");
-            Box(left,bottom,width,3,"A77B5E");
+            Slab(0,Tile,bottom,rail,true);
             foreach(var step in g.PitSteps){
-                float x=step.Left-g.CameraX, y=RoadFloor-step.Height, span=step.Right-step.Left;
-                Cutout(x,y,span,14,"81533D",0,0,span,0,span-4,12,4,14);
-                Box(x,y,span,3,"C69C73");
-                for(float seam=x+14;seam<x+span-6;seam+=17)
-                    Stroke(seam,y+4,seam-2,y+11,1.5f,"54382F");
-            }
-            if(deep)for(int i=0;i<3;i++){
-                float offset=4+i*5;
-                Stroke(left-offset,RoadFloor+1,left-offset+5,RoadFloor-6,3,"E5AC4A");
-                Stroke(right+offset,RoadFloor+1,right+offset-5,RoadFloor-6,3,"E5AC4A");
+                float x=step.Left-g.CameraX, y=RoadFloor-step.Height;
+                Slab(x,step.Right-g.CameraX,y,rail);
+                if(x> -260&&x<Tile){
+                    Stroke(x+12,y+16,x+40,y+41,5,Black);Stroke(x+40,y+41,x+40,y+16,6,rail);
+                }
             }
             if(g.StationPitAge<.45f)
                 DrawStationFragments(left,RoadFloor,width,g.StationPitAge,1,depth);
@@ -499,7 +505,14 @@ namespace Kommunisty.Games1
                 float left = x + span * part;
                 int print = PlatformPrint(g.Chapter, deckIndex, part);
                 bool flip = ((int)canopy.Home + part) % 3 == 1 && print != 7 && print != 21;
-                if (print is 18 or 23)
+                if (deckIndex%3==2 && span>=116 && canopy.Height>=72)
+                {
+                    int tile=g.Chapter switch{1=>0,2=>1,3 or 6=>2,4 or 5 or 7=>3,8 or 10=>4,11 or 12=>5,_=>1};
+                    int l=tile%2==0?6:632,t=tile<2?174:tile<4?560:961;
+                    float thick=Math.Min(depth,span*.29f);
+                    Art("decks366",left+span*.5f,y+thick-1,thick,l,t,l+618,t+181,flip,span);
+                }
+                else if (print is 18 or 23)
                 {
                     float stairs = Math.Min(135, span * .75f);
                     DrawPlatformObject(print, left + (flip ? 0 : span - stairs), y + depth*.18f, stairs, flip, depth*.82f);
@@ -529,11 +542,7 @@ namespace Kommunisty.Games1
             if (!canopy.Link && !canopy.CoinTaken)
             {
                 if(g.MoonshineLanding(canopy)&&g.CanAddMoonshine){HudIcon(5,center,y-14,35);return;}
-                Box(center - 5, y - 37, 10, 21, "56381F");
-                Box(center - 8, y - 34, 16, 15, "56381F");
-                Box(center - 5, y - 35, 10, 17, Gold);
-                Box(center - 6, y - 32, 12, 11, Gold);
-                Box(center - 3, y - 32, 2, 8, Cream);
+                SpoilsCoin(center, y - 27, 26);
             }
         }
 
@@ -546,6 +555,9 @@ namespace Kommunisty.Games1
                 float rise=36*(1-roof.Feedback/SliceGame.CanopyFeedbackDuration);
                 float left=roof.Center-game.CameraX+55;
                 float top=RoadFloor-roof.Height-68-rise;
+                float labelWidth=roof.BottleTaken?111:54;
+                if(left<game.X+65&&left+labelWidth>game.X-65)left=game.X+70;
+                left=Math.Clamp(left,10,1270-labelWidth);
                 Box(left,top,roof.BottleTaken?111:54,27,Black,roof.BottleTaken?"САМОГОНКА":roof.HomeHeight>=190?"+1":"+3",roof.BottleTaken?13:19,Gold);
                 Box(left,top,3,27,Gold);
             }
@@ -612,7 +624,7 @@ namespace Kommunisty.Games1
         bool GroundedAt(float at)
         {
             if (velocity != 0) return false;
-            if (Height == RoadSupport(at)) return true;
+            if (Height == RoadSupport(at)||Height==PitBottom&&InCellar(at)) return true;
             foreach (var canopy in PlayerCanopies)
                 if (Height == canopy.Height && canopy.Contains(at)) return true;
             return false;
@@ -699,7 +711,10 @@ namespace Kommunisty.Games1
             var canopies = PlayerCanopies;
             float endHeight = RoadHeightAt(Height, velocity, dt);
             float endVelocity = velocity - RoadGravity * dt;
-            float airEnd = KeepBelowRoad(WorldX, next, Height, velocity * dt, -RoadGravity * .5f * dt * dt);
+            // The pavement is a one-way deck above a continuous side gallery.
+            bool below=Height<0f&&InCellar(WorldX);
+            if(below)next=Math.Clamp(next,CellarWest,CellarEast);
+            float airEnd = below?next:KeepBelowRoad(WorldX, next, Height, velocity * dt, -RoadGravity * .5f * dt * dt);
             float airTravelTime = airEnd == next ? dt : dt * (airEnd - WorldX) / (next - WorldX);
             Canopy roof = null;
             float landingTime = dt;
@@ -761,7 +776,7 @@ namespace Kommunisty.Games1
             else
             {
                 next = airEnd;
-                if (RoadSupport(WorldX) == 0f && TryStationPitExit(next, WorldX, out float edge))
+                if (!below && RoadSupport(WorldX) == 0f && TryStationPitExit(next, WorldX, out float edge))
                 {
                     float edgeTime = dt * (edge - WorldX) / (next - WorldX);
                     if (RoadHeightAt(Height, velocity, edgeTime) <= 0f && velocity - RoadGravity * edgeTime <= 0f)
@@ -774,7 +789,7 @@ namespace Kommunisty.Games1
                 }
             }
 
-            float floor = RoadSupport(next);
+            float floor = below&&endHeight<0f ? PitBottom : RoadSupport(next);
             Height = Math.Max(floor, endHeight);
             velocity = Height > floor ? endVelocity : 0f;
             return next;

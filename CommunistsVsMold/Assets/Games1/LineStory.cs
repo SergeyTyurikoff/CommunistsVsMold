@@ -54,10 +54,12 @@ namespace Kommunisty.Games1
                     break;
                 case "06.02":case "06.03":
                     Box(0,70,1280,305,"382B27AB");
+                    int muralStart=marks.Count;
                     CarriagePrint(0);
-                    if(g.Id=="06.02")Box(125,357,490,40,Cream,"ЗАТО У НАШЕГО ЛЕНИНА ОГРОМНЫЙ ЧЛЕН",19,Black);
+                    for(int i=muralStart;i<marks.Count;i++)marks[i].fixedSize=true;
+                    if(g.Id=="06.02")Box(114,383,490,40,Cream,"ЗАТО У НАШЕГО ЛЕНИНА ОГРОМНЫЙ ЧЛЕН",19,Black);
                     Art("poses",827,572,172,44,15,432,499,true);
-                    Box(744,382,169,193,"74AAAE77");
+                    marks[marks.Count-1].artTint="ABD4CF";
                     Porter(g.Id=="06.02"?258+Unit(t/3)*266:524,612,t,1);
                     Head(529,384);
                     if(g.Id=="06.03")Talk("ЛЕНИН","Это уже не портрет. Это симулякр какой-то, мазафака.");

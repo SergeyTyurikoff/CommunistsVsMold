@@ -117,7 +117,7 @@ namespace Kommunisty.Games1
             }else airTime+=dt;
             AirKick=Math.Max(0,AirKick-dt);
             Touchdown=Math.Max(0,Touchdown-dt);
-            bool belowRoad=StationPitOpen&&HasStationPit&&WithinStationPit(next)&&Height<0f;
+            bool belowRoad=(InCellar(next)||StationPitOpen&&HasStationPit&&WithinStationPit(next))&&Height<0f;
             if(!DoubleEnabled&&!belowRoad&&CameraLift>=0f)return;
             // Look ahead during the fall so the landing stays clear of the HUD.
             float target=belowRoad?Math.Max(PitBottom,Height+Math.Min(0,velocity)*.075f):

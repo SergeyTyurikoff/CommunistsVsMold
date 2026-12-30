@@ -47,45 +47,50 @@ namespace Kommunisty.Games1
             Art("opening181",x,foot,h,0,0,392,1024);
 
         void StoryObrez(float x,float y,float tilt){
-            int start=marks.Count;
-            Stroke(x-35,y-7,x+32,y-1,10,Black);Stroke(x-32,y-5,x+29,y+1,3,"9E9B8B");
-            Stroke(x+8,y+1,x+26,y+12,9,"825032");
-            for(int i=start;i<marks.Count;i++)marks[i].angle+=tilt;
+            Art("g1inventory",0,0,94,28,43,614,310,true,226);
+            Anchor(.5f,.5f,x,y,tilt);
         }
-        void CarEntrance(int beat,float time)
+        void CarEntrance(int beat,float time,float pan)
         {
+            const float hero=360, landing=hero+208f/SliceGame.StreetScale;
+            float scroll=pan/SliceGame.StreetScale;
             if(beat==0){
                 float p=Unit(time/.74f);
                 float y=493-515*(1-p)*(1-p);
-                float x=800+330*(1-p)*(1-p);
-                Art("opening181",x,y,260,412,12,1536,552);
+                float x=1120+330*(1-p)*(1-p);
+                Art("opening181",x,y,338,412,12,1536,552);
                 if(time>.64f){
-                    StoryObrez(x+52,y-127,0);
+                    float kick=time>=2.50f?Unit(1-(time-2.5f)/.22f):0;
+                    StoryObrez(x+76+11*kick,y-205-6*kick,-14+7*kick);
                     if(time<2.5f)Talk("ДОК","Ага, попался! Держи пулю!");
-                    if(time>=2.50f&&time<2.84f){Burst(x+17,y-134,50*(1-Unit((time-2.5f)/.34f))+10);Box(470,251,146,56,Black,"БАХ!",36,Sun);}
+                    if(time>=2.50f&&time<2.84f){Burst(x-41,y-199,90*(1-Unit((time-2.5f)/.34f))+10);Box(470,251,146,56,Black,"БАХ!",36,Sun);}
                 }
-                Pose(366,0);
+                Pose(hero,0);
             }else{
                 float p=beat==1?Unit(time/.24f):1;
                 float size=beat==1?230+222*p-35*Unit(time-.7f):149;
-                Art("props",799,607,size,665,45,1225,582);
+                Art("props",1120-scroll,607,size,665,45,1225,582);
                 if(beat==1){
                     if(time<.11f)Box(0,0,1280,622,"FFDF7355");
                     float t=Unit(time/1.26f);
-                    StoryObrez(786-322*t,406+191*t-816*t*(1-t),34*(1-t));
+                    float hop=Unit((time-1.26f)/.34f);
+                    float gx=1196+(landing-1196)*t;
+                    float gy=288+273*t-1030*t*(1-t)-152*hop*(1-hop);
+                    ContactShadow(landing,171);
+                    StoryObrez(gx,gy,346*(1-t)-9*hop);
                     for(int i=0;i<15;i++){
                         float v=time*(225+i%5*61);
-                        float px=791+v*(float)Math.Cos(i*2.39f);
+                        float px=1120+v*(float)Math.Cos(i*2.39f);
                         float py=419-v*(float)Math.Sin(i*2.39f)+277*time*time;
                         if(py<594)Stroke(px,py,px+14,py+6,5,i%2==0?Sun:Black);
                     }
-                    Pose(366,0);
+                    Pose(hero,0);
                     if(time>=1.3f)Talk("ЛЕНИН","Чиво??");
                 }else{
                     float t=Unit(time/1.4f);
                     bool picked=time>=1.40f;
-                    if(!picked)StoryObrez(464,597,0);
-                    float player=366+94*t;
+                    if(!picked){ContactShadow(landing-scroll,171);StoryObrez(landing-scroll,561,-9);}
+                    float player=hero;
                     if(!picked&&t>0&&t<1){
                         int frame=(int)(time*9)%6,col=frame%3*512,row=frame/3*512;
                         Art("run",player,612,224,col,row,col+512,row+512);

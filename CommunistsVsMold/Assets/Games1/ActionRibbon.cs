@@ -24,7 +24,11 @@ namespace Kommunisty.Games1
             Box(24, 15, 5, 54, Red);
             RibbonCaption(34, 17, 271, 28, place, 20, 14, Black);
             Box(34, 47, 70, 18, Red, g.Id, 15, Cream);
-            RibbonTrack(116, 54, 189, 11, 8, RibbonFraction(g.WorldX, g.InVault?SliceGame.VaultEnd:g.Length), "C2A578", Red);
+            // Depth belongs in the fixed scene plate. The world beneath it is reserved for windups.
+            bool below=g.DepthIndex>0;
+            if(below)Box(110,47,83,18,Black,"ЯРУС  −"+g.DepthIndex,14,Gold);
+            RibbonTrack(below?199:116,54,below?106:189,11,8,
+                RibbonFraction(g.WorldX,g.InVault?SliceGame.VaultEnd:g.Length),"C2A578",Red);
 
             bool secret = g.WhiteMarch && objective != null && objective.StartsWith("E ", StringComparison.Ordinal);
             string secretKey = secret && !g.PanelOpen ? "secret" : null;

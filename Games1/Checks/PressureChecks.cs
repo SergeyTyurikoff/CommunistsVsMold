@@ -132,9 +132,9 @@ namespace Kommunisty.Games1
                         continue;
                     }
                     Expect(g.Height==g.PitBottom&&g.Input("jump"),"pit fall "+id);
-                    for(int i=0;i<(g.HasDeepPit?fps*2:fps*2/3);i++){
-                        if(g.HasDeepPit&&g.Grounded&&g.Height<0)g.Input("jump");
-                        g.Tick(1f/fps,dir);
+                    for(int i=0;i<fps*4&&g.Height<0;i++){
+                        if(g.Grounded)g.Input("jump");
+                        g.Tick(1f/fps,(g.WorldX-(dir>0?g.PitRight:g.PitLeft))*dir>46?0:dir);
                     }
                     Expect((dir<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight)&&g.Height>=0,$"pit exit {id} dir={dir} x={g.WorldX} y={g.Height} left={g.PitLeft} panel={g.PanelOpen} time={g.Time} life={g.Life}");
                     Expect(g.Input("retry")&&!g.StationPitOpen&&g.Height==0,"pit reset "+id);
@@ -213,7 +213,10 @@ namespace Kommunisty.Games1
                 throw new Exception("pounce did not open station pit");
             g.Enemies=Array.Empty<Foe>();g.WorldX=StationPitRight-35;g.Height=StationPitBottom;g.velocity=0;
             if(!g.Input("jump"))throw new Exception("cannot jump from pit");
-            for(int i=0;i<fps;i++)g.Tick(1f/fps,1);
+            for(int i=0;i<fps*4&&g.Height<0;i++){
+                if(g.Grounded)g.Input("jump");
+                g.Tick(1f/fps,g.WorldX>StationPitRight+50?0:1);
+            }
             if(g.WorldX<=StationPitRight||g.Height<0)throw new Exception($"cannot leave pit at {fps} fps");
             g.WorldX=StationPitLeft-200;g.Height=0;g.velocity=0;
             var trapped=new Foe((int)(StationPitLeft+StationPitRight)/2,Foe.Courier){Active=true};

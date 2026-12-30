@@ -191,13 +191,13 @@ namespace Kommunisty.Games1
                 Require(g.HasStationPit&&g.Grounded&&g.Height==0f&&g.PitSteps.Length==0,"intact road");
                 bool hit=false;
                 g.DamageEarlySupports(middle,612f,9f,side,EarlyPitLimit,null,ref hit);
-                Require(hit&&g.StationPitOpen&&g.PitSteps.Length==2&&
+                Require(hit&&g.StationPitOpen&&g.PitSteps.Length>=4&&g.PitSteps.Select(p=>p.Height).Distinct().Count()==2&&
                     g.PitSteps.All(step=>step.Solid&&step.Height>g.PitBottom&&step.Height<0f&&!step.Contains(middle)),
-                    "collapse exposes two ledges and an open shaft");
+                    "collapse exposes two tiers of ledges and an open shaft");
                 if(g.HasDeepPit)
-                    Require(g.PitBottom<=StationPitBottom-50f&&g.DeepPitWarning,"deeper shaft with warning");
-                var ledge=g.PitSteps.Single(step=>step.Contains(g.WorldX));
-                for(int i=0;i<fps/2;i++)g.Tick(dt,0);
+                    Require(g.PitBottom<=StationPitBottom-30f&&g.DeepPitWarning,"deeper shaft with warning");
+                var ledge=g.PitSteps.First(step=>step.Contains(g.WorldX));
+                for(int i=0;i<fps*3/4;i++)g.Tick(dt,0);
                 Require(g.Grounded&&g.Height==ledge.Height&&courier.Rise==g.PitBottom&&brute.Rise==g.PitBottom,
                     "player lands on the ledge while foes fall in the center");
                 Require(courier.Health==courier.MaxHealth&&brute.Health==brute.MaxHealth&&
@@ -217,7 +217,7 @@ namespace Kommunisty.Games1
                 }
                 g.Enemies=Array.Empty<Foe>();
                 Require(g.Input("jump"),"jump from the ledge");
-                for(int i=0;i<fps&&(g.WorldX-edge)*side<50f;i++)g.Tick(dt,side);
+                for(int i=0;i<fps&&((g.WorldX-edge)*side<50f||g.Height<0);i++)g.Tick(dt,side);
                 Require((g.WorldX-edge)*side>=50f&&g.Height>=0f,"ledge is a usable step to the road");
 
                 g.WorldX=middle;
@@ -230,12 +230,12 @@ namespace Kommunisty.Games1
                     g.Tick(dt,0);
                     Require(g.Coins==coins+8,"floor cache pays once");
                 }
-                for(int i=0;i<fps*3&&(g.WorldX-edge)*side<50f;i++){
+                for(int i=0;i<fps*4&&((g.WorldX-edge)*side<55f||g.Height<0);i++){
                     if(g.Grounded&&g.Height<0f)Require(g.Input("jump"),"jump from a grounded lower tier");
                     float before=g.WorldX;
-                    g.Tick(dt,side);
+                    g.Tick(dt,(g.WorldX-edge)*side>65?0:side);
                     Require(Math.Abs(g.WorldX-before)<=850f*dt+.05f&&
-                        (g.WithinStationPit(g.WorldX)||g.Height>=0f),"swept movement through the lip");
+                        (g.InCellar(g.WorldX)||g.Height>=0f),"swept movement through the lip");
                 }
                 Require((g.WorldX-edge)*side>=50f&&g.Height>=0f&&!g.Lost,"grounded-jump autopilot gets back to the road");
 

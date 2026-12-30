@@ -69,19 +69,23 @@ namespace Kommunisty.Games1
             for (int i = 0; i < fps && !g.Grounded; i++) g.Tick(1f / fps, 0);
             Terrain237Expect(g.Grounded && g.Height == StationPitBottom, context + " falls to the floor");
 
-            for (int i = 0; i < fps; i++) g.Tick(1f / fps, side);
-            Terrain237Expect(g.WorldX == edge && g.Height == StationPitBottom && g.Grounded,
-                context + " reaches lip without an automatic climb");
-            Terrain237Expect(g.Input("jump"), context + " jump input at the lip");
-            for (int i = 0; i < fps; i++)
-            {
-                float previous = g.WorldX;
-                g.Tick(1f / fps, side);
-                Terrain237Expect(Math.Abs(g.WorldX - previous) <= 850f / fps + .05f &&
-                    (g.WithinStationPit(g.WorldX) || g.Height >= 0f), context + " continuous movement");
+            void ExitGallery(){
+                int tiers=0;
+                for(int i=0;i<fps*4&&g.Height<0;i++){
+                    if(g.Grounded){
+                        tiers|=1<<g.DepthIndex;
+                        Terrain237Expect(g.Input("jump"),context+" jump from lower platform");
+                    }
+                    float old=g.WorldX;
+                    g.Tick(1f/fps,(g.WorldX-edge)*side<68?side:0);
+                    Terrain237Expect(Math.Abs(g.WorldX-old)<=850f/fps+.05f&&(g.InCellar(g.WorldX)||g.Height>=0),context+" continuous movement");
+                }
+                Terrain237Expect(tiers==14&&(g.WorldX-edge)*side>50&&g.Height>=0&&!g.Lost&&g.Id=="04.02",
+                    context+" three tiers to the road "+tiers+" "+g.WorldX+" "+g.Height);
             }
-            Terrain237Expect((g.WorldX - edge) * side > 50f && g.Height >= 0f && !g.Lost && g.Id == "04.02",
-                context + " exits and continues on the road");
+            for(int i=0;i<2*fps&&(g.WorldX-edge)*side<60;i++)g.Tick(1f/fps,side);
+            Terrain237Expect((g.WorldX-edge)*side>=60&&g.Height==g.PitBottom&&g.Grounded,context+" travel beneath intact pavement");
+            ExitGallery();
             Terrain237Expect(g.Input("retry") && !g.StationPitOpen && g.Height == 0f,
                 context + " retry restores solid ground");
 
@@ -90,10 +94,8 @@ namespace Kommunisty.Games1
             g.WorldX = (g.PitLeft + g.PitRight) * .5f;
             Terrain237OpenPit(g, side);
             for (int i = 0; i < fps && !g.Grounded; i++) g.Tick(1f / fps, 0);
-            Terrain237Expect(g.Height == StationPitBottom && g.Input("jump"), context + " jump from the center");
-            for (int i = 0; i < fps; i++) g.Tick(1f / fps, side);
-            Terrain237Expect((g.WorldX - edge) * side > 50f && g.Height >= 0f,
-                context + " ordinary jump from the center reaches the road");
+            Terrain237Expect(g.Height == StationPitBottom,context+" center of the shaft");
+            ExitGallery();
         }
 
         static void Terrain237Foes(CampaignData data, int fps, int side)
@@ -161,6 +163,9 @@ namespace Kommunisty.Games1
             int hero = marks.FindIndex(m => m.art == "poses" && m.l == 1059);
             int foe = marks.FindIndex(m => m.art == "courier");
             int warning = marks.FindIndex(m => m.text == "НАВЕС!");
+            var depth=marks.Single(m=>m.text=="ЯРУС  −3");
+            Terrain237Expect(depth.y+depth.h<=70 && warning>=0 && marks[warning].y>=76,
+                "underground tier stays inside the header above the attack warning");
             var lips = marks.Where(m => m.paper == "E5AC4A" && m.h == 3f && Math.Abs(m.angle) > 10f &&
                 (Math.Abs(m.x - (g.PitLeft - g.CameraX)) < 18f || Math.Abs(m.x - (g.PitRight - g.CameraX)) < 18f)).ToArray();
             Terrain237Expect(flashes.Length == 12 && flashes.All(m => m.h <= 2.5f && m.polygon == null),

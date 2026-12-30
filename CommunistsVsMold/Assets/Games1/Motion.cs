@@ -205,6 +205,7 @@ namespace Kommunisty.Games1
         float CastX(float x)=>castAnchor+(x-castAnchor)*SliceGame.StreetScale;
         float CastY(float y)=>612+(y-612)*SliceGame.StreetScale+stopLift;
         static float AnchorFor(SliceGame g)=>g.Id switch{
+                "01.06"=>360,
                 "01.01" or "01.02" or "01.03" or "01.05" or "04.01"=>220,
                 "04.03"=>340,
                 _=>640

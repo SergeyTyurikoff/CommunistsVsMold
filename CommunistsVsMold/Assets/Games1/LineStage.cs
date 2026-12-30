@@ -56,20 +56,11 @@ namespace Kommunisty.Games1
         }
 
         void LuggageCart(float x,float time){
-            ContactShadow(x,264);
-            foreach(float w in new[]{x-87,x+87}){
-                Box(w-18,576,36,36,Black);Wheels(w,594,time,1,14);
-            }
-            Box(x-127,556,254,26,Black);Box(x-122,561,244,10,Brass);
-            Stroke(x-116,559,x-146,446,11,Black);
-            Stroke(x-146,446,x-178,446,12,Brass);
-            for(int i=0;i<3;i++){
-                float sx=x-110+i*71,sy=486-i%2*38;
-                Box(sx,sy,78,558-sy,Black);Box(sx+4,sy+4,70,550-sy,i==1?Red:"785239");
-                Box(sx+13,sy+5,6,548-sy,Gold);Box(sx+60,sy+5,6,548-sy,Gold);
-                Box(sx+28,sy+21,22,14,Cream);
-            }
-            Art("maxim",x+17,470,104,450,162,1530,708,width:206);
+            // The front handle is the pickup point. Leave room for the actor there.
+            x+=73;
+            ContactShadow(x,222);
+            Art("props366",x,615,197,2,63,626,617,width:228);
+            Art("maxim",x+13,459,76,450,162,1530,708,width:151);
         }
 
         // A stepped silhouette keeps the censorship mosaic attached to the figure.
@@ -107,6 +98,7 @@ namespace Kommunisty.Games1
             // Later chapters draw the same attachment independently of the clothed body.
             float scale=local?g.FigureScale:1, length=g.SpecialReach/scale;
             float lift=Math.Max(36,(foot-(local?g.Height:0)+g.CameraLift-108)/scale-88);
+            if(g.Baggage)lift=Math.Min(lift,181f/scale);
             float t=1-Unit(g.Swing/.38f);
             float strike=Unit(Math.Min(t*5,(1-t)*2.1f));
             // Bend away from the face before the vertical section. Keep the end at the hit range.
@@ -118,6 +110,10 @@ namespace Kommunisty.Games1
             float total=(float)Math.Sqrt(dx*dx+dy*dy);
             float tilt=(float)Math.Atan2(dy,dx)*57.29578f;
             float root=y+87;
+            if(strike>.18f&&strike<.99f){
+                for(int i=1;i<=3;i++)
+                    Stroke(x+d*dx*.80f,root+dy-23*i,x+d*dx*.94f,root+dy-14*i,3,"F8E398A3");
+            }
             if(bend>0){
                 Box(x+(d<0?-bend:0),root-19,bend+1,39,palette[0]);
                 Box(x+(d<0?-bend:0),root-16,bend+1,27,palette[1]);
@@ -230,9 +226,15 @@ namespace Kommunisty.Games1
             float foot=g.FogY+(586-g.FogY)*spread-age*32+29*(1-spread);
             float span=240+760*spread;
             float height=72+120*spread;
+            if(!g.LightEffects)for(int i=0;i<5;i++){
+                float roll=age*3.1f+i*1.78f;
+                InkEffect(1,x+(i-2)*span*.15f+d*age*15,foot-24-18*(float)Math.Sin(roll),
+                    span*.26f,height*(.64f+.12f*(float)Math.Cos(roll)),power*.47f,i%2==0);
+            }
             InkEffect(1,x+d*45*spread,foot-16,span*1.02f,height*1.13f,power*.64f,d<0);
             marks[marks.Count-1].artTint="183849";
-            InkEffect(1,x+d*45*spread,foot-24,span,height*1.12f,power*.81f,d<0);
+            InkEffect(1,x+d*45*spread,foot-24,span,height*1.12f,power*.89f,d<0);
+            marks[marks.Count-1].artTint="D8FF77";
             InkEffect(0,x-d*145*spread,foot,span*.68f,height,power*.58f,d<0);
             InkEffect(1,x+d*240*spread,foot-8,span*.53f,height*.73f,power*.75f,d<0);
         }
@@ -243,8 +245,8 @@ namespace Kommunisty.Games1
             }
             if(g.AutoMold&&g.Id=="07.03"){
                 float x=850-150*(5-g.Croc);
-                Cutout(x,177,93,110,"263540",0,0,93,0,87,108,58,108,48,41,26,108,0,108);
-                for(int i=0;i<5;i++)Box(x-28+i*26,120+Math.Abs(i-2)*14,51,60,"FFF6DF");
+                float y=339+13*(float)Math.Sin(g.Time*3);
+                Art("cloudpants",x+46,y,119,flip:true,width:117);
             }
             if(g.Baggage){
                 float x=SliceGame.Luggage-g.CameraX;
@@ -264,7 +266,7 @@ namespace Kommunisty.Games1
                             Stroke(guard+45+i*13,foot-24-i*15,guard+91+i*23,foot-31-i*15,3,"FFF7DA96");
                 }
                 float sign=g.Stamp?guard-75-(guard-75-x)*Unit((g.Reversal-.55f)/.7f):x;
-                if(sign> -115&&sign<1395)Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
+                if(sign> -115&&sign<1395)Box(sign-113,283,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
             }
             if(g.Mist>0){
                 GasPrint(g);

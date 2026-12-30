@@ -5,8 +5,8 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal const float Hatch=10740, VaultEnd=3660;
-        internal bool AtHatch=>Giant!=null&&!InVault&&!Flying&&Grounded&&
-            ((Math.Abs(WorldX-Hatch)<=105&&Height==0)||(Height==StationPitBottom&&WithinStationPit(WorldX)));
+        internal bool AtHatch=>Id=="02.08"&&Giant!=null&&!InVault&&!Flying&&Grounded&&
+            ((Math.Abs(WorldX-Hatch)<=105&&Height==0)||(Height==PitBottom&&WithinStationPit(WorldX)));
         internal bool VaultPrize {get;private set;}
         internal bool Flying=>flightLeft>0;
         internal bool UpperFlight=>Flying&&vertical;

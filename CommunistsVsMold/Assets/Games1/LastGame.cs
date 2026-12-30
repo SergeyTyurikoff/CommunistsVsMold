@@ -88,9 +88,11 @@ namespace Kommunisty.Games1
             internal float x,y,dx,dy,gravity,age;
             internal int kind, bounces, attackBonus;
             internal bool cleared, hoodSeed;
+            internal int load;
         }
         public sealed partial class Foe{
-            internal int HoodPose;
+            internal int HoodPose,SeedGear,SeedsLeft;
+            internal float SeedClock;
         }
         internal const float HoodWindup=.42f,HoodReload=2.08f,HoodMouthOffset=43,HoodMouthHeight=135;
         const float HoodShotGap=.42f;
@@ -254,6 +256,7 @@ namespace Kommunisty.Games1
                         Add(LastKind.Hood,437+201*i,3);
                         var hood=pack[pack.Count-1];
                         hood.HoodPose=i%3;
+                        if(Id!="10.01")hood.SeedGear=i switch{1=>1,3=>2,4=>3,_=>0};
                         hood.Pursuer=hood.HoodPose==2;
                         hood.Cooldown=(i%3)*.17f;
                     }
@@ -557,16 +560,34 @@ namespace Kommunisty.Games1
         void LastHood(Foe e,float diff,float d,float dt){
             int dir=diff>0?1:-1;
             float screenX=e.World-CameraX;
-            bool inRange=d>=124&&d<=590&&screenX>=84&&screenX<=1196&&Math.Abs(Height-e.Rise)<118;
+            bool inRange=d>=124&&d<=(e.SeedGear==3?810:590)&&screenX>=84&&screenX<=1196&&Math.Abs(Height-e.Rise)<118;
+            void SeedRound(){
+                seedSound=e.SeedGear==1?.047f:.095f;
+                float speed=e.SeedGear switch{1=>597,2=>435,3=>833,_=>560};
+                float offset=e.SeedGear switch{1=>67,2=>20,3=>62,_=>HoodMouthOffset};
+                float muzzle=e.SeedGear switch{1=>126,2=>191,3=>148,_=>HoodMouthHeight};
+                float travel=Math.Max(.22f,(d-offset*e.Scale)/speed);
+                float vy=e.SeedGear==2?((muzzle*e.Scale-24)/travel-475*travel):0;
+                HazardAt(2,e.World+dir*offset*e.Scale,e.Foot-muzzle*e.Scale,dir*speed,vy,
+                    e.SeedGear==2?950:0,hoodSeed:true,attackBonus:e.AttackBonus);
+                Hazards[Hazards.Count-1].load=e.SeedGear;
+            }
+            if(e.SeedsLeft>0){
+                if(e.Stagger>0||e.Direction!=dir||d>760){e.SeedsLeft=0;return;}
+                e.SeedClock-=dt;
+                if(e.SeedClock<=0){SeedRound();e.SeedsLeft--;e.SeedClock+=.094f;}
+                return;
+            }
             if(e.Windup>0){
                 if(!inRange||e.Direction!=dir){e.Windup=0;return;}
                 e.Windup=Math.Max(0,e.Windup-dt);
                 if(e.Windup==0&&hoodShotDelay<=0){
                     e.Cooldown=HoodReload+.13f*e.HoodPose;
                     hoodShotDelay=HoodShotGap;
-                    seedSound=.15f;
-                    HazardAt(2,e.World+dir*HoodMouthOffset*e.Scale,e.Foot-HoodMouthHeight*e.Scale,dir*560,
-                        hoodSeed:true,attackBonus:e.AttackBonus);
+                    SeedRound();
+                    if(e.SeedGear==1){
+                        e.SeedsLeft=9;e.SeedClock=.094f;e.Cooldown+=1.05f;hoodShotDelay=1.08f;
+                    }
                 }
                 return;
             }
@@ -580,7 +601,7 @@ namespace Kommunisty.Games1
             if(inRange&&e.Cooldown<=0&&hoodShotDelay<=0&&Array.Find(Enemies,
                 mate=>mate!=e&&mate.Kind==LastKind.Hood&&mate.Health>0&&mate.Windup>0)==null){
                 // Reserve the warning interval without depending on another foe's update.
-                e.Windup=hoodShotDelay=HoodWindup;
+                e.Windup=hoodShotDelay=HoodWindup+(e.SeedGear==3?.42f:e.SeedGear==0?0:.19f);
                 return;
             }
             // Keep a shooter in the second rank. The front man presses during the reload.
@@ -825,10 +846,15 @@ namespace Kommunisty.Games1
                 SmashAt(p.x,p.y,11,Math.Sign(p.dx));
                 if(p.hoodSeed){
                     float heroFoot=612-Height,heroTop=heroFoot-(Sliding?62:140);
+                    if(p.load==2&&p.y>=600-RoadSupport(p.x)){
+                        SmashAt(p.x,p.y,98,Math.Sign(p.dx));ImpactPrint(p.x,1);
+                        if(Math.Abs(p.x-next)<108&&Math.Abs(heroFoot-p.y)<90)HurtPlayer(10,false,p.attackBonus);
+                        Hazards.RemoveAt(i);continue;
+                    }
                     if(Math.Abs(p.x-next)<34&&p.y+6>=heroTop&&p.y-6<=heroFoot){
-                        HurtPlayer(7,true,p.attackBonus);
+                        HurtPlayer(p.load switch{1=>4,2=>10,3=>14,_=>7},true,p.attackBonus);
                         Hazards.RemoveAt(i);
-                    }else if(p.age>1.16f||p.x<CameraX||p.x>CameraX+1280)Hazards.RemoveAt(i);
+                    }else if(p.age>(p.load==2?1.56f:1.16f)||p.x<CameraX||p.x>CameraX+1280)Hazards.RemoveAt(i);
                     continue;
                 }
                 if(p.bounces>0&&p.y>=600){

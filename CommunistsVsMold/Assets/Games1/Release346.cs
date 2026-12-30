@@ -21,7 +21,7 @@ namespace Kommunisty.Games1
             wrapBottom=552-Height;
             if(aimed){
                 reach=Math.Min(850,Math.Max(65,Math.Abs(aimX-X)));
-                wrapBottom=Math.Max(65,Math.Min(604,aimY));
+                wrapBottom=Math.Max(65,Math.Min(604-Math.Min(0,Height),aimY));
             }else{
                 float best=835;
                 foreach(var e in Enemies){
@@ -43,6 +43,10 @@ namespace Kommunisty.Games1
             WrapRadius=(Mastered?253:198)+(ArmedMold?55:0);
             wrapHot=ActiveCharm(10)||WrapFlavour==4;
             wrapPower=(Mastered?6:5)+PowerBonus;
+            if(WrapCount%7==0){
+                WrapFlavour=0;WrapRadius+=ActiveCharm(10)?57:30;wrapPower+=2;
+                MarkMove("ДВОЙНОЕ МЯСО",.8f);
+            }
             WrapBeat=2.1f;
             flash=Math.Max(WrapSpan+.1f,.88f*AttackInterval);
             ShotNumber++;ShotItem="conductor";ShotLeft=0;
@@ -60,7 +64,7 @@ namespace Kommunisty.Games1
             WrapX=wrapFrom+(wrapTo-wrapFrom)*t;
             WrapY=wrapTop+(wrapBottom-wrapTop)*t-4*t*(1-t)*Math.Min(148,Math.Abs(wrapTo-wrapFrom)*.24f);
             if(WrapAir>0)return;
-            WrapBurst=.34f;
+            WrapBurst=.58f;
             SmashAt(WrapX,WrapY,WrapRadius,wrapSide);
             HeavyContact();
             if(Giant is { Hp: >0 } titan&&Math.Abs(titan.At-WrapX)<=WrapRadius+60&&
@@ -119,20 +123,27 @@ namespace Kommunisty.Games1
             float x=g.WrapX-g.CameraX,y=g.WrapY;
             if(g.WrapAir>0){
                 float spin=g.WrapAir*770;
-                Box(0,0,45,24,"381B15");Anchor(.5f,.5f,x,y,spin);
-                Box(0,0,39,18,"F2C983");Anchor(.5f,.5f,x,y,spin);
-                Box(0,0,16,19,Filling[g.WrapFlavour]);Anchor(.5f,.5f,x,y,spin);
-                Box(0,0,7,17,"749739");Anchor(-1.9f,.5f,x,y,spin);
+                Art("shaurmator",0,0,31,680,200,1536,850,width:52);Anchor(.5f,.5f,x,y,spin);
+                for(int j=1;j<=3;j++)Blot(x-g.Facing*16*j,y+j*j,6-j,Filling[g.WrapFlavour]);
                 return;
             }
-            float t=1-g.WrapBurst/.34f;
-            Burst(x,y,g.WrapRadius*(.65f+t*.42f),false);
-            for(int i=0;i<16;i++){
-                double a=i*2.39996;
-                float r=g.WrapRadius*(.21f+t*(.56f+i%4*.11f));
-                float px=x+r*(float)Math.Cos(a),py=y+r*.72f*(float)Math.Sin(a)+t*t*62;
-                Box(0,0,17-7*t,9-4*t,"381B15");Anchor(.5f,.5f,px,py,i*75+t*180);
-                Box(0,0,14-7*t,6-4*t,Filling[i%5]);Anchor(.5f,.5f,px,py,i*75+t*180);
+            float t=1-g.WrapBurst/.58f;
+            if(t<.47f)Burst(x,y,g.WrapRadius*(.5f+.48f*t)*(1-t*.98f),false);
+            int count=g.LightEffects?10:17;
+            for(int i=0;i<count;i++){
+                int cell=(i*5+g.WrapFlavour)%6,col=cell%3*512,row=cell/3*512;
+                float side=i%2==0?1:-1;
+                float dx=side*g.WrapRadius*(.28f+i%7*.115f);
+                float rise=cell==5?172:64+i%5*24;
+                float progress=Unit(t*(cell==5?.94f:1.04f+i%3*.16f));
+                float px=x+dx*(.18f+.9f*t);
+                float floor=605-g.RoadSupport(px+g.CameraX);
+                float py=y+(floor-y)*progress-4*rise*progress*(1-progress);
+                if(progress>=1)py-=Math.Abs((float)Math.Sin((t*1.35f-1)*9))*13*(1-t);
+                float size=(cell==0?48:cell==5?32:40)*(1-.68f*t*t*t);
+                Art("food366",0,0,size,col,row,col+512,row+512);
+                Anchor(.5f,.5f,px,py,i*75+t*side*(cell==2?445:190));
+                if(progress<.97f&&i%2==0)Blot(px-dx*.09f,py+7,5*(1-t),i%4==0?"E94425":"FFEBBB");
             }
         }
         void WingInk(SliceGame g,SliceGame.Foe e,float x){

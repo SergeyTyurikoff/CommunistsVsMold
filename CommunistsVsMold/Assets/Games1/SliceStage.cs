@@ -42,6 +42,11 @@ namespace Kommunisty.Games1
         void RestoreWorld(SliceGame g){
             var frame=g.HeldWorld;
             if(g.OnRoad||g.Arena||frame==null||g.Flow.Done)return;
+            if(g.Id=="01.06"&&g.Beat==2){
+                // During the tracking shot, reproject the gallery at the live pan offset.
+                foreach(var mark in marks)mark.sceneryPrint=true;
+                return;
+            }
             marks.Clear();roadStart=-1;
             stopX=frame.stopX;stopLift=frame.stopLift;
             foreach(var m in frame.marks)marks.Add(m.Copy());
@@ -88,6 +93,7 @@ namespace Kommunisty.Games1
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.KitSignals(game);
             stage.WrapInk(game);
+            stage.MomentumInk(game);
             stage.ProjectField(game);
             stage.FrameCast(game);
             if(motion&&!game.TwinScene)stage.KickCamera(game);
@@ -485,7 +491,7 @@ namespace Kommunisty.Games1
             // The rear sleeve is drawn before the body, but is not the head anchor.
             var body=marks[start];
             for(int i=start;i<marks.Count;i++){
-                if(marks[i].art is "torso" or "poses" or "run" or "action"){
+                if(marks[i].art is "torso" or "poses" or "run" or "action" or "slide366"){
                     body=marks[i];
                     if(!g.Sliding||body.h>75*g.FigureScale)break;
                 }
@@ -512,14 +518,17 @@ namespace Kommunisty.Games1
             if(g.Switching){Pose(x,3,f);return;}
             if((g.Tracking||g.Flash||g.ShotLeft>0||g.Reloading||g.Running&&g.EarlyControls)&&!g.Sliding&&g.Flow.Selected!=""){PointerPose(g);return;}
             if(g.Sliding){
-                if(g.Flow.Selected=="obrez")Art("action",x,612,146,30,189,598,569,f);
-                else{
-                    // The slide print has an obrez baked in. Combine just its legs
-                    // with the matching upper body for the other loadouts.
-                    Art("action",x,612,44,30,455,598,569,f);
-                    if(g.Flow.Selected=="pistol")Art("poses",x,576,113,548,16,938,317,f);
-                    else if(g.Flow.Selected=="mosin")Art("poses",x,576,113,38,528,492,831,f);
-                    else Art("poses",x,576,113,44,15,432,317,f);
+                float t=1-Unit(g.SlideTime/.35f);
+                var (l,top,r,b,h)=t switch {
+                    <.15f=>(50,60,680,469,165),
+                    <.48f=>(750,110,1515,468,133),
+                    <.8f=>(27,600,733,963,129),
+                    _=>(850,545,1370,980,176)
+                };
+                Art("slide366",x,612,h,l,top,r,b,f);
+                for(int i=0;i<5;i++){
+                    float px=x-g.Facing*(88+19*i+26*t);
+                    Stroke(px,605-i%3*8,px-g.Facing*(13+5*i),603-i%3*9,3,"D4B08ABC");
                 }
                 return;
             }
@@ -619,7 +628,7 @@ namespace Kommunisty.Games1
                 Button(545,226,"F    /    Атака","fire","584131");
             }else{
                 Box(20,636,600,72,null,id switch{
-                    "01.06" when n==2=>"ПОЛУЧЕНО    /    ОБРЕЗ",
+                    "01.06" when n==2=>g.Time<1.4f?"ПОДОЙТИ К ОБРЕЗУ":"ПОЛУЧЕНО    /    ОБРЕЗ",
                     "01.11"=>"",
                     "02.06"=>"ПОЛУЧЕНО    /    ПАРАБЕЛЛУМ",
                     "02.08"=>"НОВАЯ ЦЕЛЬ    /    СПАСТИ ВСЕХ!",
@@ -650,7 +659,7 @@ namespace Kommunisty.Games1
                     Art("officer",n==0?507:667,612,237,767,10,1295,714,n==2);
                     Talk(n==1?"ЛЕНИН":"ВОЕННЫЙ",n==0?"Ааай, черт, получилось!":n==1?"Нахрен меня разбудили, я же норм спал.":"Лучше один раз увидеть, чем сто, сука, раз услышать. Идём.");break;
                 case "01.06":
-                    CarEntrance(n,g.Time);break;
+                    CarEntrance(n,g.Time,g.PickupPan);break;
                 case "01.07":case "01.08":case "01.09":case "01.10":
                     Pose(400,2);
                     if(id=="01.07"||id=="01.08")Art("officer",id=="01.07"?775:940,612,233,767,10,1295,714,id=="01.08");

@@ -13,6 +13,8 @@ namespace Kommunisty.Games1
         public int Beat { get; private set; }
         public float Time { get; private set; }
         public float WorldX { get; private set; }
+        internal float PickupPan=>Id=="01.06"&&!OnRoad&&Beat==2?208f*Math.Clamp(Time/1.4f,0f,1f):0f;
+        internal float SlideTime=>slide;
         public float CameraX => Arena ? StationEnd-360 : ShawarmaFight ? origin-220 : Math.Max(0,WorldX-360);
         public float X => WorldX-CameraX;
         public float Height { get; private set; }
@@ -414,7 +416,7 @@ namespace Kommunisty.Games1
                     (Id=="03.11"&&Time<.52f) ||
                     (Id==SliceFlow.ShawarmaMeal&&Beat==0&&Time<1.32f))return false;
                 if(++Beat>=Beats) {
-                    if(Destination>0){StartRoad();return true;}
+                    if(Destination>0){if(Id=="01.06")WorldX=GalleryEnd+208;StartRoad();return true;}
                     int chapter=Chapter;
                     Flow.Next();Settle();
                     if(Chapter!=chapter){HeldWorld=null;WorldX=220;Defeated=0;
@@ -549,6 +551,7 @@ namespace Kommunisty.Games1
                 if(Time+dt>=.09f)Blood.Tick(dt,HallFloor);
             }
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
+            if(!OnRoad&&Id=="01.06"&&Beat==2)WorldX=GalleryEnd+PickupPan;
             LessonClock(dt);
             WrapStep(dt);
             StepKit(dt);

@@ -125,7 +125,7 @@ namespace Kommunisty.Games1
 
             float exit=PitLanding(e,player,edge,side,right);
             e.Cooldown=Math.Max(e.Cooldown,.35f);
-            e.HopArc=ChaseArc;
+            e.HopArc=Math.Max(ChaseArc,-PitBottom*2.7f);
             return StartChaseHop(e,new ChaseHop(e.World,exit));
         }
 

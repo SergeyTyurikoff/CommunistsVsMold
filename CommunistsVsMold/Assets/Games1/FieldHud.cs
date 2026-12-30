@@ -10,7 +10,7 @@ namespace Kommunisty.Games1
         internal bool CanJump => Grounded && !Sliding || CanKick;
         internal bool CanDash => !Mushroom && !Sliding && (!Flash||RivalActive) && dash<=0 && CanBurst;
         internal bool CanSlide => Chapter>1 && !Mushroom && (!Flash||RivalActive) && Grounded && !Sliding && Height==0;
-        internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && Height>0 && Grounded;
+        internal bool CanDrop => (OnRoad||Arena) && !PanelOpen && !Lost && !Flow.Done && !Flash && (Height>0||HasCellars&&Height<0&&Height>PitBottom) && Grounded;
         internal bool CanTransform => Shield && Charge>=1 && !Flash && !Switching && !Sliding;
         internal bool CanSwitch => CanUseGear && !Switching && (!Flash||Automatic||Streaming) && Flow.Campaign.Items.Contains("pistol");
 

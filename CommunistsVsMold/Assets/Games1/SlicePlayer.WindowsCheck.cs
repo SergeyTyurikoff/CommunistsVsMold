@@ -1498,10 +1498,17 @@ namespace Kommunisty.Games1
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 yield return null;
+                if(Game.CanSlide){
+                    Game.Input("slide");
+                    for(int i=0;i<14;i++)yield return null;
+                }
                 Check(Game.PrepareFlight346(true),"pit entry");
                 bool below=false;
-                for(int i=0;i<46;i++){
-                    if(i==21)Game.Input("jump");
+                for(int i=0;i<122;i++){
+                    var keys=new KeyboardState();
+                    if(i>=19&&Game.WorldX<Game.PitRight+100&&i<50)keys.Set(Key.D,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    if(i>=46&&Game.Grounded&&Game.Height<0)Game.Input("jump");
                     yield return null;
                     below|=Game.CameraLift< -55;
                 }
@@ -1568,6 +1575,23 @@ namespace Kommunisty.Games1
                     Journey214Capture(folder,chapter,Game.Id);
                     var path=Path.Combine(folder,$"{chapter:D2}-{Game.Id}.png");
                     Check(File.Exists(path)&&new FileInfo(path).Length>4096,"visible chapter "+chapter);
+                    var details=Path.Combine(folder,"details366");
+                    Directory.CreateDirectory(details);
+                    Game.EndDialogue();
+                    for(int n=0;n<65;n++){
+                        var keys=new KeyboardState();
+                        if(n<43)keys.Set(Key.D,true);
+                        if(n>=17)keys.Set(Key.F,true);
+                        if(n==24)keys.Set(Key.Space,true);
+                        InputSystem.QueueStateEvent(keyboard,keys);
+                        yield return null;
+                        if(n==16||n==39||n==62){
+                            yield return new WaitForEndOfFrame();
+                            Journey214Capture(details,chapter,Game.Id+"-"+n);
+                        }
+                    }
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    yield return null;
                 }
                 PlayerPrefs.DeleteKey(player.saveKey);
             }
@@ -1977,7 +2001,7 @@ namespace Kommunisty.Games1
                 }
                 Check(Game.Id=="01.03","pills");
                 Time.captureFramerate=24;
-                var recording=player.StartCoroutine(Capture());
+                var recording=player.StartCoroutine(Capture(!continuous));
                 yield return Hold(.55f,"pills");
                 yield return Click("wake");
                 if(continuous){
@@ -1986,7 +2010,7 @@ namespace Kommunisty.Games1
                     yield return Click("closeControls");
                     Check(!Game.EarlyInstruction,"instruction dismissed");
                 }
-                bool jumped=false,left=false,car=false,picked=false,answer=false,door=false;
+                bool jumped=false,left=false,car=false,picked=false,answer=false,door=false,falling=false,walking=false;
                 for(int i=0;i<24*92&&Game.Chapter==1&&!Game.Lost;i++){
                     var keys=new KeyboardState();
                     if(Game.OnRoad){
@@ -2016,6 +2040,10 @@ namespace Kommunisty.Games1
                         }
                     }else if(!answer&&Game.Id=="01.08"&&Game.Beat==1&&Game.Time>.45f){
                         yield return Hold(.05f,"answer");answer=true;
+                    }else if(Game.Id=="01.06"&&Game.Beat==1&&!falling&&Game.Time>.85f){
+                        yield return Hold(.05f,"falling");falling=true;
+                    }else if(Game.Id=="01.06"&&Game.Beat==2&&!walking&&Game.Time>.6f){
+                        yield return Hold(.05f,"approach");walking=true;
                     }else if(!car&&Game.Id=="01.06"&&Game.Beat==0&&Game.Time>1){
                         yield return Hold(.08f,"driver");car=true;
                     }

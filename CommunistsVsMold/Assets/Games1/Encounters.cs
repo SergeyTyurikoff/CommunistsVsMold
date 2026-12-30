@@ -39,7 +39,7 @@ namespace Kommunisty.Games1
             public float Foot=>612-Rise-Hover;
             public int Direction=-1;
             public float Width=>Kind==LastKind.Shawarma?ShawarmaHalfWidth:Scale*(Cloudpants?64:Style==Brute?96:58);
-            public float Top=>Foot-(Kind==LastKind.Shawarma?ShawarmaHeight:Scale*(Cloudpants?154:Style==Brute?261:Style==Courier?190:221));
+            public float Top=>Foot-(Kind==LastKind.Shawarma?ShawarmaHeight:Scale*(SeedGear==3?145:SeedGear==1?178:Cloudpants?154:Style==Brute?261:Style==Courier?190:221));
             public readonly int Style;
             public int Level { get; internal set; }
             internal int AttackBonus;
@@ -364,7 +364,7 @@ namespace Kommunisty.Games1
             SprayLeft=Math.Max(0,SprayLeft-dt);
             sprayDelay=Math.Max(0,sprayDelay-dt);
             for(int i=0;i<Water.Length;i++){
-                if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135)continue;
+                if(Water[i]==0||Math.Abs(next-Water[i])>50||Height>135||Height< -27)continue;
                 if(!TryAddWater())continue;
                 Water[i]=0; WaterFlash=.9f;
             }
@@ -414,7 +414,7 @@ namespace Kommunisty.Games1
                         }
                         e.Direction=next>e.World?1:-1;
                         e.Windup=e.Cooldown>0&&e.Cooldown<.95f?.95f-e.Cooldown:0;
-                        if(e.Cooldown>=.95f&&e.Cooldown<1.54f&&Height<79&&Math.Abs(next-e.World)<835)
+                        if(e.Cooldown>=.95f&&e.Cooldown<1.54f&&Height>=-27&&Height<79&&Math.Abs(next-e.World)<835)
                             HurtPlayer(e,9,true);
                     }
                     continue;

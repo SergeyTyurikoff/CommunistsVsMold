@@ -265,17 +265,7 @@ namespace Kommunisty.Games1
 
         void SpoilsCoin(float x, float y, float size)
         {
-            float edge = size / 4;
-            Cutout(x - size / 2, y - size / 2, size, size, Soot,
-                edge, 0, size - edge, 0, size, edge, size, size - edge,
-                size - edge, size, edge, size, 0, size - edge, 0, edge);
-            float face = size * .8f;
-            float corner = face / 4;
-            Cutout(x - face / 2, y - face / 2, face, face, Gold,
-                corner, 0, face - corner, 0, face, corner, face, face - corner,
-                face - corner, face, corner, face, 0, face - corner, 0, corner);
-            Box(x - corner, y - face * .32f, 2 * corner, face * .1f, Ivory);
-            Box(x - face * .08f, y - corner, face * .16f, 2 * corner, DarkBrass);
+            Art("props366",x,y+size*.5f,size,656,19,1221,600,width:size);
         }
     }
 }

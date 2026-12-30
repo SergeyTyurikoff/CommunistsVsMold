@@ -493,21 +493,22 @@ namespace Kommunisty.Games1
                 SliceGame.StreetSpot.Cache => g.StreetCached ? "E  ·  Перечитать" : "E  ·  Читать",
                 _ => null
             };
-            if (hint != null) streetOverlayBottom = 190;
+            int hintY=g.NoticeVisible?176:152;
+            if (hint != null) streetOverlayBottom = hintY+38;
             if (spot == SliceGame.StreetSpot.Cache)
             {
-                Box(552, 152, 176, 34, Black);
-                Box(554, 154, 172, 30, StreetPaper, hint, 18, Black, "secret");
-                Box(554, 154, 4, 30, Red);
+                Box(552, hintY, 176, 34, Black);
+                Box(554, hintY+2, 172, 30, StreetPaper, hint, 18, Black, "secret");
+                Box(554, hintY+2, 4, 30, Red);
             }
             else if (hint != null)
             {
-                Box(440, 152, 400, 38, Black, hint, 20, Cream, "secret");
-                Box(440, 152, 4, 38, Gold);
+                Box(440, hintY, 400, 38, Black, hint, 20, Cream, "secret");
+                Box(440, hintY, 4, 38, Gold);
             }
             if (g.StreetNotice != null && (g.Chapter!=4 || hint==null&&!g.RushActive))
             {
-                int y = hint == null ? 152 : 196;
+                int y = hint == null ? hintY : hintY+44;
                 streetOverlayBottom = y + 34;
                 Box(440, y, 400, 34, Black, g.StreetNotice, 18, Gold);
             }

@@ -31,6 +31,11 @@ namespace Kommunisty.Games1
             float distance=Math.Max(1,(float)Math.Sqrt(dx*dx+dy*dy));
             float ux=dx/distance,uy=dy/distance;
             float tail=Math.Min(distance,(pierce?222:fan?63:belt?91:110)*(1-p));
+            if(!g.LightEffects&&p<.51f&&distance>25&&g.OnRoad){
+                float heat=1-p/.51f;
+                string ink=pierce?"B1E3F695":fan?"F6964591":belt?"FFCF6665":"FFF6C37E";
+                Stroke(x+ux*7,y+uy*7,x+ux*23,y+uy*23,(fan?17:belt?10:7)*heat,ink);
+            }
             if(p<.71f){
                 // Short, broken brass tracers. The shot and the spread share a muzzle and direction.
                 for(int i=fan?-1:0;i<=(fan?1:0);i++){
@@ -348,13 +353,9 @@ namespace Kommunisty.Games1
             Stroke(x,y+47,nozzle,y+47,7,"9A7047");
             Box(nozzle-20,y+48,40,12,Ink);
             Box(nozzle-16,y+56,32,8,brass);
-            Blot(x,y,25,Ink);Blot(x,y,21,brass);Blot(x,y,15,Ink);
-            float turn=g.StationSteam>0?.68f:0;
-            for(int i=0;i<4;i++){
-                float a=i*1.57f+turn;
-                Stroke(x,y,x+18*(float)Math.Cos(a),y+18*(float)Math.Sin(a),4,brass);
-            }
-            Blot(x,y,6,brass);
+            Art("props366",x,y+31,62,18,638,606,1247,width:62);
+            if(g.StationSteam>0)Anchor(.5f,.5f,x,y,g.StationSteam*145);
+            else if(g.ValveCooldown>0)marks[marks.Count-1].artTint="99897B";
             bool venting=g.StationSteam>0;
             for(int i=0;i<11;i++)
                 Box(left+i*25,615,17,3,venting?"BEEAE5":g.ValveBaited?Sun:"AF8958");

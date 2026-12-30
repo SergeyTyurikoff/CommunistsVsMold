@@ -86,7 +86,7 @@ namespace Kommunisty.Games1
             if(!g.NoticeVisible)return;
             var l=SliceGame.Manual[g.NoticeIndex];
             float edge=Unit(Math.Min(4.5f-g.NoticeLeft,g.NoticeLeft)/.22f);
-            float y=90-172*(1-edge)*(1-edge);
+            float y=(g.OnRoad?90:211)-172*(1-edge)*(1-edge);
             Box(332,y,616,76,Black);
             Box(335,y+3,610,70,Cream);
             Box(335,y+3,78,70,"D1AF70");

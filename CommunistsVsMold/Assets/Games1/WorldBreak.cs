@@ -29,9 +29,9 @@ namespace Kommunisty.Games1
             new (float,float,float,int)[3];
         int nextDeckBlast;
 
-        internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-72f;
+        internal const float StationPitLeft=3820f, StationPitRight=4100f, StationPitBottom=-360f;
         // Keep the existing ground foes' exit hop viable from the deeper floor.
-        const float DeepPitWidth=328f, DeepPitBottom=-128f, DeepPitWarningTime=.8f;
+        const float DeepPitWidth=328f, DeepPitBottom=-396f, DeepPitWarningTime=.8f;
         internal float PitLeft=>Id switch{
             "01.06"=>4100f,"02.03"=>6400f,"02.08"=>11400f,"03.07"=>9240f,"04.01"=>2360f,"04.02"=>StationPitLeft,
             "04.03"=>8410f,"06.01"=>3720f,"07.03"=>3420f,"08.03"=>13140f,"09.03"=>origin+2180f,
@@ -40,7 +40,22 @@ namespace Kommunisty.Games1
         internal float PitRight=>PitLeft+(Id=="04.02"?StationPitRight-StationPitLeft:Id is ("09.03" or "10.03")?DeepPitWidth:210f);
         internal bool HasStationPit=>!InVault&&OnRoad&&!Arena&&origin<PitLeft&&goal>PitRight;
         internal bool HasDeepPit=>Id is ("09.03" or "10.03")&&HasStationPit;
-        internal float PitBottom=>HasDeepPit?DeepPitBottom:StationPitBottom;
+        internal float PitBottom=>Id=="02.08"?-72f:HasDeepPit?DeepPitBottom:StationPitBottom;
+        internal bool HasCellars=>StationPitOpen&&HasStationPit&&PitSteps.Length>0;
+        internal float CellarWest=>Math.Max(origin+14,PitLeft-596);
+        internal float CellarEast=>Math.Min(goal-32,PitRight+596);
+        internal bool InCellar(float x)=>HasCellars&&x>=CellarWest&&x<=CellarEast;
+        internal int DepthIndex=>Height<0&&HasCellars?Math.Clamp((int)Math.Round(Height*3/PitBottom),1,3):0;
+        bool westFound,eastFound;
+        internal bool NicheTaken(int side)=>side<0?westFound:eastFound;
+        internal float NicheX(int side)=>side<0?CellarWest+56:CellarEast-56;
+        void CellarSupply(float x){
+            if(!InCellar(x)||Height>PitBottom+24||!CanAddWater)return;
+            int side=x<PitLeft?-1:1;
+            if(NicheTaken(side)||Math.Abs(x-NicheX(side))>42||!TryAddWater())return;
+            if(side<0)westFound=true;else eastFound=true;
+            MarkMove("ТАЙНИК   /   КИПЯТОК",1.3f);
+        }
         internal bool StationPitOpen {get;private set;}
         internal float StationPitAge=>Time-stationPitBrokenAt;
         internal bool DeepPitWarning=>HasDeepPit&&StationPitOpen&&!deepPitGroupSpawned;
@@ -125,7 +140,7 @@ namespace Kommunisty.Games1
             if(Chapter<=3){
                 for(int i=1;i*LandmarkStep+LandmarkOrigin<goal;i++){
                     int world=i*LandmarkStep+LandmarkOrigin;
-                    if(world<origin)continue;
+                    if(world<origin||Chapter==1&&i==2)continue;
                     bool flag=i%3==0, pillar=Chapter==1&&!flag;
                     Fixtures.Add(new Fixture {World=world,Width=flag?64:pillar?86:44,Height=flag?292:pillar?355:310,
                         Kind=flag?MaterialPrint.Flag:pillar?MaterialPrint.Pillar:MaterialPrint.Lamp});
@@ -257,6 +272,7 @@ namespace Kommunisty.Games1
             if(Dashing||Sliding||Mushroom||Ram>0)
                 SmashAt(next,588-Height,Ram>0?112:42,Facing,!Dashing,
                     includeSupports:!Duel||Dashing||Sliding||Ram>0);
+            CellarSupply(next);
             if(DeepPitWarning&&StationPitAge>=DeepPitWarningTime)SpawnDeepPitGroup();
         }
 
@@ -496,6 +512,10 @@ namespace Kommunisty.Games1
                     // Steel bands distinguish scenery from the red-star cash pickup.
                     for(int i=-1;i<=1;i+=2)Stroke(x-45,566+i*41,x+45,566-i*41,7,"453B35");
                 }else{
+                    if(g.Chapter>=9){
+                        Art("props366",x,614,93,617,738,1247,1231,width:98);
+                        continue;
+                    }
                     Box(x-32,518,64,92,Black);
                     Box(x-28,521,56,86,"972C1B");Box(x-23,521,13,85,"EB632C");
                     Box(x+13,521,13,85,"561E19");

@@ -109,7 +109,10 @@ namespace Kommunisty.Games1
             if(g.TwinScene){
                 if(g.Duel){
                     Box(0,0,1280,720,"131A1B33");
+                    ChapterInk(g);
                     DrawQuarryQuake(g);
+                    Box(0,395,1280,206,"0E202840");
+                    Box(0,453,1280,148,"10222C26");
                     roadStart=marks.Count;
                     DrawQuarryDecks(g);
                     worldEnd=marks.Count;
@@ -122,6 +125,8 @@ namespace Kommunisty.Games1
                 return;
             }
             if(g.Id=="10.08"&&g.OnRoad)Box(0,0,1280,647,"213A3453");
+            if(g.ShawarmaFight)Box(0,0,1280,615,"29172845");
+            if(g.Id=="10.08"&&g.OnRoad)Box(0,412,1280,193,"0E20283B");
             if(g.LiveScore)StreetArena(g);
             BeginField(g);
             if(g.OnRoad)DrawRoadCharacters(g);
@@ -211,6 +216,7 @@ namespace Kommunisty.Games1
             int phase=impact?e.LastVolleyPhase:e.LockedPhase;
             bool columns=impact?g.ShawarmaColumns:SliceGame.ShawarmaColumnAttack(e);
             if(phase==0)return;
+            if(impact&&!columns)SauceSplash(e.World-g.CameraX,1-g.ShawarmaImpact/SliceGame.ShawarmaImpactTime);
             if(!columns){
                 if(!impact){
                     float x=e.World-g.CameraX;
@@ -224,6 +230,7 @@ namespace Kommunisty.Games1
             float half=SliceGame.ShawarmaLaneWidth(phase);
             for(int i=-side;i<=side;i++){
                 float x=SliceGame.ShawarmaLaneX(e,i)-g.CameraX;
+                if(impact)SauceSplash(x,1-g.ShawarmaImpact/SliceGame.ShawarmaImpactTime);
                 Box(x-half,167,2*half,453,impact?"B52F36A0":"B52F3640");
                 Box(x-half,601,2*half,17,impact?Red:Gold);
                 if(!impact)Box(x-half,616,2*half*Unit(1-e.Cooldown/SliceGame.ShawarmaWarning),4,Red);
@@ -279,6 +286,23 @@ namespace Kommunisty.Games1
             float dir=e.Direction;
             float bodyX=warning>0?x-dir*(4+7*(1-warning)):x;
             float foot=warning>0||release>0?e.Foot:e.Foot-hop;
+            if(e.SeedGear>0){
+                var (a,crop,c,h)=e.SeedGear switch{1=>(8,284,493,178),2=>(494,130,965,218),_=>(965,382,1536,145)};
+                float kick=e.SeedsLeft>0?Unit(e.SeedClock/.094f):release;
+                Art("hood366",bodyX-dir*6*kick,foot,h,a,crop,c,890,flip);
+                TiltPrint(dir*(4*kick-3*warning),.5f,.95f);
+                if(warning>0){
+                    float sy=foot-(e.SeedGear==3?148:126);
+                    for(int i=-1;i<=1;i++)Stroke(x+dir*70,sy,x+dir*(94+warning*18),sy+i*14,4,Gold);
+                    if(e.SeedGear==3)Stroke(x+dir*66,sy,x+dir*1080,sy,2,"F24B45AC");
+                }
+                if(e.SeedsLeft>0){
+                    float shell=(9-e.SeedsLeft)+kick;
+                    Stroke(x-dir*(30+shell*9),foot-109-shell*4,x-dir*(36+shell*9),foot-104-shell*4,5,Gold);
+                    if(kick>.48f)Burst(x+dir*72,foot-122,20*kick,false);
+                }
+                return;
+            }
             float compression=warning>0?4*(1-warning):e.HoodPose*5;
             float lean=warning>0?dir*(-5+5*warning):release>0?dir*3:dir*(e.HoodPose-1)*3;
             int pose=e.Health<=0?0:e.Hop>0?3:warning>0||release>0?2:
@@ -513,7 +537,10 @@ namespace Kommunisty.Games1
 
         void LastSeed(SliceGame.Hazard p,float x,float y){
             bool large=p.kind==3;
-            float radius=large?47:p.hoodSeed?20:18;
+            if(p.load==2){
+                Art("hood366",0,0,45,754,130,1000,325);Anchor(.5f,.5f,x,y,p.age*380);return;
+            }
+            float radius=large?47:p.load==1?13:p.load==3?27:p.hoodSeed?20:18;
             float dir=Math.Sign(p.dx);
             // End the wake at the bounce rather than extending it through the road.
             float wake=Math.Min(.09f,p.age);
@@ -659,7 +686,11 @@ namespace Kommunisty.Games1
 
         void CartRoad(SliceGame g){
             float speed=Unit(g.CartSpeed);
-            Box(0,535,1280,87,"583C2A47");
+            // Two continuous ruts along the far ridge, beneath the boss wheels.
+            Box(0,529,1280,16,"50331FD1");
+            Box(0,530,1280,3,"B5804B");
+            Box(0,536,1280,2,"DFA858");
+            Box(0,545,1280,77,"583C2A47");
             for(int lane=0;lane<2;lane++){
                 bool near=lane==1;
                 float scroll=(g.CameraX+g.CartScroll)*(near?1f:.73f);
@@ -761,6 +792,9 @@ namespace Kommunisty.Games1
             bool danger=!waiting&&g.MedusaContactRisk(e,g.WorldX);
             bool closing=!waiting&&g.MedusaClosing(e);
             if(danger||closing)MedusaRamWarning(g,x,danger);
+            // The oncoming chariot runs on the far lane, above the player's track.
+            Stroke(cartX-138,539,cartX+120,539,10,"291B19A9");
+            if(!g.LightEffects)InkEffect(3,axle+47,544,145,54,.47f);
             Stroke(axle-26,foot,axle+24,foot+2,danger?7:5,danger||closing?MedusaRamInk:"384638B8");
             if(release>0||recoil>0||danger||closing)
                 Stroke(axle+7,foot,axle+55+35*recoil,foot+3,3,danger||closing?Gold:"88996BC4");

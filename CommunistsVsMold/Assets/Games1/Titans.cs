@@ -115,11 +115,13 @@ namespace Kommunisty.Games1
                 Box(x-t.Reach,602,t.Reach,10,Red);
                 Box(x-t.Reach,602,t.Reach*t.Wind,6,Gold);
                 for(float dx=14;dx<t.Reach;dx+=32)Stroke(x-dx,602,x-dx+9,590,4,Gold);
-                Box(Math.Max(14,x-t.Reach-172),213,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
+                Box(Math.Max(14,x-t.Reach-172),g.NoticeVisible?175:141,330,38,Red,t.Upper?"АППЕРКОТ   /   ОТОЙДИ":"ЗАМАХ   /   S  ПОДКАТ",18);
             }
-            float label=Math.Max(112,Math.Min(1168,x));
+            float label=Math.Max(112,Math.Min(1068,x));
             // Keep the large opponent's health under the HUD and above normal silhouettes.
             float top=112-Math.Min(0,g.CameraLift);
+            if(label+102>933&&(g.Contract!=null||g.WaterFlash>0))
+                top+=g.Contract!=null&&g.WaterFlash>0?58:16;
             Box(label-102,top,204,31,Black,$"{(t.Upper?"ПРОХОДЧИК":"ГРОМИЛА")}  {t.Hp}/{t.MaxHp}",15,Gold);
             Box(label-98,top+24,196,4,Red);
             Box(label-98,top+24,196f*t.Hp/t.MaxHp,4,Gold);

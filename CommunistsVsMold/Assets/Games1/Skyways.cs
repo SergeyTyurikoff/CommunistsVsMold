@@ -17,13 +17,24 @@ namespace Kommunisty.Games1
         {
             // Leave a clear shaft through the middle for the floor and its cache.
             // Side ledges catch a jump that reaches the wall too low to clear it.
-            float width = HasDeepPit ? 82f : 48f;
-            float height = HasDeepPit ? -62f : -34f;
-            PitSteps = new[]
-            {
-                new Canopy(PitLeft + width / 2f, width, height) { Link = true },
-                new Canopy(PitRight - width / 2f, width, height) { Link = true }
-            };
+            westFound=eastFound=false;
+            const float span=196;
+            // Stagger the internal seams, leave the central shaft open all the way down.
+            var tiers=new System.Collections.Generic.List<Canopy>();
+            for(int tier=1;tier<=2;tier++)
+            foreach(int side in new[]{-1,1}){
+                float inner=side<0?PitLeft:PitRight;
+                float outer=side<0?CellarWest:CellarEast;
+                float lip=HasDeepPit?82f:48f;
+                float from=inner-side*lip;
+                float end=inner+side*(tier==1?span:span+126);
+                float y=PitBottom*tier/3;
+                tiers.Add(new Canopy((from+end)/2,Math.Abs(from-end),y){Link=true});
+                float far=end+side*94;
+                if((outer-far)*side>45)
+                    tiers.Add(new Canopy((far+outer)/2,Math.Abs(far-outer),y){Link=true});
+            }
+            PitSteps=tiers.ToArray();
             // Include the ledges in the swept landing solver. Road deck damage,
             // rewards and above-ground route searches only see ActiveCanopies.
             pitPlayerSupports = new Canopy[roadCanopies.Length + PitSteps.Length];

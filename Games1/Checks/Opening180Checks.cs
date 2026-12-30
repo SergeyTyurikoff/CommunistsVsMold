@@ -304,8 +304,14 @@ namespace Kommunisty.Games1
             foreach(int side in new[]{-1,1}){
                 g=Road("02.03",3750,"pistol");g.Enemies=Array.Empty<Foe>();g.rushStart=0;g.RushLeft=0;
                 g.WorldX=(g.PitLeft+g.PitRight)*.5f;g.StationPitOpen=true;g.Height=StationPitBottom;
-                Expect(g.Input("jump"),"pit jump");
-                for(int n=0;n<65;n++)g.Tick(1f/60,side);
+                g.OpenPitSteps();
+                float edge=side<0?g.PitLeft:g.PitRight;
+                int landings=0;
+                for(int n=0;n<220&&g.Height<0;n++){
+                    if(g.Grounded){landings|=1<<g.DepthIndex;Expect(g.Input("jump"),"pit jump");}
+                    g.Tick(1f/60,(g.WorldX-edge)*side<67?side:0);
+                }
+                Expect(landings==14,"square pit landings "+side);
                 Expect(g.Height>=0&&!g.WithinStationPit(g.WorldX)&&(side<0?g.WorldX<g.PitLeft:g.WorldX>g.PitRight),"pit exit "+side);
             }
 

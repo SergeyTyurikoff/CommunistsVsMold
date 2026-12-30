@@ -43,6 +43,7 @@ namespace Kommunisty.Games1
             }
             // Fixed headroom hides the cropped sky at the very top of the highest leaps.
             if(g.CameraLift>0)Box(0,0,1280,Math.Min(62,g.CameraLift*.115f+1),Black);
+            ChapterInk(g);
             roadStart=marks.Count;
         }
 
@@ -56,6 +57,7 @@ namespace Kommunisty.Games1
             if(hasHead)headY+=lift;
             if(g.Duel)return;
             if(pinnedBoss!=null)LastBar(pinnedBoss);
+
             if(g.WaterFlash>0&&!g.RushActive)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             if(lift>95){
                 foreach(var e in g.Enemies){

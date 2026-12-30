@@ -199,7 +199,7 @@ namespace Kommunisty.Games1
                 if(point==0||x< -65||x>1340)continue;
                 ContactShadow(x,52);
                 Art("props",x,612,80,695,634,1214,1210);
-                if(!holding&&Math.Abs(x-g.X)<195){
+                if(!holding&&g.Height>=-27&&Math.Abs(x-g.X)<195){
                     string pickup=g.CanAddWater?"+1 в рюкзак":g.Flow.Campaign.ItemsConfiscated?"Рюкзак изъят":"Рюкзак полон";
                     Box(x-76,505,152,22,Black,pickup,16,Lime);
                 }
@@ -281,13 +281,28 @@ namespace Kommunisty.Games1
                         Box(x-36,Math.Max(108,e.Top-39-56*fall),72,30,Black,"+"+e.Paid,18,Gold);
                     continue;
                 }
-                if(e.Stagger>0)MoldFlecks(g,e,x);
+
+                if(e.Stagger>0){
+                    MoldFlecks(g,e,x);
+                    if(!g.LightEffects&&e.Stagger>.09f){
+                        float y=e.Top+(e.Foot-e.Top)*.41f;
+                        for(int j=-1;j<=1;j++)
+                            Stroke(x-13*e.Direction,y-6*j,x-33*e.Direction,y-17*j,3,"FAD580D4");
+                    }
+                }
                 if(e.Dormant)continue;
                 if(e.Kind==LastKind.Shawarma)continue; // Dedicated phase meter.
                 if(e.Kind==LastKind.King||e.Kind==LastKind.Chief){if(g.FieldAction)pinnedBoss=e;else LastBar(e);continue;}
                 bool warning=e.PounceWindup||e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
+                if(!warning&&g.DepthIndex>=2&&e.Rise>=0&&!e.PackLeader)continue;
                 float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);
                 bool showBar=e.Level>0||!g.FieldAction||e.PounceWindup||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
+                if(warning&&e.Kind==LastKind.Plain&&!g.LightEffects){
+                    float tip=x+e.Direction*26;
+                    float h=e.Top+(e.Foot-e.Top)*.44f;
+                    for(int j=-1;j<=1;j+=2)
+                        Stroke(tip,h,tip-e.Direction*10,h+j*9,3,e.PounceWindup?Gold:"FF7749");
+                }
                 if(g.Chapter==10&&!warning&&e.Health==e.MaxHealth&&!e.PackLeader&&Math.Abs(e.World-g.WorldX)>375)showBar=false;
                 if(showBar&&e.MaxHealth>0){
                     Box(x-52,bar,104,14,Black);

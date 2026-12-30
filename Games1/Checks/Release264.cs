@@ -26,14 +26,17 @@ namespace Kommunisty.Games1
                     pit.WorldX=center;
                     Require(pit.HasDeepPit&&pit.Grounded,id+" intact path");
                     Terrain237OpenPit(pit,1);
-                    Require(pit.DeepPitWarning&&pit.DeepPitSteps.Length==2&&
+                    Require(pit.DeepPitWarning&&pit.DeepPitSteps.Length>=4&&
                         pit.DeepPitSteps.All(s=>!pit.ActiveCanopies.Contains(s)),id+" stable ledges and warning");
                     for(int i=0;i<fps;i++)pit.Tick(1f/fps,0);
-                    Require(pit.Height==pit.PitBottom&&pit.Grounded&&pit.Enemies.Length==2,id+" drop and one wave at "+fps);
+                    Require(pit.Height==pit.PitBottom&&pit.Grounded&&pit.Enemies.Length==2,id+" drop and one wave at "+fps+" player="+pit.WorldX+","+pit.Height+" bottom="+pit.PitBottom+" foes="+pit.Enemies.Length+" grounded="+pit.Grounded);
                     for(int i=0;i<fps;i++)pit.Tick(1f/fps,0);
                     Require(pit.Enemies.Length==2,id+" group spawned only once");
                     Require(pit.Input("jump"),id+" jump from bottom");
-                    for(int i=0;i<fps;i++)pit.Tick(1f/fps,1);
+                    for(int i=0;i<fps*4&&pit.Height<0;i++){
+                        if(pit.Grounded)pit.Input("jump");
+                        pit.Tick(1f/fps,pit.WorldX>pit.PitRight+44?0:1);
+                    }
                     Require(pit.WorldX>pit.PitRight&&pit.Height>=0,id+" jump back to road");
                     Require(pit.Input("retry")&&!pit.StationPitOpen&&pit.DeepPitSteps.Length==0,id+" retry restores road");
                 }

@@ -239,6 +239,8 @@ internal static class RouteChecks
             int chapter=g.Chapter;
             float x=g.WorldX;
             bool walking=g.OnRoad, arena=g.Arena, flying=g.Flying;
+            bool approach=!walking&&g.Id=="01.06"&&g.Beat==2;
+            float camera=g.CameraX;
             g.Tick(1f/fps,axis);
             if(g.RushActive)rushes.Add(g.Id);
             if(chapter==g.Chapter&&!arena){
@@ -246,7 +248,10 @@ internal static class RouteChecks
                 // The collector's horizontal throw covers 2560 units with a peak speed of 3200.
                 if(flying)Check(delta<=(g.Flying?0:761f/fps)&&-delta<=3201f/fps,"throw speed");
                 else Check(Math.Abs(delta)<=761f/fps,"teleport");
-                if(!walking)Check(delta==0,"dialogue drift");
+                if(approach||!walking&&g.Id=="01.06"&&g.Beat==2){
+                    Check(delta>=0&&delta<=150f/fps+.002f&&Math.Abs(delta-(g.CameraX-camera))<.002f,"pickup tracking");
+                    if(g.OnRoad)Check(g.WorldX==SliceGame.GalleryEnd+208,"pickup position lost");
+                }else if(!walking)Check(delta==0,"dialogue drift");
                 distances[chapter]+=delta;
             }
             visited.Add(g.Id);
@@ -292,7 +297,7 @@ internal static class RouteChecks
                     Check(m.action==null&&m.x>=0&&m.x+m.w<=1280&&m.y>69&&m.y+m.h<612,"bubble bounds");
             }
             foreach(var m in frame){
-                if(g.OnRoad&&m.art!=null&&m.w>=1280&&m.x<=640&&m.x+m.w>=640)
+                if(g.OnRoad&&m.art!=null&&m.art!="cave366"&&m.w>=1280&&m.x<=640&&m.x+m.w>=640)
                     areas[g.Chapter].Add(m.art);
                 Check(float.IsFinite(m.x+m.y+m.w+m.h)&&m.w>=0&&m.h>0,$"layout {m.art} {m.text} {m.paper} {m.x},{m.y} {m.w}x{m.h}");
                 if(m.art!=null)art.Add(m.art);
