@@ -25,6 +25,20 @@ namespace Kommunisty.Games1
             return Chapter==chapter&&OnRoad;
         }
 
+        internal bool PrepareFlight346(bool pit){
+            string scene=pit?"10.03":"07.06";
+            if(!Flow.RestoreCheckpoint(scene,pit?"conductor":"special",false,false))return false;
+            ResetStage();WorldX=pit?MurinoEast:SquareBags;
+            StartRoad();EndDialogue();
+            if(pit){
+                WorldX=(PitLeft+PitRight)*.5f;
+                bool hit=false;
+                DamageEarlySupports(WorldX,612f,100f,1,EarlyPitLimit,null,ref hit);
+                return hit&&StationPitOpen;
+            }
+            WorldX=Luggage;
+            return OnRoad&&Baggage;
+        }
         internal bool PreparePerformance284(string scene, int start)
         {
             if(!Flow.RestoreCheckpoint(scene,"maxim",false,false))return false;
@@ -51,10 +65,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "manual326" && args[i + 2] != "quarry306" && args[i + 2] != "chapters306" && args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
+                || (args[i + 2] != "arsenal346" && args[i + 2] != "manual326" && args[i + 2] != "quarry306" && args[i + 2] != "chapters306" && args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> manual326|quarry306|chapters306|perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
+                throw new ArgumentException("Expected -games1-check <guid:N> arsenal346|manual326|quarry306|chapters306|perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -1461,6 +1475,49 @@ namespace Kommunisty.Games1
                 }finally{Application.targetFrameRate=oldTarget;Time.captureFramerate=old;}
             }
 
+            IEnumerator Arsenal346(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter10");
+                Check(Game.PrepareChapterAudit306(10),"Murino");
+                Game.EndDialogue();
+                Check(Game.Input("quick:conductor"),"launcher unlocked");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var rec=player.StartCoroutine(Capture(true));
+                bool flight=false,blast=false,reload=false;
+                for(int i=0;i<119;i++){
+                    var state=new KeyboardState();
+                    if(i>=11)state.Set(Key.F,true);
+                    if(i>46&&i<77)state.Set(Key.D,true);
+                    InputSystem.QueueStateEvent(keyboard,state);
+                    yield return null;
+                    flight|=Game.WrapAir>0;blast|=Game.WrapBurst>0;reload|=Game.Reloading;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                Check(Game.PrepareFlight346(true),"pit entry");
+                bool below=false;
+                for(int i=0;i<46;i++){
+                    if(i==21)Game.Input("jump");
+                    yield return null;
+                    below|=Game.CameraLift< -55;
+                }
+                Check(Game.PrepareFlight346(false),"luggage entry");
+                bool flying=false;
+                for(int i=0;i<91;i++){
+                    yield return null;
+                    flying|=Game.InspectorHeight>90;
+                }
+                player.StopCoroutine(rec);
+                Check(below&&flying,"underground and flying boss");
+                Debug.Log($"G1WIN launcher shots={Game.WrapCount} flight={flight} blast={blast} reload={reload}");
+                Check(flight&&blast&&Game.WrapCount>=3,"shaurmator combat");
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Manual326(Guid id)
             {
                 Time.captureFramerate=24;
@@ -1695,7 +1752,7 @@ namespace Kommunisty.Games1
                 }
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState());
                 if(late){
-                    foreach(string item in new[]{"maxim","conductor"}){
+                    foreach(string item in new[]{"obrez","maxim"}){
                         yield return Click("quick:"+item);
                         yield return Hold(.2f);
                         Check(Game.Flow.Selected==item,"select "+item);
@@ -2051,6 +2108,7 @@ namespace Kommunisty.Games1
                 else if(phase=="floor"||phase=="jets"||phase=="lens"){omitInk=phase;yield return Square(id,true);}
                 else if(phase=="timing204")yield return Timing204();
                 else if(phase=="perf284")yield return Performance284();
+                else if(phase=="arsenal346")yield return Arsenal346(id);
                 else if(phase=="manual326")yield return Manual326(id);
                 else if(phase=="chapters306")yield return ChapterAudit306(id);
                 else if(phase=="quarry306")yield return Quarry306(id);

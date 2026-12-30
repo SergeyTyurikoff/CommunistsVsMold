@@ -209,7 +209,7 @@ namespace Kommunisty.Games1
                     milestones.Add("tablet");
                 if (game.Baggage && game.Stamp) milestones.Add("stamp");
                 if (game.Id == "07.08" && !campaign.ItemsConfiscated && !campaign.Items.Contains("tablet") &&
-                    campaign.Items.Contains("maxim") && campaign.Items.Contains("conductor")) milestones.Add("return");
+                    campaign.Items.Contains("maxim") && !campaign.Items.Contains("conductor")) milestones.Add("return");
                 if (game.Id == "08.01" && game.OnRoad && game.UsedGust) milestones.Add("gust");
                 if (game.WhiteMarch && game.OnRoad && game.UsedFog) milestones.Add("fog:" + game.Id);
                 if (game.Id == "10.10" && game.LockedFace) milestones.Add("changed-face");
@@ -289,7 +289,7 @@ namespace Kommunisty.Games1
                         slide |= game.MirrorPattern == 1 && game.CanSlide;
                     }
 
-                    string weapon = game.WhiteMarch ? "gas" : game.Id == "08.01" ? "conductor" :
+                    string weapon = game.WhiteMarch ? "gas" : game.Id == "08.01" ? "maxim" :
                         game.ShawarmaFight ? "maxim" : game.Duel || game.Chapter is 9 or 10 ? "mosin" : null;
                     bool equip = weapon != null && game.Flow.Selected != weapon && game.Flow.Campaign.Items.Contains(weapon);
                     float missing = game.MaxLife - game.Life;

@@ -21,6 +21,7 @@ namespace Kommunisty.Games1
         public int MusicVolume {get; private set;} = DefaultChannelVolume;
         public int VoiceVolume {get; private set;} = DefaultChannelVolume;
         public int EffectsVolume {get; private set;} = DefaultChannelVolume;
+        internal bool LightEffects;
         public bool Camera {get; private set;} = true;
         public string Audio {get; private set;}
         public bool CanAim => Screen==null && !Game.PanelOpen && !Game.Lost && !Game.Flow.Done &&
@@ -84,7 +85,7 @@ namespace Kommunisty.Games1
             "chapter1","chapter2","chapter3","chapter4","chapter5","chapter6","chapter7","chapter8",
             "chapter9","chapter10","chapter11","chapter12","mode","close"
         };
-        static readonly string[] Settings={"quieter","louder","audio","camera","difficulty","keys","close"};
+        static readonly string[] Settings={"quieter","louder","audio","camera","difficulty","keys","effectsLite","close"};
         internal static readonly string[] AudioChoices={
             "musicQuieter","musicLouder","voiceQuieter","voiceLouder","effectsQuieter","effectsLouder","close"
         };
@@ -200,6 +201,7 @@ namespace Kommunisty.Games1
                     Volume=AdjustVolume(Volume,k=="louder");Store();break;
                 case "difficulty":
                     focus=k;Difficulty=(Difficulty+1)%3;Game.Difficulty=Difficulty;Store();break;
+                case "effectsLite":focus=k;LightEffects=!LightEffects;break;
                 case "camera":focus=k;Camera=!Camera;Store();break;
                 case "fresh":Begin(requested??"new");break;
                 case "continue":Begin(k);break;
@@ -425,6 +427,7 @@ namespace Kommunisty.Games1
         }
 
         internal static List<StageMark> SessionView(GameSession s){
+            s.Game.LightEffects=s.LightEffects;
             if(s.AtEnding&&s.Screen==null){
                 var title=Compose(s.Game,s.Camera);
                 if(s.EndingSeconds<3.5f)return title;
@@ -514,7 +517,8 @@ namespace Kommunisty.Games1
                     Box(395,287,490,7,"4C4032");Box(395,287,4.9f*s.Volume,7,Gold);
                     Tab(395,310,490,"Камера в сценах    /    "+(s.Camera?"ВКЛ":"ВЫКЛ"),"camera");
                     Tab(395,375,490,"Сложность    /    "+s.DifficultyName,"difficulty");
-                    Tab(395,440,490,"Назначить клавиши","keys");break;
+                    Tab(395,440,224,"Клавиши","keys");
+                    Tab(624,440,261,s.LightEffects?"Эффекты • лёгкие":"Эффекты • полные","effectsLite");break;
                 case "audio":
                     void Channel(int row,string label,int volume){
                         int y=213+row*72;

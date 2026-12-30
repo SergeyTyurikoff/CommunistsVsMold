@@ -6,6 +6,7 @@ namespace Kommunisty.Games1
     internal sealed class Soundscape
     {
         // Earlier entries take priority when a frame has more than three cues.
+        float wrapBlast;
         private enum Cue
         {
             Victory, PlayerDown, Fist, Collapse, Pulse, Hiss, Howl, Wilhelm, Crash, Roll, Pile, Swarm, Pistol, Mosin, Obrez, PlayerHit,
@@ -138,6 +139,7 @@ namespace Kommunisty.Games1
                 {
                     switch (g.ShotItem)
                     {
+                        case "conductor": cues |= Bit(Cue.Obrez); break;
                         case "maxim": cues |= Bit(Cue.Roll); break;
                         case "pistol": cues |= Bit(Cue.Pistol); break;
                         case "mosin": cues |= Bit(Cue.Mosin); break;
@@ -267,7 +269,8 @@ namespace Kommunisty.Games1
             lastWave = crowd;
             airKick = g.AirKick;
             if(onRoad&&liveFrame){
-                if(g.Crashes>crashes)cues |= Bit(Cue.Crash);
+                if(g.Crashes>crashes||g.WrapBurst>0&&wrapBlast<=0)cues |= Bit(Cue.Crash);
+                wrapBlast=g.WrapBurst;
             }
             crashes=g.Crashes;
             bool foeDown = sameRoad && g.Defeated > defeated;

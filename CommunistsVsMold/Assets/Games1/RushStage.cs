@@ -27,7 +27,7 @@ namespace Kommunisty.Games1
             // pollen, platforms, characters and attack signals are drawn.
             if(g.Id=="06.01")Box(0,0,1280,720,"87602F66");
             // Two depth planes of paper scraps and drifting pollen in front of the distant print.
-            for(int i=0;i<24;i++){
+            for(int i=0;i<(g.LightEffects?5:g.Chapter==10?12:24);i++){
                 bool near=i%3==0;
                 float x=(i*673+1500-(g.CameraX*(near?.79f:.32f)+g.Time*(near?43:16))%1500)%1500-85;
                 float y=102+i*197%399+13*(float)Math.Sin(g.Time*1.6+i)+g.CameraLift*(near?.54f:.23f);

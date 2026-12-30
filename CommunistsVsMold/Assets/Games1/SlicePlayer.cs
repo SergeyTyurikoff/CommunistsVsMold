@@ -14,6 +14,25 @@ namespace Kommunisty.Games1
     {
         float blend;
         float[] polygon;
+        // White UI paper can be emitted in one ordered mesh. Never cross a text or sprite boundary.
+        internal struct PaperVertex { public Vector3 point; public Color32 ink; }
+        List<PaperVertex> batch;
+        public void ClearPaper(){
+            if(batch==null||batch.Count==0)return;
+            batch.Clear();SetVerticesDirty();
+        }
+        public void AddPaper(StageMark m, Color32 ink){
+            batch??=new List<PaperVertex>(64);
+            float a=m.angle*Mathf.Deg2Rad,c=Mathf.Cos(a),s=Mathf.Sin(a);
+            var p=new Vector3(m.x,-m.y,0);
+            var u=new Vector3(m.w*c,-m.w*s,0);
+            var v=new Vector3(-m.h*s,-m.h*c,0);
+            batch.Add(new PaperVertex{point=p,ink=ink});
+            batch.Add(new PaperVertex{point=p+v,ink=ink});
+            batch.Add(new PaperVertex{point=p+v+u,ink=ink});
+            batch.Add(new PaperVertex{point=p+u,ink=ink});
+            if(batch.Count==4)SetVerticesDirty();
+        }
         public float[] Polygon {
             set { if(polygon!=value){polygon=value;SetVerticesDirty();} }
         }
@@ -22,6 +41,14 @@ namespace Kommunisty.Games1
         }
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
+            if(batch!=null&&batch.Count>0){
+                mesh.Clear();
+                for(int i=0;i<batch.Count;i++)mesh.AddVert(batch[i].point,batch[i].ink,Vector2.zero);
+                for(int i=0;i<batch.Count;i+=4){
+                    mesh.AddTriangle(i,i+1,i+2);mesh.AddTriangle(i+2,i+3,i);
+                }
+                return;
+            }
             if(polygon!=null){
                 mesh.Clear();
                 for(int i=0;i<polygon.Length;i+=2)
@@ -260,7 +287,10 @@ namespace Kommunisty.Games1
         }
         string playingScore, spoken, playedReel;
         float duck=1, scoreMix=.4f, screamMixLeft;
+        bool lowFx;
         List<StageMark> renderFrame;
+        float wrapResume,bedResume;
+        string interruptedBed;
         void SyncMusic(List<StageMark> frame){
             if(session.AudioPaused || session.Volume==0){
                 voice.Pause();
@@ -316,9 +346,17 @@ namespace Kommunisty.Games1
                 return;
             }
             if(track!=playingScore){
+                bool overlay=track=="g1_rock"&&game.WrapBeat>0;
+                if(overlay){interruptedBed=playingScore;bedResume=music.clip?music.time:0;}
+                else if(playingScore=="g1_rock"&&music.clip)wrapResume=music.time;
+                float resume=overlay?wrapResume:track==interruptedBed?bedResume:0;
+                if(!overlay)interruptedBed=null;
                 playingScore=track;
                 music.clip=Resources.Load<AudioClip>(track);
-                if(music.clip)music.Play();
+                if(music.clip){
+                    if(resume>0&&resume<music.clip.length-.05f)music.time=resume;
+                    music.Play();
+                }
             }else if(!music.isPlaying)music.UnPause();
         }
 
@@ -412,7 +450,7 @@ namespace Kommunisty.Games1
 
         readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
         static readonly HashSet<string> printed=new HashSet<string>(
-            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1kit g1inventory g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma feast326 sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
+            "action arms bellows bender boutprints caravan cloudpants racers workers workers_run carry courier iskriapeople g1kit g1inventory g1specialists newfoes newfoes_pass newfoes_step newfoes_attack enemycast enemywalk foes fungus hudfaces hudimpact ibrahim inspector shaurmator maxim minitrain moldlenin moldrest moldrun moldswing medusa northcast hoodmove hoodalt officer poses reactions run rushlong rushshort rushside shawarma feast326 sleep snapjaw squarecast stationcast stationwalk torso whitecoat whitewalk".Split(' '));
         Material printInk;
         void OnDestroy(){
             ReleaseMenuCursor();
@@ -514,6 +552,8 @@ namespace Kommunisty.Games1
                 }
                 if(!isolatedCheck)packLayout=PlayerPrefs.GetString(saveKey+".pack","");
                 session=new GameSession(data,profile);
+                lowFx=!isolatedCheck&&PlayerPrefs.GetInt(saveKey+".effectsLite",Application.isMobilePlatform?1:0)!=0;
+                session.LightEffects=lowFx;
                 game=session.Game;
             }
             effects=gameObject.AddComponent<AudioSource>();
@@ -734,6 +774,10 @@ namespace Kommunisty.Games1
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(session.CanAim)LayoutAndroidButtons();
 #endif
+            if(lowFx!=session.LightEffects&&!isolatedCheck){
+                lowFx=session.LightEffects;
+                PlayerPrefs.SetInt(saveKey+".effectsLite",lowFx?1:0);
+            }
             renderFrame=session.Draw();
             SyncMusic(renderFrame);
             var save=session.TakeSave();
@@ -1307,7 +1351,7 @@ namespace Kommunisty.Games1
             if (game == null) return;
             stage.Begin();
             renderFrame??=session.Draw();
-            foreach(var m in renderFrame)Draw(m,stage);
+            DrawFrame(renderFrame);
 #if UNITY_ANDROID && !UNITY_EDITOR
             touchLayers.Begin();
             DrawAndroidTouchControls();
@@ -1411,6 +1455,25 @@ namespace Kommunisty.Games1
             competitionOverlay.End();
         }
 
+        static readonly StageMark paperBounds=new StageMark{w=1280,h=720};
+        static bool CanBatch(StageMark m)=>m.paper!=null&&m.art==null&&m.polygon==null&&string.IsNullOrEmpty(m.text);
+        void DrawFrame(List<StageMark> frame){
+            for(int i=0;i<frame.Count;){
+                var m=frame[i];
+                if(m.angle==0&&m.polygon==null&&string.IsNullOrEmpty(m.text)&&
+                    (m.x>1281||m.y>721||m.x+m.w< -1||m.y+m.h< -1)){i++;continue;}
+                if(!CanBatch(m)||i+1>=frame.Count||!CanBatch(frame[i+1])){Draw(m,stage);i++;continue;}
+                var paper=Layer(stage,stage.Images,ref stage.UsedImages,paperBounds);
+                paper.ClearPaper();paper.Polygon=null;paper.BlendLeft=0;
+                paper.material=null;paper.texture=Texture2D.whiteTexture;paper.color=Color.white;
+                int stop=Math.Min(frame.Count,i+2048);
+                do{
+                    var mark=frame[i++];
+                    paper.AddPaper(mark,Tint(mark.paper));
+                }while(i<stop&&CanBatch(frame[i]));
+            }
+        }
+
         Color Tint(string value){
             if(!colors.TryGetValue(value,out var c)){
                 ColorUtility.TryParseHtmlString("#"+value,out c); colors[value]=c;
@@ -1432,7 +1495,7 @@ namespace Kommunisty.Games1
                 var uv=m.r==0?new Rect(m.flip?1:0,0,m.flip?-1:1,1):
                     new Rect((m.flip?m.r:m.l)/w,1-m.b/h,(m.r-m.l)*(m.flip?-1:1)/w,(m.b-m.t)/h);
                 var picture=Layer(layers,layers.Images,ref layers.UsedImages,m);
-                picture.Polygon = null;
+                picture.ClearPaper();picture.Polygon = null;
                 picture.BlendLeft = m.blendLeft;
                 picture.material=printed.Contains(m.art)?printInk:null;
                 picture.texture = texture;
@@ -1444,7 +1507,7 @@ namespace Kommunisty.Games1
             if(m.paper!=null){
                 var paper=Layer(layers,layers.Images,ref layers.UsedImages,m);
                 paper.material=null;
-                paper.Polygon = m.polygon;
+                paper.ClearPaper();paper.Polygon = m.polygon;
                 paper.BlendLeft = 0;
                 paper.color = Tint(m.paper);
                 paper.texture = Texture2D.whiteTexture;

@@ -65,6 +65,8 @@ namespace Kommunisty.Games1
                     }
                     if(g.Beat==0&&f>=1){Head(743,540);speech="Спасибо.";}
                     if(g.Beat==1){
+                        Art("shaurmator",738,550,142,0,200,1536,850,width:335);
+                        speech="А вот это я оставлю на потом.";
                         float scale=.4f+.6f*Unit(t/.82f);
                         Box(274-224*scale,154,448*scale,109,Cream);
                         if(scale>=1){

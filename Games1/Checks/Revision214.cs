@@ -53,7 +53,7 @@ namespace Kommunisty.Games1
             foreach(int fps in new[]{15,30,60}){
                 foreach(bool click in new[]{false,true}){
                     var arch=Road(8);
-                    Check(arch.Id=="08.01"&&arch.Flow.Selected=="conductor","arch gear");
+                    Check(arch.Id=="08.01"&&arch.Flow.Selected=="maxim","arch gear");
                     for(int i=0;i<8*fps&&!arch.UsedGust;i++){
                         if(!arch.Flash){
                             if(click)arch.AimFire(arch.X+105,545);
@@ -61,7 +61,7 @@ namespace Kommunisty.Games1
                         }
                         arch.Tick(1f/fps,1);
                     }
-                    Check(arch.UsedGust,"arch swing "+fps+" click="+click);
+                    Check(arch.UsedGust,"arch volley "+fps+" click="+click);
                 }
                 var a=Road(4);
                 var e=new Foe((int)a.WorldX+307,Foe.Courier){Rise=205,PounceEnabled=true,Active=true};
@@ -77,7 +77,7 @@ namespace Kommunisty.Games1
             Check(cart.Mounted&&cart.Stones.Length==5&&cart.Stones[4]>cart.Stones[3],"extended cart road");
             float stone=cart.Stones[0]-cart.CameraX;
             Check(cart.AimFire(stone,572)&&cart.Stones[0]==0&&cart.Stones[1]>0&&cart.Ram<=0,"blast stone without ram");
-            Console.WriteLine("PASS 214 arch club keyboard/mouse, cart stones, medicine, save/retry/reset, arsenal, crowd capacity and aerial landings 15/30/60");
+            Console.WriteLine("PASS 214 arch Maxim keyboard/mouse, cart stones, medicine, save/retry/reset, arsenal, crowd capacity and aerial landings 15/30/60");
         }
     }
 }

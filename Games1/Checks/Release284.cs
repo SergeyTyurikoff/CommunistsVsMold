@@ -12,14 +12,14 @@ namespace Kommunisty.Games1
                 if(!ok)throw new InvalidOperationException("284 "+context);
             }
 
-            var arch=Wave234Road(data,"08.01","maxim",220);
+            var arch=Wave234Road(data,"08.01","mosin",220);
             var unarmed=SliceStage.Compose(arch,false);
             Require(unarmed.Any(m=>m.text=="Расчистите проход под арку")&&
-                unarmed.Any(m=>m.text=="Возьмите бортпроводницу из панели оружия"),
+                unarmed.Any(m=>m.text=="Возьмите «Максим» из панели оружия"),
                 "first encounter displays the goal and its tool separately");
-            Require(arch.Input("quick:conductor"),"arm the companion");
-            Require(SliceStage.Compose(arch,false).Any(m=>m.text=="Подойдите к врагу и ударьте бортпроводницей"),
-                "equipped companion gives the close-range hint");
+            Require(arch.Input("quick:maxim"),"equip Maxim");
+            Require(SliceStage.Compose(arch,false).Any(m=>m.text=="Зажмите огонь и расчистите арку"),
+                "equipped Maxim gives the firing hint");
             arch.UsedGust=true;
             Require(SliceStage.Compose(arch,false).Any(m=>m.text=="Пройдите под аркой"),"advance after the first hit");
 

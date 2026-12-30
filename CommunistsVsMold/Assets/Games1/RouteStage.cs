@@ -105,9 +105,10 @@ namespace Kommunisty.Games1
             if(g.Chapter>=9)LastEffects(g);
             if(g.Chapter>=6)LineFight(g);
             if(g.Chapter==5)RoofFight(g);
+            if(g.Baggage&&g.Cover)LuggageCart(SliceGame.Luggage-g.CameraX,0);
             if(g.Mushroom)Fungus(g);else Player(g);
             if(!g.Mushroom&&g.Chapter!=7)SporeTrace(g);
-            if(g.Baggage&&g.Cover)LuggageCart(SliceGame.Luggage-g.CameraX,0);
+
             IncomingSpores(g);
             PounceMarks(g);
             Alerts(g);
@@ -118,8 +119,8 @@ namespace Kommunisty.Games1
             if(g.Id=="02.03"&&g.MustClear&&g.RushResult==0&&g.WorldX<g.Goal-240)
                 ribbonHint="Выстойте в раше и откройте проход";
             if(g.Id=="08.01"&&!g.UsedGust)
-                ribbonHint=g.Flow.Selected=="conductor"?"Подойдите к врагу и ударьте бортпроводницей":
-                    "Возьмите бортпроводницу из панели оружия";
+                ribbonHint=g.Flow.Selected=="maxim"?"Зажмите огонь и расчистите арку":
+                    "Возьмите «Максим» из панели оружия";
             if(g.Id=="10.02"&&Array.Exists(g.Enemies,e=>e.ParasiteHatchAt>g.Time&&Math.Abs(e.World-g.WorldX)<320f))
                 ribbonHint="Из носителя выйдет паразит. Отойдите";
             if(g.HallChoice)ribbonHint="Прыгните за печатью или пройдите внизу";
@@ -220,6 +221,7 @@ namespace Kommunisty.Games1
                 float floor=g.RoadSupport(e.World);
                 if(e.Rise==floor&&e.Health>0&&!fallingIn)ContactShadow(x,84*e.Scale,612-floor);
                 int start=marks.Count;
+                if(e.Winged&&e.Health>0)WingInk(g,e,x);
                 if(e.Kind!=LastKind.Plain){LastActor(g,e,x,left);}
                 else if(e.Ceiling){
                     Cell(0,(int)(e.Travel/34)%4,x,e.Foot,197,!left);
@@ -286,11 +288,16 @@ namespace Kommunisty.Games1
                 bool warning=e.PounceWindup||e.Windup>0||e.Tactic==SliceGame.TacticPhase.Windup;
                 float bar=warning?WarningBar(g,e):Math.Max(81-g.CameraLift,e.Top-30);
                 bool showBar=e.Level>0||!g.FieldAction||e.PounceWindup||e.Health<e.MaxHealth||e.Windup>0||e.PackLeader||e.MaxHealth>=5;
+                if(g.Chapter==10&&!warning&&e.Health==e.MaxHealth&&!e.PackLeader&&Math.Abs(e.World-g.WorldX)>375)showBar=false;
                 if(showBar&&e.MaxHealth>0){
                     Box(x-52,bar,104,14,Black);
                     float pipWidth=e.Level>0?56f/e.MaxHealth:96/e.MaxHealth;
                     float pipGap=e.Level>0?1:2;
-                    for(int j=0;j<e.MaxHealth;j++)
+                    if(g.LightEffects||g.Chapter==10||e.MaxHealth>16){
+                        float w=e.Level>0?56:96;
+                        Box(x-48,bar+3,w,8,"534237");
+                        Box(x-48,bar+3,w*e.Health/e.MaxHealth,8,e.Stagger>0?Cream:Red);
+                    }else for(int j=0;j<e.MaxHealth;j++)
                         Box(x-48+(e.Level>0?j*pipWidth:j*96/e.MaxHealth),bar+3,pipWidth-pipGap,8,
                             j<e.Health?(e.Stagger>0?Cream:Red):"534237");
                     if(e.Level>0)Box(x+11,bar,41,14,null,"УР. "+e.Level,11,Gold);
@@ -325,7 +332,7 @@ namespace Kommunisty.Games1
             if(sporeWarnings!=null)StationSporeWarnings(sporeWarnings);
             if(g.Nearest!=null||g.MustClear){
                 if(g.Nearest!=null&&g.Nearest.World<g.WorldX)hint=g.Flow.Selected switch{
-                    "conductor" or "special"=>"Враг позади    /    ЛКМ   Удар",
+                    "special"=>"Враг позади    /    ЛКМ   Удар",
                     "gas"=>"Враг позади    /    ЛКМ   Облако",
                     _=>"Враг позади    /    ЛКМ   Стрелять"
                 };
@@ -659,7 +666,7 @@ namespace Kommunisty.Games1
                         Anchor(.11f,.30f,x,y,direction*(tilt-(shot?(float)FirearmKick("maxim",Unit(g.ShotLeft/SliceGame.ShotDuration)):0))*57.29578f);
                         Tip(.966f,.24f);
                         break;
-                    case "conductor":ClubPrint(g,hand.x,hand.y);break;
+                    case "conductor":LauncherPrint(g,hand.x,hand.y);break;
                     case "gas":
                         Art("bellows",0,0,110,flip:left,width:118);
                         Anchor(.29f,.08f,hand.x,hand.y,0);
@@ -699,6 +706,7 @@ namespace Kommunisty.Games1
             if(g.Chapter>=9)LastEffects(g);
             if(g.Chapter>=6)LineFight(g);
             if(g.Chapter==5)RoofFight(g);
+            if(g.Baggage&&g.Cover)LuggageCart(SliceGame.Luggage-g.CameraX,0);
             if(g.Mushroom)Fungus(g);else Player(g);
             switch(id){
                 case "03.01":

@@ -8,6 +8,29 @@ namespace Kommunisty.Games1
         Canopy[] fieldCover = Array.Empty<Canopy>();
         private const int WagonBreakDeck=14890, HollandBreakDeck=13290;
 
+        private Canopy[] pitPlayerSupports = Array.Empty<Canopy>();
+        internal Canopy[] PitSteps { get; private set; } = Array.Empty<Canopy>();
+        internal Canopy[] DeepPitSteps => HasDeepPit ? PitSteps : Array.Empty<Canopy>();
+        private Canopy[] PlayerCanopies => HasStationPit && PitSteps.Length > 0 ? pitPlayerSupports : ActiveCanopies;
+
+        private void OpenPitSteps()
+        {
+            // Leave a clear shaft through the middle for the floor and its cache.
+            // Side ledges catch a jump that reaches the wall too low to clear it.
+            float width = HasDeepPit ? 82f : 48f;
+            float height = HasDeepPit ? -62f : -34f;
+            PitSteps = new[]
+            {
+                new Canopy(PitLeft + width / 2f, width, height) { Link = true },
+                new Canopy(PitRight - width / 2f, width, height) { Link = true }
+            };
+            // Include the ledges in the swept landing solver. Road deck damage,
+            // rewards and above-ground route searches only see ActiveCanopies.
+            pitPlayerSupports = new Canopy[roadCanopies.Length + PitSteps.Length];
+            Array.Copy(roadCanopies, pitPlayerSupports, roadCanopies.Length);
+            Array.Copy(PitSteps, 0, pitPlayerSupports, roadCanopies.Length, PitSteps.Length);
+        }
+
         bool SquareSkyway => EarlySkywayRoad && Id is ("02.03" or "02.08");
 
         bool EarlySkywayRoad => OnRoad && !Arena && !RivalActive && !Duel && !Training && !Baggage &&

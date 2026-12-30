@@ -87,6 +87,7 @@ namespace Kommunisty.Games1
                 }
                 for(int i=0;i<fps;i++)route.Tick(dt,0);
                 Require(route.InVault&&route.InDrain&&route.Giant==null,"automatic fall through broken ground");
+                Require(route.PitSteps.Length==0,"drain grate leaves the shaft clear");
                 var branch=Street();
                 branch.WorldX=Hatch;
                 Require(branch.Input("secret")&&!branch.InDrain,"main tunnel via hatch");
@@ -153,6 +154,7 @@ namespace Kommunisty.Games1
                 Require(route.Input("retry")&&!route.InVault&&!route.Flying&&route.WorldX==9900,"retry");
                 Console.WriteLine($"PASS 184 {fps} fps: cue, evade, pit, collapse, double jump, both exits, retry, save");
                 VerticalCombatChecks(data,fps);
+                PitTierChecks(data,fps);
             }
             EncounterRoleChecks(data);
         }
@@ -165,6 +167,92 @@ namespace Kommunisty.Games1
             g.Life=100;
             g.StartRoad();
             return g;
+        }
+
+        static void PitTierChecks(CampaignData data,int fps)
+        {
+            float dt=1f/fps;
+            foreach(var (id,start) in new[]{("01.06",GalleryEnd),("04.02",3380),
+                ("06.01",220),("09.03",LastStart("09.03")),("10.03",LastStart("10.03"))})
+            foreach(int side in new[]{-1,1})
+            {
+                void Require(bool ok,string part){
+                    if(!ok)throw new Exception($"pit {id}, {fps} fps, direction {side}: {part}");
+                }
+                var g=DeepRoad(data,id,start);
+                g.rushStart=g.RushLeft=0;
+                g.roadPacks=3;
+                float middle=(g.PitLeft+g.PitRight)*.5f;
+                float edge=side<0?g.PitLeft:g.PitRight;
+                var courier=new Foe((int)middle-12,Foe.Courier){Active=true,Stagger=5f};
+                var brute=new Foe((int)middle+12,Foe.Brute){Active=true,Stagger=5f};
+                g.Enemies=new[]{courier,brute};
+                g.WorldX=edge-side*24f;
+                Require(g.HasStationPit&&g.Grounded&&g.Height==0f&&g.PitSteps.Length==0,"intact road");
+                bool hit=false;
+                g.DamageEarlySupports(middle,612f,9f,side,EarlyPitLimit,null,ref hit);
+                Require(hit&&g.StationPitOpen&&g.PitSteps.Length==2&&
+                    g.PitSteps.All(step=>step.Solid&&step.Height>g.PitBottom&&step.Height<0f&&!step.Contains(middle)),
+                    "collapse exposes two ledges and an open shaft");
+                if(g.HasDeepPit)
+                    Require(g.PitBottom<=StationPitBottom-50f&&g.DeepPitWarning,"deeper shaft with warning");
+                var ledge=g.PitSteps.Single(step=>step.Contains(g.WorldX));
+                for(int i=0;i<fps/2;i++)g.Tick(dt,0);
+                Require(g.Grounded&&g.Height==ledge.Height&&courier.Rise==g.PitBottom&&brute.Rise==g.PitBottom,
+                    "player lands on the ledge while foes fall in the center");
+                Require(courier.Health==courier.MaxHealth&&brute.Health==brute.MaxHealth&&
+                    g.CameraLift<0f&&612f-g.Height+g.CameraLift<=620.01f,"fall is safe and stays in frame");
+
+                var marks=SliceStage.Compose(g,false);
+                Require(marks.Any(m=>m.paper=="C69C73"&&Math.Abs(m.x-(ledge.Left-g.CameraX))<.01f&&
+                    Math.Abs(m.y-(612f-ledge.Height+g.CameraLift))<.01f),"drawn ledge matches the collision surface");
+                int collapses=g.Collapses, coins=g.Coins;
+                for(int i=0;i<6;i++)g.SmashAt(ledge.Center,612f-ledge.Height,9f,side);
+                Require(g.PitSteps.All(step=>step.Solid)&&g.Collapses==collapses&&g.Coins==coins,
+                    "support damage leaves both ledges intact");
+
+                if(g.HasDeepPit){
+                    for(int i=0;i<fps&&g.DeepPitWarning;i++)g.Tick(dt,0);
+                    Require(!g.DeepPitWarning&&g.Enemies.Length==4,"original cave group arrives once after the warning");
+                }
+                g.Enemies=Array.Empty<Foe>();
+                Require(g.Input("jump"),"jump from the ledge");
+                for(int i=0;i<fps&&(g.WorldX-edge)*side<50f;i++)g.Tick(dt,side);
+                Require((g.WorldX-edge)*side>=50f&&g.Height>=0f,"ledge is a usable step to the road");
+
+                g.WorldX=middle;
+                g.Height=g.velocity=0f;
+                for(int i=0;i<fps;i++)g.Tick(dt,0);
+                Require(g.Enemies.Length==0&&g.Grounded&&g.Height==g.PitBottom&&
+                    Math.Abs(g.CameraLift-g.PitBottom)<1f,"fall to the floor, stable camera, no repeated group");
+                if(g.EarlyControls){
+                    Require(g.EarlyPitCollected&&g.Coins==coins+8,"floor cache is reachable");
+                    g.Tick(dt,0);
+                    Require(g.Coins==coins+8,"floor cache pays once");
+                }
+                for(int i=0;i<fps*3&&(g.WorldX-edge)*side<50f;i++){
+                    if(g.Grounded&&g.Height<0f)Require(g.Input("jump"),"jump from a grounded lower tier");
+                    float before=g.WorldX;
+                    g.Tick(dt,side);
+                    Require(Math.Abs(g.WorldX-before)<=850f*dt+.05f&&
+                        (g.WithinStationPit(g.WorldX)||g.Height>=0f),"swept movement through the lip");
+                }
+                Require((g.WorldX-edge)*side>=50f&&g.Height>=0f&&!g.Lost,"grounded-jump autopilot gets back to the road");
+
+                g.WorldX=edge+side*300f;
+                g.Enemies=new[]{courier,brute};
+                courier.Stagger=brute.Stagger=0f;
+                bool Escaped(Foe foe)=>(foe.World-edge)*side>40f&&foe.Rise==0f&&foe.Hop==0f;
+                for(int i=0;i<fps*4&&(!Escaped(courier)||!Escaped(brute));i++){
+                    g.Tick(dt,0);
+                    Require(g.Enemies.All(foe=>g.WithinStationPit(foe.World)||foe.Rise>=0f),
+                        "foe exits respect both walls");
+                }
+                Require(Escaped(courier)&&Escaped(brute),"regular foes can follow the player back up");
+                Require(g.Input("retry")&&!g.StationPitOpen&&g.PitSteps.Length==0&&g.CameraLift==0f,
+                    "retry restores the road and camera");
+            }
+            Console.WriteLine($"PASS pit tiers at {fps} fps: ledges, falls, camera, cache, both exits and retry");
         }
 
         static void VerticalCombatChecks(CampaignData data,int fps)

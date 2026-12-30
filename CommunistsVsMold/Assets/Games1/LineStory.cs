@@ -117,9 +117,11 @@ namespace Kommunisty.Games1
                         float half=636*(1-Unit(t/1.16f));
                         Box(0,0,half,622,Black);Box(1280-half,0,half,622,Black);
                         label="БАГАЖ ВОЗВРАЩЁН";
+                        Talk("БОРТПРОВОДНИЦА","Ваш багаж, гражданин.");
                     }else{
-                        Talk("КОНТРОЛЁР","Ручная кладь.");
-                        label="ПОЛУЧЕНО    /    БОРТПРОВОДНИЦА";
+                        if(t<.85f)Talk("ЛЕНИН","А моральный ущерб?");
+                        else Talk("БОРТПРОВОДНИЦА","Не был задекларирован.");
+                        label="АРСЕНАЛ ВОЗВРАЩЁН";
                     }
                     break;
                 case "08.01":
@@ -129,7 +131,7 @@ namespace Kommunisty.Games1
 
                     }else{
                         for(int i=0;i<3;i++)Cell(i%2,0,840+115*i,612,205,false);
-                        Inspector(444,238,true);Talk("БОРТПРОВОДНИЦА","Освободите проход!");
+                        Talk("ЛЕНИН","Освободите проход!");
                         label="ЛКМ ИЛИ F    /    ОСВОБОДИТЕ ПРОХОД";
                     }
                     break;

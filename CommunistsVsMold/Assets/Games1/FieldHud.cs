@@ -127,11 +127,11 @@ namespace Kommunisty.Games1
             Box(1047,653,219,59,mold?"24352B":"2A231C",key:g.CanSwitch&&!g.Lost?"switch":"panel");
             Box(1047,653,4,59,mold?Lime:Red);
             bool companion=g.Flow.Selected=="conductor";
-            if(companion)Art("inspector",1068,683,29,430,0,767,310);
+            if(companion)Art("shaurmator",1069,677,18,0,200,1536,850,width:38);
             Box(companion?1085:1055,655,companion?174:205,capacity>0?20:29,null,mold&&!g.ArmedMold?"Ленин-гриб":item+(g.PowerBonus>0&&g.Flow.Selected!=""&&!companion?"  +"+g.PowerBonus:""),companion?17:19);
             string detail=g.Mounted?"ЛКМ Огонь / F Таран":g.ArmedMold?(g.Arena?"D    /    Таран":"Q    /    Смена"):mold?(g.Arena?"К РОТшильду!":g.RoadRam?"Таран   × "+g.Scattered:"Разогнано   "+g.Scattered+" / "+SliceGame.RushPoints.Length)
                 :(g.Flow.Selected switch{
-                    "maxim"=>"Держи ЛКМ / F","gas"=>"ЛКМ    /    Облако","conductor"=>"ЛКМ / F    Удар",
+                    "maxim"=>"Держи ЛКМ / F","gas"=>"ЛКМ    /    Облако","conductor"=>"ЛКМ / F    Навесом",
                     "special"=>g.CanSnap?"T   /   Крокодил":"ЛКМ    /    Удар","mosin"=>"ЛКМ    /    Навылет","pistol"=>"ЛКМ / Быстрый огонь",
                     "obrez"=>"ЛКМ    /    Веер",_=>"A / D    Идти"
                 })
@@ -149,7 +149,7 @@ namespace Kommunisty.Games1
         }
 
         static string HeldName(SliceGame g)=>g.Flow.Selected switch{
-                "maxim"=>"Максим","conductor"=>"Бортпроводница","gas"=>"Газомёт",
+                "maxim"=>"Максим","conductor"=>"Шаурматор","gas"=>"Газомёт",
                 "special"=>g.AutoMold?"Крокодил":g.Chapter==7?"Достоинство":"Член","obrez"=>"Обрез","pistol"=>"Пистолет","mosin"=>"Винтовка Мосина",_=>"Без оружия"
             };
 

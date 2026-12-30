@@ -108,7 +108,7 @@ namespace Kommunisty.Games1
             Check(flow.JumpToScene("07.03") && flow.Items.Count == 0 && flow.Skills.Contains("special"), "Tablet opens special during confiscation.");
             Check(flow.JumpToScene("07.08") && !flow.ItemsConfiscated, "Items restored in 07.08.");
             Check(flow.JumpToScene("07.08"), "Repeat jump to 07.08.");
-            Check(flow.Items.SequenceEqual(new[] { "obrez", "water", "pistol", "mosin", "green", "maxim", "conductor" }), "Restored items, spent tablet and no duplicates.");
+            Check(flow.Items.SequenceEqual(new[] { "obrez", "water", "pistol", "mosin", "green", "maxim" }), "Restored items, spent tablet and no duplicates.");
             Check(flow.Skills.SequenceEqual(new[] { "move", "turbo", "bounce", "special" }), "Learned skills without duplicates.");
             Check(flow.JumpToScene("08.02") && flow.Items.Contains("gas"), "Gas acquired.");
             Check(flow.JumpToScene("10.10") && flow.Form == CampaignForm.Involuntary, "Involuntary form.");
@@ -151,8 +151,9 @@ namespace Kommunisty.Games1
                 { "06.01", new[] { "give:maxim" } },
                 { "06.06", new[] { "confiscate" } },
                 { "07.03", new[] { "use_tablet" } },
-                { "07.08", new[] { "restore", "give:conductor" } },
+                { "07.08", new[] { "restore" } },
                 { "08.02", new[] { "give:gas" } },
+                { "09.05", new[] { "give:conductor" } },
                 { "10.10", new[] { "involuntary" } },
                 { "10.12", new[] { "face_return" } },
                 { "10.16", new[] { "permanent" } },

@@ -105,7 +105,7 @@ namespace Kommunisty.Games1
         internal void DrawShow(SliceGame g)
         {
             if(g.PanelOpen||g.Lost)return;
-            if(g.Baggage)InspectorGustPrint(g);
+            if(g.Baggage)InspectorFightPrint(g);
             if(g.StationFinish>0&&g.Id=="04.07"&&g.Beat==0)
                 ShowFragments(SliceGame.BossX,450,1-g.StationFinish/.48f,"E8AC52",7);
 
@@ -191,32 +191,71 @@ namespace Kommunisty.Games1
             }
         }
 
-        void InspectorGustPrint(SliceGame g)
+        void InspectorFightPrint(SliceGame g)
         {
             float cart=SliceGame.Luggage-g.CameraX;
-            if(cart< -115||cart>1395)return;
+            float guard=g.InspectorWorld-g.CameraX,floor=612+g.CameraLift;
+            if(g.InspectorReturn>0){
+                float t=1-g.InspectorReturn/SliceGame.InspectorReturnFlight;
+                float x=g.InspectorReturnFrom-g.CameraX+(g.InspectorWorld-50-g.InspectorReturnFrom)*t;
+                float height=g.InspectorReturnHeight+(136-g.InspectorReturnHeight)*t+78*(float)Math.Sin(Math.PI*t);
+                InspectorLuggage(x,floor-height,Lime);
+                Stroke(x-41,floor-height+7,x-24,floor-height,3,Lime);
+            }
+            if(g.Reversal>0&&g.InspectorReturn<=0)
+                ShowFragments(guard-35,floor-133,1-Unit(g.Reversal/.78f),g.Stamp?Gold:Red,7);
+            if(!g.InspectorActive||g.Stamp)return;
+
             float left=g.InspectorLeft-g.CameraX,right=g.InspectorRight-g.CameraX;
-            if(g.InspectorRelease>0)DangerLane(left,right,612,-1,g.InspectorRelease/.24f,true);
-            if(g.Stamp||g.Recoil>0){
-                float impact=g.Stamp?Unit((g.Reversal-.68f)/.57f):Unit(g.Recoil/.58f);
-                if(impact<=0)return;
-                float x=g.Stamp?cart+115:g.X;
-                ShowFragments(x,489,1-impact,g.Stamp?Lime:Gold,7);
-                return;
+            bool warning=g.InspectorLead>0,thrown=g.InspectorCase>0,live=g.InspectorRelease>0;
+            float charge=warning?Unit(1-g.InspectorLead/g.InspectorWarningSpan):thrown?g.InspectorCase:1;
+            bool suitcase=g.InspectorMove==SliceGame.InspectorAttack.Suitcase;
+            if(warning||thrown||live){
+                DangerLane(left,right,floor,-1,charge,live);
+                if(suitcase&&(warning||thrown))
+                    InspectorLuggage(thrown?g.InspectorCaseX-g.CameraX:guard-64,
+                        floor-(thrown?g.InspectorCaseHeight:124),Gold);
+                if(g.InspectorMove==SliceGame.InspectorAttack.Gust&&live){
+                    for(int i=0;i<9;i++){
+                        float x=right-(right-left)*((g.Time*4+i/9f)%1);
+                        Stroke(Math.Max(left,x-64),floor-36-i%4*22,x,floor-44-i%4*22,3,"FFF7DACE");
+                    }
+                }
+                if(g.InspectorMove==SliceGame.InspectorAttack.Conveyor){
+                    for(int i=0;i<5;i++){
+                        float x=right-(right-left)*((i/5f+g.Time*(live?3f:1f))%1);
+                        InspectorLuggage(x,floor-29,live?Cream:Gold);
+                    }
+                    for(int i=0;i<10;i++){
+                        float x=cart+109-211*((i*.1f+g.Time*(live?4f:1.5f))%1);
+                        Stroke(x,floor-49,x-7,floor-43,3,live?Cream:Gold);
+                    }
+                }
             }
-            float lead=g.InspectorLead;
-            if(lead<=0)return;
-            float charge=Unit(1-lead/g.InspectorWarningSpan);
-            float label=Math.Max(125,Math.Min(1155,cart));
-            Box(label-124,185,248,32,Black,"ПОРЫВ КОНТРОЛЁРА",17,g.Cover?Lime:Gold);
-            if(charge>0)Box(label-124,217,248*charge,4,g.Cover?Lime:Red);
-            DangerLane(left,right,612,-1,charge,false);
-            for(int i=0;i<5;i++){
-                float x=right-(right-left)*(i+1)*charge/6;
-                float y=612-g.InspectorClearance+i*12;
-                Stroke(x,y,x-18-28*charge,y+8,3,Gold);
-            }
-            if(g.Cover)Box(cart-115,601,230,4,Lime);
+            if(cart> -120&&cart<1400)
+                Box(cart-SliceGame.InspectorCoverHalf,floor-8,2*SliceGame.InspectorCoverHalf,5,g.Cover?Lime:Gold);
+
+            string color=g.InspectorPhase==1?Gold:g.InspectorPhase==2?"E28855":"DC6260";
+            string cue=!warning&&!thrown?g.InspectorOpen?"ОТКРЫТА ДЛЯ УДАРА":"":g.InspectorMove switch{
+                SliceGame.InspectorAttack.Suitcase=>"ЧЕМОДАН",
+                SliceGame.InspectorAttack.Conveyor=>"ТЕЛЕЖКА-КОНВЕЙЕР",
+                _=>"ПОРЫВ КОНТРОЛЁРА"
+            };
+            Box(462,122,356,30,Black,$"БОРТПРОВОДНИЦА    {g.InspectorHP} / {SliceGame.InspectorMaxHP}    ФАЗА {g.InspectorPhase}",17,color);
+            Box(462,152,356,9,Ink);
+            Box(462,152,356f*g.InspectorHP/SliceGame.InspectorMaxHP,9,color);
+            PhaseTicks(462,152,356,9);
+            if(cue.Length>0)Box(498,164,284,28,Black,cue,16,g.InspectorOpen?Lime:Gold);
+        }
+
+        void InspectorLuggage(float x,float y,string color)
+        {
+            if(x< -30||x>1310)return;
+            Box(x-21,y-14,42,28,Ink);
+            Box(x-18,y-11,36,22,"895A3C");
+            Box(x-12,y-11,4,22,color);
+            Box(x+8,y-11,4,22,color);
+            Stroke(x-6,y-15,x+6,y-15,4,color);
         }
 
         void StationShowProp(float x,float y,bool broken,string color)

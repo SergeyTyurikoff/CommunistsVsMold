@@ -27,6 +27,7 @@ internal static class RouteChecks
         {
             Session(data,run.Item1);
             CheckActions(data,run.Item1);
+            SliceGame.CheckInspector(data,run.Item1);
             Play(data, run.Item1, run.Item2);
         }
     }
@@ -35,6 +36,7 @@ internal static class RouteChecks
     {
         Session(data,fps);
         CheckActions(data,fps);
+        SliceGame.CheckInspector(data,fps);
         Play(data,fps,supply);
     }
 
@@ -650,6 +652,8 @@ internal static class RouteChecks
                 Next();continue;
             }
             string road=g.Id;
+            bool foughtInspector=false;
+            var inspectorMoves=new HashSet<SliceGame.InspectorAttack>();
             if(road=="07.06"){
                 float hp=g.Life;
                 Wait(2.81f);
@@ -657,7 +661,9 @@ internal static class RouteChecks
                 for(int i=0;i<fps*20&&g.WorldX<SliceGame.Luggage-300&&!g.Lost;i++)Frame(1);
                 Wait(3.25f);
                 Check(!g.Stamp&&g.Life<hp,"unprotected gust");
-                Press("retry");Check(!g.Stamp&&g.Life==hp&&!g.BagAvailable,"restore luggage retry");
+                Press("retry");
+                Check(!g.Stamp&&g.Life==hp&&!g.BagAvailable&&!g.InspectorActive&&
+                    g.InspectorHP==SliceGame.InspectorMaxHP,"restore luggage retry");
             }
             if(road=="08.02"){
                 Press("fire");Wait(1.3f);
@@ -677,7 +683,15 @@ internal static class RouteChecks
                 }
                 sawGust|=g.UsedGust;sawGas|=g.UsedFog;sawStamp|=g.Stamp;sawBite|=g.AutoMold;
                 Frame(stay?0:1);
+                if(road=="07.06"&&g.OnRoad){
+                    if(g.InspectorLead>0)inspectorMoves.Add(g.InspectorMove);
+                    if(g.Stamp){
+                        Check(g.InspectorHP==0&&inspectorMoves.Count==3,"all three attacks before the baggage stamp");
+                        foughtInspector=true;
+                    }
+                }
             }
+            if(road=="07.06")Check(foughtInspector&&g.Id=="07.07","cover-only victory followed by baggage dialogue");
             Check(!g.Lost&&!g.OnRoad&&g.Id!=road,"line road "+road+" "+g.Flow.Selected+" "+g.LineObjective);
         }
         Check(sawBite&&sawGust&&sawGas&&sawStamp,"missing special action");
@@ -799,6 +813,53 @@ internal static class RouteChecks
         Check(g.Id=="01.02"&&g.Beat==0,"skip near timer");
         Press("chapter3");Check(g.Id=="03.01"&&g.Flow.Campaign.ThirstActive,"chapter select");
         Console.WriteLine($"{fps} fps / {supply}: {visited.Count} scenes, {art.Count} art sheets, net distance {string.Join(", ",distances.Skip(1))}");
+    }
+}
+namespace Kommunisty.Games1
+{
+    public sealed partial class SliceGame
+    {
+        internal static void CheckInspector(CampaignData data,int fps)
+        {
+            var g=Wave234Road(data,"07.06","special",Luggage+165);
+            void Expect(bool condition,string context){
+                if(!condition)throw new Exception($"07.06 at {fps} fps: {context}");
+            }
+            void Until(Func<bool> ready,string context,int seconds=4,int axis=0){
+                for(int i=0;i<fps*seconds&&!g.Lost&&!ready();i++)g.Tick(1f/fps,axis);
+                Expect(ready()&&!g.Lost,context);
+            }
+            bool Shows(string text)=>SliceStage.Compose(g,false).Any(m=>m.text==text);
+
+            float life=g.Life;
+            Until(()=>g.InspectorHeight>0,"takes flight");
+            Expect(SliceStage.Compose(g,false).Any(m=>m.art=="inspector"&&m.angle!=0),"flight is drawn");
+            Until(()=>g.InspectorLead>0,"lands before the first warning");
+            Expect(g.InspectorHeight==0&&Shows("ПОРЫВ КОНТРОЛЁРА")&&
+                Shows("БОРТПРОВОДНИЦА    9 / 9    ФАЗА 1"),"gust and HP are drawn");
+            Until(()=>g.InspectorOpen,"first gust recovery");
+            Expect(g.Life<life&&g.Input("fire")&&g.InspectorHP==7&&!g.InspectorOpen,
+                "uncovered gust and close counter during recovery");
+            Until(()=>g.InspectorOpen,"second gust recovery");
+            Expect(g.Input("fire")&&g.InspectorHP==6&&g.InspectorPhase==2,"melee respects the phase boundary");
+            Until(()=>g.InspectorMove==InspectorAttack.Suitcase&&g.InspectorLead>0,"suitcase warning");
+            Expect(Shows("ЧЕМОДАН"),"suitcase warning is drawn");
+            Until(()=>g.InspectorCase>0,"suitcase is thrown");
+            life=g.Life;
+            Expect(g.Input("fire")&&g.InspectorCase==0&&g.InspectorReturn>0&&g.InspectorHP==4&&g.Life==life,
+                "deflect the live suitcase with a close attack");
+            Expect(g.Input("retry")&&g.InspectorHP==InspectorMaxHP&&g.InspectorPhase==1&&
+                !g.InspectorActive&&g.InspectorCase==0&&g.InspectorReturn==0&&!g.Stamp,
+                "retry clears damage, attacks and reflected luggage");
+
+            g=Wave234Road(data,"07.06","special",SquareBags);
+            life=g.Life;
+            Until(()=>g.InspectorMove==InspectorAttack.Conveyor&&g.InspectorLead>0,"conveyor warning behind the rack",30,1);
+            Expect(g.Cover&&Shows("ТЕЛЕЖКА-КОНВЕЙЕР"),"conveyor and cover are drawn");
+            Until(()=>g.Stamp,"walking into the rack offers a cover-only win",20,1);
+            Expect(g.InspectorHP==0&&g.Life==life,"cover counters every attack without damage");
+            Until(()=>g.Id=="07.07","victory opens the remaining road",10,1);
+        }
     }
 }
 #endif

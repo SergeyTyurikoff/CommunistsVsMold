@@ -29,14 +29,11 @@ namespace Kommunisty.Games1
             if(lean!=0)TiltPrint(lean,.5f,.95f);
         }
 
-        void ClubPrint(SliceGame g,float x,float y){
-            int d=g.Facing;
-            float t=Unit(1-g.Gust/.72f);
-            float tilt=t<.18f?22-54*t/.18f:t<.42f?-32+155*(t-.18f)/.24f:
-                22+101*(float)Math.Pow((1-t)/.58f,2);
-            Art("inspector",0,0,236,flip:d>0,width:157);
-            Anchor(.49f,.88f,x,y,d*tilt);
-            if(t>.31f&&t<.53f&&g.ClubContact)Burst(x+d*192,y-8,34,d<0);
+        void LauncherPrint(SliceGame g,float x,float y){
+            float kick=g.WrapAir>0?Unit((g.WrapAir-g.WrapSpan+.21f)/.21f):0;
+            Art("shaurmator",0,0,85,0,200,1536,850,g.Facing<0,201);
+            Anchor(.28f,.66f,x,y,-g.Facing*(9+kick*16));
+            Tip(.94f,.42f);
         }
 
         void Wheels(float x,float y,float phase,float dir,float radius){
@@ -114,7 +111,7 @@ namespace Kommunisty.Games1
             float strike=Unit(Math.Min(t*5,(1-t)*2.1f));
             // Bend away from the face before the vertical section. Keep the end at the hit range.
             float bend=23*(1-strike);
-            float restingReach=Math.Max(139,lift*.49f);
+            float restingReach=Math.Max(139,lift*.71f);
             float dx=restingReach+(length-restingReach)*strike-bend,dy=-lift+(lift-24)*strike;
             // Lift the mounted sweep above the runners, leaving its horizontal reach intact.
             if(g.Mounted&&d>0)dy-=76*strike;
@@ -127,24 +124,27 @@ namespace Kommunisty.Games1
                 x+=d*bend;
             }
             // Keep each band aligned around the same hinge, even when facing left.
-            float shaft=total-(g.AutoMold?81:20);
+            float shaft=Math.Max(34,total-(g.AutoMold?145:34));
             void Band(float offset,float width,float depth,string ink){
                 Box(0,0,depth,width,ink);
                 Anchor(d<0?1:0,.5f,x+d*dx*offset/total,root+dy*offset/total,d*tilt);
             }
-            Band(-6,70,shaft+11,"432C23");
-            Band(-5,63,shaft+10,palette[0]);
+            Band(-6,85,shaft+11,"432C23");
+            Band(-5,78,shaft+10,palette[0]);
             for(float i=-4;i<shaft;i+=23){
-                Band(i,47,Math.Min(24,shaft-i+1),palette[1]);
-                Band(i,20,Math.Min(24,shaft-i+1),palette[2+(int)(i/23)%2]);
+                Band(i,60,Math.Min(24,shaft-i+1),palette[1]);
+                Band(i,28,Math.Min(24,shaft-i+1),palette[2+(int)(i/23)%2]);
             }
             if(g.AutoMold){
-                Art("snapjaw",0,0,55,flip:d<0,width:116);
+                float snap=Unit(1-Math.Abs(t-.26f)*6);
+                Art("snapjaw",0,0,94+snap*15,flip:d<0,width:197+snap*9);
                 Anchor(.13f,.5f,x+d*dx*shaft/total,root+dy*shaft/total,d*tilt);
             }else{
-                Band(shaft-9,76,21,"873D38");
-                Band(shaft-5,66,21,"D87568");
-                Band(shaft+12,47,11,"EA9381");
+                Band(shaft-13,95,24,"6E392D");
+                Band(shaft-9,88,24,"AA5045");
+                Band(shaft+9,77,18,"C3635B");
+                Band(shaft+24,56,11,"D87568");
+                Band(shaft+32,32,6,"EA9381");
             }
         }
 
@@ -184,7 +184,7 @@ namespace Kommunisty.Games1
                 MaximPrint(handX,handY,220,111,d<0,Math.Max(-1.16,Math.Min(1.02,aim)));
                 Tip(MaximTipU,MaximTipV);
             }
-            if(item=="conductor")ClubPrint(g,handX,handY);
+            if(item=="conductor")LauncherPrint(g,handX,handY);
             if(item=="gas")GasWeapon(handX,handY,d<0,116,108);
             return true;
         }
@@ -248,17 +248,23 @@ namespace Kommunisty.Games1
             }
             if(g.Baggage){
                 float x=SliceGame.Luggage-g.CameraX;
-                LuggageCart(x,0);
-                if(!g.Stamp){
-                    Box(x-115,601,230,12,g.Cover?Leaf:Gold);
-                    Box(x-116,226,232,42,Black,g.Cover?"ЗА УКРЫТИЕМ":"ЗА ТЕЛЕЖКУ",19,g.Cover?Lime:Gold);
-                }
+                if(!g.Cover&&x> -230&&x<1510)LuggageCart(x,0);
                 float guard=g.InspectorWorld-g.CameraX;
-                float load=g.InspectorLead>0?Unit(1-g.InspectorLead/g.InspectorWarningSpan):0;
-                Inspector(guard,lean:-(g.InspectorSweep?16:9)*load);
+                if(guard> -125&&guard<1405){
+                    const float height=244;
+                    float foot=612-g.InspectorHeight;
+                    float load=g.InspectorLead>0?Unit(1-g.InspectorLead/g.InspectorWarningSpan):0;
+                    float tilt=g.Stamp?16*Unit(g.Reversal):g.InspectorRelease>0?-15:
+                        15*load+g.InspectorHeight*.055f;
+                    ContactShadow(guard,height*.48f-g.InspectorHeight*.27f);
+                    Art("inspector",guard,foot,height,width:height*2/3);
+                    if(tilt!=0)TiltPrint(tilt,.5f,.95f);
+                    if(g.InspectorHeight>16)
+                        for(int i=0;i<3;i++)
+                            Stroke(guard+45+i*13,foot-24-i*15,guard+91+i*23,foot-31-i*15,3,"FFF7DA96");
+                }
                 float sign=g.Stamp?guard-75-(guard-75-x)*Unit((g.Reversal-.55f)/.7f):x;
-                Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
-                if(g.Reversal>.5f)WindLines(guard-61,362,-1,g.Time);
+                if(sign> -115&&sign<1395)Box(sign-113,297,226,40,g.Stamp?Red:Black,"ВЫДАЧА БАГАЖА",19);
             }
             if(g.Mist>0){
                 GasPrint(g);

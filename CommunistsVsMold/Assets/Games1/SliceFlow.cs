@@ -70,7 +70,8 @@ namespace Kommunisty.Games1
             if(Scene=="06.01")Selected="maxim";
             else if(Scene=="06.06")Selected="";
             else if(Scene=="07.03")Selected="special";
-            else if(Scene=="07.08"||Scene=="08.01")Selected="conductor";
+            else if(Scene=="07.08"||Scene=="08.01")Selected="maxim";
+            else if(Scene==ShawarmaMeal)Selected="conductor";
             else if(Scene=="08.02")Selected="gas";
             else if (Scene == "01.06")
                 Selected = "obrez";
@@ -142,6 +143,7 @@ namespace Kommunisty.Games1
         {
             if ((scene == "01.04" && !done) || (done && scene != "01.04" && scene != "04.07" && scene != "05.05" && scene != "08.04" && scene != Finale))
                 return false;
+            if(selected=="conductor"&&string.CompareOrdinal(scene,"09.05")<0)selected="maxim";
             if (!Campaign.JumpToScene(scene))
                 return false;
 
@@ -198,7 +200,7 @@ namespace Kommunisty.Games1
         {
             Restart();
             Campaign.JumpToScene(chapter==6?"06.01":chapter==7?"07.01":"08.01");
-            Selected=chapter==6?"maxim":chapter==7?"":"conductor";
+            Selected=chapter==6?"maxim":chapter==7?"":"maxim";
         }
 
         public bool Cycle()
@@ -211,7 +213,7 @@ namespace Kommunisty.Games1
                 "pistol" when Campaign.Items.Contains("mosin") => "mosin",
                 "mosin" when Campaign.Items.Contains("maxim") => "maxim",
                 "maxim" when Campaign.Items.Contains("conductor") => "conductor",
-                "conductor" when Campaign.Items.Contains("gas") => "gas",
+                "maxim" or "conductor" when Campaign.Items.Contains("gas") => "gas",
                 "conductor" or "gas" when Campaign.Skills.Contains("special") => "special",
                 "pistol" or "mosin" or "maxim" or "conductor" or "gas" or "special" => "obrez",
                 _ => "pistol"

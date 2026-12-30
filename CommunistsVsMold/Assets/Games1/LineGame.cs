@@ -82,7 +82,7 @@ namespace Kommunisty.Games1
         internal float Gust, Mist, Swing, Reversal, GateLift, Croc, Recoil, FogX, FogY;
         internal int FogDirection;
         public bool Stamp {get;private set;}
-        internal bool UsedGust, UsedFog, FirstHit, ClubContact;
+        internal bool UsedGust, UsedFog, FirstHit;
         string beforeGas;
         internal bool QuickFog(){
             if(!OnRoad||!WhiteMarch||Lost||Switching||Flash||!CanSwitch)return false;
@@ -90,20 +90,37 @@ namespace Kommunisty.Games1
             else {beforeGas=Flow.Selected;Flow.RestoreSelection("gas");}
             change=.12f;return true;
         }
-        internal const float InspectorWindup=.82f, InspectorSweepWindup=.64f;
+        internal enum InspectorAttack { Gust, Suitcase, Conveyor }
+        internal const int InspectorMaxHP=9;
+        internal const float InspectorCaseFlight=.58f, InspectorReturnFlight=.38f;
+        internal const float InspectorCoverHalf=115;
+        const float InspectorLanding=Luggage+303, InspectorGate=Luggage+193;
+        const float InspectorFlightSpan=.92f, InspectorRecoverySpan=.91f;
         internal float InspectorWorld {get;private set;}
+        internal float InspectorHeight {get;private set;}
+        internal int InspectorHP {get;private set;}
+        internal int InspectorPhase=>Math.Min(3,1+(InspectorMaxHP-InspectorHP)/3);
+        internal bool InspectorActive {get;private set;}
+        internal InspectorAttack InspectorMove {get;private set;}
         internal float InspectorLead {get;private set;}
-        internal bool InspectorSweep {get;private set;}
-        internal float InspectorReach=>InspectorSweep?455:1075;
-        internal float InspectorClearance=>InspectorSweep?78:142;
-        internal float InspectorWarningSpan=>InspectorSweep?InspectorSweepWindup:InspectorWindup;
-        float InspectorRecoverySpan=>InspectorSweep?.92f:1.12f;
+        internal float InspectorCase {get;private set;}
+        internal float InspectorReturn {get;private set;}
+        internal float InspectorReturnFrom {get;private set;}
+        internal float InspectorReturnHeight {get;private set;}
+        internal float InspectorTarget {get;private set;}
+        internal float InspectorWarningSpan=>InspectorMove==InspectorAttack.Gust?.9f:1.04f;
         internal float InspectorRelease=>Stamp?0:Math.Max(0,inspectorRecovery-InspectorRecoverySpan+.24f);
-        internal float InspectorLeft=>InspectorWorld-InspectorReach;
-        internal float InspectorRight=>InspectorWorld-61;
-        float inspectorRecovery;
-        bool BehindLuggage(float x)=>Math.Abs(x-Luggage)<=115&&Height<22;
-        public bool Cover=>BehindLuggage(WorldX);
+        internal float InspectorLeft=>InspectorMove==InspectorAttack.Suitcase?InspectorTarget-105:
+            InspectorMove==InspectorAttack.Conveyor?Luggage-394:InspectorWorld-1075;
+        internal float InspectorRight=>InspectorMove==InspectorAttack.Suitcase?InspectorTarget+105:InspectorWorld-61;
+        internal float InspectorCaseX=>InspectorWorld-64+(InspectorTarget-(InspectorWorld-64))*InspectorCase;
+        internal float InspectorCaseHeight=>124*(1-InspectorCase)+113*(float)Math.Sin(Math.PI*InspectorCase)+22*InspectorCase;
+        internal bool InspectorOpen=>inspectorRecovery>0&&!inspectorCountered&&!Stamp;
+        float inspectorRecovery,inspectorFlight,inspectorFlightFrom;
+        int inspectorTurn;
+        bool inspectorCountered;
+        bool BehindLuggage(float x)=>Math.Abs(x-Luggage)<=InspectorCoverHalf&&Height<22;
+        public bool Cover=>Baggage&&!Stamp&&BehindLuggage(WorldX);
         internal bool WhiteMarch=>Id=="08.02"||Id=="08.03";
         internal bool Baggage=>OnRoad&&Id=="07.06";
         internal bool AutoMold=>OnRoad&&Flow.Selected=="special"&&Croc>0;
@@ -130,7 +147,11 @@ namespace Kommunisty.Games1
             Gust=Mist=Swing=Reversal=GateLift=Croc=Recoil=FogX=0;
             Stamp=UsedGust=UsedFog=FirstHit=false;
             InspectorWorld=InspectorStand;
-            InspectorLead=inspectorRecovery=0;InspectorSweep=false;
+            InspectorHP=InspectorMaxHP;
+            InspectorHeight=InspectorLead=InspectorCase=InspectorReturn=InspectorTarget=0;
+            InspectorReturnFrom=InspectorReturnHeight=inspectorFlight=inspectorRecovery=0;
+            inspectorFlightFrom=InspectorStand;inspectorTurn=0;
+            InspectorActive=inspectorCountered=false;InspectorMove=InspectorAttack.Gust;
             beforeGas=null;burst=0;burstGap=0;
         }
         void BeginLine(){
@@ -153,7 +174,9 @@ namespace Kommunisty.Games1
             "06.09" when Time>1.3f=>"g1_land","07.08" when Beat==1=>"g1_ticket",
             "07.04" when Time%.72f<.12f=>"g1_brute_slam",
             "08.04" when Time>2.4f=>"g1_land",
-            _ when Reversal>.88f || Gust>.56f || Baggage&&InspectorRelease>0=>"g1_gust",
+            _ when Baggage&&Stamp&&Reversal>1f=>"g1_stamp",
+            _ when Gust>.56f || Baggage&&InspectorMove==InspectorAttack.Gust&&InspectorRelease>0=>"g1_gust",
+            _ when Baggage&&InspectorMove==InspectorAttack.Conveyor&&InspectorRelease>0=>"g1_land",
             _ when Mist>1.05f=>"g1_fog",
             _ when WhiteMarch&&OnRoad&&UsedFog&&Mist>.2f=>"g1_steps",
             _ when Swing>.26f=>AutoMold?"g1_boss_growl":"g1_brute_slam",
@@ -177,6 +200,7 @@ namespace Kommunisty.Games1
                     RoadShot();flash=Streaming?burstGap:.375f*AttackInterval;return true;
                 case "special":
                     Swing=.38f;flash=.34f*AttackInterval;
+                    if(Baggage&&!Stamp){InspectorStrike();return true;}
                     SmashAt(WorldX+Facing*SpecialReach*.5f,553-Height,SpecialReach*.5f,Facing);
                     bool hit=false;
                     foreach(var e in Enemies){
@@ -186,17 +210,7 @@ namespace Kommunisty.Games1
                     }
                     if(hit&&!FirstHit){FirstHit=true;Croc=5;Charge=0;}
                     return true;
-                case "conductor":
-                    ClubContact=false;Gust=.72f;flash=.68f*AttackInterval;
-                    SmashAt(WorldX+Facing*117*FigureScale,528-Height,153*FigureScale,Facing);
-                    foreach(var e in Enemies){
-                        float d=(e.World-WorldX)*Facing;
-                        if(e.Health<=0||WaitingForLastLine(e)||e.Dormant||d< -30||d>(Duel?322:272*FigureScale+50)||e.Top>584-Height||e.Foot<612-Height-220*FigureScale)continue;
-                        ClubContact=UsedGust=true;
-                        if(e.Kind!=LastKind.King&&e.Kind!=LastKind.Chief&&e.Kind!=LastKind.Medusa&&e.Kind!=LastKind.Double&&e.Kind!=LastKind.Shawarma)e.World=Math.Max(origin,Math.Min(goal-20,e.World+Facing*(Mastered?200:131)));
-                        Damage(e,Id=="08.01"?9:2+PowerBonus,weapon:true);
-                    }
-                    return true;
+                case "conductor":return LaunchWrap();
                 case "gas":
                     int awakened=0;
                     Mist=MistDuration;flash=.55f*AttackInterval;FogX=WorldX+315*Facing;
@@ -306,36 +320,118 @@ namespace Kommunisty.Games1
             return next;
         }
         float InspectorStep(float next,float dt){
+            InspectorReturn=Math.Max(0,InspectorReturn-dt);
             if(Stamp){
                 InspectorWorld=Math.Min(InspectorStand,InspectorWorld+290*dt);
                 return next;
             }
-            next=Math.Min(Luggage+193,next);
-            if(InspectorLead>0){
-                InspectorLead=Math.Max(0,InspectorLead-dt);
-                if(InspectorLead==0){
-                    inspectorRecovery=InspectorRecoverySpan;
-                    if(next>=InspectorLeft&&next<=InspectorRight){
-                        if(BehindLuggage(next)){Stamp=true;Reversal=1.25f;return next;}
-                        if(Height<InspectorClearance){
-                            HurtPlayer(InspectorSweep?8:11,false);
-                            Recoil=.58f+.06f*arenaMode;
-                        }
-                    }
-                }
-            }else if(inspectorRecovery>0){
-                inspectorRecovery=Math.Max(0,inspectorRecovery-dt);
-            }else if(next>=Luggage-760){
-                float stand=Math.Max(Luggage+265,Math.Min(InspectorStand,next+320));
-                InspectorWorld+=Math.Max(-330*dt,Math.Min(290*dt,stand-InspectorWorld));
-                float distance=InspectorWorld-next;
-                if(distance<=920){
-                    InspectorSweep=distance<=380&&InspectorWorld<=Luggage+335;
+            // Walking meets the luggage rack. A jump or dash reaches the exposed side.
+            float rack=Luggage+InspectorCoverHalf-3;
+            next=Math.Min(WorldX>rack||Height>=22||dash>0?InspectorGate:rack,next);
+            if(!InspectorActive){
+                if(next<Luggage-650)return next;
+                InspectorActive=true;
+                InspectorTakeoff();
+            }
+            if(inspectorFlight>0){
+                inspectorFlight=Math.Max(0,inspectorFlight-dt);
+                float t=1-inspectorFlight/InspectorFlightSpan;
+                float arc=(float)Math.Sin(Math.PI*t);
+                InspectorWorld=inspectorFlightFrom+(InspectorLanding-inspectorFlightFrom)*t+176*arc;
+                InspectorHeight=(144+22*InspectorPhase)*arc;
+                if(inspectorFlight==0){
+                    InspectorWorld=InspectorLanding;
+                    InspectorHeight=0;
+                    InspectorMove=InspectorPhase switch{
+                        1=>InspectorAttack.Gust,
+                        2=>inspectorTurn%2==0?InspectorAttack.Suitcase:InspectorAttack.Gust,
+                        _=>inspectorTurn%2==0?InspectorAttack.Conveyor:InspectorAttack.Suitcase
+                    };
+                    inspectorTurn++;
+                    InspectorTarget=next;
                     InspectorLead=InspectorWarningSpan;
                 }
+            }else if(InspectorLead>0){
+                InspectorLead=Math.Max(0,InspectorLead-dt);
+                if(InspectorLead==0){
+                    if(InspectorMove==InspectorAttack.Suitcase)InspectorCase=.001f;
+                    else InspectorImpact(next);
+                }
+            }else if(InspectorCase>0){
+                InspectorCase+=dt/InspectorCaseFlight;
+                if(InspectorCase>=1){
+                    InspectorCase=0;
+                    InspectorImpact(next);
+                }
+            }else{
+                inspectorRecovery=Math.Max(0,inspectorRecovery-dt);
+                if(inspectorRecovery==0)InspectorTakeoff();
             }
-            if(Recoil>0)next=Math.Max(origin,next-680*dt);
+            if(Recoil>0)next=Math.Max(Math.Max(origin,WorldX-750*dt),next-590*dt);
+            if(InspectorMove==InspectorAttack.Conveyor&&InspectorRelease>0&&Height<22&&
+                next>=InspectorLeft&&next<=InspectorRight&&!BehindLuggage(next))
+                next=Math.Max(Math.Max(origin,WorldX-750*dt),next-750*dt);
             return next;
+        }
+        void InspectorTakeoff(){
+            inspectorFlightFrom=InspectorWorld;
+            inspectorFlight=InspectorFlightSpan;
+            inspectorCountered=false;
+        }
+        void InspectorImpact(float next){
+            inspectorRecovery=InspectorRecoverySpan;
+            if(next<InspectorLeft||next>InspectorRight)return;
+            if(BehindLuggage(next)){
+                InspectorCounter(1,InspectorMove==InspectorAttack.Suitcase?InspectorTarget:Luggage,22);
+                return;
+            }
+            float clearance=InspectorMove==InspectorAttack.Gust?142:88;
+            if(Height<clearance){
+                HurtPlayer(InspectorMove==InspectorAttack.Suitcase?10:11,false);
+                if(InspectorMove==InspectorAttack.Gust)Recoil=.34f;
+            }
+        }
+        void InspectorStrike(){
+            float distance=(InspectorCaseX-WorldX)*Facing;
+            if(InspectorCase>0&&distance>=-48&&distance<=170&&Math.Abs(InspectorCaseHeight-Height-95)<=82){
+                float x=InspectorCaseX,height=InspectorCaseHeight;
+                InspectorCase=0;
+                inspectorRecovery=InspectorRecoverySpan;
+                InspectorCounter(2,x,height);
+                return;
+            }
+            distance=(InspectorWorld-WorldX)*Facing;
+            if(InspectorOpen&&distance>=-38&&distance<=225&&Math.Abs(Height-InspectorHeight)<125){
+                Reversal=.78f;
+                InspectorDamage(2);
+            }
+        }
+        void InspectorCounter(int damage,float x,float height){
+            InspectorReturnFrom=x;InspectorReturnHeight=height;
+            InspectorReturn=InspectorReturnFlight;
+            InspectorDamage(damage);
+        }
+        void InspectorDamage(int damage){
+            inspectorCountered=true;
+            int phase=InspectorPhase;
+            InspectorHP=Math.Max(InspectorMaxHP-phase*3,InspectorHP-damage);
+            if(InspectorPhase!=phase)inspectorTurn=0;
+            if(InspectorHP==0){
+                Stamp=true;
+                Reversal=1.25f;
+                Recoil=0;
+            }
+        }
+        string InspectorObjective{
+            get{
+                if(Stamp)return "Заберите багаж";
+                if(!InspectorActive)return "К багажной стойке";
+                if(InspectorOpen)return "Подойдите и ударьте   /   ЛКМ или F";
+                if(InspectorMove==InspectorAttack.Suitcase&&(InspectorLead>0||InspectorCase>0)){
+                    return Cover?"Держитесь за тележкой":"Уйдите с метки или отбейте чемодан ударом";
+                }
+                return Cover?"Тележка отразит удар":"За тележку или перепрыгните удар";
+            }
         }
         internal string LineObjective=>Id switch{
             "06.01" when Flow.Selected!="maxim"=>"Q    /    Выберите «Максим»",
@@ -348,8 +444,7 @@ namespace Kommunisty.Games1
             "06.01"=>"К последнему тамбуру",
             "07.03" when !FirstHit=>"Вплотную к врагу    /    ЛКМ или F",
             "07.03"=>AutoMold?"Крокодил!    /    ЛКМ или F":"К багажной стойке",
-            "07.06"=>Stamp?"Заберите багаж":Cover?"Стойте за тележкой!":
-                WorldX<Luggage-760?"К багажной стойке":"Встаньте за тележкой",
+            "07.06"=>InspectorObjective,
             "08.01"=>UsedGust?"Пройдите под аркой":"Расчистите проход под арку",
             _ when GateLift>0=>"Шлагбаум открыт",
             "08.03" when WorldX>=12380&&WorldX<12720&&

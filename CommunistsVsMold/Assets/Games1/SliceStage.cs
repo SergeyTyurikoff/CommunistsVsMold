@@ -87,6 +87,7 @@ namespace Kommunisty.Games1
             if(game.ShotLeft>0&&!StationPickup(game))stage.Shot(game);
             if((game.OnRoad||game.Arena)&&game.Chapter<11)stage.PlatformRewards(game);
             stage.KitSignals(game);
+            stage.WrapInk(game);
             stage.ProjectField(game);
             stage.FrameCast(game);
             if(motion&&!game.TwinScene)stage.KickCamera(game);
@@ -483,8 +484,13 @@ namespace Kommunisty.Games1
             FlightInk(g);
             // The rear sleeve is drawn before the body, but is not the head anchor.
             var body=marks[start];
-            if(start+1<marks.Count&&(marks[start+1].art=="torso"||marks[start+1].art=="maxim"))body=marks[start+1];
-            Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Flying?612-256*g.FigureScale-g.Height:g.Running&&g.Grounded&&!g.Sliding?612-236*g.FigureScale-g.Height:body.y);
+            for(int i=start;i<marks.Count;i++){
+                if(marks[i].art is "torso" or "poses" or "run" or "action"){
+                    body=marks[i];
+                    if(!g.Sliding||body.h>75*g.FigureScale)break;
+                }
+            }
+            Head(LockedX(g.X)+g.Facing*g.FigureScale*(g.Sliding?44:23),g.Flying?612-256*g.FigureScale-g.Height:g.Sliding?Math.Min(body.y,612-146*g.FigureScale-g.Height):Math.Min(body.y,612-224*g.FigureScale-g.Height));
         }
         void PlayerPose(SliceGame g){
             if(g.Flying){

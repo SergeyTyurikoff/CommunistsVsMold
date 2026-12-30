@@ -36,7 +36,7 @@ namespace Kommunisty.Games1
                 body+="|m:"+route+","+string.Join(",",uses)+(pounces>0?","+pounces.ToString(CultureInfo.InvariantCulture):"");
             // Equipment can change without altering the checkpoint's inventory or coin balance.
             int activeCharms=run.charmActive&extra.charmOwned;
-            if(extra.charmOwned!=0)body+="|a:"+(extra.charmOwned|(activeCharms<<4));
+            if(extra.charmOwned!=0)body+="|a:"+PackCharms(extra.charmOwned,activeCharms);
             if(Pack.Reserve>=0)body+="|r:"+Pack.SavePair();
             return body + "|" + CheckpointChecksum(body).ToString("X8", CultureInfo.InvariantCulture);
         }
@@ -66,7 +66,7 @@ namespace Kommunisty.Games1
             }
             int charms=0;
             if(newCurve&&fields[fields.Length-1].StartsWith("a:",StringComparison.Ordinal)){
-                if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),255,out charms)||!ValidCharms(charms))return false;
+                if(!TryCheckpointInt(fields[fields.Length-1].Substring(2),8388607,out charms)||!ValidCharms(charms))return false;
                 Array.Resize(ref fields,fields.Length-1);
             }
             int[] uses=null;
@@ -124,6 +124,7 @@ namespace Kommunisty.Games1
                 return false;
 
             string scene = fields[1], selected = fields[10], supply = fields[11];
+            if(selected=="conductor"&&string.CompareOrdinal(scene,"09.05")<0)selected="maxim";
             bool road = (flags & CheckpointRoad) != 0;
             bool done = (flags & CheckpointDone) != 0;
             bool tea=(flags & CheckpointTea)!=0;
@@ -163,7 +164,7 @@ namespace Kommunisty.Games1
             Pack.SetPair(reserve,partner);
             ImportWeaponUsage(uses);squareRoute=route;PounceHistory=pounces;
             TeaTaken=tea;
-            run=restored;run.kit=kit;run.doses=doses;run.charmOwned=charms&15;run.charmActive=charms>>4;growth=stats;
+            run=restored;run.kit=kit;run.doses=doses;run.charmOwned=CharmOwned(charms);run.charmActive=CharmWorn(charms);growth=stats;
             Upgrades=prints;
             WorldX = position;
             Life = life;

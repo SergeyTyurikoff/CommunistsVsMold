@@ -191,7 +191,7 @@ namespace Kommunisty.Games1
             StageMark weapon = item == "special"
                 ? stage.marks.Last(m => m.paper is "EA9381" || m.art == "snapjaw")
                 : stage.marks.Single(m => m.art == (item == "maxim" ? "maxim" :
-                    item == "conductor" ? "inspector" : item == "gas" ? "bellows" : "arms"));
+                    item == "conductor" ? "shaurmator" : item == "gas" ? "bellows" : "arms"));
             SliceGame.Wave234Require(body.flip == (game.Facing < 0) && weapon.w > 0 && weapon.h > 0 &&
                 float.IsFinite(weapon.x + weapon.y + weapon.angle), item + " pose integrity");
             if (item == "special")
@@ -202,14 +202,14 @@ namespace Kommunisty.Games1
                     (weapon.x + weapon.w * .5f - game.X) * game.Facing > 0, "Special root and facing");
                 return weapon;
             }
-            SliceGame.Wave234Require(weapon.flip == (item == "conductor" ? game.Facing > 0 : game.Facing < 0),
+            SliceGame.Wave234Require(weapon.flip == (game.Facing < 0),
                 item + " mirror");
             int frame = (int)(game.Stride / 60) % gait.Length;
             if (game.MovingBackwards) frame = gait.Length - 1 - frame;
             var (gx, gy) = !game.Grounded ? (2028, 122) : !game.Running ? (1477, 472) : MoldHands[frame];
             var hand = Socket(body, (gx - body.l) / (float)(body.r - body.l), (gy - body.t) / (float)(body.b - body.t));
             var (u, v) = item switch {
-                "maxim" => (.11f, .30f), "gas" => (.29f, .08f), "conductor" => (.49f, .88f),
+                "maxim" => (.11f, .30f), "gas" => (.29f, .08f), "conductor" => (.28f, .66f),
                 "mosin" => (54f / 646, 134f / 217), "pistol" => (79f / 344, 136f / 228),
                 _ => (79f / 562, 117f / 211)
             };

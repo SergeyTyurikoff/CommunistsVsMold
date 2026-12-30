@@ -6,7 +6,7 @@ namespace Kommunisty.Games1
     public sealed partial class SliceGame
     {
         internal static readonly string[] Equipment={"obrez","pistol","mosin","maxim","gas","conductor","special"};
-        internal static readonly string[] EquipmentNames={"Обрез","Пистолет","Винтовка Мосина","Максим","Газомёт","Бортпроводница","Особый навык"};
+        internal static readonly string[] EquipmentNames={"Обрез","Пистолет","Винтовка Мосина","Максим","Газомёт","Шаурматор","Особый навык"};
         internal readonly PackGrid Pack=new PackGrid();
         internal int PackHover=-1,PackPin=-1,PackDrag=-1,PackTarget=-1;
         internal float PackX=0,PackY=0;
@@ -97,13 +97,13 @@ namespace Kommunisty.Games1
             if(x<GridX||x>=GridX+CellW*PackGrid.Cols||y<GridY||y>=GridY+CellH*PackGrid.Rows)return -1;
             return (int)((y-GridY)/CellH)*PackGrid.Cols+(int)((x-GridX)/CellW);
         }
-        internal static int BaseWeaponClip(string item)=>item switch{"obrez"=>2,"pistol"=>8,"mosin"=>5,"maxim"=>24,_=>0};
+        internal static int BaseWeaponClip(string item)=>item switch{"obrez"=>2,"pistol"=>8,"mosin"=>5,"maxim"=>24,"conductor"=>3,_=>0};
         internal int WeaponClip(string item)=>BaseWeaponClip(item)+MagazineKitBonus(Array.IndexOf(Equipment,item));
         internal int RoundsFor(string item)=>magazineRounds.TryGetValue(item,out int n)?Math.Min(n,WeaponClip(item)):WeaponClip(item);
         internal string ItemName(int id)=>id>=KitStart?Kits[id-KitStart].name:id>=PackGrid.WeaponCount?marketRares[id-PackGrid.WeaponCount].Name:
             id==2&&MagazineKitBonus(id)>0?"Мосина «Семёрка»":EquipmentNames[id];
         internal string ShortItemName(int id)=>id switch{
-            2=>MagazineKitBonus(id)>0?"«Семёрка»":"Мосина",5=>"Удар",6=>"Навык",_=>ItemName(id)
+            2=>MagazineKitBonus(id)>0?"«Семёрка»":"Мосина",5=>"Шаурма",6=>"Навык",_=>ItemName(id)
         };
         internal string ItemGrade(int id)=>id switch{
             >=KitStart=>"Снаряжение",
@@ -122,7 +122,7 @@ namespace Kommunisty.Games1
             bool mastered=HasMastery(item);
             if(id>=4)return id switch{
                 4=>$"Облако · радиус {(mastered?643:506)}",
-                5=>$"Удар · толчок {(mastered?200:131)}",
+                5=>$"Гранатомёт · радиус {(mastered?253:198)}\nЗалп {RoundsFor(item)}/{WeaponClip(item)} · отбрасывает",
                 _=>mastered?"Удар вблизи · +1 к силе":"Удар вблизи"
             };
             string shot=id switch{
@@ -161,6 +161,7 @@ namespace Kommunisty.Games1
             (10,637,622,921),(654,635,1253,948),(12,947,615,1253),(758,928,1102,1253)
         };
         void SupplyStamp(int id,float cx,float cy,float width,float height){
+            if(id==5){Art("shaurmator",cx,cy+height*.5f,height,0,200,1536,850,width:width);marks[marks.Count-1].equipmentIcon=true;return;}
             if((uint)id>=(uint)stampBounds.Length)return;
             var (l,t,r,b)=stampBounds[id];
             float scale=Math.Min(width/(r-l),height/(b-t));

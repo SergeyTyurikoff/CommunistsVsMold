@@ -42,12 +42,17 @@ namespace Kommunisty.Games1
             if(!aimed)ImpactY=weak?365:487;
             SpendRound();flash=ShotHold;
             SmashAlongShot();
-            t.Hp=Math.Max(0,t.Hp-RoadPower*(weak?3:1));
+            HitTitan(t,RoadPower*(weak?3:1),ImpactY,Facing);
+            return true;
+        }
+
+        void HitTitan(Titan t,int power,float y,int facing){
+            t.Hp=Math.Max(0,t.Hp-power);
             t.Wound=.22f;
             if(!SuppressBlood){
-                Blood.Spill(t.At,612-ImpactY,Facing,ShotNumber,t.Hp==0);
-                Blood.Lens.Burst(x,ImpactY+CameraLift,Facing,ShotNumber,t.Hp==0);
-                if(t.Hp==0)Blood.SplashAtFeet(t.At,0,Facing);
+                Blood.Spill(t.At,612-y,facing,ShotNumber,t.Hp==0);
+                Blood.Lens.Burst(t.At-CameraX,y+CameraLift,facing,ShotNumber,t.Hp==0);
+                if(t.Hp==0)Blood.SplashAtFeet(t.At,0,facing);
             }
             if(t.Hp==0){
                 t.Wind=0;
@@ -56,7 +61,6 @@ namespace Kommunisty.Games1
                 Defeated++;
                 MarkMove("ВЕЛИКАН   +6 мон.",1.3f);
             }
-            return true;
         }
 
         void TickTitan(float dt){
@@ -115,7 +119,7 @@ namespace Kommunisty.Games1
             }
             float label=Math.Max(112,Math.Min(1168,x));
             // Keep the large opponent's health under the HUD and above normal silhouettes.
-            const float top=112;
+            float top=112-Math.Min(0,g.CameraLift);
             Box(label-102,top,204,31,Black,$"{(t.Upper?"ПРОХОДЧИК":"ГРОМИЛА")}  {t.Hp}/{t.MaxHp}",15,Gold);
             Box(label-98,top+24,196,4,Red);
             Box(label-98,top+24,196f*t.Hp/t.MaxHp,4,Gold);

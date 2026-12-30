@@ -19,6 +19,10 @@ class RealCampaign {
         if(CampaignFlowChecks.Main()!=0) return 1;
         var data=JsonSerializer.Deserialize<CampaignData>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"campaign.json")),new JsonSerializerOptions{IncludeFields=true});
 #if LONG_LEVELS
+        if(args.Length==0||args.Length==1&&args[0]=="--346"){
+            SliceGame.Beta346(data);
+            if(args.Length!=0)return 0;
+        }
         if(args.Length==0||args.Length==1&&args[0]=="--326"){
             SliceGame.Release326(data);
             if(args.Length!=0)return 0;
@@ -120,13 +124,13 @@ class RealCampaign {
             if(s.id=="06.01")Check(f.Items.Contains("maxim"),"Maxim");
             if(s.id=="06.06" || s.id=="07.01" || s.id=="07.02")Check(f.TabletInHand,"tablet retained");
             if(s.id=="07.03")Check(!f.TabletInHand,"tablet consumed");
-            if(s.id=="07.08")Check(f.Items.Contains("maxim")&&f.Items.Contains("conductor")&&!f.Items.Contains("tablet"),"return");
+            if(s.id=="07.08")Check(f.Items.Contains("maxim")&&!f.Items.Contains("conductor")&&!f.Items.Contains("tablet"),"return");
             if(s.id=="10.12")Check(f.Form==CampaignForm.Normal,"face");
             if(f.IsFinished)break;
             Check(f.NeedsIntroChoice?f.ChooseIntro(true):f.Advance(),"advance");
         }while(n<110);
         Check(n==102 && f.Blackout && !f.Advance() && !f.JumpToScene("12.09"),"end");
-        Console.WriteLine("Real JSON passed. 103 entries, 102 wake checkpoints, sleep ending, reset, Maxim, companion, face return, blackout.");
+        Console.WriteLine("Real JSON passed. 103 entries, 102 wake checkpoints, sleep ending, reset, Maxim, launcher, face return, blackout.");
         return 0;
     }
 }

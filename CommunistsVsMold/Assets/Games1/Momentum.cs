@@ -30,7 +30,7 @@ namespace Kommunisty.Games1
         }
         void MarkMove(string text,float seconds){MoveText=text;moveTime=seconds;}
         void ReactToHeavyHit(float source){
-            kickTime=KnockbackTime;
+            kickTime=KnockbackTime*(ActiveCharm(8)?.6f:1f);
             kickSign=float.IsNaN(source)?-Facing:source<WorldX?1:-1;
             dash=slide=jumpBuffer=dodgeWindow=0;
             sweptFoes.Clear();
@@ -38,7 +38,7 @@ namespace Kommunisty.Games1
             freeStrikeLeft=0;
             if(++heavyHits%2!=0)return;
 
-            StunLeft=(Chapter<=4?1.6f:.85f)*(KitActive(ShockId)?.65f:1f);
+            StunLeft=(Chapter<=4?1.6f:.85f)*(KitActive(ShockId)?.65f:1f)*(ActiveCharm(8)?.6f:1f);
             hitDelay=StunLeft+.55f;
             burst=0;burstGap=0;
             flash=0;

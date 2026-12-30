@@ -49,11 +49,11 @@ namespace Kommunisty.Games1
             meal.ResetStage();meal.Time=1.2f;meal.ShawarmaBattleTime=39.17f;
             var receipt=SliceStage.Compose(meal).Single(m=>m.text=="СЪЕДЕНО");
             Check(receipt.x+receipt.w+11<=1098,"receipt must clear album frame");
-            foreach(string scene in new[]{"03.08","07.08"}){
+            foreach(string scene in new[]{"03.08","09.05"}){
                 var gift=new SliceGame(data);
                 Check(gift.Flow.Campaign.JumpToScene(scene),"gift "+scene);
                 gift.ResetStage();
-                if(scene=="07.08")gift.Beat=1;
+                if(scene=="09.05")gift.Beat=1;
                 gift.Tick(.23f,0);
                 Check(gift.NoticeVisible&&Manual[gift.NoticeIndex].Scene==scene,"gift tip "+scene);
             }

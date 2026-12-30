@@ -191,7 +191,7 @@ namespace Kommunisty.Games1
             if(Id=="09.02"||ShawarmaFight||Id=="10.02"||Id=="10.03"||Id=="11.06")
                 Talker=Enemies.FirstOrDefault(e=>e.Health>0&&!e.Dormant);
         }
-        void EndDialogue(){
+        internal void EndDialogue(){
             LineLeft=0;lineIndex=0;Talker=null;
         }
         void NextLine(){
@@ -202,6 +202,7 @@ namespace Kommunisty.Games1
 
         void Settle(bool keepScore=false)
         {
+            WrapAir=WrapBurst=WrapBeat=0;lastCharmWeapon=null;
             EndDialogue();
             ResetTitans();
             magazineRounds.Clear();CancelReload();
@@ -258,7 +259,7 @@ namespace Kommunisty.Games1
             PrepareTactics();
             ResetSpoils();ResetCrates();ResetAmbush();PrepareCrowd();SpaceRoadWater();ResetBreakables();PrepareFixtures();
             AddFinalStretch();
-            PrepareFoeLevels();
+            PrepareFoeLevels();PrepareWings();
             if(Id=="03.12"){Scattered=0; TurboTime=6; Charge=0;PrepareRush();}
         }
         void Arrive()
@@ -549,6 +550,7 @@ namespace Kommunisty.Games1
             }
             Time+=dt;ShotLeft=Math.Max(0,ShotLeft-dt);flash-=dt;change-=dt;dash-=dt;slide-=dt;hitDelay-=dt;
             LessonClock(dt);
+            WrapStep(dt);
             StepKit(dt);
             ReloadStep(dt);
             if(!OnRoad&&Id=="03.04"&&trialHit&&!Flash){StartRoad();return;}

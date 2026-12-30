@@ -115,7 +115,7 @@ namespace Kommunisty.Games1
             Step(flow,"05.03"); Step(flow,"05.04"); Step(flow,"05.05");
             foreach(var pair in new[]{(6,9),(7,8),(8,4)})
                 for(int n=1;n<=pair.Item2;n++)Step(flow,$"0{pair.Item1}.0{n}");
-            Check(flow.Campaign.Items.Contains("conductor")&&flow.Campaign.Items.Contains("gas"),"restored gear");
+            Check(!flow.Campaign.Items.Contains("conductor")&&flow.Campaign.Items.Contains("gas"),"restored gear");
             foreach(var part in new[]{(9,5),(10,16),(11,7),(12,8)})
                 for(int n=1;n<=part.Item2;n++)Step(flow,$"{part.Item1:00}.{n:00}");
             Check(flow.Done &&flow.Campaign.Blackout&& !flow.Next() && !flow.Signal("secret") && !flow.Cycle(), "quarry");

@@ -137,7 +137,7 @@ namespace Kommunisty.Games1
             new MirrorAttack(.60f,.12f,216,214,124,535,88,158,13,2,high:true), // Pistol: double tap and sidestep
             new MirrorAttack(.90f,0,188,306,64,780,304,158,25,high:true),     // Mosin: steps out before firing
             new MirrorAttack(.69f,.07f,235,204,44,640,133,67,18,3),           // Maxim: advances into a sweeping burst
-            new MirrorAttack(.75f,0,234,143,87,324,148,158,19,high:true),     // Conductor: quick step into a high swing
+            new MirrorAttack(.75f,0,234,143,87,324,148,158,19,high:true),     // Launcher: burst over the slide lane
             new MirrorAttack(.82f,.085f,185,235,112,490,108,53,19,3)          // Gas: gives ground and leaves a cloud
         };
         internal float Ram, seedSound;
@@ -618,7 +618,13 @@ namespace Kommunisty.Games1
             e.Stagger=Math.Max(0,e.Stagger-dt);
             e.AdvanceSpeed=0;
             e.Cooldown-=dt;
-            if(Chapter==10&&e.Kind==LastKind.Hood){LastHood(e,diff,d,dt);return true;}
+            if(HasDeepPit&&StationPitOpen&&MobileFoe(e)&&StepStationPitFoe(e,player,dt))return true;
+            if(Chapter==10&&e.Kind==LastKind.Hood){
+                float old=e.World;
+                LastHood(e,diff,d,dt);
+                if(HasDeepPit)e.World=KeepBelowRoad(old,e.World,e.Rise,0);
+                return true;
+            }
             e.Direction=diff>0?1:-1;
             if(e.Kind==LastKind.Double){Mirror(e,player,dt);return true;}
             if(Chapter==11&&e.Kind==LastKind.Hood){
@@ -646,7 +652,7 @@ namespace Kommunisty.Games1
             }
             switch(e.Kind){
                 case LastKind.Dumpling:
-                    e.Rise=Math.Abs((float)Math.Sin(Time*(e.LowBounce?3.5:5.2)+(e.LowBounce?2:3)))*(e.LowBounce?90:182);
+                    e.Rise=RoadSupport(e.World)<0?PitBottom:Math.Abs((float)Math.Sin(Time*(e.LowBounce?3.5:5.2)+(e.LowBounce?2:3)))*(e.LowBounce?90:182);
                     approach=239;break;
                 case LastKind.Lizard:
                     approach=e.Cooldown<0?430:119;
@@ -703,7 +709,7 @@ namespace Kommunisty.Games1
                     }
                     e.AdvanceSpeed=dt>0?step/dt:0;
                 }
-                e.World+=e.Direction*step;e.Travel+=step;
+                e.World=HasDeepPit?KeepBelowRoad(e.World,e.World+e.Direction*step,e.Rise,0):e.World+e.Direction*step;e.Travel+=step;
             }
             if(d<78&&Math.Abs(Height-e.Rise)<94)HurtPlayer(e,7,true);
             return true;

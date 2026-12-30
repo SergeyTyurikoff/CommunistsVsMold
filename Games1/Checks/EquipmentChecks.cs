@@ -81,13 +81,13 @@ namespace Kommunisty.Games1
                     if(item=="pistol")Expect(draw.Any(m=>m.art=="arms"&&!m.equipmentIcon&&m.flip==(dir<0)),"pistol in hand");
                 }
             }
-            var late=Road(8);
+            var late=Road(10);
             foreach(string item in new[]{"maxim","conductor","special"}){
                 Expect(late.Input("quick:"+item),"available "+item);
                 late.Tick(.2f,1);
                 var draw=SliceStage.Compose(late);
                 if(item=="special")continue;
-                Expect(draw.Any(m=>m.art==(item=="maxim"?"maxim":"inspector")&&!m.equipmentIcon),"late item "+item);
+                Expect(draw.Any(m=>m.art==(item=="maxim"?"maxim":"shaurmator")&&!m.equipmentIcon),"late item "+item);
             }
             var gas=new SliceGame(data);
             Expect(gas.Flow.RestoreCheckpoint("08.03","gas",false,false),"gas");
@@ -98,7 +98,7 @@ namespace Kommunisty.Games1
                 Expect(draw.Any(m=>m.art=="bellows"&&!m.equipmentIcon&&m.flip==(dir<0)),"gas facing");
                 Expect(draw.Any(m=>m.art=="run"&&m.flip==(dir<0)),"gas stride");
             }
-            var lateRack=SliceStage.Compose(gas).Where(m=>m.action?.StartsWith("quick:")==true&&m.action!="quick:reserve").OrderBy(m=>m.x).ToArray();
+            var lateRack=SliceStage.Compose(late).Where(m=>m.action?.StartsWith("quick:")==true&&m.action!="quick:reserve").OrderBy(m=>m.x).ToArray();
             Expect(lateRack.Length==6&&lateRack.All(m=>m.y>=622&&m.x>=1046&&m.x+m.w<=1266)&&
                 lateRack.Zip(lateRack.Skip(1),(a,b)=>a.x+a.w<=b.x).All(clear=>clear),"seven-weapon rack fits the rail");
             Console.WriteLine("PASS 190 direct weapons, panel, sale, checkpoint, pistol grip and late weapons");

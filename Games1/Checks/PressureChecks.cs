@@ -373,9 +373,11 @@ namespace Kommunisty.Games1
                 var boss=p.Enemies.Single();
                 boss.World=p.WorldX+232;
                 p.CartOpening=1;p.DodgeReply();
-                if(!p.AimFire(p.X+232,359)||boss.Health==boss.MaxHealth||p.Ram!=0||!p.CounterReady||p.CartOpening!=1)
+                bool fired=p.AimFire(p.X+232,359);
+                if(item=="conductor")p.WrapStep(.5f);
+                if(!fired||boss.Health==boss.MaxHealth||p.Ram!=0||!p.CounterReady||p.CartOpening!=1)
                     throw new Exception("cart weapon or stolen reply "+item);
-                var art=item switch{"maxim"=>"maxim","conductor"=>"inspector","gas"=>"bellows","special"=>"snapjaw",_=>"arms"};
+                var art=item switch{"maxim"=>"maxim","conductor"=>"shaurmator","gas"=>"bellows","special"=>"snapjaw",_=>"arms"};
                 if(!SliceStage.Compose(p).Any(m=>m.art==art))throw new Exception("missing cart print "+item);
                 int before=boss.Health;
                 if(!p.Input("fire")||before-boss.Health!=13||p.CounterReady||p.CartOpening>0)throw new Exception("cart combo "+item);

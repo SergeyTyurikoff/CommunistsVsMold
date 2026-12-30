@@ -797,7 +797,7 @@ namespace Kommunisty.Games1
                     Tip(MaximTipU,MaximTipV);
                     break;
                 case "gas":GasWeapon(hand.x,hand.y,left,110,99);break;
-                case "conductor":ClubPrint(g,hand.x,hand.y);break;
+                case "conductor":LauncherPrint(g,hand.x,hand.y);break;
                 case "special":SpecialPrint(g,x,foot-58,g.AutoMold?GreenPrint:WarmPrint,false);break;
             }
         }
@@ -884,7 +884,7 @@ namespace Kommunisty.Games1
             Box(795,645,94,25,Gold,"Q / СМЕНА",14,Black);
             Box(893,639,211,37,null,item,19,Cream);
             string use=g.Flow.Selected switch{
-                "conductor" or "special"=>g.CanSnap?"ЛКМ  /  УДАР      T  /  КРОКОДИЛ":"ЛКМ  /  УДАР",
+                "special"=>g.CanSnap?"ЛКМ  /  УДАР      T  /  КРОКОДИЛ":"ЛКМ  /  УДАР",
                 "gas"=>"ЛКМ  /  ОБЛАКО","maxim"=>"ЛКМ  /  ОЧЕРЕДЬ",_=>"ЛКМ  /  ОГОНЬ"
             };
             if(g.MagazineCapacity>0){
@@ -995,7 +995,7 @@ namespace Kommunisty.Games1
         static string TwinWeaponLabel(MirrorWeapon weapon)=>weapon switch{
             MirrorWeapon.Special=>"ДОСТОИНСТВО",MirrorWeapon.Obrez=>"ОБРЕЗ",
             MirrorWeapon.Pistol=>"ПИСТОЛЕТ",MirrorWeapon.Mosin=>"ВИНТОВКА",
-            MirrorWeapon.Maxim=>"МАКСИМ",MirrorWeapon.Conductor=>"БОРТПРОВОДНИЦА",_=>"ГАЗОМЁТ"
+            MirrorWeapon.Maxim=>"МАКСИМ",MirrorWeapon.Conductor=>"ШАУРМАТОР",_=>"ГАЗОМЁТ"
         };
 
         static string TwinFirearm(MirrorWeapon weapon)=>weapon switch{
@@ -1021,9 +1021,9 @@ namespace Kommunisty.Games1
                     Stroke(x+side*(extension-10),y+28,x+side*5,y-10,7,"573B30");
                     return(x+side*(extension-10),y+28);
                 case MirrorWeapon.Conductor:
-                    Art("inspector",0,0,158,flip:!flip,width:105);
-                    Anchor(.49f,.88f,x,y,side*(105*kick-28*load));
-                    return Socket(marks[marks.Count-1],.49f,.14f);
+                    Art("shaurmator",0,0,68,0,200,1536,850,flip:flip,width:161);
+                    Anchor(.28f,.66f,x,y,-side*(12*kick+9*load));
+                    return Socket(marks[marks.Count-1],.94f,.42f);
                 default:
                     Art("bellows",0,0,103,flip:flip,width:110);
                     Anchor(.12f,.5f,x,y,side*(5*kick-8*load));
@@ -1068,8 +1068,15 @@ namespace Kommunisty.Games1
                     Stroke(tip.x,tip.y,tip.x+(mid-tip.x)*.42f,tip.y+(edge-tip.y)*.42f,
                         1.8f*scale,TwinInk(Cream,fade));
                     break;
-                case MirrorWeapon.Special:
                 case MirrorWeapon.Conductor:
+                    for(int i=1;i<=6;i++){
+                        float f=i/6f;
+                        float gx=tip.x+(mid-tip.x)*f,gy=tip.y+(edge-tip.y)*f-215*scale*f*(1-f);
+                        Box(gx-4,gy-3,8,6,TwinInk(i%2==0?Gold:Cream,fade));
+                    }
+                    Burst(mid,edge,94*scale*strength,false);
+                    break;
+                case MirrorWeapon.Special:
                     float knee=(tip.x+mid)*.5f,arc=(tip.y+edge)*.5f-16*scale;
                     Stroke(tip.x,tip.y,knee,arc,8*scale,TwinInk(Cream,fade));
                     Stroke(knee,arc,mid,edge,5*scale,TwinInk(Gold,fade));
@@ -1144,17 +1151,6 @@ namespace Kommunisty.Games1
                 (other+(muzzlePoint.x-other)*scale,foot+(muzzlePoint.y-foot)*scale);
             Fungus(g);
             LineFight(g);
-            // The final form keeps the reach of the old full-size swing via its shock front.
-            if(g.Flow.Selected=="conductor"&&g.Gust>.27f){
-                float phase=Unit((.72f-g.Gust)/.45f);
-                float lead=g.X+g.Facing*(62+260*PrintFightEase(phase));
-                float core=544-g.Height;
-                for(int line=-2;line<=2;line++){
-                    float y=core+line*21;
-                    float x=lead-g.Facing*line*line*8;
-                    Stroke(x-g.Facing*46,y-line*3,x,y,4*(1-phase)+1,line==0?Cream:Lime);
-                }
-            }
             if(kick>0)TwinDischarge(g,muzzlePoint,aim,side,scale,kick);
             if(g.MirrorThreat&&g.EchoingPlayer)TwinEcho(g,muzzlePoint.x,muzzlePoint.y,side,scale);
             if(!g.MirrorThreat&&g.MirrorRecovery>0&&g.MirrorParried){

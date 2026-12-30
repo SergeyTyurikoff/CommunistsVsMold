@@ -98,6 +98,7 @@ namespace Kommunisty.Games1
             get {
                 var g=Game;
                 if(AudioPaused || g.Lost || g.Flow.Done || g.Flow.Campaign.Blackout)return null;
+                if(g.WrapBeat>0&&g.OnRoad)return "g1_rock";
                 if(g.Id=="01.11")return g.Beat==0?null:"g1_title_rock";
                 if(g.FightMusic!=null)return g.FightMusic switch{
                     "g1_fight4" or "g1_fight10"=>"g1_metal_boss1",

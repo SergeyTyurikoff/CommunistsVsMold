@@ -78,7 +78,7 @@ namespace Kommunisty.Games1
         bool StepStationPitFoe(Foe e,float player,float dt)
         {
             bool overPit=HasStationPit&&WithinStationPit(e.World);
-            if((!overPit&&e.Rise<=0)||e.Crew||e.Dormant||e.Ceiling||e.Kind!=LastKind.Plain||e.DeckFalling)return false;
+            if((!overPit&&e.Rise<=0)||e.Crew||e.Dormant||e.Ceiling||e.Kind!=LastKind.Plain&&!(HasDeepPit&&MobileFoe(e))||e.DeckFalling)return false;
             if(e.Hop>0f||e.PounceFlight){
                 e.StationFallSpeed=0f;
                 return false;

@@ -421,6 +421,7 @@ namespace Kommunisty.Games1
                 }
                 float previous=e.World, rise=e.Rise;
                 bool hopping=e.Hop>0f;
+                WingFlight(e,next,dt);
                 EnemyStep(e,next,dt);
                 if(!hopping)e.World=KeepBelowRoad(previous,e.World,rise,e.Rise-rise);
             }
@@ -440,6 +441,9 @@ namespace Kommunisty.Games1
             BreakChain();
             int damage=CharmGuard(Incoming(amount+attackBonus));
             Life=Math.Max(lifeFloor,Life-damage*(Duel?DuelIncomingScale:1));
+            if(Life<=0&&ActiveCharm(6)&&!charmRescue){
+                charmRescue=true;Life=1;MarkMove("ЗАВЕТ ИЛЬИЧА",1.3f);
+            }
             ContactLoss=Lost;
             hitDelay=1;
             if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&!Exhibition&&!Training&&Id!="03.12"&&
@@ -535,10 +539,10 @@ namespace Kommunisty.Games1
             if(!leaving&&(RoadSupport(e.OrbX)<0f||!TryStationPitExit(next,e.OrbX,out edge)))return false;
 
             float edgeTime=dt*(edge-e.OrbX)/(next-e.OrbX);
-            float floor=leaving?StationPitBottom:0f;
+            float floor=leaving?PitBottom:0f;
             float impactY=601f-floor;
             if(!SporeSurfaceContact(e,0f,edgeTime,611f-floor,out float impactTime)){
-                floor=leaving?0f:StationPitBottom;
+                floor=leaving?0f:PitBottom;
                 if(!SporeSurfaceContact(e,edgeTime,dt,611f-floor,out impactTime))return false;
                 // A spore below the upper road strikes the vertical face at its current height.
                 impactY=impactTime==edgeTime?SporeYAt(e,edgeTime):601f-floor;
@@ -1007,7 +1011,7 @@ namespace Kommunisty.Games1
             : 0;
         internal int MagazineRounds => MagazineCapacity==0?0:
             magazineRounds.TryGetValue(Flow.Selected,out int rounds)?rounds:MagazineCapacity;
-        float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, _=>.85f })*(Chapter==12?.58f:1f)*(Commune&&!ArmedMold?.93f:1f);
+        float ReloadTime => (Flow.Selected switch { "pistol"=>.76f, "mosin"=>1.02f, "maxim"=>1.8f, "conductor"=>1.32f, _=>.85f })*(Chapter==12?.58f:1f)*(Commune&&!ArmedMold?.93f:1f);
         public bool Reloading => reloadItem==Flow.Selected&&MagazineCapacity>0;
         internal float ReloadProgress => Reloading?1-reloadLeft/reloadDuration:0;
         internal bool CanReload => !Lost&&!Flow.Done&&!ShawarmaWon&&StunLeft<=0&&!PanelOpen&&!DraftOpen&&!Switching&&!Reloading&&MagazineRounds<MagazineCapacity;
@@ -1156,9 +1160,10 @@ namespace Kommunisty.Games1
             flash=ShotHold;
         }
 
-        void Damage(Foe e,int power=0,bool weapon=false,bool headshot=false)
+        void Damage(Foe e,int power=0,bool weapon=false,bool headshot=false,string source=null)
         {
-            if(WaitingForLastLine(e)||e.Dormant||(Id=="08.01"&&!UsedGust))return;
+            if(WaitingForLastLine(e)||e.Dormant)return;
+            if(Id=="08.01")UsedGust=true;
             if(e.Health<=0||(Id=="05.02"&&e==Enemies[0]&&(!Bounced||Echo>0)))return;
             if(e==vaultMimic && !VaultMimicExposed){
                 e.StrainFlash=.2f;
@@ -1173,9 +1178,9 @@ namespace Kommunisty.Games1
             if(power>=3||e.Style==Foe.Brute&&e.Health<=1)HeavyContact();
             e.Stagger=e.Style==Foe.Brute?.04f:Mastered&&Flow.Selected=="obrez"?.33f:.15f;
             int hit=(power==0?RoadPower:power)*(ArmedMold?(Chapter==12?3:4):1);
-            if(!TwinScene)hit=CharmStrike(hit,weapon);
+            if(!TwinScene)hit=CharmStrike(hit,weapon,source??Flow.Selected);
             // Apply the body-shot limit after the Mushroom damage multiplier.
-            if(weapon&&!headshot&&Flow.Selected=="mosin"&&RifleRoadCombat&&e.MaxHealth>1&&e.Health>=e.MaxHealth)
+            if(weapon&&!headshot&&(source??Flow.Selected)=="mosin"&&RifleRoadCombat&&e.MaxHealth>1&&e.Health>=e.MaxHealth)
                 hit=Math.Min(hit,e.Health-1);
             if(e.Kind==LastKind.Double){
                 hit=MirrorPower(hit);
@@ -1193,7 +1198,7 @@ namespace Kommunisty.Games1
             e.Health=Math.Max(floor,e.Health-hit);
             if(e.Health<previousHealth){
                 HitBlood(e);
-                if(weapon)CharmShot(e);
+                if(weapon)CharmShot(e,source??Flow.Selected);
             }
             if(e.PounceWindup || (e.Health==0 && e.PounceEnabled)){
                 e.CancelPounce();
@@ -1218,6 +1223,7 @@ namespace Kommunisty.Games1
             if(e==vaultMimic)PayoutVaultMimic();
             if(e.Strain==FoeStrain.Explosive)ExplodeFoe(e);
             if(e.NoReward)return;
+            if(ActiveCharm(5)&&Defeated%7==6)Reward(1);
             if(shawarma)DefeatShawarma();
             else if(rival)EndShowdown();
             if(e.Kind==LastKind.King)AwardRelic(2);

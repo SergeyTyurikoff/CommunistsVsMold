@@ -332,7 +332,7 @@ namespace Kommunisty.Games1
             var archive=new HashSet<string>();
             var scores=new HashSet<string>();
             var voices=new HashSet<string>();
-            bool moonLine=false;
+            bool moonLine=false,luggageReturn=false;
             var barks=new HashSet<string>();
             var emptyFrame=new List<StageMark>();
             void TraceMedusa(string edge,int tick,string action,string click){
@@ -368,6 +368,7 @@ namespace Kommunisty.Games1
                 if((!g.OnRoad&&!g.Arena||g.Talking) && ticks%Math.Max(1,fps/8)==0){
                     var frame=session.Draw();
                     var line=session.VoiceFor(frame);
+                    if(id=="07.08")luggageReturn|=frame.Any(m=>m.spokenText=="Ваш багаж, гражданин."||m.spokenText=="А моральный ущерб?"||m.spokenText=="Не был задекларирован.")&&line!="g1_line_63";
                     if(id=="03.07")moonLine|=frame.Any(m=>m.spokenText=="Самогонка, но это не точно. Ну, за жизнь!")&&line!="g1_line_11";
                     if(line!=null&&line.StartsWith("g1_line_"))voices.Add(line.Substring(8));
                     if(!g.OnRoad&&(id=="01.07"||id=="04.03"||id=="09.02")){
@@ -567,7 +568,8 @@ namespace Kommunisty.Games1
                 for(int phase=1;phase<=3;phase++)
                     if(!barks.Contains(role+phase))throw new Exception("Missing boss line "+role+phase);
             Console.WriteLine("Barks "+string.Join(",",barks));
-            if(!moonLine||!voices.IsSupersetOf(new[]{"01","02","05","09","10","21","26","27","31","35","38","39","41","51","52","54","57","59","60","61","62","63","64","65","66","67","68","69","70"}) ||
+            if(!luggageReturn)throw new Exception("Missing baggage dialogue");
+            if(!moonLine||!voices.IsSupersetOf(new[]{"01","02","05","09","10","21","26","27","31","35","38","39","41","51","52","54","57","59","60","61","62","64","65","66","67","68","69","70"}) ||
                !effects.IsSupersetOf(new[]{"clock","brakes","splat","howl","snore","paper","door","train","shatter","bell","whistle","gasp","relief","laugh"}))
                 throw new Exception("Missing dialogue or sound effects: "+string.Join(",",voices)+" / "+string.Join(",",effects));
             Console.WriteLine("Spoken "+voices.Count+" "+string.Join(",",voices.OrderBy(n=>n))+" effects "+string.Join(",",effects));

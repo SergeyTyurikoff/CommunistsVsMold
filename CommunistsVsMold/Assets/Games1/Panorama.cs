@@ -144,7 +144,6 @@ namespace Kommunisty.Games1
             if(g.Chapter==4)Box(0,0,1280,720,g.Id=="04.01"&&g.OnRoad?"26363680":"20303959");
             BeginField(g);
             if (g.OnRoad) DrawRoadCharacters(g);
-            if(g.HasStationPit)DrawStationPit(g);
             if (!g.OnRoad && (g.WorldX <= 225 || g.Chapter == 4)) return;
 
             // These props use world coordinates, independently of the vistas.
@@ -181,6 +180,7 @@ namespace Kommunisty.Games1
                 case "03.07": DrawCloudpants(g,9250f); break;
                 case "10.05": DrawCloudpants(g,6230f); break;
             }
+            if(g.HasStationPit)DrawStationPit(g);
         }
 
         // The increasingly hostile prints are scenery. The spoken comment in the
@@ -289,8 +289,8 @@ namespace Kommunisty.Games1
         {
             float left=g.PitLeft-g.CameraX, right=g.PitRight-g.CameraX;
             if(right<0||left>Tile)return;
-            if(g.HasDeepPit&&g.StationPitOpen){
-                DrawDeepPit(g,left,right);
+            if(g.StationPitOpen&&g.PitSteps.Length>0){
+                DrawPitInterior(g,left,right);
                 return;
             }
             float depth=-SliceGame.StationPitBottom;
@@ -316,36 +316,75 @@ namespace Kommunisty.Games1
                 Stroke(x,RoadFloor+2,x+10,RoadFloor+12,2,"312A25");
         }
 
-        private void DrawDeepPit(SliceGame g,float left,float right)
+        private void DrawPitInterior(SliceGame g,float left,float right)
         {
-            float width=right-left, depth=-g.PitBottom;
-            Cutout(left,RoadFloor,width,depth,"212127DE",
-                0,0,9,5,width-10,5,width,0,width-6,depth,6,depth);
-            Cutout(left,RoadFloor,21,depth,"654638",
-                0,0,15,5,21,depth,5,depth);
-            Cutout(right-21,RoadFloor,21,depth,"654638",
-                6,5,21,0,16,depth,0,depth);
-            for(float row=14;row<depth;row+=13){
-                Stroke(left+3,RoadFloor+row,left+15,RoadFloor+row+1,2,"A77B5E");
-                Stroke(right-15,RoadFloor+row+1,right-3,RoadFloor+row,2,"A77B5E");
+            const float sectionDepth=280f;
+            float width=right-left, depth=-g.PitBottom, bottom=RoadFloor+depth;
+            bool deep=g.HasDeepPit, timber=g.Id=="10.03";
+            if(g.CameraLift<0f){
+                // Continue the roadbed down to the bottom of the screen when the
+                // camera reveals the earth alongside the opening.
+                if(left>0f)Box(0,RoadFloor,left,sectionDepth,"39302C");
+                if(right<Tile)Box(right,RoadFloor,Tile-right,sectionDepth,"39302C");
+                for(int row=0;row<6;row++){
+                    float y=RoadFloor+row*24;
+                    if(y+g.CameraLift>625)break;
+                    for(float seam=-(g.CameraX%132)-132+row%2*66;seam<Tile;seam+=132){
+                        float x=seam+4;
+                        Box(x,y,128,21,row%2==0?"574236":"493931");
+                        Stroke(x,y+3,x+122,y+1,2,"86644B");
+                        Stroke(x+12,y+20,x+125,y+16,3,"342928");
+                        Stroke(x+80,y+4,x+66,y+11,2,"312824");
+                        Stroke(x+66,y+11,x+74,y+18,2,"312824");
+                        for(int j=0;j<4;j++)Stroke(x+5+j*7,y+16,x+18+j*7,y+7,2,"705441");
+                    }
+                }
             }
-            Box(left+5,RoadFloor+depth,width-10,10,"4E3931");
-            Box(left+6,RoadFloor+depth,width-12,2,"A77B5E");
-            foreach(var step in g.DeepPitSteps){
+            Box(left,RoadFloor,width,depth,timber?"242C2B":"27262B");
+            if(deep){
+                // A recessed timber frame in Murino and a brick arch under the headquarters.
+                float x=(left+right)*.5f-72f, y=RoadFloor+18f, h=depth-18f;
+                Cutout(x,y,144,h,timber?"374440":"403339",
+                    0,h,0,28,21,9,53,0,91,0,123,9,144,28,144,h);
+                Cutout(x+10,y+9,124,h-9,"1C2023",
+                    0,h-9,0,20,19,5,44,0,80,0,105,5,124,20,124,h-9);
+                if(timber){
+                    Stroke(x+9,bottom-1,x+20,y+18,5,"615149");
+                    Stroke(x+135,bottom-1,x+124,y+18,5,"615149");
+                    Box(x+13,y+10,118,6,"615149");
+                }else{
+                    for(int i=1;i<5;i++){
+                        float seam=y+28+i*14;
+                        Box(x,seam,10,2,"685052");
+                        Box(x+134,seam,10,2,"685052");
+                    }
+                }
+            }
+            Cutout(left,RoadFloor,16,depth,"654638",0,0,10,4,16,depth,0,depth);
+            Cutout(right-16,RoadFloor,16,depth,"654638",6,4,16,0,16,depth,0,depth);
+            for(float row=14;row<depth;row+=16){
+                Stroke(left+2,RoadFloor+row,left+10,RoadFloor+row+2,2,"A77B5E");
+                Stroke(right-10,RoadFloor+row+2,right-2,RoadFloor+row,2,"A77B5E");
+            }
+            Box(left,bottom,width,sectionDepth-depth,"4E3931");
+            Box(left,bottom,width,3,"A77B5E");
+            foreach(var step in g.PitSteps){
                 float x=step.Left-g.CameraX, y=RoadFloor-step.Height, span=step.Right-step.Left;
                 Cutout(x,y,span,14,"81533D",0,0,span,0,span-4,12,4,14);
                 Box(x,y,span,3,"C69C73");
                 for(float seam=x+14;seam<x+span-6;seam+=17)
                     Stroke(seam,y+4,seam-2,y+11,1.5f,"54382F");
             }
-            for(int i=0;i<3;i++){
+            if(deep)for(int i=0;i<3;i++){
                 float offset=4+i*5;
                 Stroke(left-offset,RoadFloor+1,left-offset+5,RoadFloor-6,3,"E5AC4A");
                 Stroke(right+offset,RoadFloor+1,right+offset-5,RoadFloor-6,3,"E5AC4A");
             }
             if(g.StationPitAge<.45f)
                 DrawStationFragments(left,RoadFloor,width,g.StationPitAge,1,depth);
-            if(g.DeepPitWarning)
+            if(g.EarlyControls&&!deep&&!g.EarlyPitCollected)
+                Box((left+right)*.5f-45,bottom-31,90,25,"39271A","ТАЙНИК",15,Gold);
+            if(g.DeepPitWarning&&g.CameraLift>=0)
                 Box((left+right)*.5f-87,RoadFloor-42,174,27,"39271A","ВРАГИ ВНИЗУ!",16,Gold);
         }
 
@@ -566,25 +605,8 @@ namespace Kommunisty.Games1
         private const float CanopyCoinReach = 36f;
         internal const float CanopyFeedbackDuration = .78f;
         private Canopy[] roadCanopies = Array.Empty<Canopy>();
-        private Canopy[] deepPitPlayerSupports = Array.Empty<Canopy>();
-        internal Canopy[] DeepPitSteps { get; private set; } = Array.Empty<Canopy>();
         private Canopy liftDropThrough;
         internal Canopy[] ActiveCanopies => InVault ? vaultDecks : Arena ? arenaCanopies : OnRoad ? roadCanopies : Array.Empty<Canopy>();
-        private Canopy[] PlayerCanopies => HasDeepPit && StationPitOpen ? deepPitPlayerSupports : ActiveCanopies;
-
-        private void OpenDeepPitSteps()
-        {
-            // Reuse the player's one-way landing solver without registering underground
-            // ledges as street decks that can be damaged or award coins.
-            DeepPitSteps = new[]
-            {
-                new Canopy(PitLeft + 64f, 84f, -38f) { Link = true },
-                new Canopy(PitRight - 64f, 84f, -60f) { Link = true }
-            };
-            deepPitPlayerSupports = new Canopy[roadCanopies.Length + DeepPitSteps.Length];
-            Array.Copy(roadCanopies, deepPitPlayerSupports, roadCanopies.Length);
-            Array.Copy(DeepPitSteps, 0, deepPitPlayerSupports, roadCanopies.Length, DeepPitSteps.Length);
-        }
 
         public bool Grounded => GroundedAt(WorldX);
         bool GroundedAt(float at)
@@ -602,7 +624,7 @@ namespace Kommunisty.Games1
             StationPitOpen = false;
             stationPitBrokenAt = 0f;
             deepPitGroupSpawned = false;
-            DeepPitSteps = deepPitPlayerSupports = Array.Empty<Canopy>();
+            PitSteps = pitPlayerSupports = Array.Empty<Canopy>();
             earlyPitDamage=0;earlyPitImpactAt=-10;EarlyPitCollected=false;
             roadCanopies = Id switch
             {

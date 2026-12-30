@@ -117,12 +117,13 @@ namespace Kommunisty.Games1
             }else airTime+=dt;
             AirKick=Math.Max(0,AirKick-dt);
             Touchdown=Math.Max(0,Touchdown-dt);
-            if(!DoubleEnabled)return;
-            // Keep the landing edge visible. Look up before reaching the next ledge.
-            // Keep the opened pit floor above the fixed lower HUD.
-            float target=StationPitOpen&&Height<0?Height:Math.Max(0,Height-211+Math.Max(0,velocity)*.092f);
+            bool belowRoad=StationPitOpen&&HasStationPit&&WithinStationPit(next)&&Height<0f;
+            if(!DoubleEnabled&&!belowRoad&&CameraLift>=0f)return;
+            // Look ahead during the fall so the landing stays clear of the HUD.
+            float target=belowRoad?Math.Max(PitBottom,Height+Math.Min(0,velocity)*.075f):
+                DoubleEnabled?Math.Max(0,Height-211+Math.Max(0,velocity)*.092f):0f;
             CameraLift+=(target-CameraLift)*(1-(float)Math.Exp(-dt*(target>CameraLift?12f:8f)));
-            CameraLift=Math.Max(Height-291,Math.Min(Height+18,CameraLift));
+            CameraLift=Math.Max(Height-291,Math.Min(Height+(belowRoad?8f:18f),CameraLift));
             if(Math.Abs(CameraLift)<.1f)CameraLift=0;
         }
 

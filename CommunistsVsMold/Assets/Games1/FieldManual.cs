@@ -28,8 +28,9 @@ namespace Kommunisty.Games1
             new Lesson("06.01","Максим","Держи огонь. Перезаряди пулемёт перед волной.",5,"ОГОНЬ",3),
             new Lesson("07.03","Достоинство","Бей по толпе и ломай опоры над собой.",5,"ОГОНЬ",6),
             new Lesson("07.03","Крокодил","Первый удар меняет форму. Повтори после зарядки.",8,"КРОКОДИЛ",-3),
-            new Lesson("07.08","Бортпроводница","Размахнись вблизи. Разгони врагов перед аркой.",5,"ОГОНЬ",5),
-            new Lesson("08.02","Газомёт","Выпусти облако перед строем белых ходоков.",5,"ОГОНЬ",4)
+
+            new Lesson("08.02","Газомёт","Выпусти облако перед строем белых ходоков.",5,"ОГОНЬ",4),
+            new Lesson("09.05","Шаурматор","Стреляй по дуге. Взрыв разбрасывает толпу.",5,"ОГОНЬ",5)
         };
         internal bool PounceLearned=>Chapter>2||Chapter==2&&string.CompareOrdinal(Id,"02.03")>=0;
         internal int NoticeIndex=-1;
@@ -38,7 +39,7 @@ namespace Kommunisty.Games1
         string lessonScene;
         internal bool NoticeVisible=>NoticeIndex>=0&&!Lost&&!PanelOpen&&!Talking&&!CombatTelegraph&&
             !EarlyInstruction&&!Flow.Done&&!Duel&&!RivalActive&&!ShawarmaFight&&
-            (OnRoad||TurboCue||Id is "03.04" or "02.06" or "03.08" or "03.09"||Id=="07.08"&&Beat>0)&&Life>MaxLife*.4f;
+            (OnRoad||TurboCue||Id is "03.04" or "02.06" or "03.08" or "03.09"||Id=="09.05"&&Beat>0)&&Life>MaxLife*.4f;
         internal bool NewControl(string key)=>NoticeVisible&&(Manual[NoticeIndex].Key switch{
             2=>key=="jump",16=>key=="pounce",5=>key=="fire",8=>key=="turbo",3=>key=="slide",4=>key=="run",
             -1=>key=="quickWater",-2=>key=="quickMoon",_=>false});
