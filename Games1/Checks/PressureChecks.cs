@@ -1146,7 +1146,7 @@ namespace Kommunisty.Games1
                 var boss=g.Enemies.Single();
                 g.Streaming=true;
                 int patterns=0;
-                for(int i=0;i<60*42&&boss.Health>0&&!g.Lost;i++){
+                for(int i=0;i<60*56&&boss.Health>0&&!g.Lost;i++){
                     if(g.MirrorThreat){
                         patterns|=1<<g.MirrorPattern;
                         if(g.MirrorLead<.24f&&g.Grounded&&!g.Sliding)

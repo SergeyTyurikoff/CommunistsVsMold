@@ -11,6 +11,20 @@ namespace Kommunisty.Games1
 {
     public sealed partial class SliceGame
     {
+        internal bool PrepareChapterAudit306(int chapter)
+        {
+            var (scene,item,start)=chapter switch{
+                1=>("01.05","",220), 2=>("02.03","obrez",Kettle), 3=>("03.03","pistol",3200),
+                4=>("04.02","mosin",3380), 5=>("05.02","mosin",RoofSchool), 6=>("06.01","maxim",220),
+                7=>("07.03","special",220), 8=>("08.03","gas",Formation), 9=>("09.03","maxim",4660),
+                10=>("10.03","mosin",MurinoEast), 11=>("11.03","maxim",2840), 12=>("12.06","obrez",MirrorStart),
+                _=>throw new ArgumentOutOfRangeException(nameof(chapter))
+            };
+            if(!Flow.RestoreCheckpoint(scene,item,false,false))return false;
+            ResetStage();WorldX=start;StartRoad();EnterDialogue();
+            return Chapter==chapter&&OnRoad;
+        }
+
         internal bool PreparePerformance284(string scene, int start)
         {
             if(!Flow.RestoreCheckpoint(scene,"maxim",false,false))return false;
@@ -37,10 +51,10 @@ namespace Kommunisty.Games1
             int i = Array.IndexOf(args, "-games1-check");
             if (i < 0) return;
             if (i + 2 >= args.Length || !Guid.TryParseExact(args[i + 1], "N", out var id)
-                || (args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
+                || (args[i + 2] != "quarry306" && args[i + 2] != "chapters306" && args[i + 2] != "perf284" && args[i + 2] != "timing204" && args[i + 2] != "pack190" && args[i + 2] != "arms190" && args[i + 2] != "fungus189" && args[i + 2] != "shop189" && args[i + 2] != "save" && args[i + 2] != "resume" && args[i + 2] != "lens" && args[i + 2] != "jets" && args[i + 2] != "floor" && args[i + 2] != "pace182" && args[i + 2] != "opening181" && args[i + 2] != "wide" && args[i + 2] != "drill" && args[i + 2] != "street" && args[i + 2] != "dialogue" && args[i + 2] != "series" && args[i + 2] != "arsenal" && args[i + 2] != "mirror" && args[i + 2] != "counter76" && args[i + 2] != "rush73" && args[i + 2] != "cart82" && args[i + 2] != "cart73" && args[i + 2] != "feast" && args[i + 2] != "controls" && args[i + 2] != "duo185" && args[i + 2] != "echo4" && args[i + 2] != "echo6" && args[i + 2] != "dry188" && args[i + 2] != "drain187" && args[i + 2] != "journey214" && args[i + 2] != "journey204" && args[i + 2] != "route186" && args[i + 2] != "deep184" && args[i + 2] != "square" && args[i + 2] != "wagon152" && args[i + 2] != "white152" && args[i + 2] != "title255"))
             {
                 Application.Quit(2);
-                throw new ArgumentException("Expected -games1-check <guid:N> perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
+                throw new ArgumentException("Expected -games1-check <guid:N> quarry306|chapters306|perf284|timing204|pack190|arms190|shop189|fungus189|save|resume|feast|pace182|opening181|wide|drill|street|dialogue|series|arsenal|mirror|controls|counter76|rush73|cart73|cart82|square|duo185|echo4|echo6|dry188|drain187|route186|journey214|journey204|deep184|wagon152|white152|title255");
             }
             isolatedCheck=true;
             saveKey += ".check." + id.ToString("N");
@@ -1447,6 +1461,69 @@ namespace Kommunisty.Games1
                 }finally{Application.targetFrameRate=oldTarget;Time.captureFramerate=old;}
             }
 
+            IEnumerator ChapterAudit306(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter2");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                for(int chapter=1;chapter<=12;chapter++){
+                    Check(Game.PrepareChapterAudit306(chapter),"native chapter "+chapter);
+                    if(Game.EarlyInstruction)Game.Input("closeControls");
+                    for(int i=0;i<8;i++)yield return null;
+                    yield return new WaitForEndOfFrame();
+                    Journey214Capture(folder,chapter,Game.Id);
+                    var path=Path.Combine(folder,$"{chapter:D2}-{Game.Id}.png");
+                    Check(File.Exists(path)&&new FileInfo(path).Length>4096,"visible chapter "+chapter);
+                }
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
+            IEnumerator Quarry306(Guid id)
+            {
+                Time.captureFramerate=24;
+                yield return Click("chapters");
+                yield return Click("chapter2");
+                Check(Game.PrepareChapterAudit306(12),"open quarry");
+                Check(Game.MaxLife==1000&&Game.Enemies[0].MaxHealth==1000,"two health bars");
+                folder=Path.Combine(Application.temporaryCachePath,"Games1-"+id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                Debug.Log("G1WIN captures="+folder);
+                var recording=player.StartCoroutine(Capture());
+                bool lower=false,upper=false,pursuit=false,falling=false;
+                int settle=0;
+                for(int i=0;i<24*14&&!Game.Lost;i++){
+                    var enemy=Game.Enemies[0];
+                    var keys=new KeyboardState();
+                    if(Game.WorldX<SliceGame.MirrorStart+365)keys.Set(Key.D,true);
+                    else if(Game.Grounded){
+                        if(Game.Height<228&&!pursuit)keys.Set(Key.W,true);
+                        else if(Game.MirrorThreat&&Game.MirrorLead<.2f)keys.Set(Game.MirrorPattern==1?Key.S:Key.W,true);
+                    }
+                    if(falling&&pursuit)keys.Set(Key.F,true);
+                    InputSystem.QueueStateEvent(keyboard,keys);
+                    yield return null;
+                    lower|=Game.Grounded&&Game.Height==112;
+                    upper|=Game.Grounded&&Game.Height==228;
+                    if(!pursuit&&upper&&enemy.Rise>=228){
+                        pursuit=true;
+                        yield return Hold(.01f,"tiers");
+                    }
+                    if(!falling&&Game.QuarryLedgeLost>0){
+                        falling=true;
+                        yield return Hold(.15f,"collapse");
+                    }
+                    if(falling&&pursuit&&++settle>=45)break;
+                }
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                Check(lower&&upper&&pursuit&&falling&&!Game.Lost,
+                    $"quarry tiers {lower}/{upper}, pursuer {pursuit}, collapse {falling}");
+                player.StopCoroutine(recording);
+                PlayerPrefs.DeleteKey(player.saveKey);
+            }
+
             IEnumerator Performance284()
             {
                 yield return Click("chapters");
@@ -1940,6 +2017,8 @@ namespace Kommunisty.Games1
                 else if(phase=="floor"||phase=="jets"||phase=="lens"){omitInk=phase;yield return Square(id,true);}
                 else if(phase=="timing204")yield return Timing204();
                 else if(phase=="perf284")yield return Performance284();
+                else if(phase=="chapters306")yield return ChapterAudit306(id);
+                else if(phase=="quarry306")yield return Quarry306(id);
                 else if(phase=="dry188"){dryRun=true;yield return Square(id,true);}
                 else if(phase=="drain187"){probeDrain=true;yield return Square(id,false,true);}
                 else if(phase=="journey214"){

@@ -27,7 +27,10 @@ namespace Kommunisty.Games1
         }
         Growth growth, savedGrowth;
         public int Level => growth.Level;
-        public int MaxLife => growth.Health-(HasCard(Cuts)?10:0);
+        internal const int DuelHealth=1000;
+        internal const int DuelIncomingScale=7;
+        int CampaignMaxLife=>growth.Health-(HasCard(Cuts)?10:0);
+        public int MaxLife=>Duel?DuelHealth:CampaignMaxLife;
         public int Points => growth.Free;
         internal int Vitality => growth.vitality;
         internal int Speed => growth.speed;

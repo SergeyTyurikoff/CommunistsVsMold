@@ -236,7 +236,7 @@ namespace Kommunisty.Games1
                 float t=(float)i/samples;
                 float x=from+t*dx;
                 if(x<CameraX||x>CameraX+1280)break;
-                DamageEarlySupports(x,LaunchY+t*dy,EarlyControls||Arena?9:6,Facing,EarlyControls||Arena?EarlyShotDamage:EarlyPitLimit,hitDecks,ref hitPit);
+                DamageEarlySupports(x,LaunchY+t*dy,EarlyControls||Arena?9:6,Facing,EarlyControls||Arena||Duel?EarlyShotDamage:EarlyPitLimit,hitDecks,ref hitPit);
                 if(!Arena&&!InVault)SmashAt(x,LaunchY+t*dy,6,Facing,includeSupports:false);
             }
         }
@@ -254,7 +254,8 @@ namespace Kommunisty.Games1
                 if(p.Delay>0&&(p.Delay-=dt)<=0)Shatter(p,p.Direction);
             }
             if(Dashing||Sliding||Mushroom||Ram>0)
-                SmashAt(next,588-Height,Ram>0?112:42,Facing,!Dashing);
+                SmashAt(next,588-Height,Ram>0?112:42,Facing,!Dashing,
+                    includeSupports:!Duel||Dashing||Sliding||Ram>0);
             if(DeepPitWarning&&StationPitAge>=DeepPitWarningTime)SpawnDeepPitGroup();
         }
 

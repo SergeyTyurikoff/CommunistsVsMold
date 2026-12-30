@@ -107,10 +107,18 @@ namespace Kommunisty.Games1
                 }
             }
             if(g.TwinScene){
-                worldEnd=marks.Count;
-                RestoreWorld(g);
-                Box(0,0,1280,720,"131A1B33");
-                if(g.OnRoad)TwinFight(g);else LastStory(g);
+                if(g.Duel){
+                    Box(0,0,1280,720,"131A1B33");
+                    DrawQuarryQuake(g);
+                    roadStart=marks.Count;
+                    DrawQuarryDecks(g);
+                    worldEnd=marks.Count;
+                    if(!holding)TwinFight(g);
+                }else{
+                    if(g.HeldWorld==null)Box(0,0,1280,720,"131A1B33");
+                    RestoreWorld(g);
+                    LastStory(g);
+                }
                 return;
             }
             if(g.Id=="10.08"&&g.OnRoad)Box(0,0,1280,647,"213A3453");
@@ -127,6 +135,8 @@ namespace Kommunisty.Games1
             if(g.OnRoad){
                 if(g.Chapter>=11){
                     DrawFixtures(g);
+                    foreach(var deck in g.ActiveCanopies)
+                        if(deck.Right>g.CameraX-60&&deck.Left<g.CameraX+1340)DrawCanopy(g,deck);
                     if(g.Chapter==11)CartRace(g);
                     else{
                         Fungus(g);LineFight(g);
@@ -906,7 +916,7 @@ namespace Kommunisty.Games1
         void TwinWarningLane(SliceGame g){
             bool now=g.MirrorLead<SliceGame.MirrorDodgeLead;
             string color=now?Red:Gold;
-            float y=612-g.MirrorClearance;
+            float y=TwinLaneY(g);
             if(g.MirrorPulse<g.MirrorPulses){
                 var volley=g.MirrorVolleyZone();
                 float start=Math.Max(0,volley.left-g.CameraX),end=Math.Min(1280,volley.right-g.CameraX);
@@ -929,25 +939,32 @@ namespace Kommunisty.Games1
             string weapon=TwinWeaponLabel(g.MirrorItem);
             if(g.MirrorPulses>1)weapon+=$"   {g.MirrorPulse}/{g.MirrorPulses}";
             Box(523,88,234,25,Black,weapon,15,Gold);
-            Box(523,113,234,33,Black,high?"S   /   ПОДКАТ":"W   /   ПРЫЖОК",19,now?Cream:Gold);
+            Box(523,113,234,33,Black,high?(g.MirrorAttackHeight>0?"S   /   СПУСК":"S   /   ПОДКАТ"):"W   /   ПРЫЖОК",19,now?Cream:Gold);
             Box(523,146,234,4,DarkBrass);
             Box(523,146,234*Unit(1-g.MirrorLead/g.MirrorSpan),4,color);
         }
 
-        void TwinEcho(SliceGame g,float hand,float y){
+        static float TwinLaneY(SliceGame g)=>RoadFloor-g.MirrorAttackHeight-g.MirrorClearance;
+
+        void TwinEcho(SliceGame g,float x,float y,int side,float scale){
             string ink=g.MirrorFavoriteWarning?"FFD28C":Cream;
             float spread=17+15*Unit(g.MirrorLead/g.MirrorSpan);
             for(int i=0;i<2;i++){
-                float x=hand-spread-12*i;
-                Stroke(x+9,y-14-i*4,x,y,4,ink);
-                Stroke(x,y,x+9,y+14+i*4,4,ink);
+                float point=x+side*(spread+12*i)*scale;
+                float tail=point-side*9*scale, rise=(14+4*i)*scale;
+                Stroke(tail,y-rise,point,y,4*scale,ink);
+                Stroke(point,y,tail,y+rise,4*scale,ink);
             }
-            Blot(hand,y,5,ink);
+            Blot(x,y,5*scale,ink);
+        }
+
+        void TwinEchoBadge(SliceGame g){
+            string ink=g.MirrorFavoriteWarning?"FFD28C":Cream;
             Box(566,62,148,22,Black);
             for(int i=0;i<2;i++){
                 float x=612+81*i;
                 int start=marks.Count;
-                TwinWeapon(g.MirrorItem,x,73,0,0);
+                TwinWeapon(g.MirrorItem,true,x,73,0,0,0);
                 const float scale=.22f;
                 ScaleArt(start,x,73,scale,true);
                 for(int j=start;j<marks.Count;j++){
@@ -967,71 +984,86 @@ namespace Kommunisty.Games1
             MirrorWeapon.Maxim=>"МАКСИМ",MirrorWeapon.Conductor=>"БОРТПРОВОДНИЦА",_=>"ГАЗОМЁТ"
         };
 
-        (float x,float y) TwinWeapon(MirrorWeapon weapon,float x,float y,float load,float kick){
+        static string TwinFirearm(MirrorWeapon weapon)=>weapon switch{
+            MirrorWeapon.Obrez=>"obrez",MirrorWeapon.Pistol=>"pistol",
+            MirrorWeapon.Mosin=>"mosin",MirrorWeapon.Maxim=>"maxim",_=>""
+        };
+
+        (float x,float y) TwinWeapon(MirrorWeapon weapon,bool flip,float x,float y,float load,float kick,double aim){
+            string item=TwinFirearm(weapon);
+            if(item.Length>0){
+                var tip=FirearmPrint(item,flip,x,y,aim);
+                return Socket(marks[marks.Count-1],tip.u,tip.v);
+            }
+            int side=flip?-1:1;
             switch(weapon){
                 case MirrorWeapon.Special:
                     float extension=82+49*Math.Max(load,kick);
-                    Cutout(x-extension,y-23,extension+7,60,Gold,0,47,extension*.5f,18,extension,0,extension+7,15,extension*.68f,37,13,60);
-                    Stroke(x-extension+10,y+28,x-5,y-10,7,"573B30");
-                    return(x-extension+10,y+28);
-                case MirrorWeapon.Obrez:
-                case MirrorWeapon.Pistol:
-                case MirrorWeapon.Mosin:
-                    var (item,reach)=weapon switch{
-                        MirrorWeapon.Mosin=>("mosin",143f),
-                        MirrorWeapon.Pistol=>("pistol",88f),
-                        _=>("obrez",112f)
-                    };
-                    float tip=ArmsPrint(item,true,x,y,reach,-5*kick*Math.PI/180);
-                    return Socket(marks[marks.Count-1],1,tip);
-                case MirrorWeapon.Maxim:
-                    MaximPrint(x,y,168,85,true,-3*kick*Math.PI/180);
-                    return Socket(marks[marks.Count-1],MaximTipU,MaximTipV);
+                    float width=extension+7;
+                    float CutX(float value)=>flip?value:width-value;
+                    Cutout(flip?x-extension:x-7,y-23,width,60,Gold,
+                        CutX(0),47,CutX(extension*.5f),18,CutX(extension),0,
+                        CutX(width),15,CutX(extension*.68f),37,CutX(13),60);
+                    Stroke(x+side*(extension-10),y+28,x+side*5,y-10,7,"573B30");
+                    return(x+side*(extension-10),y+28);
                 case MirrorWeapon.Conductor:
-                    Art("inspector",0,0,158,flip:false,width:105);
-                    Anchor(.49f,.88f,x,y,28*load-105*kick);
+                    Art("inspector",0,0,158,flip:!flip,width:105);
+                    Anchor(.49f,.88f,x,y,side*(105*kick-28*load));
                     return Socket(marks[marks.Count-1],.49f,.14f);
                 default:
-                    Art("bellows",0,0,103,flip:true,width:110);
-                    Anchor(.12f,.5f,x,y,8*load-5*kick);
+                    Art("bellows",0,0,103,flip:flip,width:110);
+                    Anchor(.12f,.5f,x,y,side*(5*kick-8*load));
                     return Socket(marks[marks.Count-1],.98f,.54f);
             }
         }
 
-        void TwinDischarge(SliceGame g,float hand,float y){
-            float left=g.MirrorImpactZone.left-g.CameraX,right=g.MirrorImpactZone.right-g.CameraX;
+        static string TwinInk(string ink,float opacity)=>ink+((int)(255*Unit(opacity))).ToString("X2");
+
+        void TwinDischarge(SliceGame g,(float x,float y) tip,double aim,int side,float scale,float strength){
+            float left=Math.Max(0,g.MirrorImpactZone.left-g.CameraX);
+            float right=Math.Min(1280,g.MirrorImpactZone.right-g.CameraX);
+            float edge=TwinLaneY(g)+5;
+            float fade=strength*strength;
+            if(TwinFirearm(g.MirrorItem).Length>0){
+                float flash=Unit((strength-.52f)/.48f);
+                if(flash>0){
+                    float length=(g.MirrorItem==MirrorWeapon.Obrez?27:18)*scale;
+                    float dx=side*(float)Math.Cos(aim)*length,dy=(float)Math.Sin(aim)*length;
+                    Stroke(tip.x,tip.y,tip.x+dx,tip.y+dy,(3+4*flash)*scale,TwinInk(Gold,flash));
+                    Blot(tip.x,tip.y,5*flash*scale,TwinInk(Cream,flash));
+                }
+            }
             if(right<=left)return;
-            float mid=(left+right)*.5f;
-            float strength=Unit(g.MirrorFlash/.13f);
-            float edge=612-g.MirrorClearance;
-            float start=Math.Max(0,left),end=Math.Min(1280,right);
-            if(end>start)
-                Box(start,edge,end-start,(1+g.MirrorAttackPhase)*strength,Gold);
+            float width=right-left,mid=(left+right)*.5f;
+            Box(left,edge-1,width,(1+g.MirrorAttackPhase)*strength,TwinInk(Gold,fade));
             switch(g.MirrorItem){
-                case MirrorWeapon.Special:
-                    Stroke(right,554,mid,584,8,Cream);
-                    Stroke(mid,584,left,601,5,Gold);
-                    break;
                 case MirrorWeapon.Obrez:
-                    for(int i=0;i<3;i++)Stroke(hand,y,left+(right-left)*i/2,582+i*9,3,Cream);
+                    for(int i=-1;i<=1;i++)
+                        Stroke(tip.x,tip.y,mid+i*width*.38f,edge,(2.3f+fade)*scale,TwinInk(Cream,fade));
                     break;
                 case MirrorWeapon.Pistol:
-                    Stroke(hand,y,mid,489,3,Cream);
-                    Box(mid-9,485,18,4,Gold);
+                    Stroke(tip.x,tip.y,mid,edge,2.4f*scale,TwinInk(Cream,fade));
+                    Blot(mid,edge,4*strength*scale,TwinInk(Gold,fade));
                     break;
                 case MirrorWeapon.Mosin:
-                    Stroke(hand,y,left,490,4,Cream);
-                    Stroke(hand,y+2,left,496,2,Gold);
+                    Stroke(tip.x,tip.y,mid,edge,6*scale,TwinInk(Gold,fade*.66f));
+                    Stroke(tip.x,tip.y,mid,edge,2.6f*scale,TwinInk(Cream,strength));
                     break;
                 case MirrorWeapon.Maxim:
-                    for(int i=0;i<3;i++)Stroke(hand,y,left+(right-left)*i/2,588+i*4,2,Gold);
+                    Stroke(tip.x,tip.y,mid,edge,3.8f*scale,TwinInk(Gold,fade));
+                    Stroke(tip.x,tip.y,tip.x+(mid-tip.x)*.42f,tip.y+(edge-tip.y)*.42f,
+                        1.8f*scale,TwinInk(Cream,fade));
                     break;
+                case MirrorWeapon.Special:
                 case MirrorWeapon.Conductor:
-                    Stroke(right,459,mid,483,9,Cream);
-                    Stroke(mid,483,left,501,5,Gold);
+                    float knee=(tip.x+mid)*.5f,arc=(tip.y+edge)*.5f-16*scale;
+                    Stroke(tip.x,tip.y,knee,arc,8*scale,TwinInk(Cream,fade));
+                    Stroke(knee,arc,mid,edge,5*scale,TwinInk(Gold,fade));
                     break;
                 case MirrorWeapon.Gas:
-                    for(int i=0;i<4;i++)Vapor(left+(right-left)*(i+.5f)/4,603,36,32+i*4,3,i%2==0);
+                    Stroke(tip.x,tip.y,mid,edge,4*scale,TwinInk("C9DD89",fade));
+                    for(int i=0;i<4;i++)
+                        InkEffect(0,left+width*(i+.5f)/4,edge+18,72,64+i*8,.57f*strength,i%2!=0);
                     break;
             }
         }
@@ -1039,50 +1071,63 @@ namespace Kommunisty.Games1
         void TwinFight(SliceGame g){
             var e=g.Enemies[0];
             float other=e.World-g.CameraX;
+            float foot=e.Foot,scale=e.Scale;
             if(e.Health<=0){
-                Art("poses",other,613,124*g.FigureScale,44,15,432,499,true,182*g.FigureScale);
-                MoldAt(g.X,612,238*g.FigureScale);
-                TwinMeters(g,e);
+                Art("poses",other,foot+1,124*scale,44,15,432,499,g.X<=other,182*scale);
+                MoldAt(g.X,612-g.Height,238*g.FigureScale,g.Facing<0);
                 float crack=Unit(e.Fall/.82f);
                 if(crack>0){
-                    Stroke(other+53,461,other+4,508,5,Cream);
-                    Stroke(other+4,508,other+27,526,4,Gold);
-                    Stroke(other+27,526,other-26,577,3,Cream);
+                    Stroke(other+53,foot-151,other+4,foot-104,5,Cream);
+                    Stroke(other+4,foot-104,other+27,foot-86,4,Gold);
+                    Stroke(other+27,foot-86,other-26,foot-35,3,Cream);
                 }
+                twinWorldEnd=marks.Count;
+                TwinMeters(g,e);
                 return;
             }
             if(g.MirrorThreat)TwinWarningLane(g);
+            if(!g.MirrorAirborne)ContactShadow(other,124*scale,foot);
             int mirrorStart=marks.Count;
-            ContactShadow(other,124);
             float kick=Unit(g.MirrorFlash/.13f);
             bool attack=g.MirrorThreat||kick>0;
+            // Between pulses the next warning can already be live while the last shot fades.
+            var zone=kick>0?g.MirrorImpactZone:g.MirrorZone();
+            bool aimAtLane=attack&&zone.right>zone.left;
+            float target=aimAtLane?(zone.left+zone.right)*.5f-g.CameraX:g.X;
+            bool flip=target<=other;
+            int side=flip?-1:1;
             float recoil=Unit(e.Stagger/.15f);
-            bool firearm=g.MirrorItem is MirrorWeapon.Obrez or MirrorWeapon.Pistol or MirrorWeapon.Mosin or MirrorWeapon.Maxim;
+            string item=TwinFirearm(g.MirrorItem);
             float load=g.MirrorThreat?PrintFightEase(Unit(1-g.MirrorLead/g.MirrorSpan)):0;
             float shift=(4+2*g.MirrorAttackPhase)*load+9*recoil;
             float dip=(g.MirrorPattern==1?3:8)*load;
-            float lean=5*recoil+6*kick-5*load;
-            if(e.AdvanceSpeed>30)lean+=4;
-            else if(e.AdvanceSpeed< -30)lean-=4;
+            float lean=side*(5*load-5*recoil-6*kick);
+            bool moving=Math.Abs(e.AdvanceSpeed)>30;
+            if(moving)lean+=Math.Sign(e.AdvanceSpeed)*4;
             (float x,float y) grip;
-            if(firearm){
-                int frame=attack||Math.Abs(e.AdvanceSpeed)<30?0:poseCycle[(int)(e.Travel/40)%poseCycle.Length];
-                int u=frame%3*512,v=frame/3*512;
-                Art("torso",other-13+shift,617,230-dip,u,v,u+512,v+512,true);
-                TiltPrint(lean,.48f,.94f);
-                grip=Socket(marks[marks.Count-1],shoulders[frame]/512f,shoulderRows[frame]/512f);
+            if(item.Length>0){
+                int frame=FirearmFrame(g.MirrorAirborne,moving&&!attack,e.Travel,e.AdvanceSpeed*side<0);
+                grip=FirearmBody(item,frame,flip,other-side*shift,foot,lean,dip,0);
             }else{
-                Art("poses",other+shift,612,224-dip,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,true);
+                Art("poses",other-side*shift,foot,224-dip,attack?544:44,attack?529:15,attack?941:432,attack?1011:499,flip);
                 TiltPrint(lean,.48f,.94f);
                 grip=Socket(marks[marks.Count-1],.67f,.385f);
             }
-            var muzzlePoint=TwinWeapon(g.MirrorItem,grip.x,grip.y,load,kick);
-            ScaleArt(mirrorStart,other,612,g.FigureScale,true);
+            double aim=aimAtLane?AimFrom(side,other+(grip.x-other)*scale,foot+(grip.y-foot)*scale,target,TwinLaneY(g)+5):0;
+            if(!g.MirrorThreat)aim*=PrintFightEase(kick);
+            aim=FirearmAim(item,aim-FirearmKick(item,kick));
+            (float u,float v) tip=default;
+            (float x,float y) muzzlePoint=default;
+            if(item.Length>0)tip=FirearmPrint(item,flip,grip.x,grip.y,aim);
+            else muzzlePoint=TwinWeapon(g.MirrorItem,flip,grip.x,grip.y,load,kick,aim);
+            var weaponPrint=marks[marks.Count-1];
+            ScaleArt(mirrorStart,other,foot,scale,true);
             for(int i=mirrorStart;i<marks.Count;i++){
                 var poly=marks[i].polygon;
-                if(poly!=null)for(int j=0;j<poly.Length;j++)poly[j]*=g.FigureScale;
+                if(poly!=null)for(int j=0;j<poly.Length;j++)poly[j]*=scale;
             }
-            muzzlePoint=(other+(muzzlePoint.x-other)*g.FigureScale,612+(muzzlePoint.y-612)*g.FigureScale);
+            muzzlePoint=item.Length>0?Socket(weaponPrint,tip.u,tip.v):
+                (other+(muzzlePoint.x-other)*scale,foot+(muzzlePoint.y-foot)*scale);
             Fungus(g);
             LineFight(g);
             // The final form keeps the reach of the old full-size swing via its shock front.
@@ -1096,19 +1141,23 @@ namespace Kommunisty.Games1
                     Stroke(x-g.Facing*46,y-line*3,x,y,4*(1-phase)+1,line==0?Cream:Lime);
                 }
             }
-            if(kick>0)TwinDischarge(g,muzzlePoint.x,muzzlePoint.y);
+            if(kick>0)TwinDischarge(g,muzzlePoint,aim,side,scale,kick);
+            if(g.MirrorThreat&&g.EchoingPlayer)TwinEcho(g,muzzlePoint.x,muzzlePoint.y,side,scale);
+            if(!g.MirrorThreat&&g.MirrorRecovery>0&&g.MirrorParried){
+                Stroke(other+side*67,foot-189,other+side*86,foot-68,7,Gold);
+                Stroke(other+side*86,foot-68,other+side*48,foot-37,7,Gold);
+            }
+            twinWorldEnd=marks.Count;
+            if(g.QuarryQuakePhase==SliceGame.QuarryPhase.Warning)
+                Box(912,65,257,25,Black,"ОБВАЛ ПОРОДЫ",15,Gold);
             if(g.MirrorThreat){
-                if(g.EchoingPlayer)TwinEcho(g,muzzlePoint.x,muzzlePoint.y);
+                if(g.EchoingPlayer)TwinEchoBadge(g);
                 TwinWarning(g);
             }
             else if(g.MirrorRecovery>0){
                 string color=g.MirrorCounter?Gold:Cream;
                 Box(523,88,234,30,g.MirrorPreciseCounter?Leaf:Black,g.MirrorPreciseCounter?"ТОЧНЫЙ КОНТРУДАР":g.MirrorCounter?"КОНТРУДАР":"БЛОК",17,color);
                 Box(523,118,234*Unit(g.MirrorRecovery/g.MirrorRecoverySpan),4,color);
-                if(g.MirrorParried){
-                    Stroke(other-67,423,other-86,544,7,Gold);
-                    Stroke(other-86,544,other-48,575,7,Gold);
-                }
             }
             TwinMeters(g,e);
             if(g.Time<1.1f&&!g.MirrorThreat&&g.MirrorRecovery<=0)
@@ -1121,8 +1170,8 @@ namespace Kommunisty.Games1
             Box(141,686,232,25,DarkBrass,"ПЛЕСНЕВАЯ ФОРМА",15,Lime);
             Box(399,646,450,31,Soot,"A / D  ДВИЖЕНИЕ     ·     ЛКМ / F  АТАКА",16,Cream);
             Box(399,681,450,25,Soot,"W  ПРЫЖОК     ·     S  ПОДКАТ",16,Gold);
-            string item=HeldName(g);
-            Box(873,642,385,32,Black,"Q    /    "+item+"   ×3",18,Lime,g.CanSwitch?"switch":"panel");
+            string held=HeldName(g);
+            Box(873,642,385,32,Black,"Q    /    "+held+"   ×3",18,Lime,g.CanSwitch?"switch":"panel");
             if(g.MagazineCapacity>0){
                 Box(873,676,178,25,Black,$"{g.MagazineRounds} / {g.MagazineCapacity}",16,Gold);
                 Box(1051,676,207,25,DarkBrass,key:g.CanReload?"reload":"panel");

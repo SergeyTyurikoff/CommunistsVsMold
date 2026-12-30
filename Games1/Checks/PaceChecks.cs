@@ -102,7 +102,7 @@ namespace Kommunisty.Games1
             idle.Flow.RestoreCheckpoint("12.06","obrez",false,false);
             idle.ResetStage();idle.WorldX=LastStart("12.06");idle.StartRoad();
             for(int i=0;i<60*7;i++)idle.Tick(1/60f,0);
-            Expect(idle.Life<84&&idle.MirrorStrikes>=2,"rival attacks idle player");
+            Expect(idle.Life<SliceGame.DuelHealth&&idle.MirrorStrikes>=2,"rival attacks idle player");
             var s=new GameSession(data);
             void K(string key=null)=>s.Advance(.05f,0,key,null,0,0,false);
             K("new");K("skip");

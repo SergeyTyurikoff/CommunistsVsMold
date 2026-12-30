@@ -16,7 +16,7 @@ namespace Kommunisty.Games1
 
         // All clocks below run on gameplay substeps. No advancing during pause or a journal visit.
         internal bool FieldAction=>OnRoad&&!TwinScene&&Chapter<11;
-        internal bool DoubleEnabled=>FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
+        internal bool DoubleEnabled=>Duel||FieldAction&&Chapter>=2&&!Training&&Id!="03.12";
         bool LateCombatRoute=>Id is "05.02" or "06.01" or "07.03" or "09.01" or "09.03" or
             "10.01" or "10.02" or "10.03";
         bool LateFieldCombat=>DoubleEnabled&&!Exhibition&&!RivalActive&&LateCombatRoute&&

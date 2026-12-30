@@ -138,6 +138,8 @@ namespace Kommunisty.Games1
         };
         void MirrorStory(SliceGame g){
             float t=g.Time;
+            float floor=612+(stopX.HasValue?stopLift:0);
+            float actorScale=stopX.HasValue?SliceGame.StreetScale:1f;
             if(g.Id=="12.07"&&g.Beat==1){
                 float f=Unit(t/1.35f);
                 f=f*(.58f+.42f*f);
@@ -145,18 +147,20 @@ namespace Kommunisty.Games1
                 float hero=start+(640-42-start)*f,other=opposite+(640+42-opposite)*f;
                 for(int sign=-1;sign<=1;sign+=2){
                     float cx=sign<0?hero:other;
-                    ContactShadow(cx,128);
+                    ContactShadow(cx,128*actorScale,floor);
                     for(int i=0;i<5;i++){
                         float trail=(t*2.7f+i*.2f)%1;
-                        Stroke(cx+sign*(58+trail*106),598-i*5,cx+sign*(93+trail*106),597-i*6,3,i%2==0?Cream:Brass);
+                        Stroke(cx+sign*(58+trail*106),floor-14-i*5,cx+sign*(93+trail*106),floor-15-i*6,3,i%2==0?Cream:Brass);
                     }
                 }
-                MoldStride(hero,612,false,(int)(t*11)%8);
+                int heroStart=marks.Count;
+                MoldStride(hero,floor,false,(int)(t*11)%8);
+                ScaleArt(heroStart,hero,floor,actorScale,true);
                 int frame=(int)(t*10)%6,u=frame%3*512,v=frame/3*512;
-                Art("run",other,612,237,u,v,u+512,v+512,true);
+                Art("run",other,floor,237*actorScale,u,v,u+512,v+512,true);
                 return;
             }
-            MoldAt(stopX??267,612,stopX.HasValue?238:241);
+            MoldAt(stopX??267,floor,stopX.HasValue?238*actorScale:241);
             if(!g.TwinScene){
                 Head(277,371);
                 if(g.Id=="12.02")Talk("ЛЕНИН","Это што, что-то про жрачку?");
@@ -165,8 +169,8 @@ namespace Kommunisty.Games1
             if(g.Id=="12.07"){
                 float f=Unit((t-.97f)/1.44f);
                 float other=stopX.HasValue?stopX.Value+410:955;
-                Art("poses",other,613-f,124+100*f,44,15,432,499,true,182-f);
-                if(t>2.38f){Head(other-15,380);Talk("ЛЕНИН","Ты не можешь победить меня.");}
+                Art("poses",other,floor+1-f,(124+100*f)*actorScale,44,15,432,499,true,(182-f)*actorScale);
+                if(t>2.38f){Head(other-15,floor-224*actorScale);Talk("ЛЕНИН","Ты не можешь победить меня.");}
                 return;
             }
             Pose(998,0,true);

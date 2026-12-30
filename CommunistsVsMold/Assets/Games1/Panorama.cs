@@ -348,23 +348,76 @@ namespace Kommunisty.Games1
             }
         }
 
+        private static readonly (int left, int top, int right, int bottom, int walk)[] PlatformCuts =
+        {
+            (11,136,372,337,137), (400,133,750,335,134), (784,135,1136,337,137), (1165,133,1522,339,137),
+            (13,455,368,652,457), (399,456,753,645,457), (779,445,1137,655,496), (1167,450,1525,656,452),
+            (11,754,368,971,850), (396,802,755,964,805), (779,762,1139,966,813), (1164,803,1523,975,806)
+        };
+
+        private static readonly (int left, int top, int right, int bottom, int walk)[] PlatformDetailCuts =
+        {
+            (18,110,371,282,113), (401,97,752,300,129), (779,107,1136,288,111), (1164,106,1516,283,108),
+            (12,431,377,608,438), (399,424,753,634,428), (778,432,1141,614,435), (1163,409,1527,623,478),
+            (15,740,373,959,809), (398,770,753,958,773), (777,778,1143,945,782), (1163,766,1524,959,769)
+        };
+
+        // Local materials, with a second bespoke object for each chapter and an occasional shared fragment.
+        private static readonly (int main, int detail, int accent)[] PlatformSets =
+        {
+            (0,12,11), (1,13,4), (2,14,1), (6,15,4),
+            (3,16,5), (5,17,3), (4,18,2), (10,19,4),
+            (8,20,9), (7,21,6), (9,22,10), (11,23,9)
+        };
+
+        private static int PlatformPrint(int chapter, int deckIndex, int part)
+        {
+            var set = PlatformSets[Math.Max(0, Math.Min(PlatformSets.Length - 1, chapter - 1))];
+            int variant = (deckIndex + part) % 3;
+            return variant == 0 ? set.main : variant == 1 ? set.detail : set.accent;
+        }
+
+        private void DrawPlatformObject(int print, float left, float walk, float width, bool flip)
+        {
+            var cut = print < PlatformCuts.Length ? PlatformCuts[print] : PlatformDetailCuts[print - PlatformCuts.Length];
+            float scale = Math.Min(.5f, width / (cut.right - cut.left));
+            Art(print < PlatformCuts.Length ? "platforms306" : "platformdetails306", left + width * .5f,
+                walk + (cut.bottom - cut.walk) * scale, (cut.bottom - cut.top) * scale,
+                cut.left, cut.top, cut.right, cut.bottom, flip, width);
+        }
+
+        private void DrawPlatformRubble(int print, float x, float y, float width, float age, int direction)
+        {
+            float chunk = width / 3;
+            for (int i = 0; i < 3; i++)
+            {
+                float spread = (i - 1) * 122 * age + direction * 38 * age;
+                float down = age * (480 * age - 89 + i * 26);
+                float left = x + chunk * i + spread;
+                float size = Math.Min(70, chunk * .86f) * (1 - age);
+                DrawPlatformObject(print, left, y + down, size, i == 2);
+                marks[marks.Count - 1].angle = (i - 1) * 135 * age;
+                marks[marks.Count - 1].transparency = Unit(age / .48f);
+            }
+        }
+
         private void DrawCanopy(SliceGame g, SliceGame.Canopy canopy)
         {
-            var (frame, face, hatch, rim) = g.Chapter switch
-            {
-                1 => ("392A25", "71584C", "84695B", "BEA282"),
-                2 => ("3D2821", "864939", "9B5B49", "D6AB78"),
-                3 => ("30342A", "62664F", "73775F", "BDB48B"),
-                _ => ("243638", "466362", "567370", "ADBAA0")
-            };
             float x = canopy.Left - g.CameraX;
             float y = RoadFloor - canopy.Height;
             float width = canopy.Right - canopy.Left;
             float center = canopy.Center - g.CameraX;
+            int deckIndex = Math.Max(0, Array.IndexOf(g.ActiveCanopies, canopy));
+            int firstPrint = PlatformPrint(g.Chapter, deckIndex, 0);
 
-            if(canopy.StationBrokenAt>=0f){
-                float age=g.Time-canopy.StationBrokenAt;
-                if(age<.45f)DrawStationFragments(x,y,width,age,canopy.StationBreakDirection,180f);
+            if (canopy.StationBrokenAt >= 0f)
+            {
+                float age = g.Time - canopy.StationBrokenAt;
+                if (age < .45f)
+                {
+                    DrawPlatformRubble(firstPrint, x, y, width, age, canopy.StationBreakDirection);
+                    DrawStationFragments(x, y, width, age, canopy.StationBreakDirection, 180f);
+                }
                 return;
             }
 
@@ -375,43 +428,35 @@ namespace Kommunisty.Games1
                 return;
             }
 
-            for (int i = 0; i < 2; i++)
+            int count = Math.Max(1, (int)Math.Ceiling(width / 306));
+            float span = width / count;
+            for (int part = 0; part < count; part++)
             {
-                int direction = i == 0 ? 1 : -1;
-                float post = i == 0 ? x + 23 : x + width - 23;
-                if(canopy.LiftRange>0)continue;
-                if(g.Chapter==4||canopy.HomeHeight>=190){
-                    Stroke(post,y+14,post+direction*23,y+37,5,frame);
-                    Stroke(post+direction*23,y+37,post+direction*51,y+14,4,face);
-                    continue;
+                float left = x + span * part;
+                int print = PlatformPrint(g.Chapter, deckIndex, part);
+                bool flip = ((int)canopy.Home + part) % 3 == 1 && print != 7 && print != 21;
+                if (print is 18 or 23)
+                {
+                    float stairs = Math.Min(135, span * .75f);
+                    DrawPlatformObject(print, left + (flip ? 0 : span - stairs), y + 14, stairs, flip);
+                    DrawPlatformObject(print == 18 ? 4 : 11, left, y, span, flip);
                 }
-                ContactShadow(post, 23);
-                Box(post - 4, y + 14, 8, RoadFloor - y - 14, frame);
-                Box(post - 3, y + 18, 2, RoadFloor - y - 22, hatch);
-                Stroke(post, y + 43, post + direction * 38, y + 15, 5, frame);
-                Stroke(post + direction * 8, y + 40, post + direction * 38, y + 18, 2, hatch);
-                Box(post - 6, RoadFloor - 5, 12, 5, frame);
-                for (float cut = y + 52; cut < RoadFloor - 12; cut += 17)
-                    Stroke(post - 2, cut + 3, post + 3, cut, 1, hatch);
+                else DrawPlatformObject(print, left, y, span, flip);
+                // Only short glints on the lip, anchored to the landing segment.
+                float radius = Math.Min(31, span * .17f);
+                string edge = g.Chapter <= 3 ? "ECD1A5" : "D5B48C";
+                Stroke(left + 3, y + 1, left + radius, y + 1, 1.5f, edge);
+                Stroke(left + span - radius, y + 1, left + span - 3, y + 1, 1.5f, edge);
             }
+            if (canopy.EarlySupportDamage > 0)
+                for (int i = 0; i < canopy.EarlySupportDamage / 3; i++)
+                {
+                    float seam = x + width * (i + 1) / 5;
+                    Stroke(seam, y + 2, seam - 5, y + 10, 2, "391C16");
+                    Stroke(seam - 5, y + 10, seam + 4, y + 21, 2, "873C28");
+                }
+            const string frame = "302722";
 
-            Box(x + 5, y + 4, width - 10, 16, frame);
-            Box(x + 8, y + 5, width - 16, 11, face);
-            for (float rib = x + 16; rib + 9 < x + width - 8; rib += 24)
-            {
-                Stroke(rib, y + 15, rib + 7, y + 7, 1, hatch);
-                Stroke(rib + 4, y + 15, rib + 9, y + 10, 1, frame);
-            }
-            Box(x, y, width, 5, frame);
-            Box(x + 2, y, width - 4, 3, rim);
-
-            if(g.Id=="04.01"){
-                Box(x,y,width,8,"28282B");
-                Box(x+3,y,width-6,4,"FFE1A2");
-            }else if(g.Chapter==4 || canopy.Link)
-                Box(x+2,y,width-4,4,"F1C06F");
-            else Ledge(g.Chapter,center,y,width);
-            if(canopy.EarlySupportDamage>0)Box(x,y+5,width*canopy.EarlySupportDamage/SliceGame.EarlyDeckLimit,4,Red);
             if(canopy.StationBreakable)
                 for(float seam=x+20;seam<x+width-10;seam+=27)
                     Stroke(seam,y+1,seam+6,y+12,2,frame);
@@ -582,12 +627,24 @@ namespace Kommunisty.Games1
                 _ => Array.Empty<Canopy>()
             };
             roadCanopies=BuildSkyways(roadCanopies);
-            if(EarlyControls&&!Training)foreach(var deck in roadCanopies)
+            if(EarlyControls&&!Training&&!Duel)foreach(var deck in roadCanopies)
                 if(!deck.Link&&!deck.Fragile&&deck.LiftRange==0&&deck.Sweep==0)deck.StationBreakable=true;
         }
 
         private static float RoadHeightAt(float height, float speed, float time) =>
             height + speed * time - (RoadGravity / 2f) * time * time;
+
+        private static bool TryRoadContactTime(float above, float relativeSpeed, float dt, out float contactTime)
+        {
+            contactTime = 0f;
+            if (above < 0f && relativeSpeed <= 0f) return false;
+            float speedSquared = relativeSpeed * relativeSpeed + 2f * RoadGravity * above;
+            if (speedSquared < 0f) return false;
+            float speed = (float)Math.Sqrt(speedSquared);
+            contactTime = relativeSpeed >= 0f ? (relativeSpeed + speed) / RoadGravity : 2f * above / (speed - relativeSpeed);
+            contactTime = Math.Min(dt, contactTime);
+            return true;
+        }
 
         private float PlatformStep(float next, float dt)
         {
@@ -622,12 +679,7 @@ namespace Kommunisty.Games1
                 {
                     float relativeSpeed = velocity - surfaceSpeed;
                     if (endHeight > canopy.Height || endVelocity > surfaceSpeed ||
-                        (above < 0f && relativeSpeed <= 0f)) continue;
-                    float speedSquared = relativeSpeed * relativeSpeed + 2f * RoadGravity * above;
-                    if (speedSquared < 0f) continue;
-                    float speed = (float)Math.Sqrt(speedSquared);
-                    contactTime = relativeSpeed >= 0f ? (relativeSpeed + speed) / RoadGravity : 2f * above / (speed - relativeSpeed);
-                    contactTime = Math.Min(dt, contactTime);
+                        !TryRoadContactTime(above, relativeSpeed, dt, out contactTime)) continue;
                 }
                 if (contactTime > landingTime) continue;
 

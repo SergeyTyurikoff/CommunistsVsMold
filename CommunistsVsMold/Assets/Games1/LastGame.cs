@@ -140,7 +140,8 @@ namespace Kommunisty.Games1
             new MirrorAttack(.82f,.085f,185,235,112,490,108,53,19,3)          // Gas: gives ground and leaves a cloud
         };
         internal float Ram, seedSound;
-        float hoodShotDelay, mirrorRearm, mirrorTarget, mirrorStart, mirrorSource;
+        const float MirrorLowerTier=112f, MirrorUpperTier=228f, MirrorJumpSpeed=705f;
+        float hoodShotDelay, mirrorRearm, mirrorTarget, mirrorStart, mirrorSource, mirrorVerticalSpeed;
         float medusaContactWarning;
         bool medusaContactPassed;
         int mirrorPulse, mirrorAttackPhase;
@@ -155,6 +156,8 @@ namespace Kommunisty.Games1
         internal MirrorWeapon MirrorItem=>(MirrorWeapon)mirrorMove;
         internal int MirrorPattern=>CurrentMirrorAttack.High?1:0;
         internal float MirrorClearance=>CurrentMirrorAttack.Clearance;
+        internal float MirrorAttackHeight {get;private set;}
+        internal bool MirrorAirborne => mirrorVerticalSpeed != 0f;
         internal int MirrorAttackPhase=>mirrorAttackPhase;
         internal (float left,float right) MirrorImpactZone;
         internal bool MirrorThreat=>Duel&&MirrorLead>0;
@@ -184,15 +187,15 @@ namespace Kommunisty.Games1
             if(MirrorCounter&&Flow.Selected=="obrez"&&Math.Abs(foe.World-WorldX)<420)raw+=3;
             // Both phase changes and the complete arsenal play, including both favorites.
             int floor=MirrorStrikes<2?2*foe.MaxHealth/3+1:MirrorStrikes<5?foe.MaxHealth/3+1:
-                mirrorOrder==null?18*Math.Max(0,MirrorArsenal.Length+2-MirrorStrikes):
-                MirrorStrikes<MirrorLessons+2?28:0;
+                mirrorOrder==null?54*Math.Max(0,MirrorArsenal.Length+2-MirrorStrikes):
+                MirrorStrikes<MirrorLessons+2?84:0;
             // Even a sustained burst needs a clean opening to finish the duel.
-            if(!MirrorCounter)floor=Math.Max(floor,12);
+            if(!MirrorCounter)floor=Math.Max(floor,36);
             bool precise=MirrorPreciseCounter;
             int power=MirrorThreat?(AutoMold?3:1):MirrorCounter?Math.Min(17,raw+(AutoMold?6:3)):
                 Math.Min(8,(raw+1)/2+(AutoMold?3:1));
             if(precise)power+=18;
-            int hit=Math.Min(power,Math.Max(0,foe.Health-floor));
+            int hit=Math.Min(power*3,Math.Max(0,foe.Health-floor));
             if(hit==0)return 0;
             if(precise)mirrorPreciseLanded=true;
             guardReset=Time+(MirrorCounter?(AutoMold?.12f:.145f):.18f);
@@ -205,12 +208,17 @@ namespace Kommunisty.Games1
             medusaContactWarning=0;medusaContactPassed=false;
             MirrorParried=false;guardReset=MirrorLead=MirrorSpan=MirrorRecovery=MirrorRecoverySpan=MirrorFlash=0;
             mirrorOrder=null;mirrorFavorites=0;mirrorPreciseLanded=false;
-            mirrorTarget=mirrorStart=mirrorSource=0;
+            mirrorTarget=mirrorStart=mirrorSource=MirrorAttackHeight=mirrorVerticalSpeed=0;
             mirrorRearm=.68f;mirrorMove=mirrorPulse=mirrorAttackPhase=MirrorStrikes=0;MirrorImpactZone=default;
             Hazards.Clear();Stones=Array.Empty<float>();CartOpening=Ram=seedSound=hoodShotDelay=0;
         }
         Canopy[] LastPlatforms(){
-            if(Chapter>=11||ShawarmaFight)return Array.Empty<Canopy>();
+            if(Duel)return new[]{
+                new Canopy(origin+606,908,MirrorLowerTier){Link=true,CoinTaken=true},
+                new Canopy(origin+445,360,MirrorUpperTier){Link=true,CoinTaken=true},
+                new Canopy(origin+76,112,MirrorLowerTier){Link=true,CoinTaken=true,StationBreakable=true}
+            };
+            if(Id=="11.06"||ShawarmaFight)return Array.Empty<Canopy>();
             float length=goal-origin;
             return new[]{new Canopy(origin+length*.26f,205,107),new Canopy(origin+length*.57f,191,155),
                 new Canopy(origin+length*.78f,172,111)};
@@ -274,7 +282,7 @@ namespace Kommunisty.Games1
                     Stones=new[]{origin+881,origin+1570,origin+2070};break;
                 case "11.06":Add(LastKind.Medusa,706,84+24*arenaMode);break;
                 case "12.06":
-                    Add(LastKind.Double,760,248+40*arenaMode);pack[0].NoReward=true;pack[0].Scale=StreetScale;
+                    Add(LastKind.Double,760,DuelHealth);pack[0].NoReward=true;pack[0].Scale=StreetScale;
                     break;
             }
             Enemies=pack.ToArray();
@@ -290,8 +298,8 @@ namespace Kommunisty.Games1
             }
             bool jump=false,slide=false;
             if(Grounded&&!Sliding){
-                if(MirrorThreat&&MirrorLead<MirrorDodgeLead){
-                    slide=MirrorPattern==1&&CanSlide;
+                if(MirrorThreat&&MirrorLead<MirrorDodgeLead&&Height==MirrorAttackHeight){
+                    slide=MirrorPattern==1&&(CanSlide||CanDrop);
                     jump=MirrorPattern==0;
                 }
                 if(Enemies.Length==1&&Enemies[0].CloseStrike.Lead is >0 and <=.20f&&
@@ -390,24 +398,37 @@ namespace Kommunisty.Games1
         void Mirror(Foe e,float player,float dt){
             int phase=FightPhase(e.Health,e.MaxHealth);
             MirrorFlash=Math.Max(0,MirrorFlash-dt);
+            bool airborne=StepMirrorAir(e,dt);
+            var support=MirrorDeck(e.World,e.Rise);
             if(MirrorRecovery>0){
+                float retreat=mirrorSource+CurrentMirrorAttack.Retreat;
+                if(MirrorCounter)retreat=Math.Min(retreat,player+BossGap(e)+28);
+                if(!airborne)
+                    MoveMirror(e,support,Math.Max(player+BossGap(e),retreat),(MirrorCounter?660:330)*dt,dt);
                 MirrorRecovery=Math.Max(0,MirrorRecovery-dt);
-                MoveMirror(e,Math.Max(player+BossGap(e),Math.Min(goal-45,mirrorSource+CurrentMirrorAttack.Retreat)),330*dt,dt);
                 return;
             }
             int move=NextMirrorMove();
             var next=MirrorArsenal[move];
             if(!MirrorThreat){
+                mirrorRearm=Math.Max(0,mirrorRearm-dt);
+                if(airborne)return;
+                bool grounded=GroundedAt(player);
+                if(grounded&&Height!=e.Rise&&mirrorRearm==0){
+                    FollowMirrorTier(e,support,player,dt);
+                    return;
+                }
                 float distance=e.World-player;
                 float ready=move==(int)MirrorWeapon.Special||move==(int)MirrorWeapon.Conductor?48:32;
-                if((mirrorRearm-=dt)>0||distance>next.Approach+ready){
-                    MoveMirror(e,player+next.Approach,(505+50*phase)*dt,dt);
+                if(mirrorRearm>0||distance>next.Approach+ready||!grounded||Height!=e.Rise){
+                    MoveMirror(e,support,player+next.Approach,(505+50*phase)*dt,dt);
                     return;
                 }
                 mirrorMove=move;
                 mirrorPulse=0;
                 mirrorAttackPhase=phase;
                 mirrorTarget=player;
+                MirrorAttackHeight=Height;
                 mirrorStart=e.World;
                 mirrorSource=player+next.Standoff;
                 MirrorParried=false;
@@ -416,6 +437,8 @@ namespace Kommunisty.Games1
                     move is (int)MirrorWeapon.Special or (int)MirrorWeapon.Conductor;
                 float warning=Math.Max(.56f,(next.Warning+.09f)*WarningScale-.045f*(phase-1)+(readingPounce?.12f:0));
                 if(readingPounce)mirrorSource-=38;
+                mirrorSource=MirrorOnSupport(support,mirrorSource);
+                MirrorImpactZone=default;
                 if(next.High){
                     // Finish any shot already committed before the slide window opens.
                     float committed=flash;
@@ -434,17 +457,23 @@ namespace Kommunisty.Games1
                 MirrorWeapon.Mosin or MirrorWeapon.Gas=>progress*(2-progress),
                 _=>progress*progress*(3-2*progress)
             };
-            MoveMirror(e,mirrorStart+(mirrorSource-mirrorStart)*travel,Math.Abs(mirrorSource-mirrorStart),dt);
+            if(!airborne)
+                MoveMirror(e,support,mirrorStart+(mirrorSource-mirrorStart)*travel,Math.Abs(mirrorSource-mirrorStart),dt);
             if(MirrorLead>0)return;
             var zone=MirrorZone();
             MirrorImpactZone=zone;
             MirrorFlash=.13f;
-            bool caught=player>=zone.left&&player<=zone.right&&Height<attack.Clearance&&(!attack.High||!Sliding);
+            bool caught=!airborne&&e.Rise==MirrorAttackHeight&&player>=zone.left&&player<=zone.right&&
+                MirrorCoversHeight(player,attack.Clearance)&&(!attack.High||!Sliding);
             if(caught){
                 MirrorParried=true;
                 HurtPlayer(attack.Damage+(mirrorAttackPhase-1)*3+Math.Min(3,GreenDoses/2),attack.High);
             }
             Tremor=.105f;
+            if(MirrorItem is MirrorWeapon.Special or MirrorWeapon.Conductor){
+                bool pit=false;
+                DamageEarlySupports((zone.left+zone.right)*.5f,612-MirrorAttackHeight,92f,-1,EarlyDeckLimit,null,ref pit);
+            }
             if(++mirrorPulse<attack.Pulses){
                 MirrorSpan=attack.Gap;
                 MirrorLead+=MirrorSpan;
@@ -458,7 +487,59 @@ namespace Kommunisty.Games1
             mirrorRearm=.58f-.05f*mirrorAttackPhase;
         }
 
-        static void MoveMirror(Foe e,float target,float maxStep,float dt){
+        bool MirrorCoversHeight(float player,float clearance){
+            if(Height<MirrorAttackHeight||Height>=MirrorAttackHeight+clearance)return false;
+            foreach(var deck in ActiveCanopies)
+                if(deck.Height>MirrorAttackHeight&&deck.Height<=Height&&deck.Contains(player))return false;
+            return true;
+        }
+
+        Canopy MirrorDeck(float x,float height){
+            foreach(var deck in ActiveCanopies)
+                if(deck.Height==height&&deck.Contains(x))return deck;
+            return null;
+        }
+
+        void FollowMirrorTier(Foe e,Canopy support,float player,float dt){
+            if(Height<e.Rise){
+                // Drop through exactly as the player's slide input does.
+                e.Rise-=.01f;
+                mirrorVerticalSpeed=-1f;
+                return;
+            }
+
+            float tier=e.Rise<MirrorLowerTier?MirrorLowerTier:MirrorUpperTier;
+            // Both permanent tiers overlap. The optional spur is only a player route.
+            foreach(var deck in ActiveCanopies){
+                if(!deck.Solid||deck.StationBreakable||deck.Height!=tier)continue;
+                float launch=MirrorOnSupport(deck,player+175f);
+                if(support!=null&&!support.Contains(launch))continue;
+                MoveMirror(e,support,launch,555f*dt,dt);
+                if(e.World==launch)mirrorVerticalSpeed=MirrorJumpSpeed;
+                return;
+            }
+        }
+
+        bool StepMirrorAir(Foe e,float dt){
+            float floor=RoadSupport(e.World);
+            if(mirrorVerticalSpeed==0f&&(e.Rise==floor||MirrorDeck(e.World,e.Rise)!=null))return false;
+            float height=RoadHeightAt(e.Rise,mirrorVerticalSpeed,dt);
+            float speed=mirrorVerticalSpeed-RoadGravity*dt;
+            foreach(var deck in ActiveCanopies){
+                if(deck.Height<=floor||height>deck.Height||speed>0f||!deck.Contains(e.World)||
+                    !TryRoadContactTime(e.Rise-deck.Height,mirrorVerticalSpeed,dt,out _))continue;
+                floor=deck.Height;
+            }
+            e.Rise=Math.Max(floor,height);
+            mirrorVerticalSpeed=e.Rise>floor?speed:0f;
+            return e.Rise>floor;
+        }
+
+        float MirrorOnSupport(Canopy support,float target)=>
+            Math.Max(support?.Left??origin,Math.Min(support?.Right??(goal-45),target));
+
+        void MoveMirror(Foe e,Canopy support,float target,float maxStep,float dt){
+            target=MirrorOnSupport(support,target);
             float step=Math.Max(-maxStep,Math.Min(maxStep,target-e.World));
             e.World+=step;
             e.Travel+=Math.Abs(step);
@@ -770,6 +851,7 @@ namespace Kommunisty.Games1
             if(Duel&&Enemies[0].Health<=0){
                 next=Math.Min(goal,WorldX+735*dt);
                 Enemies[0].World=next+410;
+                StepMirrorAir(Enemies[0],dt);
             }
             return next;
         }

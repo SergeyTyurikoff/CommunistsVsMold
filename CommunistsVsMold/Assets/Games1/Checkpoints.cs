@@ -113,7 +113,9 @@ namespace Kommunisty.Games1
                 (!legacy && !TryCheckpointInt(fields[12],7,out prints)) ||
                 !TryCheckpointInt(fields[2], legacy?7:15, out int flags) ||
                 !TryCheckpointFloat(fields[3], 220, WagonExit, out float position) ||
-                !TryCheckpointFloat(fields[4], 0, stats.Health-((restored.cards&(1<<Cuts))!=0?10:0), out float life) || life <= 0 ||
+                !TryCheckpointFloat(fields[4], 0,
+                    fields[1]=="12.06"&&(flags&CheckpointRoad)!=0&&newCurve?DuelHealth:
+                    stats.Health-((restored.cards&(1<<Cuts))!=0?10:0), out float life) || life <= 0 ||
                 !TryCheckpointInt(fields[5], CoinLimit, out int coins) ||
                 !TryCheckpointInt(fields[6], WaterLimit, out int water) ||
                 !TryCheckpointInt(fields[7], MedkitLimit, out int medicine) ||

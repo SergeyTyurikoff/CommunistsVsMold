@@ -49,8 +49,12 @@ namespace Kommunisty.Games1
         void ProjectField(SliceGame g){
             if(roadStart<0)return;
             float lift=g.CameraLift;
-            for(int i=roadStart;i<marks.Count;i++)marks[i].y+=lift;
+            int end=twinWorldEnd<0?marks.Count:twinWorldEnd;
+            for(int i=roadStart;i<end;i++)marks[i].y+=lift;
+            if(twinEffectsStart>=0)
+                for(int i=twinEffectsStart;i<marks.Count;i++)marks[i].y+=lift;
             if(hasHead)headY+=lift;
+            if(g.Duel)return;
             if(pinnedBoss!=null)LastBar(pinnedBoss);
             if(g.WaterFlash>0&&!g.RushActive)Box(933,84,334,36,Leaf,$"КИПЯТОК В РЮКЗАКЕ   /   {g.Drinks} из {SliceGame.WaterLimit}",17);
             if(lift>95){

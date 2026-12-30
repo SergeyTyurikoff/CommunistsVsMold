@@ -23,7 +23,7 @@ namespace Kommunisty.Games1
         const string Black="211D19", Red="AD3023", Cream="F6E7C4", Gold="E5AC4A";
         const float OfficerBurstStart=.09f, OfficerBurstEnd=.91f;
         readonly List<StageMark> marks=new List<StageMark>();
-        int worldEnd;
+        int worldEnd,twinWorldEnd=-1,twinEffectsStart=-1;
         bool holding,playerGroup;
         float? stopX;
         float stopLift;
@@ -72,6 +72,7 @@ namespace Kommunisty.Games1
             bool lowLife=(game.OnRoad||game.Arena)&&!game.PanelOpen&&!game.Lost&&game.Life<game.MaxLife*.4f;
             stage.castAnchor=AnchorFor(game);
             stage.Paint(game);
+            if(game.Duel)stage.twinEffectsStart=stage.marks.Count;
             stage.HazardSignals(game);
             // The station pickup line is a quiet visual beat. Keep shot input and
             // damage live, but do not draw leftover tracer streaks across its cue.

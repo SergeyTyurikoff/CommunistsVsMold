@@ -652,7 +652,7 @@ namespace Kommunisty.Games1
                         Art("maxim",0,0,111,450,162,1530,708,left,220);
                         // The heavy receiver rotates around the knuckles instead of the muzzle.
                         tilt=Math.Max(-1.16f,Math.Min(1.02f,tilt));
-                        Anchor(.11f,.30f,x,y,direction*(tilt-(shot?(float)ShotKick(g):0))*57.29578f);
+                        Anchor(.11f,.30f,x,y,direction*(tilt-(shot?(float)FirearmKick("maxim",Unit(g.ShotLeft/SliceGame.ShotDuration)):0))*57.29578f);
                         Tip(.966f,.24f);
                         break;
                     case "conductor":ClubPrint(g,hand.x,hand.y);break;

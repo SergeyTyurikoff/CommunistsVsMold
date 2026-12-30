@@ -437,12 +437,13 @@ namespace Kommunisty.Games1
             DropStyle();wounds++;if(amount>=12)HeavyContact();
             if(Chapter==9)MissOrder();
             BreakChain();
-            Life=Math.Max(lifeFloor,Life-CharmGuard(Incoming(amount+attackBonus)));
+            int damage=CharmGuard(Incoming(amount+attackBonus));
+            Life=Math.Max(lifeFloor,Life-damage*(Duel?DuelIncomingScale:1));
             ContactLoss=Lost;
             hitDelay=1;
             if(amount>=12&&!Lost&&OnRoad&&!Arena&&!RivalActive&&!Exhibition&&!Training&&Id!="03.12"&&
                 (Chapter<=4||LateFieldCombat&&!Talking))ReactToHeavyHit(source);
-            if(Life<=35||amount>=12)Splatter=.44f;
+            if(Life<=(Duel?DuelHealth*.35f:35)||amount>=12)Splatter=.44f;
         }
 
         const float HopDuration=.49f;

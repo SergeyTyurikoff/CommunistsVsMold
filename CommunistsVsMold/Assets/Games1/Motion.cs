@@ -8,7 +8,8 @@ namespace Kommunisty.Games1
         internal bool Tracking {get;private set;}
         internal float CursorX {get;private set;}
         internal float CursorY {get;private set;}
-        internal float Reach => Flow.Selected=="mosin"?143:Flow.Selected=="pistol"?88:112;
+        internal float Reach => FirearmReach(Flow.Selected);
+        internal static float FirearmReach(string item)=>item=="mosin"?143:item=="pistol"?88:112;
         internal int BossPose => OilFlight>.72f?3:nextOil<.22f?2:nextOil<.49f?1:0;
         internal void Point(bool enabled,float x,float y){
             Tracking=enabled; CursorX=x;CursorY=y-CameraLift;
@@ -34,34 +35,55 @@ namespace Kommunisty.Games1
             return (m.x+c*dx-s*dy,m.y+s*dx+c*dy);
         }
         void Anchor(float u,float v,float x,float y,float tilt){
-            var m=marks[marks.Count-1];m.angle=tilt;
+            Anchor(marks[marks.Count-1],u,v,x,y,tilt);
+        }
+        static void Anchor(StageMark m,float u,float v,float x,float y,float tilt){
+            m.angle=tilt;
             var pivot=Socket(m,u,v);
             m.x+=x-pivot.x;m.y+=y-pivot.y;
         }
+        static int FirearmFrame(bool airborne,bool running,float stride,bool backwards){
+            if(airborne)return 2;
+            if(!running)return 0;
+            int beat=(int)(stride/40)%poseCycle.Length;
+            return poseCycle[backwards?poseCycle.Length-1-beat:beat];
+        }
+
+        (float x,float y) FirearmBody(string item,int frame,bool flip,float x,float foot,
+            float lean,float dip,float strideBob){
+            int side=flip?-1:1;
+            int u=frame%3*512,v=frame/3*512;
+            if(item=="maxim"){
+                // This print already carries both arms. Register the gun at its forward fist.
+                Art("run",x,foot,236-dip,u,v,u+512,v+512,flip);
+                var body=marks[marks.Count-1];
+                TiltPrint(lean,.5f,.94f);
+                return Socket(body,carryGrip[frame].x/512f,carryGrip[frame].y/512f);
+            }
+            // The armless torso covers the rear sleeve root. The front sleeve
+            // is part of the weapon print and shares the torso's shoulder socket.
+            Art("run",0,0,49,1336,113,1440,224,flip);
+            var rear=marks[marks.Count-1];
+            rear.artTint="B4A39A";
+            float height=230-dip;
+            float offset=(256-shoulders[frame])*height/512;
+            Art("torso",x+side*offset,foot+5,height,u,v,u+512,v+512,flip);
+            var torso=marks[marks.Count-1];
+            TiltPrint(lean,.5f,.94f);
+            var shoulder=Socket(torso,shoulders[frame]/512f,shoulderRows[frame]/512f);
+            var rearRoot=Socket(torso,shoulders[frame]/512f+25/height,
+                shoulderRows[frame]/512f+(17+strideBob)/height);
+            Anchor(rear,.12f,.60f,rearRoot.x,rearRoot.y,lean+side*(item=="pistol"?45:24));
+            return shoulder;
+        }
         void PointerPose(SliceGame g){
             bool flip=g.Facing<0;
-            int frame=0;
-            if(!g.Grounded)frame=2;
-            else if(g.Running){
-                int beat=(int)(g.Stride/40)%8;
-                if(g.MovingBackwards)beat=7-beat;
-                frame=poseCycle[beat];
-            }
-            int u=frame%3*512,v=frame/3*512;
-            float offset=(256-shoulders[frame])*230f/512;
-            float shoulderY=617-230+230*shoulderRows[frame]/512f;
-            // Use the opposite shoulder and hand from the full print. The old
-            // crop of the near sleeve repeated that arm behind the gun hand.
-            int side=flip?-1:1;
-            float offsetY=g.Running&&g.Grounded?2*(frame%3-1):0;
-            Art("run",0,0,49,1336,113,1440,224,flip);
-            var support=marks[marks.Count-1];
-            support.artTint="B4A39A";
-            bool oneHand=g.Flow.Selected=="pistol";
-            Anchor(.12f,.60f,g.X+side*25,shoulderY+17+offsetY,
-                side*(oneHand?45:24));
-            Art("torso",g.X+(flip?-offset:offset),617,230,u,v,u+512,v+512,flip);
-            Sleeve(g,flip,shoulderY);
+            int frame=FirearmFrame(!g.Grounded,g.Running,g.Stride,g.MovingBackwards);
+            float strideBob=g.Running&&g.Grounded?2*(frame%3-1):0;
+            var shoulder=FirearmBody(g.Flow.Selected,frame,flip,g.X,612,0,0,strideBob);
+            double aim=GripTilt(g,flip,shoulder.x,shoulder.y-g.Height,612-g.Height,g.FigureScale);
+            var tip=FirearmPrint(g.Flow.Selected,flip,shoulder.x,shoulder.y,aim);
+            Tip(tip.u,tip.v);
         }
         // Fist locations measured on each existing print, in local pixels from the feet.
         static readonly (int dx,int up)[] fists={
@@ -70,18 +92,21 @@ namespace Kommunisty.Games1
         static double ReloadTilt(SliceGame g)=>Math.Sin(Math.PI*g.ReloadProgress)*(g.Flow.Selected switch{
             "obrez"=>.62,"mosin"=>.38,"pistol"=>.48,"maxim"=>.21,_=>0
         });
-        static double ShotKick(SliceGame g)=>Math.Pow(Unit(g.ShotLeft/SliceGame.ShotDuration),3)*
-            (g.Flow.Selected switch{"obrez"=>.12,"mosin"=>.09,"pistol"=>.07,"maxim"=>.035,_=>0});
+        static double FirearmKick(string item,float strength)=>Math.Pow(strength,3)*
+            (item switch{"obrez"=>.12,"mosin"=>.09,"pistol"=>.07,"maxim"=>.035,_=>0});
+        static double AimFrom(int side,float x,float y,float targetX,float targetY)
+            =>Math.Atan2(targetY-y,Math.Max(1,(targetX-x)*side));
         static double GripTilt(SliceGame g,bool flip,float x,float y,float foot,float scale){
             int side=flip?-1:1;
             bool shooting=g.ShotLeft>0&&g.ShotDir==side&&g.ShotItem==g.Flow.Selected;
-            if(g.Reloading)return ReloadTilt(g)-(shooting?ShotKick(g):0);
+            double kick=shooting?FirearmKick(g.ShotItem,Unit(g.ShotLeft/SliceGame.ShotDuration)):0;
+            if(g.Reloading)return ReloadTilt(g)-kick;
             if(!g.Tracking&&!shooting)return 0;
             float gripX=g.X+(x-g.X)*scale;
             float gripY=foot+(y-foot)*scale;
             float targetX=shooting?g.ImpactX:g.CursorX;
             float targetY=shooting?g.ImpactY:g.CursorY;
-            return Math.Atan2(targetY-gripY,Math.Max(1,(targetX-gripX)*side))-(shooting?ShotKick(g):0);
+            return AimFrom(side,gripX,gripY,targetX,targetY)-kick;
         }
 
         void HeldPrint(SliceGame g,bool flip,float bottom,(float x,float y)? socket=null,float? figureScale=null){
@@ -101,11 +126,14 @@ namespace Kommunisty.Games1
             Anchor((px-left)/(float)(right-left),(py-top)/(float)(low-top),handX,handY,(float)(angle*180/Math.PI));
             Tip(1,(tip-top)/(float)(low-top));
         }
-        void Sleeve(SliceGame g,bool flip,float shoulderY){
-            float foot=612-g.Height;
-            double aim=GripTilt(g,flip,g.X,shoulderY-g.Height,foot,g.FigureScale);
-            float tip=ArmsPrint(g.Flow.Selected,flip,g.X,shoulderY,g.Reach,aim);
-            Tip(1,tip);
+        static double FirearmAim(string item,double aim)
+            =>item=="maxim"?Math.Max(-1.16,Math.Min(1.02,aim)):aim;
+        (float u,float v) FirearmPrint(string item,bool flip,float x,float y,double aim){
+            if(item=="maxim"){
+                MaximPrint(x,y,220,111,flip,aim);
+                return (MaximTipU,MaximTipV);
+            }
+            return (1,ArmsPrint(item,flip,x,y,SliceGame.FirearmReach(item),aim));
         }
         float ArmsPrint(string item,bool flip,float x,float y,float reach,double aim){
             // Register the shoulder and the forward end of each printed overlay independently.

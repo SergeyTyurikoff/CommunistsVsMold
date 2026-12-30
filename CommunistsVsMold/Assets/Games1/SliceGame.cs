@@ -137,7 +137,8 @@ namespace Kommunisty.Games1
             "01.09"=>3.2f, "01.11" when Beat==0=>1.15f,"01.11"=>5f,
             "02.01" when Beat==0=>4.8f,"02.01" when Beat==3=>4.8f, "02.09"=>6f, "03.11"=>2.6f,
             "04.01" when Beat==0=>3.6f, "04.02"=>3.4f, "04.05"=>3.3f,
-            "05.01"=>2.55f,"05.02"=>2.4f,"05.04"=>2.1f,"05.05"=>4.5f,"04.07"=>2.55f, _=>2.9f
+            "05.01"=>2.55f,"05.02"=>2.4f,"05.04"=>2.1f,"05.05"=>4.5f,"04.07"=>2.55f,
+            "12.07" when Beat==1=>1.35f, _=>2.9f
         };
         public int Beats => Id switch {
             "09.02" or SliceFlow.ShawarmaMeal or "10.12" or "10.14" or "10.15" or "10.16" or "11.06" or "12.07"=>2,
@@ -220,7 +221,7 @@ namespace Kommunisty.Games1
             Blood.Clear();ArmLineLeft=0;
             earlyControlsDismissed=false;
             Attempt=1;
-            WorldX=220; Life=84; goal=0; ResetBag();ResetLine();ResetLast();
+            WorldX=220; Life=84; goal=0; ResetBag();ResetLine();ResetLast();ResetQuarryQuake();
             Enemies=Array.Empty<Foe>(); Water=Array.Empty<int>(); Splatter=WaterFlash=0;
             ContactLoss=TimedOut=trialHit=false;
             Defeated=Scattered=Ammo=0;
@@ -240,6 +241,10 @@ namespace Kommunisty.Games1
             TurboTime=0;
             if(MoldRoad)Scattered=0;
             Array.Clear(RushHits,0,RushHits.Length);
+            if(Duel){
+                Life=DuelHealth;
+                ResetQuarryQuake();
+            }
             checkpointLife=Life;
             // A full campaign rolls once at the kettle. Its first combat save fixes every later hand.
             if(Id=="02.03"&&run.seed==0)run.seed=new Random().Next(1,65536);
@@ -264,6 +269,7 @@ namespace Kommunisty.Games1
             TurboTime=0;
             if(Id=="02.08"&&squareRoute==0)squareRoute=1;
             FileReport();
+            if(Duel)Life=Math.Max(1,Life*CampaignMaxLife/DuelHealth);
             goal=0;
             if(Chapter>=6)ResetLine();
             if(Chapter>=9)ResetLast();
@@ -591,6 +597,7 @@ namespace Kommunisty.Games1
             // A queued Maxim round can end the fight inside LineStep.
             if(ShawarmaWon)return;
             if(Chapter>=9)next=LastStep(next,dt);
+            if(Duel)StepQuarryQuake(dt);
             float lastVy=velocity,prior=Height;
             MoveTrolleys();
             next=PlatformStep(next,dt);
